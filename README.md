@@ -1,1 +1,113 @@
 # Remna
+
+Remna is an Android-first application that turns screenshots into useful, structured actions. This repository contains the local-first foundation described in the [Remna MVP plan](https://app.notion.com/p/3bbb386fe87b81898fd3d8270ce95c0e).
+
+## Repository layout
+
+- `expo/` — Expo SDK 57, Expo Router, and the Android application (`com.dong.remna`).
+- `backend/` — Supabase local development stack and the Deno/Hono `api` Edge Function.
+
+The current phase is infrastructure only. Screenshot sharing, analysis, persistence schemas, authentication UX, AI providers, deployment, and iOS are intentionally not implemented.
+
+## Prerequisites
+
+- Node.js 24 LTS. The repository pins this in `.nvmrc` and `.node-version`.
+- Corepack with the Yarn version declared by each project.
+- Docker Desktop or another Docker-compatible runtime for local Supabase.
+- Expo Go on an Android device or an Android emulator.
+
+A system Deno installation is optional. The backend project includes a project-local Deno binary for formatting, linting, type checking, and tests.
+
+## Install
+
+```bash
+corepack enable
+yarn --cwd expo install --immutable
+yarn --cwd backend install --immutable
+```
+
+Do not use the globally installed Yarn Classic version for this repository.
+
+## Configure the Expo app
+
+Copy the environment template:
+
+```bash
+cp expo/.env.example expo/.env
+```
+
+Start Supabase and run `yarn backend:status` to obtain the local API URL and publishable key, then place them in `expo/.env`. The Supabase client is lazy: the static foundation screen can start before credentials are configured, but any future Supabase call will fail with a clear configuration error.
+
+Only `EXPO_PUBLIC_` values intended for an untrusted client may be placed in the Expo environment. Never place a service-role key or AI-provider key there.
+
+## Run locally
+
+Start the local Supabase stack:
+
+```bash
+yarn backend:start
+```
+
+Serve the API function with hot reload in a second terminal:
+
+```bash
+yarn dev:backend
+```
+
+Verify the API:
+
+```bash
+curl http://127.0.0.1:54321/functions/v1/api/health
+```
+
+Expected response:
+
+```json
+{ "status": "ok", "service": "remna-api" }
+```
+
+Start Expo in another terminal:
+
+```bash
+yarn dev:expo
+```
+
+Use Expo Go first. A custom development build is intentionally deferred until an incoming Android Share Sheet implementation requires native configuration.
+
+Create a local production web export when needed:
+
+```bash
+yarn build:web
+```
+
+The generated site is written to `expo/dist/` and intentionally ignored by Git. Deployment is not configured in the current phase.
+
+Stop the backend when finished:
+
+```bash
+yarn backend:stop
+```
+
+## Quality commands
+
+```bash
+yarn format
+yarn format:check
+yarn lint
+yarn typecheck
+yarn test
+yarn check
+```
+
+`yarn check` dispatches to the independent Expo and backend projects and runs their formatting, lint, strict type checking, and test baselines. There are no Git hooks or GitHub Actions in this phase.
+
+## Hosted Supabase later
+
+No hosted Supabase project is created or linked by this setup. When product contracts and deployment choices are approved, use the backend project to authenticate, link the selected project, review migrations, configure secrets, and deploy the `api` function. Do not run those operations against a remote project without explicit approval.
+
+## Troubleshooting
+
+- If Yarn reports a version mismatch, switch to Node 24 and run commands through Corepack.
+- If Supabase cannot start, confirm Docker is running and ports `54320`–`54329` are available.
+- If Expo cannot connect from a physical device, replace the loopback Supabase URL with the development machine's LAN address; do not commit that local value.
+- If backend checks cannot resolve JSR dependencies, confirm network access and rerun `yarn --cwd backend typecheck`.

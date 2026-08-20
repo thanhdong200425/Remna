@@ -1,0 +1,42 @@
+# Dependencies and package-manager state
+node_modules/
+**/.yarn/cache/
+**/.yarn/unplugged/
+**/.yarn/install-state.gz
+**/.yarn/build-state.yml
+.pnp.*
+
+# Expo and generated native projects
+expo/.expo/
+expo/dist/
+expo/web-build/
+expo/expo-env.d.ts
+expo/android/
+expo/ios/
+*.tsbuildinfo
+coverage/
+.eslintcache
+
+# Supabase local state
+backend/supabase/.branches/
+backend/supabase/.temp/
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+
+# Tooling and operating-system files
+.DS_Store
+*.log
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.metro-health-check*
+.kotlin/

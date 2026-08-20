@@ -1,0 +1,6 @@
+node_modules
+supabase/.branches
+supabase/.temp
+supabase/config.toml
+supabase/functions/deno.lock
+yarn.lock
