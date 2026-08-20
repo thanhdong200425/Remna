@@ -32,6 +32,7 @@ export const landingCopy = {
       extracting: "Extracting what matters",
       ready: "Ready to save",
       addCalendar: "Add to Calendar",
+      addVocabulary: "Add to Vocabulary",
       added: "Added to your calendar",
       definition:
         "An attitude of doubting whether something is true or useful.",
@@ -102,32 +103,27 @@ export const landingCopy = {
         ["A subtitle in a video", "meticulous · /məˈtɪk.jə.ləs/ · adjective"],
         ["A phrase in a post", "for the time being · idiom"],
       ],
-      discoverTag: "Keep exploring",
-      discoverTitle: "And plenty we haven't shown here.",
-      discoverBody:
-        "Point a screenshot at something else — a recipe, a receipt, a to-do buried in a chat — and see what comes back.",
-      discoverNote: "The only way to know everything it can do is to use it.",
     },
     privacy: {
       eyebrow: "Privacy",
-      title: "Your screenshots stay yours.",
-      body: "Remna only ever sees the screenshots you choose to share. Nothing else in your camera roll is opened or scanned.",
+      title: "Privacy details are being finalized.",
+      body: "Before launch, Remna will publish clear details about how screenshots and analysis results are handled.",
       points: [
         [
-          "You choose what's shared",
-          "Only the screenshots you send through the Share Sheet are ever analyzed.",
+          "Treated as private data",
+          "Screenshots and analysis results are treated as private user data.",
         ],
         [
-          "Processed, not hoarded",
-          "A screenshot is used to extract your action, then discarded — not kept forever.",
+          "Access will be protected",
+          "If storage is implemented, data will use signed access rather than public links.",
         ],
         [
-          "Never sold",
-          "Your screenshots and the data pulled from them are never sold or used for ads.",
+          "Lifecycle before launch",
+          "Retention and deletion rules will be defined before screenshot storage ships.",
         ],
       ],
       disclaimer:
-        "Placeholder privacy statements — confirm against your real policy before launch.",
+        "These are current product principles, not a final privacy policy.",
       faqTitle: "A few questions",
       faq: [
         [
@@ -136,19 +132,19 @@ export const landingCopy = {
         ],
         [
           "Which actions are supported?",
-          "Today, Remna creates calendar events and vocabulary cards. More actions are in the works.",
+          "The MVP is focused on calendar events and vocabulary cards.",
         ],
         [
           "Does it read my whole photo library?",
-          "No. It only sees the individual screenshots you deliberately share with it.",
+          "The MVP is designed around screenshots you deliberately share through the Android Share Sheet or select in the app. Final permission wording will be confirmed when screenshot ingestion is implemented.",
         ],
         [
           "Which languages does it understand?",
-          "The app is available in English and Vietnamese, and it can read text in either.",
+          "The MVP is English-first. Additional language support has not been finalized.",
         ],
         [
           "When can I use it?",
-          "It's in active development. Join the waitlist and we'll email you the moment early access opens.",
+          "Remna is in active development. Launch timing has not been finalized.",
         ],
       ],
     },
@@ -174,7 +170,37 @@ export const landingCopy = {
       eyebrow: "Live demo",
       title: "How Remna works",
       body: "Screenshot → AI analysis → Useful action",
-      replay: "Replay animation",
+      calendarSteps: ["Screenshot", "AI analysis", "Ready to save"],
+      vocabularySteps: [
+        "Screenshot",
+        "AI analysis",
+        "Choose your word",
+        "Ready to save",
+      ],
+      progress: "Demo progress",
+      detected: "What Remna found",
+      calendarFields: ["Event title", "Date and time", "Location"],
+      vocabularyFields: ["Text detected", "Possible words", "Selection status"],
+      vocabularyAnalysis: [
+        "Sentence found",
+        "4 words highlighted",
+        "Nothing chosen yet",
+      ],
+      sourceExcerpt: "Saved sentence",
+      sourceHint: "Original screenshot — no word selected yet",
+      scanningText: "Scanning text",
+      wordsFound: "4 possible words found — none selected",
+      chooseTitle: "Tap the word you meant",
+      chooseBody:
+        "Remna highlights the words it found. You choose which one becomes a vocabulary card.",
+      selected: "Selected",
+      missingWord: "Don't see your word?",
+      retryWord: "Enter it and Remna will look again",
+      wordPlaceholder: "Type another word",
+      play: "Play overview",
+      pause: "Pause overview",
+      replay: "Replay overview",
+      step: "Step",
     },
   },
   vi: {
@@ -209,6 +235,7 @@ export const landingCopy = {
       extracting: "Đang trích xuất thông tin",
       ready: "Sẵn sàng lưu",
       addCalendar: "Thêm vào Lịch",
+      addVocabulary: "Thêm vào Từ vựng",
       added: "Đã thêm vào lịch",
       definition:
         "Thái độ nghi ngờ liệu một điều có đúng hoặc hữu ích hay không.",
@@ -276,33 +303,27 @@ export const landingCopy = {
         ["Phụ đề trong video", "meticulous · /məˈtɪk.jə.ləs/ · tính từ"],
         ["Cụm từ trong bài đăng", "for the time being · thành ngữ"],
       ],
-      discoverTag: "Cứ khám phá",
-      discoverTitle: "Và còn nhiều thứ chưa hiện ở đây.",
-      discoverBody:
-        "Thử đưa một screenshot khác — một công thức nấu ăn, một hoá đơn, một việc cần làm nằm trong đoạn chat — rồi xem nó trả lại gì.",
-      discoverNote:
-        "Cách duy nhất để biết hết những gì nó làm được là dùng thử.",
     },
     privacy: {
       eyebrow: "Bảo mật",
-      title: "Screenshot của bạn vẫn là của bạn.",
-      body: "Remna chỉ nhìn thấy những screenshot bạn chọn chia sẻ. Không có gì khác trong thư viện ảnh của bạn bị mở hay quét.",
+      title: "Chi tiết quyền riêng tư đang được hoàn thiện.",
+      body: "Trước khi ra mắt, Remna sẽ công bố rõ cách screenshot và kết quả phân tích được xử lý.",
       points: [
         [
-          "Bạn chọn điều được chia sẻ",
-          "Chỉ những screenshot bạn gửi qua Share Sheet mới được phân tích.",
+          "Được xem là dữ liệu riêng tư",
+          "Screenshot và kết quả phân tích được xem là dữ liệu riêng tư của người dùng.",
         ],
         [
-          "Xử lý, không tích trữ",
-          "Một screenshot được dùng để trích xuất hành động rồi loại bỏ — không giữ lại mãi.",
+          "Quyền truy cập sẽ được bảo vệ",
+          "Nếu lưu trữ được triển khai, dữ liệu sẽ dùng quyền truy cập có chữ ký thay vì liên kết công khai.",
         ],
         [
-          "Không bao giờ bán",
-          "Screenshot và dữ liệu trích ra không bao giờ bị bán hay dùng cho quảng cáo.",
+          "Vòng đời dữ liệu trước khi ra mắt",
+          "Quy tắc lưu giữ và xoá sẽ được xác định trước khi tính năng lưu trữ screenshot được phát hành.",
         ],
       ],
       disclaimer:
-        "Nội dung bảo mật mang tính minh hoạ — hãy đối chiếu với chính sách thật của bạn trước khi ra mắt.",
+        "Đây là nguyên tắc sản phẩm hiện tại, chưa phải chính sách quyền riêng tư cuối cùng.",
       faqTitle: "Một vài câu hỏi",
       faq: [
         [
@@ -311,19 +332,19 @@ export const landingCopy = {
         ],
         [
           "App hỗ trợ những hành động nào?",
-          "Hiện tại, Remna tạo sự kiện lịch và thẻ từ vựng. Nhiều hành động khác đang được phát triển.",
+          "MVP tập trung vào sự kiện lịch và thẻ từ vựng.",
         ],
         [
           "App có đọc toàn bộ thư viện ảnh của tôi không?",
-          "Không. Nó chỉ thấy từng screenshot mà bạn chủ động chia sẻ.",
+          "MVP được thiết kế quanh những screenshot bạn chủ động chia sẻ qua Android Share Sheet hoặc chọn trong app. Nội dung quyền truy cập cuối cùng sẽ được xác nhận khi tính năng nhận screenshot được triển khai.",
         ],
         [
           "App hiểu những ngôn ngữ nào?",
-          "App có tiếng Anh và tiếng Việt, và có thể đọc văn bản ở cả hai.",
+          "MVP ưu tiên tiếng Anh. Hỗ trợ thêm ngôn ngữ chưa được chốt.",
         ],
         [
           "Khi nào tôi dùng được?",
-          "App đang được phát triển. Tham gia danh sách chờ và chúng tôi sẽ gửi email ngay khi mở early access.",
+          "Remna đang được phát triển. Thời điểm ra mắt chưa được chốt.",
         ],
       ],
     },
@@ -349,7 +370,41 @@ export const landingCopy = {
       eyebrow: "Live demo",
       title: "Remna hoạt động thế nào",
       body: "Screenshot → AI phân tích → Hành động hữu ích",
-      replay: "Phát lại animation",
+      calendarSteps: ["Screenshot", "AI phân tích", "Sẵn sàng lưu"],
+      vocabularySteps: [
+        "Screenshot",
+        "AI phân tích",
+        "Chọn từ của bạn",
+        "Sẵn sàng lưu",
+      ],
+      progress: "Tiến trình demo",
+      detected: "Thông tin Remna tìm thấy",
+      calendarFields: ["Tên sự kiện", "Ngày và giờ", "Địa điểm"],
+      vocabularyFields: [
+        "Văn bản được nhận diện",
+        "Các từ có thể chọn",
+        "Trạng thái lựa chọn",
+      ],
+      vocabularyAnalysis: [
+        "Đã tìm thấy câu",
+        "4 từ được tô sáng",
+        "Chưa chọn từ nào",
+      ],
+      sourceExcerpt: "Câu đã lưu",
+      sourceHint: "Screenshot gốc — chưa chọn từ nào",
+      scanningText: "Đang quét văn bản",
+      wordsFound: "Tìm thấy 4 từ có thể chọn — chưa chọn từ nào",
+      chooseTitle: "Chạm vào từ bạn muốn",
+      chooseBody:
+        "Remna tô sáng những từ tìm thấy. Bạn chọn từ nào sẽ trở thành thẻ từ vựng.",
+      selected: "Đã chọn",
+      missingWord: "Không thấy từ bạn muốn?",
+      retryWord: "Nhập từ đó để Remna tìm lại",
+      wordPlaceholder: "Nhập một từ khác",
+      play: "Phát tổng quan",
+      pause: "Tạm dừng tổng quan",
+      replay: "Phát lại tổng quan",
+      step: "Bước",
     },
   },
 } as const;

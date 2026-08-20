@@ -6,14 +6,32 @@ import {
 } from "motion/react";
 import { FormEvent, ReactNode, useEffect, useId, useState } from "react";
 
+import {
+  advanceDemoPlayback,
+  createDemoPlayback,
+  type DemoPhase,
+  type DemoPlayback,
+  replayDemoPlayback,
+  selectDemoPhase,
+  startDemoPlayback,
+  toggleDemoPlayback,
+} from "./demo-flow";
 import { landingCopy, type LandingCopy, type Locale } from "./landing-copy";
 import { isValidWaitlistEmail } from "./waitlist";
 
 import "./landing-page.css";
 
 type ModalName = "demo" | "waitlist" | null;
+type DemoKind = 0 | 1;
+type DemoPlaybackSet = [DemoPlayback, DemoPlayback];
 
 const iconNames = ["arrow", "clock", "check"] as const;
+const calendarPhaseDurations: readonly number[] = [1900, 2300];
+const vocabularyPhaseDurations: readonly number[] = [1900, 1800, 3000];
+
+function getFinalDemoPhase(active: DemoKind): DemoPhase {
+  return active === 0 ? 2 : 3;
+}
 
 function asset(name: string) {
   const baseUrl = (process.env.EXPO_BASE_URL ?? "/").replace(/\/?$/, "/");
@@ -210,6 +228,353 @@ function DemoStage({ copy, active }: { copy: LandingCopy; active: number }) {
             <CalendarCard copy={copy} />
           ) : (
             <VocabularyCard copy={copy} />
+          )}
+        </motion.div>
+      </AnimatePresence>
+      <div className="demo-orbit orbit-one" />
+      <div className="demo-orbit orbit-two" />
+    </div>
+  );
+}
+
+function updateDemoPlayback(
+  playbacks: DemoPlaybackSet,
+  index: DemoKind,
+  update: (playback: DemoPlayback) => DemoPlayback,
+): DemoPlaybackSet {
+  return index === 0
+    ? [update(playbacks[0]), playbacks[1]]
+    : [playbacks[0], update(playbacks[1])];
+}
+
+function VocabularySourceCard({
+  copy,
+  scanning = false,
+  reduceMotion = false,
+}: {
+  copy: LandingCopy;
+  scanning?: boolean;
+  reduceMotion?: boolean;
+}) {
+  const candidates = ["proposal", "considerable", "skepticism", "board"];
+
+  return (
+    <div className={`vocabulary-source-card ${scanning ? "scanning" : ""}`}>
+      <span className="vocabulary-source-kicker">
+        {scanning ? copy.modal.scanningText : copy.modal.sourceExcerpt}
+      </span>
+      <p>
+        The{" "}
+        {candidates.map((word, index) => (
+          <span key={word}>
+            <motion.span
+              animate={
+                scanning
+                  ? { backgroundColor: "#f5dcae", opacity: 1 }
+                  : undefined
+              }
+              className={scanning ? "scan-candidate" : undefined}
+              initial={
+                scanning && !reduceMotion
+                  ? { backgroundColor: "rgba(245, 220, 174, 0)", opacity: 0.72 }
+                  : false
+              }
+              transition={{ delay: reduceMotion ? 0 : 0.28 * index }}
+            >
+              {word}
+            </motion.span>
+            {index === 0 && " was met with "}
+            {index === 1 && " "}
+            {index === 2 && " from the "}
+          </span>
+        ))}
+        .
+      </p>
+      <span className="vocabulary-source-hint">
+        {scanning ? copy.modal.wordsFound : copy.modal.sourceHint}
+      </span>
+      {scanning && (
+        <motion.span
+          animate={reduceMotion ? undefined : { y: [-12, 150, -12] }}
+          aria-hidden="true"
+          className="analysis-beam"
+          transition={{ duration: 2.2, ease: "easeInOut", repeat: Infinity }}
+        />
+      )}
+    </div>
+  );
+}
+
+function DemoSourceScene({
+  active,
+  copy,
+}: {
+  active: DemoKind;
+  copy: LandingCopy;
+}) {
+  return (
+    <div className="screenshot-shell flow-source-phone">
+      <div className="screenshot-topbar">
+        <span>{active === 0 ? copy.demo.photo : copy.demo.note}</span>
+        <span>•••</span>
+      </div>
+      {active === 0 ? (
+        <CalendarCard copy={copy} />
+      ) : (
+        <VocabularySourceCard copy={copy} />
+      )}
+    </div>
+  );
+}
+
+function DemoAnalysisScene({
+  active,
+  copy,
+  reduceMotion,
+}: {
+  active: DemoKind;
+  copy: LandingCopy;
+  reduceMotion: boolean;
+}) {
+  const fields =
+    active === 0 ? copy.modal.calendarFields : copy.modal.vocabularyFields;
+  const values =
+    active === 0
+      ? [copy.demo.event, copy.demo.date, copy.demo.place]
+      : copy.modal.vocabularyAnalysis;
+
+  return (
+    <div className="analysis-preview">
+      <div className="analysis-thumbnail" aria-hidden="true">
+        {active === 0 ? (
+          <>
+            <span className="analysis-thumbnail-kicker">
+              {copy.demo.invite}
+            </span>
+            <strong>{copy.demo.event}</strong>
+            <small>{copy.demo.date}</small>
+            <motion.span
+              animate={reduceMotion ? undefined : { y: [-12, 154, -12] }}
+              className="analysis-beam"
+              transition={{
+                duration: 2.2,
+                ease: "easeInOut",
+                repeat: Infinity,
+              }}
+            />
+          </>
+        ) : (
+          <VocabularySourceCard
+            copy={copy}
+            reduceMotion={reduceMotion}
+            scanning
+          />
+        )}
+      </div>
+      <div className="analysis-results">
+        <p>{copy.modal.detected}</p>
+        <h4>{copy.demo.extracting}</h4>
+        <div>
+          {fields.map((field, index) => (
+            <motion.span
+              animate={{ opacity: 1, x: 0 }}
+              initial={reduceMotion ? false : { opacity: 0, x: 12 }}
+              key={field}
+              transition={{ delay: reduceMotion ? 0 : 0.14 * index }}
+            >
+              <i>
+                <Icon name="check" size={12} />
+              </i>
+              <span>
+                <small>{field}</small>
+                <b>{values[index]}</b>
+              </span>
+            </motion.span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function VocabularyChoiceScene({
+  copy,
+  reduceMotion,
+}: {
+  copy: LandingCopy;
+  reduceMotion: boolean;
+}) {
+  return (
+    <div className="word-choice-card">
+      <div className="word-choice-heading">
+        <span className="mini-tag">
+          <Icon name="book" size={14} />
+          {copy.hero.vocabulary}
+        </span>
+        <h4>{copy.modal.chooseTitle}</h4>
+        <p>{copy.modal.chooseBody}</p>
+      </div>
+      <p className="word-choice-sentence">
+        The <span className="word-choice-option">proposal</span> was met with{" "}
+        <span className="word-choice-option">considerable</span>{" "}
+        <motion.span
+          animate={
+            reduceMotion
+              ? undefined
+              : {
+                  backgroundColor: ["#f5dcae", "#f5dcae", "#bfe0cd"],
+                  boxShadow: [
+                    "0 0 0 0 rgba(15, 95, 82, 0)",
+                    "0 0 0 0 rgba(15, 95, 82, 0)",
+                    "0 0 0 4px rgba(15, 95, 82, 0.14)",
+                  ],
+                }
+          }
+          className="word-choice-option selected"
+          transition={{ duration: 1.8, times: [0, 0.68, 1] }}
+        >
+          skepticism
+          <motion.span
+            animate={
+              reduceMotion
+                ? undefined
+                : {
+                    opacity: [0, 1, 1],
+                    scale: [1, 1, 0.82, 1],
+                    x: [34, 34, 0, 0],
+                    y: [44, 44, 0, 0],
+                  }
+            }
+            aria-hidden="true"
+            className="demo-finger"
+            transition={{ duration: 1.65, times: [0, 0.24, 0.72, 1] }}
+          >
+            👆
+          </motion.span>
+          <motion.small
+            animate={{ opacity: 1, y: 0 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 5 }}
+            transition={{ delay: reduceMotion ? 0 : 1.25, duration: 0.3 }}
+          >
+            <Icon name="check" size={10} />
+            {copy.modal.selected}
+          </motion.small>
+        </motion.span>{" "}
+        from the <span className="word-choice-option">board</span>.
+      </p>
+      <div className="word-retry-row">
+        <span>
+          <b>{copy.modal.missingWord}</b>
+          <small>{copy.modal.retryWord}</small>
+        </span>
+        <span className="word-retry-input">
+          {copy.modal.wordPlaceholder}
+          <i aria-hidden="true">↻</i>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function DemoReadyScene({
+  active,
+  copy,
+}: {
+  active: DemoKind;
+  copy: LandingCopy;
+}) {
+  return (
+    <div className="flow-ready-card">
+      <div className="flow-ready-heading">
+        <span className="mini-tag">
+          <Icon name={active === 0 ? "calendar" : "book"} size={14} />
+          {active === 0 ? copy.hero.calendar : copy.hero.vocabulary}
+        </span>
+        <span className="flow-ready-state">
+          <span className="status-dot" />
+          {copy.demo.ready}
+        </span>
+      </div>
+      {active === 0 ? (
+        <>
+          <h4>{copy.demo.event}</h4>
+          <p>
+            <Icon name="clock" size={15} />
+            {copy.demo.date}
+          </p>
+          <p>
+            <Icon name="pin" size={15} />
+            {copy.demo.place}
+          </p>
+        </>
+      ) : (
+        <>
+          <h4>skepticism</h4>
+          <p className="flow-ready-pronunciation">
+            /ˈskɛp.tɪ.sɪ.zəm/ · {copy.demo.noun}
+          </p>
+          <p>{copy.demo.definition}</p>
+        </>
+      )}
+      <button aria-disabled="true" tabIndex={-1} type="button">
+        {active === 0 ? copy.demo.addCalendar : copy.demo.addVocabulary}
+        <Icon name="arrow" size={14} />
+      </button>
+    </div>
+  );
+}
+
+function GuidedDemoStage({
+  active,
+  copy,
+  phase,
+}: {
+  active: DemoKind;
+  copy: LandingCopy;
+  phase: DemoPhase;
+}) {
+  const reduceMotion = useReducedMotion() === true;
+  const steps =
+    active === 0 ? copy.modal.calendarSteps : copy.modal.vocabularySteps;
+  const finalPhase = getFinalDemoPhase(active);
+
+  return (
+    <div className="guided-demo-stage">
+      <div aria-live="polite" className="guided-demo-status" role="status">
+        <span className="status-dot" />
+        <span>{steps[phase]}</span>
+        <b>
+          {copy.modal.step} {phase + 1}/{steps.length}
+        </b>
+      </div>
+      <div className="guided-demo-progress" aria-hidden="true">
+        <motion.span
+          animate={{ scaleX: (phase + 1) / steps.length }}
+          transition={{ duration: reduceMotion ? 0 : 0.45 }}
+        />
+      </div>
+      <AnimatePresence initial={false} mode="wait">
+        <motion.div
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          className="guided-demo-scene"
+          exit={reduceMotion ? undefined : { opacity: 0, scale: 0.985, y: -12 }}
+          initial={reduceMotion ? false : { opacity: 0, scale: 0.985, y: 16 }}
+          key={`${active}-${phase}`}
+          transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+        >
+          {phase === 0 && <DemoSourceScene active={active} copy={copy} />}
+          {phase === 1 && (
+            <DemoAnalysisScene
+              active={active}
+              copy={copy}
+              reduceMotion={reduceMotion}
+            />
+          )}
+          {active === 1 && phase === 2 && (
+            <VocabularyChoiceScene copy={copy} reduceMotion={reduceMotion} />
+          )}
+          {phase === finalPhase && (
+            <DemoReadyScene active={active} copy={copy} />
           )}
         </motion.div>
       </AnimatePresence>
@@ -465,29 +830,6 @@ function UseCasesSection({ copy }: { copy: LandingCopy }) {
             label={copy.cases.vocabulary}
             source={copy.cases.source}
           />
-          <motion.article
-            className="case-card discovery-card"
-            whileHover={{ y: -9 }}
-            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <div className="case-heading">
-              <span>
-                <Icon name="compass" size={22} />
-              </span>
-              <b>{copy.cases.discoverTag}</b>
-            </div>
-            <div className="discovery-orbit">
-              <span />
-              <span />
-              <span />
-            </div>
-            <h3>{copy.cases.discoverTitle}</h3>
-            <p>{copy.cases.discoverBody}</p>
-            <div className="discovery-note">
-              <Icon name="arrow" size={15} />
-              {copy.cases.discoverNote}
-            </div>
-          </motion.article>
         </div>
       </div>
     </Reveal>
@@ -712,39 +1054,144 @@ function DemoModal({
   copy: LandingCopy;
   onClose: () => void;
 }) {
-  const [active, setActive] = useState(0);
+  const reduceMotion = useReducedMotion() === true;
+  const [active, setActive] = useState<DemoKind>(0);
+  const [playbacks, setPlaybacks] = useState<DemoPlaybackSet>(() => [
+    createDemoPlayback(!reduceMotion),
+    createDemoPlayback(),
+  ]);
+  const playback = playbacks[active];
+  const finalPhase = getFinalDemoPhase(active);
+  const steps =
+    active === 0 ? copy.modal.calendarSteps : copy.modal.vocabularySteps;
+
+  useEffect(() => {
+    if (!playback.playing) return;
+
+    const durations =
+      active === 0 ? calendarPhaseDurations : vocabularyPhaseDurations;
+    const duration = durations[playback.phase] ?? 0;
+    const timeout = window.setTimeout(() => {
+      setPlaybacks((current) =>
+        updateDemoPlayback(current, active, (item) =>
+          advanceDemoPlayback(item, finalPhase),
+        ),
+      );
+    }, duration);
+
+    return () => window.clearTimeout(timeout);
+  }, [active, finalPhase, playback.phase, playback.playing]);
+
+  function chooseDemo(next: DemoKind) {
+    setActive(next);
+    setPlaybacks((current) =>
+      updateDemoPlayback(current, next, (item) =>
+        startDemoPlayback(item, !reduceMotion),
+      ),
+    );
+  }
+
+  function choosePhase(phase: DemoPhase) {
+    setPlaybacks((current) =>
+      updateDemoPlayback(current, active, () => selectDemoPhase(phase)),
+    );
+  }
+
+  function togglePlayback() {
+    setPlaybacks((current) =>
+      updateDemoPlayback(current, active, (item) =>
+        toggleDemoPlayback(item, finalPhase),
+      ),
+    );
+  }
+
+  function replay() {
+    setPlaybacks((current) =>
+      updateDemoPlayback(current, active, () =>
+        replayDemoPlayback(!reduceMotion),
+      ),
+    );
+  }
+
   return (
     <ModalShell closeLabel={copy.modal.close} onClose={onClose}>
       <div className="demo-modal">
         <p className="modal-eyebrow">{copy.modal.eyebrow}</p>
         <h2>{copy.modal.title}</h2>
         <p>{copy.modal.body}</p>
-        <div className="demo-tabs">
+        <div aria-label={copy.modal.title} className="demo-tabs" role="tablist">
           <button
+            aria-controls="demo-tab-panel"
+            aria-selected={active === 0}
             className={active === 0 ? "active" : ""}
-            onClick={() => setActive(0)}
+            id="demo-tab-calendar"
+            onClick={() => chooseDemo(0)}
+            role="tab"
             type="button"
           >
             <span>1</span>
             {copy.hero.calendar}
           </button>
           <button
+            aria-controls="demo-tab-panel"
+            aria-selected={active === 1}
             className={active === 1 ? "active" : ""}
-            onClick={() => setActive(1)}
+            id="demo-tab-vocabulary"
+            onClick={() => chooseDemo(1)}
+            role="tab"
             type="button"
           >
             <span>2</span>
             {copy.hero.vocabulary}
           </button>
         </div>
-        <DemoStage active={active} copy={copy} />
-        <button
-          className="replay-button"
-          onClick={() => setActive((value) => (value + 1) % 2)}
-          type="button"
+        <div
+          aria-labelledby={
+            active === 0 ? "demo-tab-calendar" : "demo-tab-vocabulary"
+          }
+          id="demo-tab-panel"
+          role="tabpanel"
         >
-          ↻ {copy.modal.replay}
-        </button>
+          <div
+            aria-label={copy.modal.progress}
+            className={`demo-flow-steps ${active === 1 ? "four-steps" : ""}`}
+            role="group"
+          >
+            {steps.map((label, index) => {
+              const phase = index as DemoPhase;
+              const selected = playback.phase === phase;
+              const complete = playback.phase > phase;
+
+              return (
+                <button
+                  aria-current={selected ? "step" : undefined}
+                  className={`${selected ? "active" : ""} ${complete ? "complete" : ""}`}
+                  key={label}
+                  onClick={() => choosePhase(phase)}
+                  type="button"
+                >
+                  <span>{complete ? "✓" : index + 1}</span>
+                  <b>{label}</b>
+                </button>
+              );
+            })}
+          </div>
+          <GuidedDemoStage active={active} copy={copy} phase={playback.phase} />
+          <div className="demo-playback-controls">
+            <button
+              className="playback-button primary"
+              onClick={togglePlayback}
+              type="button"
+            >
+              <span aria-hidden="true">{playback.playing ? "Ⅱ" : "▶"}</span>
+              {playback.playing ? copy.modal.pause : copy.modal.play}
+            </button>
+            <button className="playback-button" onClick={replay} type="button">
+              <span aria-hidden="true">↻</span>
+              {copy.modal.replay}
+            </button>
+          </div>
+        </div>
       </div>
     </ModalShell>
   );
