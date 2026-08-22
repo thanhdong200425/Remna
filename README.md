@@ -80,7 +80,15 @@ Create a local production web export when needed:
 yarn build:web
 ```
 
-The generated site is written to `expo/dist/` and intentionally ignored by Git. Deployment is not configured in the current phase.
+The generated site is written to `expo/dist/` and intentionally ignored by Git.
+
+## Publish the landing page
+
+The landing page deploys automatically to GitHub Pages after changes reach the `main` branch. The workflow builds the Expo web export and publishes it at:
+
+<https://thanhdong200425.github.io/Remna/>
+
+Before the first deployment, open the repository's **Settings → Pages** and set **Source** to **GitHub Actions**. Then push the workflow and landing-page changes to `main`, or run **Deploy landing page to GitHub Pages** manually from the repository's **Actions** tab.
 
 Stop the backend when finished:
 
