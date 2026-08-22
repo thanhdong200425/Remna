@@ -16,6 +16,8 @@ expo/ios/
 *.tsbuildinfo
 coverage/
 .eslintcache
+nestjs-backend/dist/
+nestjs-backend/src/generated/
 
 # Supabase local state
 backend/supabase/.branches/

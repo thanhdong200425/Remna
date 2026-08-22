@@ -1,0 +1,1 @@
+-- Establish Prisma migration history without creating product tables.

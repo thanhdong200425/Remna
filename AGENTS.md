@@ -13,6 +13,8 @@
 - Route files belong in `expo/src/app/`. Keep components, hooks, types, constants, and integrations outside the route directory. Use kebab-case filenames and the `@/` alias.
 - `backend/` is the Supabase project. Keep HTTP routing thin and place future business logic behind services, repositories, and provider adapters.
 - The public health route is the only unauthenticated API route. Future user-data routes must use explicit Supabase authentication and authorization.
+- `nestjs-backend/` is an independent NestJS service with its own PostgreSQL database. Keep controllers thin and place future behavior behind modules, services, repositories, and provider adapters.
+- The NestJS liveness and readiness routes are public. Do not add NestJS user-data routes until their authentication and authorization contract is explicitly approved.
 
 ## Commands and quality
 
@@ -20,6 +22,7 @@
 - Run `yarn check` after code changes. Use `yarn format` before handing off work that changes formatted files.
 - Expo uses ESLint, Prettier, strict `tsc`, Jest, and React Native Testing Library.
 - Edge Functions use Deno formatting, linting, strict checking, and `Deno.test`.
+- NestJS uses strict TypeScript, ESLint, Prettier, Jest, Supertest, Prisma migrations, and a separate Docker-dependent PostgreSQL integration test.
 - Add or update tests for changed behavior. Keep functions idempotent and validate every external boundary before persistence.
 
 ## Security and privacy
@@ -31,5 +34,5 @@
 
 ## Scope exclusions
 
-- The current foundation does not include authentication UX, database schemas, storage buckets, AI analysis, screenshot ingestion, analytics, CI, deployment, or iOS support.
+- The current foundation does not include authentication UX, product database schemas, storage buckets, AI analysis, screenshot ingestion, analytics, CI, backend deployment, or iOS support.
 - Preserve these exclusions unless the user explicitly expands the scope.

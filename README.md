@@ -6,6 +6,7 @@ Remna is an Android-first application that turns screenshots into useful, struct
 
 - `expo/` — Expo SDK 57, Expo Router, and the Android application (`com.dong.remna`).
 - `backend/` — Supabase local development stack and the Deno/Hono `api` Edge Function.
+- `nestjs-backend/` — independent NestJS API with its own Dockerized PostgreSQL database.
 
 The current phase is infrastructure only. Screenshot sharing, analysis, persistence schemas, authentication UX, AI providers, deployment, and iOS are intentionally not implemented.
 
@@ -22,8 +23,10 @@ A system Deno installation is optional. The backend project includes a project-l
 
 ```bash
 corepack enable
+cp nestjs-backend/.env.example nestjs-backend/.env
 yarn --cwd expo install --immutable
 yarn --cwd backend install --immutable
+yarn --cwd nestjs-backend install --immutable
 ```
 
 Do not use the globally installed Yarn Classic version for this repository.
@@ -96,6 +99,31 @@ Stop the backend when finished:
 yarn backend:stop
 ```
 
+## Run the independent NestJS backend
+
+The NestJS service coexists with Supabase and does not share its database. Configure and start its PostgreSQL 17 container:
+
+```bash
+cp nestjs-backend/.env.example nestjs-backend/.env
+yarn nestjs:db:start
+yarn nestjs:db:migrate:deploy
+```
+
+Docker Compose uses the project name `remna-nestjs`, omits explicit container names, and exposes PostgreSQL only on `127.0.0.1:5433`. Repeating the start command reuses the same namespaced resources. The stop command preserves database data:
+
+```bash
+yarn nestjs:db:status
+yarn nestjs:db:stop
+```
+
+Run the API separately:
+
+```bash
+yarn dev:nestjs
+```
+
+The default API URL is `http://127.0.0.1:3001`. Liveness is available at `/api/health/live`, PostgreSQL readiness at `/api/health/ready`, and non-production Swagger documentation at `/api/docs`. Expo is not connected to this API yet.
+
 ## Quality commands
 
 ```bash
@@ -107,7 +135,7 @@ yarn test
 yarn check
 ```
 
-`yarn check` dispatches to the independent Expo and backend projects and runs their formatting, lint, strict type checking, and test baselines. There are no Git hooks or GitHub Actions in this phase.
+`yarn check` dispatches to Expo, Supabase, and NestJS and runs their formatting, lint, strict type checking, tests, and build baselines. It does not require Docker. With the NestJS PostgreSQL service running, use `yarn nestjs:test:integration` for the real database readiness test. There are no Git hooks or backend deployment workflows in this phase.
 
 ## Hosted Supabase later
 

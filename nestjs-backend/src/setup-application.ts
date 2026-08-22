@@ -1,0 +1,27 @@
+import type { INestApplication } from '@nestjs/common';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+
+export function isSwaggerEnabled(nodeEnvironment: string): boolean {
+  return nodeEnvironment !== 'production';
+}
+
+export function configureApplication(
+  app: INestApplication,
+  nodeEnvironment: string,
+): void {
+  app.setGlobalPrefix('api');
+  app.enableShutdownHooks();
+
+  if (!isSwaggerEnabled(nodeEnvironment)) {
+    return;
+  }
+
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle('Remna NestJS API')
+    .setDescription('Independent NestJS API for Remna')
+    .setVersion('0.1.0')
+    .build();
+  const document = SwaggerModule.createDocument(app, swaggerConfig);
+
+  SwaggerModule.setup('api/docs', app, document);
+}
