@@ -1,6 +1,6 @@
 # Remna NestJS Backend
 
-Independent NestJS API for Remna. It coexists with the Supabase backend and owns a separate local PostgreSQL database.
+NestJS API for Remna. It owns the local PostgreSQL database, private screenshot storage, and LangChain/Gemini calendar analysis boundary.
 
 ## Prerequisites
 

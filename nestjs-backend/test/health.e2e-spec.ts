@@ -16,6 +16,7 @@ describe('Health API (e2e)', () => {
       'postgresql://remna:secret@127.0.0.1:5433/remna_test';
     process.env.NODE_ENV = 'test';
     process.env.PORT = '3001';
+    process.env.ENABLE_UNAUTHENTICATED_PRODUCT_API = 'false';
 
     const moduleFixture = await Test.createTestingModule({
       imports: [AppModule],
@@ -70,7 +71,16 @@ describe('Health API (e2e)', () => {
 
   it('serves Swagger outside production', async () => {
     await request(httpServer).get('/api/docs').expect(200);
-    await request(httpServer).get('/api/docs-json').expect(200);
+    const spec = await request(httpServer).get('/api/docs-json').expect(200);
+    const document = JSON.stringify(spec.body as object);
+
+    expect(document).toContain('multipart/form-data');
+    expect(document).toContain('"format":"binary"');
+    expect(document).toContain('Idempotency-Key');
+  });
+
+  it('hides local product routes unless they are explicitly enabled', async () => {
+    await request(httpServer).get('/api/calendar-items').expect(404);
   });
 
   it('does not serve Swagger in production', async () => {

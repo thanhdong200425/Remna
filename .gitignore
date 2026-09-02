@@ -18,10 +18,7 @@ coverage/
 .eslintcache
 nestjs-backend/dist/
 nestjs-backend/src/generated/
-
-# Supabase local state
-backend/supabase/.branches/
-backend/supabase/.temp/
+nestjs-backend/.runtime/
 
 # Environment files and secrets
 .env

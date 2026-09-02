@@ -6,12 +6,18 @@
     "node": "24.x"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.0.0",
     "expo": "~57.0.14",
+    "expo-calendar": "~57.0.2",
     "expo-constants": "~57.0.12",
+    "expo-crypto": "~57.0.1",
+    "expo-dev-client": "~57.0.16",
+    "expo-file-system": "~57.0.6",
+    "expo-image-picker": "~57.0.14",
     "expo-linking": "~57.0.6",
     "expo-router": "~57.0.14",
+    "expo-sharing": "~57.0.16",
     "expo-splash-screen": "~57.0.7",
+    "expo-sqlite": "~57.0.2",
     "expo-status-bar": "~57.0.1",
     "motion": "^13.1.0",
     "react": "19.2.3",
@@ -41,8 +47,8 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
-    "start": "expo start",
-    "android": "expo start --android",
+    "start": "expo start --dev-client",
+    "android": "expo run:android",
     "web": "expo start --web",
     "web:build": "expo export --platform web --output-dir dist",
     "format": "prettier --write \"**/*.{js,json,md,ts,tsx}\"",

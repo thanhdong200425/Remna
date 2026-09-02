@@ -4,7 +4,9 @@ Remna v1 accepts a single screenshot from either the Android Share Sheet or the 
 
 The NestJS backend stores the confirmed screenshot in a repository-local runtime folder and returns a URL for it. This is a temporary v1 development arrangement; the future storage service and URL access model remain undecided. Stored screenshots must not be committed to Git.
 
-The NestJS analysis agent uses LangChain and returns only one supported action per screenshot. When a screenshot contains multiple possible actions, the agent chooses which single action to return. No AI model or provider is selected yet.
+The NestJS analysis agent uses LangChain and returns only one supported action per screenshot. When a screenshot contains multiple possible actions, the agent chooses which single action to return. Calendar extraction uses Gemini 3.5 Flash Lite (`gemini-3.5-flash-lite`) with a paid Google AI API key on the server. Vocabulary has no model yet.
+
+Identical screenshot bytes reuse the existing live draft or confirmed item. Expired unconfirmed drafts are deleted so the same image can be analyzed again.
 
 If the agent finds neither supported action, Remna deletes the uploaded screenshot and displays a meaningful message explaining that the screenshot's actions are not supported yet. If the user rejects a draft, Remna also deletes its uploaded screenshot. A confirmed screenshot and its saved Remna result are retained until the user deletes the item.
 

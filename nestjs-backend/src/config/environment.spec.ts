@@ -9,9 +9,21 @@ describe('validateEnvironment', () => {
       }),
     ).toEqual({
       DATABASE_URL: 'postgresql://remna:secret@127.0.0.1:5433/remna',
+      ENABLE_UNAUTHENTICATED_PRODUCT_API: false,
       NODE_ENV: 'development',
       PORT: 4000,
+      SCREENSHOT_STORAGE_PATH: '.runtime/screenshots',
     });
+  });
+
+  it('rejects unauthenticated product routes in production', () => {
+    expect(() =>
+      validateEnvironment({
+        DATABASE_URL: 'postgresql://remna:secret@127.0.0.1:5433/remna',
+        ENABLE_UNAUTHENTICATED_PRODUCT_API: 'true',
+        NODE_ENV: 'production',
+      }),
+    ).toThrow('ENABLE_UNAUTHENTICATED_PRODUCT_API');
   });
 
   it.each([

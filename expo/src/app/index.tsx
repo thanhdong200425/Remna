@@ -1,3 +1,3 @@
-import { FoundationScreen } from "@/components/foundation-screen";
+import { HomeScreen } from "@/components/home-screen";
 
-export default FoundationScreen;
+export default HomeScreen;

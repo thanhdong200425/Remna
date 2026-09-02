@@ -7,3 +7,60 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum CalendarAnalysisStatus {
+  DRAFT
+  RESERVED
+  CONFIRMED
+}
+
+model Screenshot {
+  id              String            @id @default(uuid()) @db.Uuid
+  sha256          String            @unique
+  mimeType        String
+  byteSize        Int
+  width           Int
+  height          Int
+  storageKey      String            @unique
+  accessTokenHash String            @unique
+  createdAt       DateTime          @default(now()) @db.Timestamptz(3)
+  purgeAt         DateTime?         @db.Timestamptz(3)
+  analysis        CalendarAnalysis?
+  calendarItem    CalendarItem?
+}
+
+model CalendarAnalysis {
+  id             String                 @id @default(uuid()) @db.Uuid
+  screenshotId   String                 @unique @db.Uuid
+  idempotencyKey String                 @unique @db.Uuid
+  status         CalendarAnalysisStatus @default(DRAFT)
+  model          String
+  attemptCount   Int
+  draft          Json
+  reservedDraft  Json?
+  createdAt      DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime               @updatedAt @db.Timestamptz(3)
+  expiresAt      DateTime               @db.Timestamptz(3)
+  screenshot     Screenshot             @relation(fields: [screenshotId], references: [id], onDelete: Cascade)
+  calendarItem   CalendarItem?
+
+  @@index([expiresAt, status])
+}
+
+model CalendarItem {
+  id                String           @id @default(uuid()) @db.Uuid
+  analysisId        String           @unique @db.Uuid
+  screenshotId      String           @unique @db.Uuid
+  title             String
+  startAt           DateTime         @db.Timestamptz(3)
+  endAt             DateTime         @db.Timestamptz(3)
+  timeZone          String
+  androidCalendarId String
+  androidEventId    String           @unique
+  optionalFields    Json
+  createdAt         DateTime         @default(now()) @db.Timestamptz(3)
+  analysis          CalendarAnalysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  screenshot        Screenshot       @relation(fields: [screenshotId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+}

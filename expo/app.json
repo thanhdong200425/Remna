@@ -12,6 +12,7 @@
     },
     "android": {
       "package": "com.dong.remna",
+      "usesCleartextTraffic": true,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -26,6 +27,18 @@
     },
     "plugins": [
       "expo-router",
+      "expo-calendar",
+      "expo-dev-client",
+      [
+        "expo-sharing",
+        {
+          "android": {
+            "enabled": true,
+            "singleShareMimeTypes": ["image/*"],
+            "multipleShareMimeTypes": []
+          }
+        }
+      ],
       [
         "expo-splash-screen",
         {
