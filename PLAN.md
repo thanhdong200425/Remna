@@ -4,13 +4,15 @@ Remna v1 accepts a single screenshot from either the Android Share Sheet or the 
 
 The NestJS backend stores the confirmed screenshot in a repository-local runtime folder and returns a URL for it. This is a temporary v1 development arrangement; the future storage service and URL access model remain undecided. Stored screenshots must not be committed to Git.
 
-The NestJS analysis agent uses LangChain and returns only one supported action per screenshot. When a screenshot contains multiple possible actions, the agent chooses which single action to return. Calendar extraction uses Gemini 3.5 Flash Lite (`gemini-3.5-flash-lite`) with a paid Google AI API key on the server. Vocabulary has no model yet.
+The NestJS analysis agent uses LangChain and returns only one supported action per screenshot. When a screenshot contains multiple possible actions, the agent chooses which single action to return. Calendar and vocabulary extraction both use Gemini 3.5 Flash Lite (`gemini-3.5-flash-lite`) with a paid Google AI API key on the server, in one call that classifies the screenshot and extracts the chosen action. A vocabulary term is preserved exactly as it appears in the screenshot, while its definition, example, and part of speech are written in English.
 
 Identical screenshot bytes reuse the existing live draft or confirmed item. Expired unconfirmed drafts are deleted so the same image can be analyzed again.
 
 If the agent finds neither supported action, Remna deletes the uploaded screenshot and displays a meaningful message explaining that the screenshot's actions are not supported yet. If the user rejects a draft, Remna also deletes its uploaded screenshot. A confirmed screenshot and its saved Remna result are retained until the user deletes the item.
 
 ## Calendar
+
+**Status:** Shipped.
 
 Remna detects a calendar action and presents it as a draft card for the user to review.
 
@@ -31,7 +33,13 @@ When the user confirms the draft, Remna saves the calendar item inside Remna and
 
 ## Vocabulary
 
-Remna detects a vocabulary action and presents it as a draft card for the user to review.
+**Status:** In progress.
+
+Remna detects a vocabulary action and presents up to four candidate terms from the screenshot, together with the sentence they appear in. Each candidate arrives as a complete card. The user taps the word they meant and reviews that card.
+
+A user who does not see their word types it instead, and Remna defines that word using the screenshot's sentence as context.
+
+Candidates are single content words. Multi-word phrases and idioms are out of scope for v1.
 
 Required fields:
 
@@ -42,6 +50,7 @@ Optional fields:
 
 - Example
 - Part of speech
+- Pronunciation
 
 When the user confirms the draft, Remna saves the vocabulary item inside Remna for later viewing.
 
@@ -71,15 +80,20 @@ flowchart TD
     CG --> CH[Delete Android calendar event]
     CH --> Z[The screenshot URL no longer resolves]
 
-    J -->|Vocabulary| VA[Show one vocabulary draft card]
-    VA --> VB{Confirm draft?}
-    VB -->|No| X
-    VB -->|Yes| VC[Save vocabulary item inside Remna]
-    VC --> VD[Make item available for later viewing]
-    VD --> VE[Retain item and screenshot until deletion]
-    VE --> VF[User deletes the Remna item]
-    VF --> VG[Delete Remna result and screenshot]
-    VG --> Z
+    J -->|Vocabulary| VA[Show up to four candidate words]
+    VA --> VB{Is the word listed?}
+    VB -->|No| VT[User types the word]
+    VT --> VU[Define the typed word from the sentence]
+    VU --> VC
+    VB -->|Yes| VC[Show one vocabulary draft card]
+    VC --> VD{Confirm draft?}
+    VD -->|No| X
+    VD -->|Yes| VE[Save vocabulary item inside Remna]
+    VE --> VF[Make item available for later viewing]
+    VF --> VG[Retain item and screenshot until deletion]
+    VG --> VH[User deletes the Remna item]
+    VH --> VI[Delete Remna result and screenshot]
+    VI --> Z
 
     J -->|Unsupported| UA[Delete the uploaded screenshot]
     UA --> UB[Show a meaningful unsupported-action message]

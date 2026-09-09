@@ -9,8 +9,10 @@
 
 ## Architecture
 
-- `expo/` is the Expo SDK 57 application. Use Expo Router, strict TypeScript, native React Native styles, and Expo Go until native configuration is required.
+- `android/` is the Jetpack Compose application and the app Remna is migrating to. It has its own `CLAUDE.md` and `PLAN.md`; read them before working there.
+- `expo/` is the Expo SDK 57 application being replaced. It stays as the parity reference until Compose reaches it, and it is still the source of truth for product behavior. Use Expo Router, strict TypeScript, native React Native styles, and Expo Go until native configuration is required.
 - Route files belong in `expo/src/app/`. Keep components, hooks, types, constants, and integrations outside the route directory. Use kebab-case filenames and the `@/` alias.
+- Do not add features to `expo/` unless asked. New product work belongs in `android/`.
 - `nestjs-backend/` is an independent NestJS service with its own PostgreSQL database. Keep controllers thin and place future behavior behind modules, services, repositories, and provider adapters.
 - The NestJS liveness and readiness routes are public. The calendar product API may be unauthenticated only behind its explicit local-development flag; future hosted user-data routes require an approved authentication and authorization contract.
 
@@ -19,6 +21,7 @@
 - Use Node 24 and the Corepack-managed Yarn version in `package.json`; do not use npm, pnpm, Bun, or Yarn Classic.
 - Run `yarn check` after code changes. Use `yarn format` before handing off work that changes formatted files.
 - Expo uses ESLint, Prettier, strict `tsc`, Jest, and React Native Testing Library.
+- Android uses Gradle, ktlint through Spotless, JUnit with hand-written fakes, and Compose UI tests. Run `./gradlew assembleDebug testDebugUnitTest spotlessCheck` from `android/` after code changes; `yarn check` does not cover it.
 - NestJS uses strict TypeScript, ESLint, Prettier, Jest, Supertest, Prisma migrations, and a separate Docker-dependent PostgreSQL integration test.
 - Add or update tests for changed behavior. Keep functions idempotent and validate every external boundary before persistence.
 
@@ -32,4 +35,5 @@
 ## Scope exclusions
 
 - The current calendar screenshot slice does not include authentication UX, analytics, CI, backend deployment, or iOS support.
+- The Compose migration additionally excludes Play release infrastructure, dark mode, and offline support.
 - Preserve these exclusions unless the user explicitly expands the scope.

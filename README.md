@@ -1,10 +1,10 @@
 # Remna
 
-Remna is an Android-first application that turns calendar screenshots into reviewed Android calendar events. The implementation follows the [Remna MVP plan](https://app.notion.com/p/3bbb386fe87b81898fd3d8270ce95c0e).
+Remna is an Android-first application that turns screenshots into reviewed Android calendar events and saved vocabulary items. The implementation follows the [Remna MVP plan](https://app.notion.com/p/3bbb386fe87b81898fd3d8270ce95c0e).
 
 ## Repository layout
 
-- `expo/` — Expo SDK 57, Expo Router, Android Share Sheet intake, screenshot picker, draft review, and direct calendar integration.
+- `expo/` — Expo SDK 57, Expo Router, Android Share Sheet intake, screenshot picker, draft review, vocabulary word selection, and direct calendar integration.
 - `nestjs-backend/` — NestJS API, LangChain/Gemini analysis, private local screenshot storage, and PostgreSQL metadata.
 
 ## Local development
@@ -27,6 +27,10 @@ The product API is intentionally unauthenticated only when `ENABLE_UNAUTHENTICAT
 
 ## Feature behavior
 
-Users can share one PNG, JPEG, or WebP image (up to 10 MB and 25 megapixels) from the Android Share Sheet or choose it in-app. Remna uploads it synchronously, asks Gemini 3.5 Flash Lite through a LangChain agent for one calendar draft, and requires the user to review required fields before creating an Android calendar event. Confirmed events and screenshots remain until the user deletes them; abandoned drafts are purged after 24 hours.
+Users can share one PNG, JPEG, or WebP image (up to 10 MB and 25 megapixels) from the Android Share Sheet or choose it in-app. Remna uploads it synchronously and asks Gemini 3.5 Flash Lite, through a LangChain agent, to classify the screenshot and extract one action from it.
+
+A calendar screenshot returns one draft; the user reviews the required fields before Remna creates the Android calendar event. A vocabulary screenshot returns up to four candidate terms with the sentence they appear in; the user taps the word they meant, or types one that was not listed, then reviews the card before Remna saves it. Definitions, examples, and parts of speech are written in English; the term itself is kept as it appears.
+
+Confirmed items and screenshots remain until the user deletes them; abandoned drafts are purged after 24 hours.
 
 Run `yarn check` after changes. Docker-backed database verification is available through `yarn nestjs:test:integration`.
