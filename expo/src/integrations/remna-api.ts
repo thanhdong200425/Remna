@@ -3,12 +3,19 @@ import { File } from "expo-file-system";
 
 import type {
   AnalyzeResponse,
-  CalendarItemEnvelope,
   DraftAnalysis,
   PendingScreenshot,
+} from "@/types/analysis";
+import type {
+  CalendarItemEnvelope,
   ReservationDraft,
   ReservationResponse,
 } from "@/types/calendar";
+import type {
+  VocabularyCard,
+  VocabularyItemEnvelope,
+  VocabularySelectionResponse,
+} from "@/types/vocabulary";
 
 const configuredApiUrl = process.env.EXPO_PUBLIC_NESTJS_API_URL;
 
@@ -61,6 +68,19 @@ async function readJson<T>(response: Response): Promise<T> {
   return body;
 }
 
+function postJson<T>(path: string, body: unknown): Promise<T> {
+  return fetch(apiUrl(path), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }).then((response) => readJson<T>(response));
+}
+
+async function deleteJson(path: string): Promise<void> {
+  const response = await fetch(apiUrl(path), { method: "DELETE" });
+  if (!response.ok && response.status !== 404) await readJson<never>(response);
+}
+
 export async function analyzeScreenshot(
   pending: PendingScreenshot,
 ): Promise<AnalyzeResponse> {
@@ -76,7 +96,7 @@ export async function analyzeScreenshot(
   );
 
   try {
-    const response = await fetch(apiUrl("/calendar-analyses"), {
+    const response = await fetch(apiUrl("/analyses"), {
       method: "POST",
       headers: { "Idempotency-Key": pending.idempotencyKey },
       body: form,
@@ -94,61 +114,89 @@ export async function analyzeScreenshot(
   }
 }
 
-export async function reserveDraft(
+export function reserveDraft(
   analysisId: string,
   draft: ReservationDraft,
 ): Promise<ReservationResponse> {
-  const response = await fetch(
-    apiUrl(`/calendar-analyses/${analysisId}/reservation`),
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(draft),
-    },
+  return postJson<ReservationResponse>(
+    `/analyses/${analysisId}/reservation`,
+    draft,
   );
-  return readJson<ReservationResponse>(response);
 }
 
-export async function finalizeDraft(
+export function finalizeCalendarDraft(
   analysisId: string,
   androidCalendarId: string,
   androidEventId: string,
 ): Promise<CalendarItemEnvelope> {
-  const response = await fetch(
-    apiUrl(`/calendar-analyses/${analysisId}/finalize`),
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ androidCalendarId, androidEventId }),
-    },
-  );
-  return readJson<CalendarItemEnvelope>(response);
+  return postJson<CalendarItemEnvelope>(`/analyses/${analysisId}/finalize`, {
+    androidCalendarId,
+    androidEventId,
+  });
 }
 
-export async function cancelDraft(analysisId: string): Promise<void> {
-  const response = await fetch(apiUrl(`/calendar-analyses/${analysisId}`), {
-    method: "DELETE",
-  });
-  if (!response.ok && response.status !== 404) await readJson<never>(response);
+/**
+ * The typed-word fallback. Tapping a listed candidate never comes here — its
+ * card already arrived with the analysis.
+ */
+export function submitTypedTerm(
+  analysisId: string,
+  term: string,
+): Promise<VocabularySelectionResponse> {
+  return postJson<VocabularySelectionResponse>(
+    `/analyses/${analysisId}/selection`,
+    { term },
+  );
+}
+
+export function finalizeVocabularyDraft(
+  analysisId: string,
+  card: VocabularyCard,
+): Promise<VocabularyItemEnvelope> {
+  return postJson<VocabularyItemEnvelope>(
+    `/analyses/${analysisId}/finalize`,
+    card,
+  );
+}
+
+export function cancelDraft(analysisId: string): Promise<void> {
+  return deleteJson(`/analyses/${analysisId}`);
 }
 
 export async function listCalendarItems(): Promise<CalendarItemEnvelope[]> {
-  const response = await fetch(apiUrl("/calendar-items"));
-  return readJson<CalendarItemEnvelope[]>(response);
+  return readJson<CalendarItemEnvelope[]>(
+    await fetch(apiUrl("/calendar-items")),
+  );
 }
 
 export async function getCalendarItem(
   id: string,
 ): Promise<CalendarItemEnvelope> {
-  const response = await fetch(apiUrl(`/calendar-items/${id}`));
-  return readJson<CalendarItemEnvelope>(response);
+  return readJson<CalendarItemEnvelope>(
+    await fetch(apiUrl(`/calendar-items/${id}`)),
+  );
 }
 
-export async function deleteCalendarItem(id: string): Promise<void> {
-  const response = await fetch(apiUrl(`/calendar-items/${id}`), {
-    method: "DELETE",
-  });
-  if (!response.ok && response.status !== 404) await readJson<never>(response);
+export function deleteCalendarItem(id: string): Promise<void> {
+  return deleteJson(`/calendar-items/${id}`);
+}
+
+export async function listVocabularyItems(): Promise<VocabularyItemEnvelope[]> {
+  return readJson<VocabularyItemEnvelope[]>(
+    await fetch(apiUrl("/vocabulary-items")),
+  );
+}
+
+export async function getVocabularyItem(
+  id: string,
+): Promise<VocabularyItemEnvelope> {
+  return readJson<VocabularyItemEnvelope>(
+    await fetch(apiUrl(`/vocabulary-items/${id}`)),
+  );
+}
+
+export function deleteVocabularyItem(id: string): Promise<void> {
+  return deleteJson(`/vocabulary-items/${id}`);
 }
 
 export function screenshotUrl(relativeUrl: string): string {

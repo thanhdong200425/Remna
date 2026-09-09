@@ -1,165 +1,207 @@
-import { useCallback, useState } from "react";
-import { Link, router, useFocusEffect, type Href } from "expo-router";
-import * as ImagePicker from "expo-image-picker";
-import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  Text,
-  View,
-} from "react-native";
+import { router, type Href } from "expo-router";
+import { RefreshControl, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useCalendarFlow } from "@/components/calendar-flow-provider";
-import { Card } from "@/components/ui/card";
-import { PrimaryButton } from "@/components/ui/primary-button";
-import { colors, spacing } from "@/constants/theme";
-import { listCalendarItems } from "@/integrations/remna-api";
+import { useAnalysisFlow } from "@/components/analysis-flow-provider";
 import {
-  cacheScreenshot,
-  normalizeScreenshotMimeType,
-} from "@/lib/screenshot-intake";
-import type { CalendarItem } from "@/types/calendar";
+  FloatingNavBar,
+  NAV_BAR_CLEARANCE,
+} from "@/components/floating-nav-bar";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
+import { IconButton } from "@/components/ui/icon-button";
+import { ListRow } from "@/components/ui/list-row";
+import { colors, radii, spacing } from "@/constants/theme";
+import { useSavedItems } from "@/hooks/use-saved-items";
+import { useScreenshotPicker } from "@/hooks/use-screenshot-picker";
+import {
+  savedItemHref,
+  savedItemSubtitle,
+  savedItemTitle,
+} from "@/lib/saved-item-display";
 
 export function HomeScreen() {
-  const flow = useCalendarFlow();
-  const [items, setItems] = useState<CalendarItem[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const flow = useAnalysisFlow();
+  const insets = useSafeAreaInsets();
+  const { items, loading, error, reload } = useSavedItems();
+  const picker = useScreenshotPicker();
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const response = await listCalendarItems();
-      setItems(response.map((entry) => entry.item));
-      setError(null);
-    } catch (caught) {
-      setError(
-        caught instanceof Error
-          ? caught.message
-          : "Could not load saved items.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // A vocabulary draft has no card until a word is chosen.
+  const resumeHref = (
+    !flow.analysis
+      ? "/preview"
+      : flow.analysis.kind === "calendar" || flow.vocabularySelection
+        ? "/draft"
+        : "/choose-word"
+  ) as Href;
 
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load]),
-  );
-
-  const chooseScreenshot = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      allowsMultipleSelection: false,
-      quality: 1,
-    });
-    if (result.canceled) return;
-    const asset = result.assets[0];
-    const mimeType = normalizeScreenshotMimeType(asset.mimeType);
-    if (!mimeType) {
-      setError("Choose a PNG, JPEG, or WebP screenshot.");
-      return;
-    }
-    const pending = await cacheScreenshot({
-      uri: asset.uri,
-      mimeType,
-    });
-    await flow.setPendingScreenshot(pending);
-    router.push("/preview" as Href);
-  };
+  const problem = picker.error ?? error;
 
   return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      refreshControl={
-        <RefreshControl refreshing={loading} onRefresh={() => void load()} />
-      }
-      style={{ backgroundColor: colors.background }}
-      contentContainerStyle={{ gap: spacing.large, padding: spacing.large }}
-    >
-      <Card>
-        <Text
-          selectable
-          style={{ color: colors.primary, fontSize: 13, fontWeight: "800" }}
+    <View style={{ backgroundColor: colors.background, flex: 1 }}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        refreshControl={
+          <RefreshControl
+            refreshing={loading}
+            onRefresh={() => void reload()}
+          />
+        }
+        contentContainerStyle={{
+          gap: spacing.medium,
+          paddingBottom: NAV_BAR_CLEARANCE,
+          paddingHorizontal: 20,
+          paddingTop: insets.top + 4,
+        }}
+      >
+        <View
+          style={{
+            alignItems: "center",
+            flexDirection: "row",
+            height: 52,
+            justifyContent: "space-between",
+          }}
         >
-          CALENDAR SCREENSHOTS
-        </Text>
-        <Text
-          selectable
-          style={{ color: colors.heading, fontSize: 28, fontWeight: "800" }}
-        >
-          Turn a screenshot into an event.
-        </Text>
-        <Text
-          selectable
-          style={{ color: colors.muted, fontSize: 16, lineHeight: 23 }}
-        >
-          Share a screenshot to Remna, or choose one here. You review every
-          field before anything is added to your calendar.
-        </Text>
-        <PrimaryButton onPress={() => void chooseScreenshot()}>
-          Choose screenshot
-        </PrimaryButton>
-        {flow.pendingScreenshot ? (
-          <PrimaryButton
-            onPress={() =>
-              router.push((flow.analysis ? "/draft" : "/preview") as Href)
-            }
-            tone="secondary"
+          <Text
+            selectable
+            style={{
+              color: colors.heading,
+              fontSize: 28,
+              fontWeight: "700",
+              letterSpacing: -0.4,
+            }}
           >
-            Resume current draft
-          </PrimaryButton>
-        ) : null}
-      </Card>
+            Remna
+          </Text>
+          <IconButton
+            icon="search"
+            label="Search saved items"
+            onPress={() => router.replace("/library?focus=search" as Href)}
+          />
+        </View>
 
-      {error ? (
-        <Text selectable style={{ color: colors.error, fontSize: 14 }}>
-          {error}
-        </Text>
-      ) : null}
-
-      <View style={{ gap: spacing.medium }}>
-        <Text
-          selectable
-          style={{ color: colors.heading, fontSize: 20, fontWeight: "800" }}
+        <View
+          style={{
+            backgroundColor: colors.primarySoft,
+            borderCurve: "continuous",
+            borderRadius: radii.hero,
+            gap: 14,
+            padding: 22,
+          }}
         >
-          Saved events
-        </Text>
-        {!loading && items.length === 0 ? (
-          <Card>
-            <Text selectable style={{ color: colors.muted, fontSize: 16 }}>
-              Your confirmed events will appear here.
-            </Text>
-          </Card>
+          <Text
+            selectable
+            style={{
+              color: colors.primary,
+              fontSize: 12,
+              fontWeight: "800",
+              letterSpacing: 1.2,
+            }}
+          >
+            SCREENSHOTS
+          </Text>
+          <Text
+            selectable
+            style={{
+              color: colors.onPrimarySoft,
+              fontSize: 26,
+              fontWeight: "700",
+              letterSpacing: -0.4,
+              lineHeight: 31,
+            }}
+          >
+            Turn a screenshot into an event or a word.
+          </Text>
+          <Text
+            selectable
+            style={{ color: "#4C5170", fontSize: 14, lineHeight: 20 }}
+          >
+            You review every field before anything is saved.
+          </Text>
+          <View style={{ gap: 10, marginTop: 2 }}>
+            <Button
+              label="Choose screenshot"
+              onPress={() => void picker.choose()}
+            />
+            {flow.pendingScreenshot ? (
+              <Button
+                height={46}
+                label="Resume draft"
+                onPress={() => router.push(resumeHref)}
+                variant="outlined"
+              />
+            ) : null}
+          </View>
+        </View>
+
+        {problem ? (
+          <Text selectable style={{ color: colors.error, fontSize: 14 }}>
+            {problem}
+          </Text>
         ) : null}
-        {items.map((item) => (
-          <Link key={item.id} href={`/item/${item.id}` as Href} asChild>
-            <Pressable>
-              <Card>
-                <Text
-                  selectable
-                  style={{
-                    color: colors.heading,
-                    fontSize: 18,
-                    fontWeight: "700",
-                  }}
-                >
-                  {item.title}
-                </Text>
-                <Text selectable style={{ color: colors.muted, fontSize: 14 }}>
-                  {new Intl.DateTimeFormat(undefined, {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                    timeZone: item.timeZone,
-                  }).format(new Date(item.startAt))}
-                </Text>
-              </Card>
-            </Pressable>
-          </Link>
-        ))}
-      </View>
-    </ScrollView>
+
+        <View style={{ gap: 12, marginTop: spacing.small }}>
+          <View
+            style={{
+              alignItems: "center",
+              flexDirection: "row",
+              justifyContent: "space-between",
+            }}
+          >
+            <Text
+              selectable
+              style={{ color: colors.heading, fontSize: 15, fontWeight: "700" }}
+            >
+              Recent
+            </Text>
+            <Text
+              onPress={() => router.replace("/library" as Href)}
+              style={{
+                color: colors.primary,
+                fontSize: 14,
+                fontWeight: "600",
+                paddingVertical: 13,
+              }}
+            >
+              See all
+            </Text>
+          </View>
+
+          {!loading && items.length === 0 ? (
+            <View
+              style={{
+                alignItems: "center",
+                backgroundColor: colors.card,
+                borderCurve: "continuous",
+                borderRadius: radii.card,
+                flexDirection: "row",
+                gap: 12,
+                padding: 18,
+              }}
+            >
+              <Icon color={colors.iconMuted} name="sparkle" size={22} />
+              <Text
+                selectable
+                style={{ color: colors.muted, flex: 1, fontSize: 15 }}
+              >
+                Your confirmed events and words will appear here.
+              </Text>
+            </View>
+          ) : null}
+
+          {items.slice(0, 3).map((saved) => (
+            <ListRow
+              key={`${saved.kind}-${saved.item.id}`}
+              kind={saved.kind}
+              onPress={() => router.push(savedItemHref(saved))}
+              subtitle={savedItemSubtitle(saved)}
+              title={savedItemTitle(saved)}
+            />
+          ))}
+        </View>
+      </ScrollView>
+
+      <FloatingNavBar active="home" onScan={() => void picker.choose()} />
+    </View>
   );
 }

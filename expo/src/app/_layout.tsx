@@ -3,8 +3,10 @@ import { router, usePathname, type Href } from "expo-router";
 import { Stack } from "expo-router/stack";
 import { useIncomingShare } from "expo-sharing";
 import { StatusBar } from "expo-status-bar";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { CalendarFlowProvider } from "@/components/calendar-flow-provider";
+import { AnalysisFlowProvider } from "@/components/analysis-flow-provider";
+import { colors } from "@/constants/theme";
 
 function IncomingShareRedirect() {
   const incoming = useIncomingShare();
@@ -21,25 +23,18 @@ function IncomingShareRedirect() {
 
 export default function RootLayout() {
   return (
-    <CalendarFlowProvider>
-      <IncomingShareRedirect />
-      <Stack>
-        <Stack.Screen
-          name="index"
-          options={{
-            headerShown: process.env.EXPO_OS !== "web",
-            title: "Remna",
+    <SafeAreaProvider>
+      <AnalysisFlowProvider>
+        <IncomingShareRedirect />
+        {/* Every screen draws its own header, so the native one stays hidden. */}
+        <Stack
+          screenOptions={{
+            contentStyle: { backgroundColor: colors.background },
+            headerShown: false,
           }}
         />
-        <Stack.Screen name="preview" options={{ title: "Preview" }} />
-        <Stack.Screen name="draft" options={{ title: "Calendar draft" }} />
-        <Stack.Screen
-          name="handle-share"
-          options={{ headerShown: false, title: "Import screenshot" }}
-        />
-        <Stack.Screen name="item/[id]" options={{ title: "Saved event" }} />
-      </Stack>
-      <StatusBar style="auto" />
-    </CalendarFlowProvider>
+        <StatusBar style="dark" />
+      </AnalysisFlowProvider>
+    </SafeAreaProvider>
   );
 }

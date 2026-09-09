@@ -34,21 +34,6 @@ export type ReservationDraft = Omit<
   "needsReviewFields" | "warnings"
 >;
 
-export type PendingScreenshot = {
-  uri: string;
-  name: string;
-  mimeType: "image/png" | "image/jpeg" | "image/webp";
-  idempotencyKey: string;
-};
-
-export type DraftAnalysis = {
-  outcome: "draft";
-  reused: boolean;
-  analysisId: string;
-  expiresAt: string;
-  draft: CalendarDraft;
-};
-
 export type CalendarItem = {
   id: string;
   title: string;
@@ -66,26 +51,16 @@ export type CalendarItem = {
 
 export type CalendarItemEnvelope = {
   outcome: "existing_item";
+  kind: "calendar";
   reused: true;
   item: CalendarItem;
 };
 
-export type AnalyzeResponse = DraftAnalysis | CalendarItemEnvelope;
-
 export type ReservationResponse = {
   analysisId: string;
+  kind: "calendar";
   status: "reserved";
   draft: ReservationDraft;
   startAt: string;
   endAt: string;
-};
-
-export type PersistedFlow = {
-  pendingScreenshot: PendingScreenshot | null;
-  analysis: DraftAnalysis | null;
-  pendingFinalization: {
-    analysisId: string;
-    androidCalendarId: string;
-    androidEventId: string;
-  } | null;
 };

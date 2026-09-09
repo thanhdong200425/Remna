@@ -1,7 +1,7 @@
 import * as Crypto from "expo-crypto";
 import { Directory, File, Paths } from "expo-file-system";
 
-import type { PendingScreenshot } from "@/types/calendar";
+import type { PendingScreenshot } from "@/types/analysis";
 
 const extensionByMime = {
   "image/jpeg": "jpg",

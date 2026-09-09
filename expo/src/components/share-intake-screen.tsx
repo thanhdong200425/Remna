@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { router, type Href } from "expo-router";
 import { useIncomingShare } from "expo-sharing";
-import { ActivityIndicator, ScrollView, Text } from "react-native";
+import { ActivityIndicator, Text, View } from "react-native";
 
-import { useCalendarFlow } from "@/components/calendar-flow-provider";
-import { Card } from "@/components/ui/card";
-import { PrimaryButton } from "@/components/ui/primary-button";
+import { useAnalysisFlow } from "@/components/analysis-flow-provider";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import { colors, spacing } from "@/constants/theme";
 import {
   cacheScreenshot,
@@ -13,7 +13,7 @@ import {
 } from "@/lib/screenshot-intake";
 
 export function ShareIntakeScreen() {
-  const flow = useCalendarFlow();
+  const flow = useAnalysisFlow();
   const incoming = useIncomingShare();
   const handled = useRef(false);
   const [processingError, setProcessingError] = useState<string | null>(null);
@@ -58,49 +58,63 @@ export function ShareIntakeScreen() {
   }, [flow, incoming]);
 
   return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      style={{ backgroundColor: colors.background }}
-      contentContainerStyle={{
-        flexGrow: 1,
-        justifyContent: "center",
+    <View
+      style={{
+        alignItems: "center",
+        backgroundColor: colors.background,
+        flex: 1,
         gap: spacing.large,
+        justifyContent: "center",
         padding: spacing.large,
       }}
     >
-      <Card>
-        {error ? (
-          <>
-            <Text
-              selectable
-              style={{ color: colors.error, fontSize: 20, fontWeight: "800" }}
-            >
-              Could not import screenshot
-            </Text>
-            <Text selectable style={{ color: colors.muted, fontSize: 16 }}>
-              {error}
-            </Text>
-            <PrimaryButton onPress={() => router.replace("/")} tone="secondary">
-              Back to Remna
-            </PrimaryButton>
-          </>
-        ) : (
-          <>
-            <ActivityIndicator color={colors.primary} size="large" />
-            <Text
-              selectable
-              style={{
-                color: colors.heading,
-                fontSize: 20,
-                fontWeight: "800",
-                textAlign: "center",
-              }}
-            >
-              Preparing your screenshot…
-            </Text>
-          </>
-        )}
-      </Card>
-    </ScrollView>
+      {error ? (
+        <>
+          <Icon color={colors.error} name="alert" size={40} />
+          <Text
+            selectable
+            style={{
+              color: colors.heading,
+              fontSize: 22,
+              fontWeight: "700",
+              textAlign: "center",
+            }}
+          >
+            Could not import screenshot
+          </Text>
+          <Text
+            selectable
+            style={{
+              color: colors.muted,
+              fontSize: 15,
+              lineHeight: 22,
+              textAlign: "center",
+            }}
+          >
+            {error}
+          </Text>
+          <Button
+            label="Back to Remna"
+            onPress={() => router.replace("/")}
+            variant="tonal"
+          />
+        </>
+      ) : (
+        <>
+          <ActivityIndicator color={colors.primary} size="large" />
+          <Text
+            selectable
+            style={{
+              color: colors.heading,
+              fontSize: 20,
+              fontWeight: "700",
+              textAlign: "center",
+            }}
+          >
+            Preparing your screenshot…
+          </Text>
+        </>
+      )}
+    </View>
   );
 }
