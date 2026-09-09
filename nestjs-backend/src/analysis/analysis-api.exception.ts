@@ -1,6 +1,6 @@
 import { HttpException, type HttpStatus } from '@nestjs/common';
 
-export class CalendarApiException extends HttpException {
+export class AnalysisApiException extends HttpException {
   constructor(
     status: HttpStatus,
     code: string,

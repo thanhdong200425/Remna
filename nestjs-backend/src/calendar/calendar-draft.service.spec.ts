@@ -1,6 +1,6 @@
-import { CalendarApiException } from './calendar-api.exception';
+import { AnalysisApiException } from '../analysis/analysis-api.exception';
 import { CalendarDraftService } from './calendar-draft.service';
-import type { AgentExtraction } from './calendar.schemas';
+import type { AgentExtraction } from '../analysis/analysis.schemas';
 
 const completeExtraction = (
   overrides: Partial<AgentExtraction> = {},
@@ -22,6 +22,8 @@ const completeExtraction = (
   multipleEventsDetected: false,
   allDayDetected: false,
   recurrenceDetected: false,
+  sourceSentence: null,
+  candidates: [],
   ...overrides,
 });
 
@@ -111,6 +113,6 @@ describe(CalendarDraftService.name, () => {
         notes: null,
         reminderMinutesBeforeStart: null,
       }),
-    ).toThrow(CalendarApiException);
+    ).toThrow(AnalysisApiException);
   });
 });

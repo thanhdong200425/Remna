@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { CalendarApiException } from './calendar-api.exception';
+import { AnalysisApiException } from './analysis-api.exception';
 import { ImageValidatorService } from './image-validator.service';
 
 describe(ImageValidatorService.name, () => {
@@ -47,7 +47,7 @@ describe(ImageValidatorService.name, () => {
 
     await expect(
       service.validate({ buffer, mimetype: 'image/png' }),
-    ).rejects.toThrow(CalendarApiException);
+    ).rejects.toThrow(AnalysisApiException);
   });
 
   it('accepts image/jpg as a JPEG alias', async () => {
@@ -73,13 +73,13 @@ describe(ImageValidatorService.name, () => {
         buffer: Buffer.from('not an image'),
         mimetype: 'image/png',
       }),
-    ).rejects.toThrow(CalendarApiException);
+    ).rejects.toThrow(AnalysisApiException);
 
     await expect(
       service.validate({
         buffer: Buffer.alloc(10 * 1024 * 1024 + 1),
         mimetype: 'image/png',
       }),
-    ).rejects.toThrow(CalendarApiException);
+    ).rejects.toThrow(AnalysisApiException);
   });
 });

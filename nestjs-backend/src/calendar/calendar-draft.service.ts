@@ -1,9 +1,11 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { DateTime, IANAZone } from 'luxon';
-import { CalendarApiException } from './calendar-api.exception';
+import { AnalysisApiException } from '../analysis/analysis-api.exception';
+import type {
+  AgentExtraction,
+  AnalysisContext,
+} from '../analysis/analysis.schemas';
 import {
-  type AgentExtraction,
-  type AnalysisContext,
   type CalendarDraft,
   type CalendarWarning,
   type ReservationDraft,
@@ -98,7 +100,7 @@ export class CalendarDraftService {
   validateReservation(input: unknown): FinalCalendarValues {
     const parsed = reservationDraftSchema.safeParse(input);
     if (!parsed.success) {
-      throw new CalendarApiException(
+      throw new AnalysisApiException(
         HttpStatus.UNPROCESSABLE_ENTITY,
         'INVALID_CALENDAR_DRAFT',
         'Review the highlighted calendar fields.',
@@ -141,7 +143,7 @@ export class CalendarDraftService {
       fieldErrors.endTime = 'End time must be after start time.';
 
     if (Object.keys(fieldErrors).length > 0 || !start || !end || !draft.title) {
-      throw new CalendarApiException(
+      throw new AnalysisApiException(
         HttpStatus.UNPROCESSABLE_ENTITY,
         'INVALID_CALENDAR_DRAFT',
         'Review the highlighted calendar fields.',

@@ -1,0 +1,462 @@
+import { HttpStatus } from '@nestjs/common';
+import { CalendarDraftService } from '../calendar/calendar-draft.service';
+import type { CalendarItemService } from '../calendar/calendar-item.service';
+import { AnalysisKind, AnalysisStatus } from '../generated/prisma/client';
+import { VocabularyDraftService } from '../vocabulary/vocabulary-draft.service';
+import type { VocabularyItemService } from '../vocabulary/vocabulary-item.service';
+import type { VocabularySelectionService } from '../vocabulary/vocabulary-selection.service';
+import { AnalysisApiException } from './analysis-api.exception';
+import {
+  type ExtractionValidator,
+  InvalidAgentOutputError,
+  type LangChainAnalysisAgent,
+} from './analysis-agent.service';
+import type { AgentExtraction } from './analysis.schemas';
+import type {
+  AnalysisRecord,
+  AnalysisRepository,
+  CalendarItemRecord,
+} from './analysis.repository';
+import { AnalysisService } from './analysis.service';
+import type { ImageStorageService } from './image-storage.service';
+
+const validDraft = {
+  title: 'Team planning',
+  startDate: '2026-09-02',
+  startTime: '09:30',
+  endDate: '2026-09-02',
+  endTime: '10:30',
+  timeZone: 'Asia/Ho_Chi_Minh',
+  location: null,
+  notes: null,
+  reminderMinutesBeforeStart: null,
+  needsReviewFields: [],
+  warnings: [],
+};
+
+const reservation = {
+  title: 'Team planning',
+  startDate: '2026-09-02',
+  startTime: '09:30',
+  endDate: '2026-09-02',
+  endTime: '10:30',
+  timeZone: 'Asia/Ho_Chi_Minh',
+  location: null,
+  notes: null,
+  reminderMinutesBeforeStart: null,
+};
+
+const analysisContext = {
+  now: '2026-09-01T12:00:00+07:00',
+  timeZone: 'Asia/Ho_Chi_Minh',
+  locale: 'en-VN',
+};
+
+const screenshot = {
+  id: 'shot-1',
+  sha256: 'abc',
+  mimeType: 'image/jpeg',
+  byteSize: 12,
+  width: 1,
+  height: 1,
+  storageKey: 'shot.jpg',
+  accessTokenHash: 'hash',
+  createdAt: new Date('2026-09-02T00:00:00.000Z'),
+  purgeAt: null,
+  analysis: null,
+  calendarItem: null,
+  vocabularyItem: null,
+};
+
+const item: CalendarItemRecord = {
+  id: 'item-1',
+  analysisId: 'analysis-1',
+  screenshotId: 'shot-1',
+  title: 'Team planning',
+  startAt: new Date('2026-09-02T02:30:00.000Z'),
+  endAt: new Date('2026-09-02T03:30:00.000Z'),
+  timeZone: 'Asia/Ho_Chi_Minh',
+  androidCalendarId: 'cal-1',
+  androidEventId: 'event-1',
+  optionalFields: {
+    location: null,
+    notes: null,
+    reminderMinutesBeforeStart: null,
+  },
+  createdAt: new Date('2026-09-02T03:00:00.000Z'),
+  screenshot,
+};
+
+const calendarExtraction = {
+  kind: 'calendar',
+  unsupportedReason: null,
+  unsupportedMessage: null,
+  title: 'Team planning',
+  startDate: '2026-09-02',
+  startTime: '09:30',
+  endDate: '2026-09-02',
+  endTime: '10:30',
+  durationMinutes: null,
+  timeZone: null,
+  location: null,
+  notes: null,
+  reminderMinutesBeforeStart: null,
+  needsReviewFields: [],
+  multipleEventsDetected: false,
+  allDayDetected: false,
+  recurrenceDetected: false,
+  sourceSentence: null,
+  candidates: [],
+};
+
+const vocabularyExtraction = {
+  ...calendarExtraction,
+  kind: 'vocabulary',
+  title: null,
+  startDate: null,
+  startTime: null,
+  endDate: null,
+  endTime: null,
+  sourceSentence: 'The proposal was met with considerable skepticism.',
+  candidates: [
+    {
+      term: 'proposal',
+      surfaceForm: 'proposal',
+      definition: 'A plan put forward for consideration.',
+      partOfSpeech: 'noun',
+      pronunciation: null,
+      example: null,
+    },
+    {
+      term: 'skepticism',
+      surfaceForm: 'skepticism',
+      definition: 'An attitude of doubting whether something is true.',
+      partOfSpeech: 'noun',
+      pronunciation: '/ˈskɛp.tɪ.sɪ.zəm/',
+      example: null,
+    },
+  ],
+};
+
+function analysisRecord(
+  overrides: Partial<AnalysisRecord> = {},
+): AnalysisRecord {
+  return {
+    id: 'analysis-1',
+    screenshotId: 'shot-1',
+    idempotencyKey: '550e8400-e29b-41d4-a716-446655440000',
+    kind: AnalysisKind.CALENDAR,
+    status: AnalysisStatus.DRAFT,
+    model: 'gemini-3.5-flash-lite',
+    attemptCount: 1,
+    draft: validDraft,
+    reservedDraft: null,
+    createdAt: new Date('2026-09-02T00:00:00.000Z'),
+    updatedAt: new Date('2026-09-02T00:00:00.000Z'),
+    expiresAt: new Date(Date.now() + 60_000),
+    screenshot,
+    calendarItem: null,
+    vocabularyItem: null,
+    ...overrides,
+  };
+}
+
+describe(AnalysisService.name, () => {
+  const repository = {
+    itemOf: jest.fn(),
+    findDuplicate: jest.fn(),
+    findAnalysis: jest.fn(),
+    createAnalysis: jest.fn(),
+    updateDraft: jest.fn(),
+    reserve: jest.fn(),
+    finalizeCalendar: jest.fn(),
+    finalizeVocabulary: jest.fn(),
+    deleteDraft: jest.fn(),
+    expiredDrafts: jest.fn(),
+  };
+  const storage = { save: jest.fn(), delete: jest.fn() };
+  const imageValidator = { validate: jest.fn() };
+  const calendarItems = {
+    parseDraft: jest.fn(),
+    reserve: jest.fn(),
+    finalize: jest.fn(),
+    mapWithFreshToken: jest.fn(),
+  };
+  const vocabularyItems = {
+    parseDraft: jest.fn(),
+    finalize: jest.fn(),
+    mapWithFreshToken: jest.fn(),
+  };
+  const vocabularySelection = { selectTerm: jest.fn() };
+  const agent = { analyze: jest.fn(), defineTerm: jest.fn() };
+
+  const service = new AnalysisService(
+    repository as unknown as AnalysisRepository,
+    storage as unknown as ImageStorageService,
+    imageValidator,
+    new CalendarDraftService(),
+    calendarItems as unknown as CalendarItemService,
+    new VocabularyDraftService(),
+    vocabularyItems as unknown as VocabularyItemService,
+    vocabularySelection as unknown as VocabularySelectionService,
+    agent as unknown as LangChainAnalysisAgent,
+  );
+
+  function analyze(): Promise<unknown> {
+    return service.analyze({
+      file: { buffer: Buffer.from('img'), mimetype: 'image/jpeg' },
+      idempotencyKey: '550e8400-e29b-41d4-a716-446655440001',
+      context: analysisContext,
+    });
+  }
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    imageValidator.validate.mockResolvedValue({
+      bytes: Buffer.from('img'),
+      mimeType: 'image/jpeg',
+      byteSize: 3,
+      width: 1,
+      height: 1,
+      sha256: 'abc',
+    });
+    storage.save.mockResolvedValue({
+      storageKey: 'new.jpg',
+      accessToken: 'token',
+      accessTokenHash: 'hash',
+    });
+    repository.itemOf.mockImplementation((analysis: AnalysisRecord) => {
+      if (analysis.calendarItem) {
+        return { kind: 'calendar', record: analysis.calendarItem };
+      }
+      if (analysis.vocabularyItem) {
+        return { kind: 'vocabulary', record: analysis.vocabularyItem };
+      }
+      return null;
+    });
+    calendarItems.parseDraft.mockImplementation((draft: unknown) => draft);
+    vocabularyItems.parseDraft.mockImplementation((draft: unknown) => draft);
+    calendarItems.mapWithFreshToken.mockResolvedValue({
+      outcome: 'existing_item',
+      kind: 'calendar',
+    });
+  });
+
+  it('reuses a live analysis for the same screenshot bytes', async () => {
+    repository.findDuplicate.mockResolvedValue(analysisRecord());
+
+    await expect(analyze()).resolves.toMatchObject({
+      outcome: 'draft',
+      kind: 'calendar',
+      reused: true,
+      analysisId: 'analysis-1',
+    });
+
+    expect(agent.analyze).not.toHaveBeenCalled();
+  });
+
+  it('deletes an expired unconfirmed duplicate so the same image can be analyzed again', async () => {
+    repository.findDuplicate.mockResolvedValue(
+      analysisRecord({ expiresAt: new Date(Date.now() - 1_000) }),
+    );
+    repository.deleteDraft.mockResolvedValue('shot.jpg');
+    agent.analyze.mockResolvedValue({
+      extraction: calendarExtraction,
+      attemptCount: 1,
+    });
+    repository.createAnalysis.mockResolvedValue(analysisRecord());
+
+    await analyze();
+
+    expect(repository.deleteDraft).toHaveBeenCalledWith('analysis-1');
+    expect(agent.analyze).toHaveBeenCalled();
+  });
+
+  it('stores a vocabulary analysis carrying every candidate card', async () => {
+    agent.analyze.mockResolvedValue({
+      extraction: vocabularyExtraction,
+      attemptCount: 1,
+    });
+    repository.createAnalysis.mockImplementation(
+      (input: { draft: unknown; kind: AnalysisKind }) =>
+        Promise.resolve(
+          analysisRecord({ kind: input.kind, draft: input.draft as object }),
+        ),
+    );
+
+    await expect(analyze()).resolves.toMatchObject({
+      outcome: 'draft',
+      kind: 'vocabulary',
+      draft: {
+        sourceSentence: 'The proposal was met with considerable skepticism.',
+        selectedTerm: null,
+        candidates: [
+          { term: 'proposal', origin: 'detected' },
+          { term: 'skepticism', pronunciation: '/ˈskɛp.tɪ.sɪ.zəm/' },
+        ],
+      },
+    });
+
+    expect(repository.createAnalysis).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: AnalysisKind.VOCABULARY }),
+    );
+  });
+
+  // The row created above owns the file. Deleting it on a later failure leaves
+  // the analysis and screenshot rows pointing at nothing.
+  it('keeps the screenshot of the analysis it just stored when mapping fails', async () => {
+    agent.analyze.mockResolvedValue({
+      extraction: calendarExtraction,
+      attemptCount: 1,
+    });
+    repository.createAnalysis.mockResolvedValue(analysisRecord());
+    calendarItems.parseDraft.mockImplementation(() => {
+      throw new Error('draft no longer parses');
+    });
+
+    await expect(analyze()).rejects.toThrow('draft no longer parses');
+
+    expect(storage.delete).not.toHaveBeenCalled();
+    // Only the lookup before the write; a second one would find our own row.
+    expect(repository.findDuplicate).toHaveBeenCalledTimes(1);
+  });
+
+  // Emptiness is only knowable here, but it has to be judged where the agent
+  // can still retry, so the check travels to the agent as a validator.
+  it('lets the agent retry a vocabulary extraction with nothing selectable', async () => {
+    let validate: ExtractionValidator | undefined;
+    agent.analyze.mockImplementation(
+      (
+        _bytes: Buffer,
+        _mimeType: string,
+        _context: unknown,
+        validator?: ExtractionValidator,
+      ) => {
+        validate = validator;
+        return Promise.resolve({
+          extraction: vocabularyExtraction,
+          attemptCount: 1,
+        });
+      },
+    );
+    repository.createAnalysis.mockResolvedValue(
+      analysisRecord({ kind: AnalysisKind.VOCABULARY }),
+    );
+
+    await analyze();
+
+    expect(validate).toBeDefined();
+    expect(() =>
+      validate?.({
+        ...vocabularyExtraction,
+        candidates: [],
+      } as unknown as AgentExtraction),
+    ).toThrow(InvalidAgentOutputError);
+    expect(() =>
+      validate?.(vocabularyExtraction as unknown as AgentExtraction),
+    ).not.toThrow();
+    expect(() =>
+      validate?.(calendarExtraction as unknown as AgentExtraction),
+    ).not.toThrow();
+  });
+
+  it('deletes the stored screenshot and persists nothing for an unsupported screenshot', async () => {
+    agent.analyze.mockResolvedValue({
+      extraction: {
+        ...calendarExtraction,
+        kind: 'unsupported',
+        unsupportedReason: 'unreadable',
+        unsupportedMessage: null,
+        title: null,
+      },
+      attemptCount: 1,
+    });
+
+    await expect(analyze()).rejects.toMatchObject({
+      status: HttpStatus.UNPROCESSABLE_ENTITY,
+    });
+
+    expect(storage.delete).toHaveBeenCalledWith('new.jpg');
+    expect(repository.createAnalysis).not.toHaveBeenCalled();
+  });
+
+  it('rejects reserve and finalize after the draft expires', async () => {
+    repository.findAnalysis.mockResolvedValue(
+      analysisRecord({ expiresAt: new Date(Date.now() - 1_000) }),
+    );
+
+    await expect(
+      service.reserve('analysis-1', reservation),
+    ).rejects.toMatchObject({ status: HttpStatus.NOT_FOUND });
+    await expect(
+      service.finalize('analysis-1', {
+        androidCalendarId: 'cal-1',
+        androidEventId: 'event-1',
+      }),
+    ).rejects.toBeInstanceOf(AnalysisApiException);
+    expect(calendarItems.reserve).not.toHaveBeenCalled();
+    expect(calendarItems.finalize).not.toHaveBeenCalled();
+  });
+
+  it('keeps reservation and selection on the kind that supports them', async () => {
+    repository.findAnalysis.mockResolvedValue(
+      analysisRecord({ kind: AnalysisKind.VOCABULARY }),
+    );
+    await expect(
+      service.reserve('analysis-1', reservation),
+    ).rejects.toMatchObject({
+      status: HttpStatus.CONFLICT,
+      response: { code: 'RESERVATION_NOT_SUPPORTED' },
+    });
+
+    repository.findAnalysis.mockResolvedValue(analysisRecord());
+    await expect(
+      service.selectTerm('analysis-1', { term: 'skepticism' }),
+    ).rejects.toMatchObject({
+      status: HttpStatus.CONFLICT,
+      response: { code: 'SELECTION_NOT_SUPPORTED' },
+    });
+
+    expect(vocabularySelection.selectTerm).not.toHaveBeenCalled();
+  });
+
+  it('returns the saved item instead of finalizing a second time', async () => {
+    repository.findAnalysis.mockResolvedValue(
+      analysisRecord({ status: AnalysisStatus.CONFIRMED, calendarItem: item }),
+    );
+
+    await expect(
+      service.finalize('analysis-1', {
+        androidCalendarId: 'cal-1',
+        androidEventId: 'event-1',
+      }),
+    ).resolves.toMatchObject({ outcome: 'existing_item', kind: 'calendar' });
+
+    expect(calendarItems.finalize).not.toHaveBeenCalled();
+  });
+
+  it('refuses to cancel a confirmed analysis', async () => {
+    repository.findAnalysis.mockResolvedValue(
+      analysisRecord({ status: AnalysisStatus.CONFIRMED, calendarItem: item }),
+    );
+
+    await expect(service.cancel('analysis-1')).rejects.toMatchObject({
+      status: HttpStatus.CONFLICT,
+    });
+    expect(repository.deleteDraft).not.toHaveBeenCalled();
+  });
+
+  it('purges expired drafts of either kind with their screenshots', async () => {
+    repository.expiredDrafts.mockResolvedValue([
+      analysisRecord({ id: 'analysis-1' }),
+      analysisRecord({ id: 'analysis-2', kind: AnalysisKind.VOCABULARY }),
+    ]);
+    repository.deleteDraft.mockResolvedValueOnce('one.jpg');
+    repository.deleteDraft.mockResolvedValueOnce('two.jpg');
+
+    await expect(service.purgeExpiredDrafts()).resolves.toBe(2);
+
+    expect(storage.delete).toHaveBeenCalledWith('one.jpg');
+    expect(storage.delete).toHaveBeenCalledWith('two.jpg');
+  });
+});

@@ -1,0 +1,89 @@
+import { toJSONSchema } from 'zod';
+import { agentExtractionSchema } from './analysis.schemas';
+
+const calendarPayload = {
+  kind: 'calendar',
+  unsupportedReason: null,
+  unsupportedMessage: null,
+  title: 'Team planning',
+  startDate: '2026-09-02',
+  startTime: '09:30',
+  endDate: null,
+  endTime: null,
+  durationMinutes: null,
+  timeZone: null,
+  location: null,
+  notes: null,
+  reminderMinutesBeforeStart: null,
+  needsReviewFields: [],
+  multipleEventsDetected: false,
+  allDayDetected: false,
+  recurrenceDetected: false,
+  sourceSentence: null,
+  candidates: [],
+};
+
+const candidate = {
+  term: 'skepticism',
+  surfaceForm: 'skepticism',
+  definition: 'An attitude of doubting whether something is true or useful.',
+  partOfSpeech: 'noun',
+  pronunciation: '/ˈskɛp.tɪ.sɪ.zəm/',
+  example: null,
+};
+
+const vocabularyPayload = {
+  ...calendarPayload,
+  kind: 'vocabulary',
+  title: null,
+  startDate: null,
+  startTime: null,
+  sourceSentence: 'The proposal was met with considerable skepticism.',
+  candidates: [candidate],
+};
+
+describe('agentExtractionSchema', () => {
+  it('accepts a calendar, a vocabulary, and an unsupported payload', () => {
+    expect(agentExtractionSchema.safeParse(calendarPayload).success).toBe(true);
+    expect(agentExtractionSchema.safeParse(vocabularyPayload).success).toBe(
+      true,
+    );
+    expect(
+      agentExtractionSchema.safeParse({
+        ...calendarPayload,
+        kind: 'unsupported',
+        unsupportedReason: 'not_supported',
+        unsupportedMessage: 'Remna does not support this screenshot yet.',
+        title: null,
+        startDate: null,
+        startTime: null,
+      }).success,
+    ).toBe(true);
+  });
+
+  it('caps candidates at four and requires a complete card', () => {
+    expect(
+      agentExtractionSchema.safeParse({
+        ...vocabularyPayload,
+        candidates: Array.from({ length: 5 }, () => candidate),
+      }).success,
+    ).toBe(false);
+
+    expect(
+      agentExtractionSchema.safeParse({
+        ...vocabularyPayload,
+        candidates: [{ ...candidate, definition: '' }],
+      }).success,
+    ).toBe(false);
+  });
+
+  // Gemini's responseJsonSchema does not support `const`, and a zod
+  // discriminated union carries its discriminator on `oneOf` + `const`.
+  // Converting this schema to a union would break structured output silently.
+  it('converts to JSON Schema without const or oneOf', () => {
+    const json = JSON.stringify(toJSONSchema(agentExtractionSchema));
+
+    expect(json).not.toContain('"const"');
+    expect(json).not.toContain('"oneOf"');
+  });
+});

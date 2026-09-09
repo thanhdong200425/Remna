@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import sharp from 'sharp';
-import { CalendarApiException } from './calendar-api.exception';
+import { AnalysisApiException } from './analysis-api.exception';
 import type { SupportedImageMimeType } from './image-storage.service';
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -29,14 +29,14 @@ export class ImageValidatorService {
     size?: number;
   }): Promise<ValidatedImage> {
     if (!file.buffer || file.buffer.length === 0) {
-      throw new CalendarApiException(
+      throw new AnalysisApiException(
         HttpStatus.BAD_REQUEST,
         'SCREENSHOT_REQUIRED',
         'Choose one screenshot to analyze.',
       );
     }
     if (file.buffer.length > MAX_BYTES) {
-      throw new CalendarApiException(
+      throw new AnalysisApiException(
         HttpStatus.PAYLOAD_TOO_LARGE,
         'SCREENSHOT_TOO_LARGE',
         'The screenshot must be 10 MB or smaller.',
@@ -47,7 +47,7 @@ export class ImageValidatorService {
     try {
       metadata = await sharp(file.buffer, { failOn: 'error' }).metadata();
     } catch {
-      throw new CalendarApiException(
+      throw new AnalysisApiException(
         HttpStatus.UNSUPPORTED_MEDIA_TYPE,
         'INVALID_SCREENSHOT',
         'The uploaded file is not a readable PNG, JPEG, or WebP image.',
@@ -60,21 +60,21 @@ export class ImageValidatorService {
     const claimedMimeType =
       file.mimetype === 'image/jpg' ? 'image/jpeg' : file.mimetype;
     if (!mimeType || claimedMimeType !== mimeType) {
-      throw new CalendarApiException(
+      throw new AnalysisApiException(
         HttpStatus.UNSUPPORTED_MEDIA_TYPE,
         'SCREENSHOT_TYPE_MISMATCH',
         'The screenshot type does not match its file contents.',
       );
     }
     if (!metadata.width || !metadata.height) {
-      throw new CalendarApiException(
+      throw new AnalysisApiException(
         HttpStatus.UNSUPPORTED_MEDIA_TYPE,
         'INVALID_SCREENSHOT_DIMENSIONS',
         'The screenshot dimensions could not be read.',
       );
     }
     if (metadata.width * metadata.height > MAX_PIXELS) {
-      throw new CalendarApiException(
+      throw new AnalysisApiException(
         HttpStatus.PAYLOAD_TOO_LARGE,
         'SCREENSHOT_TOO_MANY_PIXELS',
         'The screenshot must be 25 megapixels or smaller.',

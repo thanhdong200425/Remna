@@ -13,9 +13,9 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiHeader, ApiTags } from '@nestjs/swagger';
+import { AnalysisApiException } from './analysis-api.exception';
+import { AnalysisService } from './analysis.service';
 import { AnalyzeScreenshotDto } from './analyze-screenshot.dto';
-import { CalendarApiException } from './calendar-api.exception';
-import { CalendarAnalysisService } from './calendar-analysis.service';
 import { LocalProductApiGuard } from './local-product-api.guard';
 
 type UploadedScreenshot = {
@@ -24,11 +24,11 @@ type UploadedScreenshot = {
   size?: number;
 };
 
-@ApiTags('calendar-analyses')
-@Controller('calendar-analyses')
+@ApiTags('analyses')
+@Controller('analyses')
 @UseGuards(LocalProductApiGuard)
-export class CalendarAnalysisController {
-  constructor(private readonly service: CalendarAnalysisService) {}
+export class AnalysisController {
+  constructor(private readonly service: AnalysisService) {}
 
   @Post()
   @ApiConsumes('multipart/form-data')
@@ -61,9 +61,16 @@ export class CalendarAnalysisController {
     });
   }
 
+  /** Calendar only. Freezes validated values before the Android event is written. */
   @Post(':id/reservation')
   reserve(@Param('id') id: string, @Body() body: unknown): Promise<unknown> {
     return this.service.reserve(id, body);
+  }
+
+  /** Vocabulary only. The typed-word fallback; tapping a listed candidate is client-side. */
+  @Post(':id/selection')
+  selectTerm(@Param('id') id: string, @Body() body: unknown): Promise<unknown> {
+    return this.service.selectTerm(id, body);
   }
 
   @Post(':id/finalize')
@@ -82,7 +89,7 @@ export class CalendarAnalysisController {
     try {
       return JSON.parse(value) as unknown;
     } catch {
-      throw new CalendarApiException(
+      throw new AnalysisApiException(
         HttpStatus.BAD_REQUEST,
         'INVALID_ANALYSIS_CONTEXT',
         'Analysis context must be valid JSON.',

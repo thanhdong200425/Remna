@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const calendarFieldSchema = z.enum([
+export const calendarFields = [
   'title',
   'startDate',
   'startTime',
@@ -10,7 +10,9 @@ export const calendarFieldSchema = z.enum([
   'location',
   'notes',
   'reminderMinutesBeforeStart',
-]);
+] as const;
+
+export const calendarFieldSchema = z.enum(calendarFields);
 
 export const calendarWarningSchema = z.enum([
   'multiple_events',
@@ -28,10 +30,7 @@ const nullableTime = z
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
   .nullable();
 
-export const agentExtractionSchema = z.object({
-  kind: z.enum(['calendar', 'unsupported']),
-  unsupportedReason: z.enum(['not_calendar', 'unreadable']).nullable(),
-  unsupportedMessage: z.string().max(300).nullable(),
+export const calendarExtractionSchema = z.object({
   title: z.string().max(200).nullable(),
   startDate: nullableDate,
   startTime: nullableTime,
@@ -67,19 +66,12 @@ export const reservationDraftSchema = calendarDraftSchema.omit({
   warnings: true,
 });
 
-export const analysisContextSchema = z.object({
-  now: z.iso.datetime({ offset: true }),
-  timeZone: z.string().min(1).max(100),
-  locale: z.string().min(2).max(35),
-});
-
 export const finalizeCalendarItemSchema = z.object({
   androidCalendarId: z.string().min(1).max(500),
   androidEventId: z.string().min(1).max(500),
 });
 
-export type AgentExtraction = z.infer<typeof agentExtractionSchema>;
-export type AnalysisContext = z.infer<typeof analysisContextSchema>;
+export type CalendarExtraction = z.infer<typeof calendarExtractionSchema>;
 export type CalendarDraft = z.infer<typeof calendarDraftSchema>;
 export type ReservationDraft = z.infer<typeof reservationDraftSchema>;
 export type CalendarWarning = z.infer<typeof calendarWarningSchema>;

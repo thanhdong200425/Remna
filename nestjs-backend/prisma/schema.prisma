@@ -8,59 +8,84 @@ datasource db {
   provider = "postgresql"
 }
 
-enum CalendarAnalysisStatus {
+enum AnalysisKind {
+  CALENDAR
+  VOCABULARY
+}
+
+enum AnalysisStatus {
   DRAFT
   RESERVED
   CONFIRMED
 }
 
 model Screenshot {
-  id              String            @id @default(uuid()) @db.Uuid
-  sha256          String            @unique
+  id              String          @id @default(uuid()) @db.Uuid
+  sha256          String          @unique
   mimeType        String
   byteSize        Int
   width           Int
   height          Int
-  storageKey      String            @unique
-  accessTokenHash String            @unique
-  createdAt       DateTime          @default(now()) @db.Timestamptz(3)
-  purgeAt         DateTime?         @db.Timestamptz(3)
-  analysis        CalendarAnalysis?
+  storageKey      String          @unique
+  accessTokenHash String          @unique
+  createdAt       DateTime        @default(now()) @db.Timestamptz(3)
+  purgeAt         DateTime?       @db.Timestamptz(3)
+  analysis        Analysis?
   calendarItem    CalendarItem?
+  vocabularyItem  VocabularyItem?
 }
 
-model CalendarAnalysis {
-  id             String                 @id @default(uuid()) @db.Uuid
-  screenshotId   String                 @unique @db.Uuid
-  idempotencyKey String                 @unique @db.Uuid
-  status         CalendarAnalysisStatus @default(DRAFT)
+model Analysis {
+  id             String          @id @default(uuid()) @db.Uuid
+  screenshotId   String          @unique @db.Uuid
+  idempotencyKey String          @unique @db.Uuid
+  kind           AnalysisKind
+  status         AnalysisStatus  @default(DRAFT)
   model          String
   attemptCount   Int
   draft          Json
   reservedDraft  Json?
-  createdAt      DateTime               @default(now()) @db.Timestamptz(3)
-  updatedAt      DateTime               @updatedAt @db.Timestamptz(3)
-  expiresAt      DateTime               @db.Timestamptz(3)
-  screenshot     Screenshot             @relation(fields: [screenshotId], references: [id], onDelete: Cascade)
+  createdAt      DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime        @updatedAt @db.Timestamptz(3)
+  expiresAt      DateTime        @db.Timestamptz(3)
+  screenshot     Screenshot      @relation(fields: [screenshotId], references: [id], onDelete: Cascade)
   calendarItem   CalendarItem?
+  vocabularyItem VocabularyItem?
 
   @@index([expiresAt, status])
 }
 
 model CalendarItem {
-  id                String           @id @default(uuid()) @db.Uuid
-  analysisId        String           @unique @db.Uuid
-  screenshotId      String           @unique @db.Uuid
+  id                String     @id @default(uuid()) @db.Uuid
+  analysisId        String     @unique @db.Uuid
+  screenshotId      String     @unique @db.Uuid
   title             String
-  startAt           DateTime         @db.Timestamptz(3)
-  endAt             DateTime         @db.Timestamptz(3)
+  startAt           DateTime   @db.Timestamptz(3)
+  endAt             DateTime   @db.Timestamptz(3)
   timeZone          String
   androidCalendarId String
-  androidEventId    String           @unique
+  androidEventId    String     @unique
   optionalFields    Json
-  createdAt         DateTime         @default(now()) @db.Timestamptz(3)
-  analysis          CalendarAnalysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
-  screenshot        Screenshot       @relation(fields: [screenshotId], references: [id], onDelete: Cascade)
+  createdAt         DateTime   @default(now()) @db.Timestamptz(3)
+  analysis          Analysis   @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  screenshot        Screenshot @relation(fields: [screenshotId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+}
+
+model VocabularyItem {
+  id             String     @id @default(uuid()) @db.Uuid
+  analysisId     String     @unique @db.Uuid
+  screenshotId   String     @unique @db.Uuid
+  term           String
+  definition     String
+  partOfSpeech   String?
+  example        String?
+  pronunciation  String?
+  sourceSentence String?
+  createdAt      DateTime   @default(now()) @db.Timestamptz(3)
+  analysis       Analysis   @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  screenshot     Screenshot @relation(fields: [screenshotId], references: [id], onDelete: Cascade)
 
   @@index([createdAt])
 }
