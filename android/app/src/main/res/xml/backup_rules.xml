@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The analysis flow names a real Android calendar event this device created (pendingFinalization).
+  Restoring it onto a different device would point finalize and delete at an event id that does
+  not exist there, so neither store is backed up.
+-->
+<full-backup-content>
+    <exclude domain="file" path="datastore/analysis_flow.preferences_pb" />
+    <exclude domain="file" path="datastore/remna_preferences.preferences_pb" />
+</full-backup-content>

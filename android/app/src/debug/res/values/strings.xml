@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Overrides the main source set. The Expo app in ../expo/ is also called "Remna", and both are
+      installed side by side during the migration (see applicationIdSuffix in build.gradle.kts),
+      so the launcher needs to tell them apart.
+    -->
+    <string name="app_name">Remna Debug</string>
+</resources>

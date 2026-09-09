@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      targetSdk is 37 (Android 17). Connections to RFC1918 addresses — the machine's LAN
+      IP, or the emulator host alias 10.0.2.2 — are dropped unless this is granted. The
+      kernel does not throw SecurityException; OkHttp reports SocketTimeoutException instead.
+      Both halves of the grant are debug-only: this declaration, and the runtime request in
+      src/debug/java/com/dong/remna/LocalNetworkAccess.kt, whose release twin does nothing.
+      Neither can reach a shipping build, where a "find and connect to nearby devices" dialog
+      on first launch would be a poor introduction to an app pitched as "share a screenshot".
+    -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
+    <!--
+      Merged into the main manifest for debug builds only, so the cleartext exemption cannot
+      reach a release APK if one is ever added.
+    -->
+    <application android:networkSecurityConfig="@xml/network_security_config" />
+
+</manifest>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Compose owns every pixel; this exists only so the window has a background and no
+         ActionBar before the first frame. -->
+    <style name="Theme.Remna" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

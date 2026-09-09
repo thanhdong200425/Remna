@@ -1,0 +1,132 @@
+package com.dong.remna.core.data.network
+
+import android.content.Context
+import android.net.ConnectivityManager
+import com.dong.remna.ApiBaseUrl
+import com.dong.remna.BuildConfig
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.logging.HttpLoggingInterceptor
+import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import java.util.concurrent.TimeUnit
+import javax.inject.Singleton
+
+/**
+ * One [OkHttpClient] and one [Retrofit] for the whole app, provided as singletons so the connection
+ * pool and thread pool are shared — creating a client per call is the usual Android mistake.
+ *
+ * The analyze call gets a *derived* client rather than a second one, for the same reason: it shares
+ * the pool and every interceptor, and changes exactly one setting.
+ */
+@Module
+@InstallIn(SingletonComponent::class)
+object NetworkModule {
+    private const val TIMEOUT_SECONDS = 30L
+
+    /**
+     * `POST analyses` is synchronous and can block for about 125 seconds: the backend allows
+     * `MAX_ATTEMPTS = 2` model calls at `ATTEMPT_TIMEOUT_MS = 60_000` each, plus upload and image
+     * validation. OkHttp's default read timeout is 10 seconds, so on the default client every real
+     * analysis would fail with `SocketTimeoutException` — and, because that is an `IOException`,
+     * would be reported to the user as "the backend is unreachable" while the backend was in fact
+     * busy answering.
+     *
+     * 150 seconds leaves headroom over the server's own ceiling so the *server's* timeout wins and
+     * the user gets `ANALYSIS_TIMEOUT` with an explanation, rather than the client giving up first
+     * with nothing to say.
+     */
+    private const val ANALYZE_READ_TIMEOUT_SECONDS = 150L
+
+    @Provides
+    @Singleton
+    fun providesConnectivityChecker(@ApplicationContext context: Context): ConnectivityChecker =
+        AndroidConnectivityChecker(
+            context.getSystemService(ConnectivityManager::class.java),
+        )
+
+    /**
+     * `ignoreUnknownKeys` matters: the backend returns fields the app does not model, and without
+     * it every response carrying an unmapped key fails to deserialize. `explicitNulls = false` is
+     * what stops the app sending `"location": null` for fields it simply has no value for.
+     */
+    @Provides
+    @Singleton
+    fun providesJson(): Json = Json {
+        ignoreUnknownKeys = true
+        explicitNulls = false
+        coerceInputValues = true
+    }
+
+    @Provides
+    @Singleton
+    fun providesOkHttpClient(): OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .writeTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .apply {
+            if (BuildConfig.DEBUG) {
+                // BODY logging prints request and response bodies to Logcat. Debug-only in Monee
+                // because a release build would leak tokens; kept debug-only here because a
+                // multipart screenshot body is megabytes of base64 in the log.
+                addInterceptor(
+                    HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.HEADERS },
+                )
+            }
+        }
+        .build()
+
+    /**
+     * The analyze client: the shared one with a read timeout long enough for the model to answer.
+     *
+     * `newBuilder()` rather than a fresh `Builder()` so the connection pool, dispatcher and every
+     * interceptor are the same objects. Only the read timeout moves — connect and write stay at
+     * [TIMEOUT_SECONDS], because a connection that cannot be established in 30 seconds is not going
+     * to be established at all, and the upload is a screenshot, not a video.
+     */
+    @Provides
+    @Singleton
+    @AnalyzeClient
+    fun providesAnalyzeOkHttpClient(client: OkHttpClient): OkHttpClient = client.newBuilder()
+        .readTimeout(ANALYZE_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .build()
+
+    /**
+     * Note the converter call. Retrofit 3's official kotlinx-serialization converter declares
+     * `StringFormat.asConverterFactory(MediaType)` as a top-level extension function, annotated
+     * `@JvmName("create")` — so `create` is the name Java callers see and `asConverterFactory` is
+     * the only name that resolves from Kotlin. Do not add JakeWharton's converter; that was a
+     * Retrofit 2 requirement.
+     */
+    @Provides
+    @Singleton
+    fun providesRetrofit(client: OkHttpClient, json: Json): Retrofit = retrofit(client, json)
+
+    @Provides
+    @Singleton
+    @AnalyzeClient
+    fun providesAnalyzeRetrofit(@AnalyzeClient client: OkHttpClient, json: Json): Retrofit = retrofit(client, json)
+
+    @Provides
+    @Singleton
+    fun providesRemnaApi(retrofit: Retrofit): RemnaApi = retrofit.create(RemnaApi::class.java)
+
+    @Provides
+    @Singleton
+    @AnalyzeClient
+    fun providesAnalyzeRemnaApi(@AnalyzeClient retrofit: Retrofit): RemnaApi = retrofit.create(RemnaApi::class.java)
+
+    // ApiBaseUrl.VALUE is generated per build by GenerateLanApiBaseUrlTask: this machine's LAN IPv4
+    // (or 10.0.2.2 for the emulator) on the NestJS port, ending in /api/.
+    private fun retrofit(client: OkHttpClient, json: Json): Retrofit = Retrofit.Builder()
+        .baseUrl(ApiBaseUrl.VALUE)
+        .client(client)
+        .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+        .build()
+}

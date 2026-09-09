@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug builds only. Android has blocked cleartext HTTP by default since API 28, and the local
+  NestJS backend is served over plain http on :3001, so without this every call fails with
+  "Cleartext HTTP traffic not permitted" before it reaches the network.
+
+  The host is this machine's LAN IPv4 (see GenerateLanApiBaseUrlTask), which changes with Wi-Fi,
+  so the exemption cannot be pinned to 10.0.2.2 / localhost.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

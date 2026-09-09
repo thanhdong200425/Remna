@@ -1,0 +1,123 @@
+package com.dong.remna.core.domain.analysis
+
+import com.dong.remna.core.domain.calendar.CalendarDraft
+import com.dong.remna.core.domain.vocabulary.VocabularyCard
+import com.dong.remna.core.domain.vocabulary.VocabularyDraft
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** The two things a screenshot can turn into. */
+@Serializable
+enum class AnalysisKind {
+    @SerialName("calendar")
+    Calendar,
+
+    @SerialName("vocabulary")
+    Vocabulary,
+}
+
+/**
+ * The image formats the backend accepts. A closed set rather than a free string, exactly as
+ * `expo/src/types/analysis.ts` declares it — `persisted-flow.ts` drops a stored screenshot whose
+ * type is not one of these, and so does this enum, by failing to decode.
+ */
+@Serializable
+enum class ScreenshotMimeType(val wireValue: String) {
+    @SerialName("image/png")
+    Png("image/png"),
+
+    @SerialName("image/jpeg")
+    Jpeg("image/jpeg"),
+
+    @SerialName("image/webp")
+    Webp("image/webp"),
+}
+
+/**
+ * A screenshot staged in app cache, waiting to be analyzed.
+ *
+ * [uri] points at Remna's own copy, never at the incoming `content://`: a URI grant does not
+ * survive process death (`android/CLAUDE.md` → Platform integration). [idempotencyKey] is minted
+ * once when the screenshot is staged and sent as the `Idempotency-Key` header, so a retry after a
+ * timeout cannot produce a second analysis.
+ */
+@Serializable
+data class PendingScreenshot(
+    val uri: String,
+    val name: String,
+    val mimeType: ScreenshotMimeType,
+    val idempotencyKey: String,
+)
+
+/**
+ * A server-side draft awaiting the user's confirmation.
+ *
+ * Discriminated on `kind`, which is also the wire discriminator inside the analyze response's
+ * `outcome: "draft"` envelope. `outcome` itself is the *response* discriminator and is decided at
+ * the API boundary (M1); by the time a draft reaches this model it is already known to be a draft,
+ * so it is not repeated here.
+ */
+@Serializable
+sealed interface DraftAnalysis {
+    val reused: Boolean
+    val analysisId: String
+    val expiresAt: String
+
+    val kind: AnalysisKind
+
+    @Serializable
+    @SerialName("calendar")
+    data class Calendar(
+        override val reused: Boolean = false,
+        override val analysisId: String,
+        override val expiresAt: String,
+        val draft: CalendarDraft,
+    ) : DraftAnalysis {
+        override val kind: AnalysisKind get() = AnalysisKind.Calendar
+    }
+
+    @Serializable
+    @SerialName("vocabulary")
+    data class Vocabulary(
+        override val reused: Boolean = false,
+        override val analysisId: String,
+        override val expiresAt: String,
+        val draft: VocabularyDraft,
+    ) : DraftAnalysis {
+        override val kind: AnalysisKind get() = AnalysisKind.Vocabulary
+    }
+}
+
+/**
+ * [selectedTerm] points at the candidate the user tapped and never changes; [card] is the freely
+ * edited copy, so renaming the term keeps the pointer.
+ */
+@Serializable
+data class VocabularySelection(val selectedTerm: String, val card: VocabularyCard)
+
+/**
+ * An Android calendar event Remna has already created but has not finalized server-side.
+ *
+ * This is the single most important thing in the store. If it is lost, the event stays in the
+ * user's calendar forever with nothing in Remna pointing at it — which is why the confirm sequence
+ * persists it and *awaits the write* before calling finalize (PLAN.md → "The analysis flow state
+ * machine").
+ */
+@Serializable
+data class PendingFinalization(val analysisId: String, val androidCalendarId: String, val androidEventId: String)
+
+/**
+ * Everything the in-flight analysis flow holds, and the only thing besides the selected calendar id
+ * that Remna keeps on disk. Port of `PersistedFlow` in `expo/src/types/analysis.ts`.
+ *
+ * Two cross-field invariants hold on every value that comes out of the store, and
+ * [com.dong.remna.core.datastore.normalizePersistedFlow] is what enforces them: a vocabulary flow
+ * never carries [pendingFinalization], and a calendar flow never carries [vocabularySelection].
+ */
+@Serializable
+data class PersistedFlow(
+    val pendingScreenshot: PendingScreenshot? = null,
+    val analysis: DraftAnalysis? = null,
+    val vocabularySelection: VocabularySelection? = null,
+    val pendingFinalization: PendingFinalization? = null,
+)
