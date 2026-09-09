@@ -1,0 +1,114 @@
+package com.dong.remna.feature.intake.ui.preview
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.dong.remna.core.common.AppResult
+import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.domain.analysis.AnalysisFlowRepository
+import com.dong.remna.core.domain.analysis.AnalysisKind
+import com.dong.remna.core.domain.analysis.AnalyzeOutcome
+import com.dong.remna.core.domain.analysis.DraftAnalysis
+import com.dong.remna.core.domain.analysis.isNothingToExtract
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+/**
+ * One flat state class, as `android/CLAUDE.md` requires — a screenshot stays on screen while the
+ * analysis runs, and `Loading | Success | Error` cannot represent that.
+ *
+ * [nothingFound] and [error] are separate fields because they are different endings, not two
+ * severities of one. A failure offers Retry; "nothing in this screenshot" offers another
+ * screenshot, because the backend has already deleted the upload and the same bytes can only
+ * produce the same answer.
+ */
+data class PreviewUiState(
+    val screenshotUri: String? = null,
+    val analyzing: Boolean = false,
+    val error: DomainError? = null,
+    val nothingFound: DomainError? = null,
+)
+
+/** Where Preview can send the user next. Every one of these replaces Preview rather than stacking. */
+sealed interface PreviewEvent {
+    data object OpenDraft : PreviewEvent
+
+    data object OpenChooseWord : PreviewEvent
+
+    data class OpenSavedItem(val kind: AnalysisKind, val itemId: String) : PreviewEvent
+
+    data object GoHome : PreviewEvent
+}
+
+@HiltViewModel
+class PreviewViewModel
+@Inject
+constructor(private val repository: AnalysisFlowRepository) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(PreviewUiState())
+
+    /** Empty on the first frame: the DataStore read is asynchronous and Preview composes at once. */
+    val uiState: StateFlow<PreviewUiState> = _uiState.asStateFlow()
+
+    init {
+        // A plain collector, not `stateIn(WhileSubscribed)`. Home can derive its whole state from
+        // the repository and stop when nothing is watching; this screen also owns state of its own
+        // — an analysis in flight, the message from the last attempt — and that must be true
+        // whether or not anyone is currently collecting.
+        viewModelScope.launch {
+            repository.flow.collect { flow ->
+                _uiState.update { it.copy(screenshotUri = flow.pendingScreenshot?.uri) }
+            }
+        }
+    }
+
+    private val _events = Channel<PreviewEvent>(capacity = Channel.BUFFERED)
+    val events: Flow<PreviewEvent> = _events.receiveAsFlow()
+
+    fun analyze() {
+        if (_uiState.value.analyzing) return
+        _uiState.update { it.copy(analyzing = true, error = null, nothingFound = null) }
+        viewModelScope.launch {
+            when (val result = repository.analyze()) {
+                is AppResult.Success -> {
+                    _uiState.update { it.copy(analyzing = false) }
+                    _events.send(result.data.toEvent())
+                }
+
+                is AppResult.Failure -> _uiState.update {
+                    if (result.error.isNothingToExtract) {
+                        it.copy(analyzing = false, nothingFound = result.error)
+                    } else {
+                        it.copy(analyzing = false, error = result.error)
+                    }
+                }
+            }
+        }
+    }
+
+    /** Cancel, or the close chip: throw the flow away and go home whether or not the server agreed. */
+    fun cancel() {
+        viewModelScope.launch {
+            repository.reject()
+            _events.send(PreviewEvent.GoHome)
+        }
+    }
+
+    private fun AnalyzeOutcome.toEvent(): PreviewEvent = when (this) {
+        // A vocabulary screenshot has no card until a word is picked, so it stops at word choice
+        // first; a calendar one goes straight to the form.
+        is AnalyzeOutcome.Draft -> when (analysis) {
+            is DraftAnalysis.Calendar -> PreviewEvent.OpenDraft
+            is DraftAnalysis.Vocabulary -> PreviewEvent.OpenChooseWord
+        }
+
+        is AnalyzeOutcome.ExistingItem -> PreviewEvent.OpenSavedItem(kind = kind, itemId = itemId)
+    }
+}

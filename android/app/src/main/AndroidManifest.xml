@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Read by AndroidConnectivityChecker, so apiCall() can tell "no internet" from
+         "the backend is not running". Nothing else in the app inspects the network state. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!--
+      READ_CALENDAR / WRITE_CALENDAR are deliberately absent until M2, when CalendarContract
+      actually writes an event. Declaring a permission before anything uses it only teaches the
+      user to ignore the prompt.
+
+      Share Sheet intake needs no permission of its own: the sending app grants read access to the
+      one URI it hands over, and Remna copies those bytes into its own cache immediately.
+    -->
+
+    <application
+        android:name=".RemnaApplication"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Remna">
+        <!--
+          singleTop because a share arriving while Remna is already running must come through
+          onNewIntent rather than stacking a second MainActivity on top of the first (M1). The
+          launch mode is set now so the activity is never restructured around it later.
+        -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Remna"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!--
+              Remna's primary trigger. One image, and only the three types the backend accepts —
+              listing image/* would put Remna in the chooser for GIFs and HEICs it has to refuse
+              after the user has already picked it, which is a worse answer than not appearing.
+
+              ACTION_SEND_MULTIPLE is deliberately not declared: one screenshot becomes one action,
+              so staying out of the chooser for a multi-image share says that before the user
+              commits (see feature/intake/SharedScreenshot.kt).
+            -->
+            <intent-filter android:label="@string/share_target_label">
+                <action android:name="android.intent.action.SEND" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:mimeType="image/png" />
+                <data android:mimeType="image/jpeg" />
+                <data android:mimeType="image/webp" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>

@@ -1,0 +1,201 @@
+package com.dong.remna.core.data.analysis
+
+import com.dong.remna.core.common.AppResult
+import com.dong.remna.core.domain.analysis.AnalysisKind
+import com.dong.remna.core.domain.analysis.AnalyzeOutcome
+import com.dong.remna.core.domain.analysis.DraftAnalysis
+import com.dong.remna.core.domain.calendar.CalendarField
+import com.dong.remna.core.domain.calendar.CalendarWarning
+import com.dong.remna.core.domain.vocabulary.CandidateOrigin
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Real response bodies, copied from what `analysis.service.ts` assembles, decoded end to end.
+ *
+ * The `Json` here is configured exactly as `NetworkModule` provides it — a test that decodes with
+ * different settings proves nothing about the app.
+ */
+class AnalyzeResponseMapperTest {
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        explicitNulls = false
+        coerceInputValues = true
+    }
+
+    private fun decode(body: String): AppResult<AnalyzeOutcome> =
+        json.decodeFromString(AnalyzeResponseDto.serializer(), body).toAnalyzeOutcome(json)
+
+    private fun outcomeOf(body: String): AnalyzeOutcome = (decode(body) as AppResult.Success).data
+
+    @Test
+    fun `a calendar draft decodes with its review flags and warnings`() {
+        val outcome = outcomeOf(
+            """
+            {
+              "outcome": "draft",
+              "kind": "calendar",
+              "reused": false,
+              "analysisId": "an_1",
+              "expiresAt": "2026-09-10T03:00:00.000Z",
+              "draft": {
+                "title": "Team planning",
+                "startDate": "2026-09-10",
+                "startTime": "09:00",
+                "endDate": "2026-09-10",
+                "endTime": "10:00",
+                "timeZone": "Asia/Ho_Chi_Minh",
+                "location": null,
+                "notes": null,
+                "reminderMinutesBeforeStart": 15,
+                "needsReviewFields": ["endTime"],
+                "warnings": ["multiple_events"]
+              }
+            }
+            """.trimIndent(),
+        )
+
+        val analysis = (outcome as AnalyzeOutcome.Draft).analysis as DraftAnalysis.Calendar
+        assertEquals("an_1", analysis.analysisId)
+        assertEquals("Team planning", analysis.draft.title)
+        assertEquals("Asia/Ho_Chi_Minh", analysis.draft.timeZone)
+        assertEquals(15, analysis.draft.reminderMinutesBeforeStart)
+        assertEquals(listOf(CalendarField.EndTime), analysis.draft.needsReviewFields)
+        assertEquals(listOf(CalendarWarning.MultipleEvents), analysis.draft.warnings)
+    }
+
+    /**
+     * The one reshaping in this file: the wire candidate is flat, the domain candidate holds a
+     * `VocabularyCard`. If this breaks, word choice shows a card with no definition.
+     */
+    @Test
+    fun `a vocabulary draft folds each flat candidate into a card`() {
+        val outcome = outcomeOf(
+            """
+            {
+              "outcome": "draft",
+              "kind": "vocabulary",
+              "reused": true,
+              "analysisId": "an_2",
+              "expiresAt": "2026-09-10T03:00:00.000Z",
+              "draft": {
+                "sourceSentence": "The deal fell through at the last minute.",
+                "selectedTerm": null,
+                "candidates": [
+                  {
+                    "term": "fall through",
+                    "surfaceForm": "fell through",
+                    "definition": "to fail to happen",
+                    "partOfSpeech": "phrasal verb",
+                    "pronunciation": null,
+                    "example": "Our plans fell through.",
+                    "origin": "detected"
+                  }
+                ]
+              }
+            }
+            """.trimIndent(),
+        )
+
+        val analysis = (outcome as AnalyzeOutcome.Draft).analysis as DraftAnalysis.Vocabulary
+        assertTrue(analysis.reused)
+        val candidate = analysis.draft.candidates.single()
+        assertEquals("fell through", candidate.surfaceForm)
+        assertEquals(CandidateOrigin.Detected, candidate.origin)
+        assertEquals("fall through", candidate.card.term)
+        assertEquals("to fail to happen", candidate.card.definition)
+        assertEquals("phrasal verb", candidate.card.partOfSpeech)
+        assertEquals("Our plans fell through.", candidate.card.example)
+    }
+
+    @Test
+    fun `an existing item keeps only its id and kind`() {
+        val outcome = outcomeOf(
+            """
+            {
+              "outcome": "existing_item",
+              "kind": "calendar",
+              "reused": true,
+              "item": {
+                "id": "cal_9",
+                "title": "Team planning",
+                "startAt": "2026-09-10T02:00:00.000Z",
+                "endAt": "2026-09-10T03:00:00.000Z",
+                "timeZone": "Asia/Ho_Chi_Minh",
+                "androidCalendarId": "1",
+                "androidEventId": "42",
+                "createdAt": "2026-09-09T02:00:00.000Z",
+                "screenshot": { "url": "/api/calendar-items/cal_9/screenshot", "accessToken": "abc" }
+              }
+            }
+            """.trimIndent(),
+        )
+
+        assertEquals(AnalyzeOutcome.ExistingItem(AnalysisKind.Calendar, "cal_9"), outcome)
+    }
+
+    @Test
+    fun `a vocabulary existing item routes to the vocabulary detail screen`() {
+        val outcome = outcomeOf(
+            """
+            { "outcome": "existing_item", "kind": "vocabulary", "reused": true, "item": { "id": "voc_3" } }
+            """.trimIndent(),
+        )
+
+        assertEquals(AnalyzeOutcome.ExistingItem(AnalysisKind.Vocabulary, "voc_3"), outcome)
+    }
+
+    @Test
+    fun `a draft with no analysisId is a failure, not a half-built flow`() {
+        val result = decode(
+            """
+            { "outcome": "draft", "kind": "calendar", "expiresAt": "x", "draft": { "timeZone": "UTC" } }
+            """.trimIndent(),
+        )
+
+        assertTrue(result is AppResult.Failure)
+    }
+
+    @Test
+    fun `a calendar draft missing its timeZone is a failure`() {
+        val result = decode(
+            """
+            { "outcome": "draft", "kind": "calendar", "analysisId": "an_3", "expiresAt": "x", "draft": {} }
+            """.trimIndent(),
+        )
+
+        assertTrue(result is AppResult.Failure)
+    }
+
+    @Test
+    fun `an outcome the app does not know is a failure rather than a guess`() {
+        val result = decode("""{ "outcome": "queued", "kind": "calendar" }""")
+
+        assertTrue(result is AppResult.Failure)
+    }
+
+    /**
+     * The backend adds fields without asking the client first — `reused` itself was one. A response
+     * carrying something unmapped must decode, or every deploy breaks the app.
+     */
+    @Test
+    fun `unknown fields are ignored`() {
+        val outcome = outcomeOf(
+            """
+            {
+              "outcome": "draft",
+              "kind": "calendar",
+              "analysisId": "an_4",
+              "expiresAt": "2026-09-10T03:00:00.000Z",
+              "somethingNew": { "nested": true },
+              "draft": { "timeZone": "UTC", "needsReviewFields": [], "warnings": [], "modelNotes": "hi" }
+            }
+            """.trimIndent(),
+        )
+
+        assertEquals("an_4", (outcome as AnalyzeOutcome.Draft).analysis.analysisId)
+    }
+}

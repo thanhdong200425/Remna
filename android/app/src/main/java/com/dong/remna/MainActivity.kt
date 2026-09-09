@@ -1,0 +1,76 @@
+package com.dong.remna
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dong.remna.core.designsystem.theme.RemnaTheme
+import com.dong.remna.core.domain.analysis.ScreenshotSource
+import com.dong.remna.feature.intake.sharedScreenshot
+import com.dong.remna.navigation.RemnaNavDisplay
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+
+/**
+ * The app's only Activity, and the whole of Remna's Share Sheet handling.
+ *
+ * It is `singleTop` in the manifest: the Share Sheet is the primary trigger, so a share arriving
+ * while Remna is already running has to come through [onNewIntent] rather than stacking a second
+ * copy of the app on top of the first.
+ */
+@AndroidEntryPoint
+class MainActivity : ComponentActivity() {
+
+    /**
+     * Shares waiting to be handled by the composition.
+     *
+     * A list rather than a single value, because two shares can arrive before the first is staged
+     * and the second must not overwrite the first. The composition removes each one as it takes it,
+     * which is also what stops a share being re-handled after a configuration change — the intent
+     * itself is sticky and would otherwise be read again on every recreation.
+     */
+    private val pendingShares = MutableStateFlow<List<ScreenshotSource>>(emptyList())
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Resolved per source set, not at runtime: the debug twin asks for ACCESS_LOCAL_NETWORK so
+        // the LAN development backend is reachable, the release twin does nothing. See
+        // src/debug/java/com/dong/remna/LocalNetworkAccess.kt.
+        requestLocalNetworkAccessIfNeeded()
+        // Home paints its own background behind the status bar.
+        enableEdgeToEdge()
+        // Only on a cold start: on a recreation the same intent is still attached, and reading it
+        // again would re-stage a screenshot the user already dealt with.
+        if (savedInstanceState == null) accept(intent)
+
+        setContent {
+            val shares by pendingShares.collectAsStateWithLifecycle()
+            RemnaTheme {
+                RemnaNavDisplay(
+                    sharedScreenshot = shares.firstOrNull(),
+                    onSharedScreenshotHandled = ::consumeShare,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        accept(intent)
+    }
+
+    private fun accept(intent: Intent?) {
+        val source = intent?.sharedScreenshot() ?: return
+        pendingShares.update { it + source }
+    }
+
+    private fun consumeShare() = pendingShares.update { it.drop(1) }
+}

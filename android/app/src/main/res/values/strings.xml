@@ -1,0 +1,82 @@
+<resources>
+    <string name="app_name">Remna</string>
+
+    <!--
+      Every string below is copied verbatim from expo/src/components/home-screen.tsx and the
+      primitives in expo/src/components/ui/. No wording is invented here: `android/CLAUDE.md`
+      makes the shipping Expo app the parity target for copy as much as for behaviour.
+    -->
+
+    <!-- Home -->
+    <string name="home_title">Remna</string>
+    <string name="home_search_label">Search saved items</string>
+    <string name="home_hero_eyebrow">SCREENSHOTS</string>
+    <string name="home_hero_title">Turn a screenshot into an event or a word.</string>
+    <string name="home_hero_body">You review every field before anything is saved.</string>
+    <string name="home_choose_screenshot">Choose screenshot</string>
+    <string name="home_resume_draft">Resume draft</string>
+    <string name="home_recent">Recent</string>
+    <string name="home_see_all">See all</string>
+    <string name="home_empty">Your confirmed events and words will appear here.</string>
+
+    <!-- Shared controls -->
+    <string name="nav_home">Home</string>
+    <string name="nav_library">Library</string>
+    <string name="nav_scan">Choose a screenshot</string>
+    <string name="header_back">Go back</string>
+    <string name="header_close">Close</string>
+    <!-- What the Share Sheet shows under Remna's icon. -->
+    <string name="share_target_label">Save to Remna</string>
+
+    <!-- FormField / DateTimeField -->
+    <string name="field_needs_review">Low model confidence — confirm this.</string>
+    <string name="field_pick_date">Pick a date</string>
+    <string name="field_pick_time">Pick a time</string>
+    <string name="field_date_picker_hint">Opens the date picker</string>
+    <string name="field_time_picker_hint">Opens the time picker</string>
+
+    <!-- TypeBadge / ListRow -->
+    <string name="kind_calendar">Event</string>
+    <string name="kind_vocabulary">Word</string>
+
+    <!--
+      Failure messages. Unlike everything above, these are NOT copied from the Expo app: the user
+      approved new wording for them on 2026-09-09, because the Expo copy ("Cannot reach the local
+      Remna backend. Keep this screen open and retry.") names an implementation detail and does not
+      say what to do about it. Each one names the cause and the next action.
+    -->
+    <string name="error_offline">You are offline. Turn on Wi-Fi or mobile data, then tap Retry.</string>
+    <string name="error_unreachable">Remna reached the internet but not its server. Check that the backend is running on the same Wi-Fi as this phone, then tap Retry.</string>
+    <string name="error_unsupported_type">Remna reads PNG, JPEG and WebP screenshots. Choose one of those.</string>
+    <string name="error_copy_failed">Remna could not copy that screenshot. Choose it again.</string>
+    <string name="error_unknown">Something went wrong. Tap Retry.</string>
+
+    <!-- Preview -->
+    <string name="preview_title_review">Review before upload</string>
+    <string name="preview_title_analyzing">Analyzing</string>
+    <string name="preview_intro">This image stays on your device until you confirm. Remna uploads only this screenshot.</string>
+    <string name="preview_intro_analyzing">Remna is asking Gemini to find one action in this screenshot.</string>
+    <string name="preview_privacy">Nothing leaves your phone until you tap analyze.</string>
+    <string name="preview_image_label">Screenshot preview</string>
+    <string name="preview_cancel">Cancel</string>
+    <string name="preview_analyze">Analyze</string>
+    <string name="preview_retry">Retry</string>
+    <string name="preview_unsupported_title">No event or word in this one</string>
+    <string name="preview_back_home">Back home</string>
+    <string name="preview_try_another">Try another</string>
+
+    <!--
+      The replace-screenshot confirmation. New in the Compose app: the Expo provider discards an
+      in-flight draft without asking. Wording approved by the user on 2026-09-09; the second body
+      is the one that matters, because by then a real event exists in the user's calendar.
+    -->
+    <string name="replace_title">Start over with this screenshot?</string>
+    <string name="replace_body">Remna will throw away the draft it made from your last screenshot. Nothing has been saved yet, so only the draft is lost.</string>
+    <string name="replace_body_with_event">Remna already added an event to your calendar for the last screenshot. Starting over deletes that event and throws the draft away.</string>
+    <string name="replace_confirm">Start over</string>
+    <string name="replace_keep">Keep my draft</string>
+
+    <!-- Intake failures -->
+    <string name="intake_error_title">Could not open that screenshot</string>
+    <string name="intake_error_dismiss">OK</string>
+</resources>

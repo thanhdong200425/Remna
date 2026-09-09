@@ -1,0 +1,37 @@
+package com.dong.remna.core.domain.analysis
+
+/**
+ * How far a stored flow got, which is the same question as "which screen does Resume open?".
+ *
+ * PLAN.md → "Restore on launch" states the rules: no analysis goes to Preview, a calendar analysis
+ * goes to the draft form, and a vocabulary analysis goes to the draft form when a word has already
+ * been chosen and to word choice when it has not.
+ *
+ * It lives in `domain` rather than in the navigation layer because it is a fact about the flow, not
+ * about the back stack — the same three-way answer decides where [AnalyzeOutcome.Draft] routes to
+ * straight after an analysis, and it is worth asserting in a JVM test.
+ */
+enum class ResumePoint {
+    /** Nothing in flight. The Resume affordance is hidden. */
+    None,
+
+    /** A staged screenshot that has not been analyzed. */
+    Preview,
+
+    /** A draft waiting to be reviewed and confirmed. */
+    Draft,
+
+    /** A vocabulary analysis whose word has not been picked yet. */
+    ChooseWord,
+}
+
+fun resumePointOf(flow: PersistedFlow): ResumePoint = when {
+    flow.analysis is DraftAnalysis.Calendar -> ResumePoint.Draft
+
+    flow.analysis is DraftAnalysis.Vocabulary ->
+        if (flow.vocabularySelection != null) ResumePoint.Draft else ResumePoint.ChooseWord
+
+    flow.pendingScreenshot != null -> ResumePoint.Preview
+
+    else -> ResumePoint.None
+}
