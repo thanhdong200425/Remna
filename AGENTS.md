@@ -10,9 +10,9 @@
 ## Architecture
 
 - `android/` is the Jetpack Compose application and the app Remna is migrating to. It has its own `CLAUDE.md` and `PLAN.md`; read them before working there.
-- `expo/` is the Expo SDK 57 application being replaced. It stays as the parity reference until Compose reaches it, and it is still the source of truth for product behavior. Use Expo Router, strict TypeScript, native React Native styles, and Expo Go until native configuration is required.
-- Route files belong in `expo/src/app/`. Keep components, hooks, types, constants, and integrations outside the route directory. Use kebab-case filenames and the `@/` alias.
-- Do not add features to `expo/` unless asked. New product work belongs in `android/`.
+- `expo/` **is gone.** Compose reached parity with it at M4 and the app was removed on 2026-09-16. It is still readable in full at the `expo-parity` tag, which is what every "port of `expo/src/...`" comment in `android/` refers to: `git show expo-parity:expo/src/lib/library-grouping.ts`. Do not restore it to answer a question the tag can answer.
+- `landing/` is the marketing page, extracted from that app when it was removed. Plain React DOM with Vite and TypeScript — it never used React Native. It is deployed to GitHub Pages at `/Remna/` by `.github/workflows/deploy-pages.yml`, on every push to `main`.
+- New product work belongs in `android/`. `landing/` changes only when the marketing copy or the page itself changes.
 - `nestjs-backend/` is an independent NestJS service with its own PostgreSQL database. Keep controllers thin and place future behavior behind modules, services, repositories, and provider adapters.
 - The NestJS liveness and readiness routes are public. The calendar product API may be unauthenticated only behind its explicit local-development flag; future hosted user-data routes require an approved authentication and authorization contract.
 
@@ -20,14 +20,14 @@
 
 - Use Node 24 and the Corepack-managed Yarn version in `package.json`; do not use npm, pnpm, Bun, or Yarn Classic.
 - Run `yarn check` after code changes. Use `yarn format` before handing off work that changes formatted files.
-- Expo uses ESLint, Prettier, strict `tsc`, Jest, and React Native Testing Library.
+- `landing/` uses Vite, strict `tsc` and Vitest. `yarn --cwd landing check` runs all three. A change there is not finished until `yarn build:web` passes, because that build is what GitHub Pages publishes.
 - Android uses Gradle, ktlint through Spotless, JUnit with hand-written fakes, and Compose UI tests. Run `./gradlew assembleDebug testDebugUnitTest spotlessCheck` from `android/` after code changes; `yarn check` does not cover it.
 - NestJS uses strict TypeScript, ESLint, Prettier, Jest, Supertest, Prisma migrations, and a separate Docker-dependent PostgreSQL integration test.
 - Add or update tests for changed behavior. Keep functions idempotent and validate every external boundary before persistence.
 
 ## Security and privacy
 
-- Never commit secrets or place service-role, database, or AI-provider keys in `EXPO_PUBLIC_` variables.
+- Never commit secrets. Never put a service-role, database, or AI-provider key anywhere a client bundle can reach it — in `landing/` that means anything Vite inlines, which is every `VITE_` variable and every literal in `src/`.
 - Never use real user screenshots with a free AI tier that may retain or use inputs for product improvement. Development fixtures must be synthetic or sanitized.
 - Treat screenshots and analysis results as private user data. Use signed access and explicit lifecycle policies when storage is implemented.
 - Do not deploy hosted infrastructure without explicit approval.

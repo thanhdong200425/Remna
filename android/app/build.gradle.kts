@@ -47,11 +47,13 @@ android {
             // IPv4 so a physical device on the same Wi-Fi can reach NestJS. Cleartext is allowed
             // by src/debug/res/xml/network_security_config.
 
-            // The Expo app in ../expo/ ships as com.dong.remna too, and the two are signed with
+            // The Expo app this replaced shipped as com.dong.remna too, and the two are signed with
             // different debug keys, so installing one over the other fails with
-            // INSTALL_FAILED_UPDATE_INCOMPATIBLE. The suffix lets both sit on one device, which
-            // the migration needs: every milestone is verified by comparing this app against the
-            // Expo original. Release keeps the bare com.dong.remna.
+            // INSTALL_FAILED_UPDATE_INCOMPATIBLE. The suffix let both sit on one device, which the
+            // migration needed: every milestone was verified by comparing this app against the
+            // Expo original side by side. That comparison is over, but the suffix stays — a phone
+            // that still carries the old app must not be blocked from installing this one.
+            // Release keeps the bare com.dong.remna.
             applicationIdSuffix = ".debug"
             // The launcher label is overridden in src/debug/res so both icons are tellable apart;
             // resValue() cannot be used for it because app_name is already declared in src/main/res.

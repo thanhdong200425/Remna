@@ -1,7 +1,18 @@
 # Remna Android
 
-Native Kotlin / Jetpack Compose rewrite of `../expo/`, consuming the same backend. **It is not a
-new product.** Read the existing implementation before inventing behavior.
+Native Kotlin / Jetpack Compose rewrite of the Expo app, consuming the same backend. **It is not a
+new product.** Read the original before inventing behavior.
+
+**The Expo app is no longer in the working tree.** It was removed on 2026-09-16, once this app
+reached parity with it. Every `Port of expo/src/…` comment in this codebase still names a real file —
+read it at the tag rather than guessing:
+
+```bash
+git show expo-parity:expo/src/lib/library-grouping.ts
+git show expo-parity --stat -- expo/src/components   # what was there
+```
+
+Do not restore the directory to answer a question the tag can answer.
 
 Status: **M0 through M4 done** — foundation; Share Sheet and Photo Picker intake through Analyze;
 the calendar draft, the Android event, and finalize; Home, the library list and both detail screens;
@@ -13,7 +24,7 @@ re-litigated. Update it when a decision changes, not when code changes.
 
 | Path | What it is | Use it for |
 |---|---|---|
-| `../expo/` | The shipping Expo SDK 57 app | Product behavior, screen inventory, parity target |
+| `expo-parity` (git tag) | The Expo SDK 57 app, removed 2026-09-16 | Product behavior, screen inventory, the parity target every `Port of expo/src/…` comment names |
 | `../nestjs-backend/` | The live NestJS API | Exact endpoint paths, request/response shapes |
 | `../PLAN.md` | Product intent for v1 | Why a flow exists, retention and deletion rules |
 | `/Users/thanh/PSCD/moneyup-android-native` | Monee — the same Expo→native migration, further along | Conventions template. Copy its patterns; do not re-invent them. |
@@ -344,5 +355,9 @@ collects, so its tests subscribe in `backgroundScope` before asserting on `uiSta
 In: Calendar end-to-end first, then Vocabulary. Out, unless the user expands it: authentication UX,
 analytics, crash reporting, CI, backend deployment, iOS, Play release infrastructure, dark mode.
 
-`../expo/` stays intact as the reference until Compose reaches parity. Deleting it and extracting
-the RN Web landing page to a standalone static site both happen **after** parity, not before.
+Both post-parity jobs are **done** (2026-09-16): the landing page moved to `../landing/` as a Vite
+project — it turned out to be plain React DOM, never React Native Web — and `../expo/` was deleted
+behind the `expo-parity` tag.
+
+Note "CI" is no longer wholly out of scope: `.github/workflows/deploy-pages.yml` publishes
+`../landing/` to GitHub Pages on every push to `main`. Nothing builds or tests this app in CI.

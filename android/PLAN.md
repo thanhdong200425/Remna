@@ -1,11 +1,15 @@
 # Remna Android migration plan
 
-Rewrite of `../expo/` as a native Kotlin / Jetpack Compose app against the same backend. Conventions,
-decisions and working agreement live in `CLAUDE.md`; this file is the build order.
+Rewrite of the Expo app as a native Kotlin / Jetpack Compose app against the same backend.
+Conventions, decisions and working agreement live in `CLAUDE.md`; this file is the build order.
 
-**Not in scope:** authentication, analytics, crash reporting, CI, backend deployment, iOS, Play
-release infrastructure, dark mode, offline support. Landing-page extraction and deleting `../expo/`
-happen after parity, as separate jobs.
+**Parity reached at M4 (2026-09-16), and both post-parity jobs are done.** The landing page moved to
+`../landing/`; `../expo/` was deleted. Every `expo/src/...` path below still names a real file — read
+it with `git show expo-parity:<path>`.
+
+**Not in scope:** authentication, analytics, crash reporting, backend deployment, iOS, Play release
+infrastructure, dark mode, offline support. CI covers only the landing page's Pages deploy; nothing
+builds or tests this app in CI.
 
 ## Milestones
 
@@ -59,7 +63,7 @@ com.dong.remna
 | `app/calendar-item/[id].tsx` | `CalendarItemDetail(id)` | library | |
 | `app/vocabulary-item/[id].tsx` | `VocabularyItemDetail(id)` | library | |
 | `app/handle-share.tsx` | — | — | **No destination.** Intent handling in `MainActivity` resolves straight to `Preview`; `+native-intent.ts` and the redirect screen disappear. |
-| `app/index.web.tsx` | — | — | Landing page; leaves with `../expo/`. |
+| `app/index.web.tsx` | — | — | Landing page. Left with the Expo app and lives in `../landing/`. |
 
 `_layout.tsx`'s `AnalysisFlowProvider` becomes an injected `@Singleton` repository, not a composition
 local.

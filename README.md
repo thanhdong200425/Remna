@@ -4,24 +4,27 @@ Remna is an Android-first application that turns screenshots into reviewed Andro
 
 ## Repository layout
 
-- `expo/` — Expo SDK 57, Expo Router, Android Share Sheet intake, screenshot picker, draft review, vocabulary word selection, and direct calendar integration.
+- `android/` — the app: Kotlin and Jetpack Compose, Share Sheet intake, screenshot picker, draft review, vocabulary word choice, and direct calendar integration.
 - `nestjs-backend/` — NestJS API, LangChain/Gemini analysis, private local screenshot storage, and PostgreSQL metadata.
+- `landing/` — the marketing page, built with Vite and deployed to GitHub Pages.
+
+The Expo SDK 57 app this replaced was removed on 2026-09-16, once Compose reached parity with it. It is still readable at the `expo-parity` tag.
 
 ## Local development
 
 Use Node 24 and the Corepack-managed Yarn version in this repository. Only use synthetic or sanitized screenshots during development.
 
 1. Copy `nestjs-backend/.env.example` to `nestjs-backend/.env` and set `GOOGLE_API_KEY` to a paid Google AI API key. The key must remain server-only.
-2. Copy `expo/.env.example` to `expo/.env`. The provided `10.0.2.2` URL connects an Android emulator to the host backend.
-3. Start PostgreSQL and apply migrations:
+2. Start PostgreSQL and apply migrations:
 
    ```sh
    yarn nestjs:db:start
    yarn nestjs:db:migrate:deploy
    ```
 
-4. Run `yarn dev:nestjs` in one terminal.
-5. Run `yarn --cwd expo android` to create/install the local Android development build, then use `yarn dev:expo` for later Metro sessions.
+3. Run `yarn dev:nestjs` in one terminal.
+4. Build and install the app from `android/`: `./gradlew installDebug`. The debug base URL is generated at build time from the host's LAN IP, so a phone on the same Wi-Fi reaches the backend without configuration.
+5. For the marketing page, `yarn dev:landing`.
 
 The product API is intentionally unauthenticated only when `ENABLE_UNAUTHENTICATED_PRODUCT_API=true` in local development. Production configuration rejects that setting.
 

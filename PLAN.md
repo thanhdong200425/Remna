@@ -1,5 +1,11 @@
 # Remna v1
 
+**The app is the Compose one.** The Expo SDK 57 app that shipped v1 was replaced app for app, and
+removed on 2026-09-16 once Compose reached parity with it at M4. Its build order and its approved
+differences from Expo are in `android/PLAN.md`; the app itself is still readable at the
+`expo-parity` tag. The marketing page it also carried was extracted to `landing/` at the same time
+and still deploys to GitHub Pages.
+
 Remna v1 accepts a single screenshot from either the Android Share Sheet or the in-app screenshot picker. The user previews the screenshot and confirms it before Remna uploads or analyzes it.
 
 The NestJS backend stores the confirmed screenshot in a repository-local runtime folder and returns a URL for it. This is a temporary v1 development arrangement; the future storage service and URL access model remain undecided. Stored screenshots must not be committed to Git.
@@ -33,7 +39,7 @@ When the user confirms the draft, Remna saves the calendar item inside Remna and
 
 ## Vocabulary
 
-**Status:** In progress.
+**Status:** Shipped (2026-09-16).
 
 Remna detects a vocabulary action and presents up to four candidate terms from the screenshot, together with the sentence they appear in. Each candidate arrives as a complete card. The user taps the word they meant and reviews that card.
 

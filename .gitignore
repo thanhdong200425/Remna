@@ -6,13 +6,9 @@ node_modules/
 **/.yarn/build-state.yml
 .pnp.*
 
-# Expo and generated native projects
-expo/.expo/
-expo/dist/
-expo/web-build/
-expo/expo-env.d.ts
-expo/android/
-expo/ios/
+# Landing page build output
+landing/dist/
+landing/.vite/
 *.tsbuildinfo
 coverage/
 .eslintcache
