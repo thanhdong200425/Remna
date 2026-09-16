@@ -67,6 +67,15 @@ enum class PruneResult {
     DeletedOrphanedEvent,
 
     /**
+     * The same, except the event could not be deleted — usually a calendar permission that has gone.
+     *
+     * The flow is cleared anyway: its draft no longer exists on the server, so keeping it would only
+     * offer the user a **Resume draft** button that can never save. The user is told what is left
+     * behind, because this is the last moment anything knows that event's id.
+     */
+    OrphanedEventLeft,
+
+    /**
      * The flow looked expired, but its pending event was saved on the server. The event stays.
      *
      * This happens when finalize worked on the server but the app never got the response. The

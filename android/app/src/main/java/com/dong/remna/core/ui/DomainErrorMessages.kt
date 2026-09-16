@@ -25,6 +25,7 @@ fun domainErrorMessage(error: DomainError): String = when (error) {
     DomainError.NoWritableCalendar -> stringResource(R.string.error_no_writable_calendar)
     DomainError.CalendarWriteFailed -> stringResource(R.string.error_calendar_write_failed)
     DomainError.DraftExpiredWithEvent -> stringResource(R.string.error_draft_expired_with_event)
+    DomainError.DraftExpiredEventLeft -> stringResource(R.string.error_draft_expired_event_left)
     is DomainError.Api -> error.message
     is DomainError.Unknown -> stringResource(R.string.error_unknown)
 }

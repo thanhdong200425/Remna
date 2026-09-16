@@ -85,12 +85,14 @@ fun RemnaNavDisplay(
     val eventSaved = stringResource(R.string.snackbar_event_saved)
     val alreadySaved = stringResource(R.string.snackbar_already_saved)
     val expiredWithEvent = stringResource(R.string.error_draft_expired_with_event)
+    val expiredEventLeft = stringResource(R.string.error_draft_expired_event_left)
     val pendingEventSaved = stringResource(R.string.snackbar_pending_event_saved)
 
     LaunchedEffect(maintenanceViewModel) {
         maintenanceViewModel.messages.collect { message ->
             when (message) {
                 FlowMaintenanceMessage.OrphanedEventRemoved -> snackbarHostState.showSnackbar(expiredWithEvent)
+                FlowMaintenanceMessage.OrphanedEventLeft -> snackbarHostState.showSnackbar(expiredEventLeft)
                 FlowMaintenanceMessage.PendingEventSaved -> snackbarHostState.showSnackbar(pendingEventSaved)
             }
         }
@@ -150,9 +152,10 @@ fun RemnaNavDisplay(
                         backStack.popToHome()
                         scope.launch { snackbarHostState.showSnackbar(alreadySaved) }
                     },
-                    onExpiredWithEvent = {
+                    onExpiredWithEvent = { eventRemoved ->
                         backStack.popToHome()
-                        scope.launch { snackbarHostState.showSnackbar(expiredWithEvent) }
+                        val message = if (eventRemoved) expiredWithEvent else expiredEventLeft
+                        scope.launch { snackbarHostState.showSnackbar(message) }
                     },
                     onLeft = { backStack.popToHome() },
                     // Not `add`: word choice replaces the draft screen rather than stacking on it,

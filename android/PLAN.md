@@ -227,6 +227,9 @@ rather than by translating numbers.
      and the user is told once. With no answer, nothing changes until the next start.
      - Why: finalize can work on the server while the response is lost. The local `expiresAt` is
        then old, and deleting on it removed the event of a saved item.
+     - A delete that fails (a calendar permission that has gone) is reported as itself: the flow is
+       still cleared, and the user is asked to remove the event, because Remna has just thrown away
+       the only copy of its id.
    - **The form is read-only once the event exists** (added 2026-09-16). Finalize saves the draft
      the server reserved, so an edit after that point changes nothing. The fields, the pickers and
      the calendar chips are disabled, validation stops gating **Retry saving**, and Discard is the

@@ -173,6 +173,12 @@
       DraftExpiredWithEvent onto it too.
     -->
     <string name="error_draft_expired_with_event">A draft expired before Remna could save it. The calendar event it had already added has been removed.</string>
+    <!--
+      The same moment, but the event could not be deleted - usually a calendar permission that has
+      gone. Remna has just thrown away the only copy of that event's id, so the user is the only one
+      who can finish the job, and the text says which event to look for.
+    -->
+    <string name="error_draft_expired_event_left">A draft expired before Remna could save it. Remna could not remove the calendar event it had added, so please delete it yourself.</string>
 
     <!-- Intake failures -->
     <string name="intake_error_title">Could not open that screenshot</string>

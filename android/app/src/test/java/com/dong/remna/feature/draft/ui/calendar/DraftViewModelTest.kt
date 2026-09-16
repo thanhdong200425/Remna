@@ -317,7 +317,22 @@ class DraftViewModelTest {
         viewModel.events.test {
             viewModel.onConfirm()
             advanceUntilIdle()
-            assertEquals(DraftEvent.ExpiredWithEvent, awaitItem())
+            assertEquals(DraftEvent.ExpiredWithEvent(eventRemoved = true), awaitItem())
+        }
+    }
+
+    /** Home has to say something different when the event is still in the calendar. */
+    @Test
+    fun `an expired draft whose event could not be deleted says so`() = runTest {
+        val repository = FakeAnalysisFlowRepository(flowWithDraft())
+        repository.confirmCalendarResult = AppResult.Failure(DomainError.DraftExpiredEventLeft)
+        val viewModel = viewModel(repository = repository)
+        advanceUntilIdle()
+
+        viewModel.events.test {
+            viewModel.onConfirm()
+            advanceUntilIdle()
+            assertEquals(DraftEvent.ExpiredWithEvent(eventRemoved = false), awaitItem())
         }
     }
 

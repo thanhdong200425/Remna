@@ -44,6 +44,8 @@ constructor(repository: AnalysisFlowRepository) : ViewModel() {
             val message = when ((repository.pruneExpiredFlow() as? AppResult.Success)?.data) {
                 PruneResult.DeletedOrphanedEvent -> FlowMaintenanceMessage.OrphanedEventRemoved
 
+                PruneResult.OrphanedEventLeft -> FlowMaintenanceMessage.OrphanedEventLeft
+
                 PruneResult.FinishedSaving -> FlowMaintenanceMessage.PendingEventSaved
 
                 // A failure is silent too: the flow is kept, and the next start tries again.
@@ -54,10 +56,13 @@ constructor(repository: AnalysisFlowRepository) : ViewModel() {
     }
 }
 
-/** The two things the prune ever has to say. */
+/** The three things the prune ever has to say. */
 enum class FlowMaintenanceMessage {
     /** An expired draft had an event, and the server said the draft is gone, so the event was deleted. */
     OrphanedEventRemoved,
+
+    /** The same, but the delete failed, so the event is still there and only the user can remove it. */
+    OrphanedEventLeft,
 
     /** A pending event turned out to be saved on the server. The event stays. */
     PendingEventSaved,

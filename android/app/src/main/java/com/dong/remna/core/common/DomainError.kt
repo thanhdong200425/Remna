@@ -100,6 +100,18 @@ sealed interface DomainError {
      */
     data object DraftExpiredWithEvent : DomainError
 
+    /**
+     * The same as [DraftExpiredWithEvent], except the calendar event could **not** be deleted.
+     *
+     * Reachable when the calendar permission has gone since the event was created — the user turned
+     * it off, or Android revoked it because the app had not been opened for months. The flow is
+     * still cleared, because the draft it points at no longer exists on the server, so this is the
+     * last moment anything knows the event's id. The message therefore has to ask the user to
+     * remove it themselves; claiming Remna had removed it would leave an appointment they never
+     * confirmed sitting in their calendar with nothing to explain it.
+     */
+    data object DraftExpiredEventLeft : DomainError
+
     /** Anything else: a serialization failure, a bug. Never show [cause] to a user. */
     data class Unknown(val cause: Throwable) : DomainError
 }

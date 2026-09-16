@@ -483,6 +483,29 @@ class DefaultAnalysisFlowRepositoryTest {
     }
 
     /**
+     * The same moment with the delete refused — a calendar permission that has gone since the event
+     * was created. The flow is still cleared, because its draft no longer exists on the server, so
+     * this is the last moment anything knows the event's id. The caller gets the error that asks the
+     * user to remove the event, rather than the one claiming Remna already did.
+     */
+    @Test
+    fun `a finalize on an expired analysis reports an event it could not delete`() = runTest {
+        val store = store()
+        store.write(resumedFlow)
+        val repository = repository(store)
+        api.finalizeFailure = FakeRemnaApi.httpError(
+            status = 404,
+            body = """{"code":"ANALYSIS_NOT_FOUND","message":"Draft was not found or has expired."}""",
+        )
+        calendars.deleteResult = AppResult.Failure(DomainError.CalendarPermissionRequired)
+
+        val result = repository.confirmCalendar(calendarId = "1", draft = editedDraft)
+
+        assertEquals(AppResult.Failure(DomainError.DraftExpiredEventLeft), result)
+        assertEquals(emptyFlow, store.read())
+    }
+
+    /**
      * The same analysis can be confirmed from the Expo app on this phone — both share one backend.
      * Nothing was created here, so there is nothing to undo; the flow just stops carrying finished work.
      */
@@ -679,6 +702,23 @@ class DefaultAnalysisFlowRepositoryTest {
         assertEquals(AppResult.Success(PruneResult.DeletedOrphanedEvent), repository.pruneExpiredFlow())
 
         assertEquals(listOf("event-77"), calendars.deletedEventIds)
+        assertEquals(emptyFlow, store.read())
+    }
+
+    /** A delete the calendar refused has to be reported as such, not as one that went through. */
+    @Test
+    fun `prune says so when the event could not be deleted`() = runTest {
+        val store = store()
+        store.write(resumedFlow.copy(analysis = expiredAnalysis))
+        val repository = repository(store)
+        api.finalizeFailure = FakeRemnaApi.httpError(
+            status = 404,
+            body = """{"code":"ANALYSIS_NOT_FOUND","message":"Draft was not found or has expired."}""",
+        )
+        calendars.deleteResult = AppResult.Failure(DomainError.CalendarPermissionRequired)
+
+        assertEquals(AppResult.Success(PruneResult.OrphanedEventLeft), repository.pruneExpiredFlow())
+
         assertEquals(emptyFlow, store.read())
     }
 

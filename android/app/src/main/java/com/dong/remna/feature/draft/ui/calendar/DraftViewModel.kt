@@ -88,8 +88,13 @@ sealed interface DraftEvent {
     /** The backend already had this item — nothing was created here. */
     data object AlreadySaved : DraftEvent
 
-    /** The draft expired with an event already in the calendar; that event has been removed. */
-    data object ExpiredWithEvent : DraftEvent
+    /**
+     * The draft expired with an event already in the calendar.
+     *
+     * @param eventRemoved whether that event could be deleted. False means the user has to remove it
+     *   themselves, and Home says so — the flow that held its id is gone either way.
+     */
+    data class ExpiredWithEvent(val eventRemoved: Boolean) : DraftEvent
 
     /** Discarded, or there was nothing here to show. Home, quietly. */
     data object Left : DraftEvent
@@ -321,12 +326,12 @@ constructor(
                 }
 
                 is AppResult.Failure -> {
-                    // The one failure that cannot be retried: the flow is already gone, so staying
+                    // The two failures that cannot be retried: the flow is already gone, so staying
                     // here would leave the user on a screen with nothing behind it.
-                    if (result.error == DomainError.DraftExpiredWithEvent) {
-                        finish(DraftEvent.ExpiredWithEvent)
-                    } else {
-                        _uiState.update { it.copy(saving = false, error = result.error) }
+                    when (result.error) {
+                        DomainError.DraftExpiredWithEvent -> finish(DraftEvent.ExpiredWithEvent(eventRemoved = true))
+                        DomainError.DraftExpiredEventLeft -> finish(DraftEvent.ExpiredWithEvent(eventRemoved = false))
+                        else -> _uiState.update { it.copy(saving = false, error = result.error) }
                     }
                 }
             }

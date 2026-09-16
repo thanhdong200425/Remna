@@ -141,6 +141,17 @@ the response was lost. Prune sends the same idempotent finalize that Retry sends
 - The server answers `ANALYSIS_NOT_FOUND` → delete the event, clear the flow, tell the user once.
 - Any other failure (offline, server down) → change nothing and say nothing. The next start asks again.
 
+**The delete is checked, and a failed one gets its own message** (decided 2026-09-16). Deleting the
+orphaned event can fail on a calendar permission that has gone — the user turned it off, or Android
+revoked it because the app had not been opened for months. The flow is cleared either way, because
+its draft no longer exists on the server, so that is the last moment anything knows the event's id.
+`DraftExpiredEventLeft` and `PruneResult.OrphanedEventLeft` carry that case, and the copy asks the
+user to remove the event themselves (`error_draft_expired_event_left`). Claiming Remna had removed
+it would leave an appointment they never confirmed in their calendar with nothing to explain it.
+
+Note the draft screen cannot reach this state: its confirm is blocked while the permission is
+missing, so the prune at app start is the only path.
+
 Never delete a calendar event because of the local expiry alone.
 
 ## Backend

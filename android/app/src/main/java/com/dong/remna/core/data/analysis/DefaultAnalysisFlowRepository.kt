@@ -209,10 +209,10 @@ constructor(
         when (val finalized = finalize(pending, current)) {
             is AppResult.Success -> AppResult.Success(PruneResult.FinishedSaving)
 
-            is AppResult.Failure -> if (finalized.error == DomainError.DraftExpiredWithEvent) {
-                AppResult.Success(PruneResult.DeletedOrphanedEvent)
-            } else {
-                finalized
+            is AppResult.Failure -> when (finalized.error) {
+                DomainError.DraftExpiredWithEvent -> AppResult.Success(PruneResult.DeletedOrphanedEvent)
+                DomainError.DraftExpiredEventLeft -> AppResult.Success(PruneResult.OrphanedEventLeft)
+                else -> finalized
             }
         }
 
@@ -257,6 +257,10 @@ constructor(
      * while an event was already sitting in the user's calendar. Retrying can never succeed, so the
      * event is deleted and the flow cleared — and the user is told, because an appointment vanishing
      * from their calendar without a word would read as a bug.
+     *
+     * **The delete is checked**, because the flow is cleared either way and the message differs. A
+     * delete can fail on a permission that has gone since the event was created, and the user is the
+     * only one who can finish the job once this method has thrown the event's id away.
      */
     private suspend fun failedFinalize(
         error: DomainError,
@@ -265,10 +269,12 @@ constructor(
     ): AppResult<ConfirmOutcome> {
         if (!error.isAnalysisGone) return AppResult.Failure(error)
 
-        calendars.deleteEvent(pending.androidEventId)
+        val deleted = calendars.deleteEvent(pending.androidEventId) is AppResult.Success
         screenshots.delete(current.pendingScreenshot?.uri)
         dataStore.clear()
-        return AppResult.Failure(DomainError.DraftExpiredWithEvent)
+        return AppResult.Failure(
+            if (deleted) DomainError.DraftExpiredWithEvent else DomainError.DraftExpiredEventLeft,
+        )
     }
 
     private suspend fun reserve(analysisId: String, draft: CalendarDraft): AppResult<ReserveOutcome> {

@@ -49,6 +49,16 @@ class FlowMaintenanceViewModelTest {
         }
     }
 
+    /** The user is the only one who can remove that event now, so they have to hear about it. */
+    @Test
+    fun `an orphaned event that could not be deleted is reported`() = runTest {
+        val viewModel = viewModelWith(AppResult.Success(PruneResult.OrphanedEventLeft))
+
+        viewModel.messages.test {
+            assertEquals(FlowMaintenanceMessage.OrphanedEventLeft, awaitItem())
+        }
+    }
+
     /** The last thing the user saw was "Retry saving", so the finished save is reported once. */
     @Test
     fun `a pending event the server had already saved is reported`() = runTest {

@@ -89,7 +89,7 @@ import kotlin.time.ExperimentalTime
 fun DraftRoute(
     onSaved: (String) -> Unit,
     onAlreadySaved: () -> Unit,
-    onExpiredWithEvent: () -> Unit,
+    onExpiredWithEvent: (eventRemoved: Boolean) -> Unit,
     onLeft: () -> Unit,
     onOpenChooseWord: () -> Unit,
     modifier: Modifier = Modifier,
@@ -102,7 +102,7 @@ fun DraftRoute(
             when (event) {
                 is DraftEvent.Saved -> onSaved(event.calendarTitle)
                 DraftEvent.AlreadySaved -> onAlreadySaved()
-                DraftEvent.ExpiredWithEvent -> onExpiredWithEvent()
+                is DraftEvent.ExpiredWithEvent -> onExpiredWithEvent(event.eventRemoved)
                 DraftEvent.Left -> onLeft()
                 DraftEvent.OpenChooseWord -> onOpenChooseWord()
             }
