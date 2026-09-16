@@ -19,10 +19,10 @@ reported.
 | ~~**M1**~~ | ~~Intake and analyze~~ | **Done 2026-09-09.** Share Sheet and photo picker both reach Preview; Analyze uploads and routes to draft / existing item / nothing-found. Device-verified on a Pixel 10 Pro against the running NestJS backend. |
 | ~~**M2**~~ | ~~Calendar draft → event~~ | **Done 2026-09-14.** Draft card with validation and pickers; calendar permission; reserve → create → finalize, crash-safe. Device-verified on a Pixel 10 Pro against the running NestJS backend, including a killed-mid-confirm resume that finalized without creating a second event. |
 | ~~**M3**~~ | ~~Library~~ | **Done 2026-09-16.** Home, library list with search/filter/grouping, both detail screens, screenshot rendering, delete. Device-verified on a Samsung A55 against the running NestJS backend, including a create-then-delete round trip that removed the Android event, and a delete with calendar access off that kept the item and said why. |
-| **M4** | Vocabulary | Word choice with inline highlighting, typed-word fallback, card review, finalize, detail screen. Device-verified. |
+| ~~**M4**~~ | ~~Vocabulary~~ | **Done 2026-09-16.** Word choice with inline highlighting, typed-word fallback, card review, finalize. Plus the Compose UI suite over all nine screens, at 320 dp and font scale 1.3. Device-verified on the emulator against the running NestJS backend. |
 
-M0–M3 is the shipped Calendar flow. M4 is the flow still in progress in Expo — expect `../expo/` to
-be an incomplete reference there and ask rather than infer.
+M0–M3 is the shipped Calendar flow. M4 was the flow still in progress in Expo, so its differences
+were each approved with the user rather than inferred; they are in the divergence list below.
 
 ## Package layout
 
@@ -164,7 +164,7 @@ Each of these is Kotlin-in, Kotlin-out with a JUnit suite ported from its Jest c
 | `calendar-datetime.ts` | `core/common/CalendarDateTime.kt` | Duration, labels, minute shifting. Re-expressed on `java.time`. |
 | `calendar-draft-validation.ts` | `core/common/CalendarDraftValidation.kt` | Field errors keyed by `CalendarField` |
 | `vocabulary-card-validation.ts` | `core/common/VocabularyCardValidation.kt` | `term` + `definition` required |
-| `candidate-highlighting.ts` | `core/common/SentenceSegmentation.kt` | **Port the offsets map, don't simplify it.** Kotlin's `lowercase()` is not length-preserving either (Turkish `İ` → `i` + combining dot), so a lowered index cannot slice the original. |
+| `candidate-highlighting.ts` | `core/common/SentenceSegmentation.kt` | Ported with the offsets map intact. Kotlin's `lowercase()` is not length-preserving either (Turkish `İ` → `i` + combining dot), so a lowered index cannot slice the original. |
 | `library-grouping.ts` | `core/common/LibraryGrouping.kt` | Search text, filter, two-bucket grouping. `countByKind` is **not** ported — nothing in Expo calls it |
 | `saved-item-display.ts` | `feature/library/ui/SavedItemDisplay.kt` | Title/subtitle per item kind. `savedItemHref` has no counterpart: navigation is a callback, and `RemnaNavDisplay` builds the destination |
 | `saved-items.ts` | `core/common/SavedItems.kt` | Merge both kinds, newest first |
@@ -249,6 +249,29 @@ rather than by translating numbers.
        (Linear Mobile) uses a white button there because it opens search; this one is the action
        the app exists for.
 
+1c. **M4's divergences from Expo**, all approved rather than inferred (2026-09-16):
+   - **The review card has its own destination.** Expo puts both cards behind `/draft` and picks by
+     `analysis.kind`. Compose has `Draft` for calendar and `ReviewWord` for vocabulary, plus
+     `ResumePoint.ReviewWord` so Resume opens the right one.
+     - Why: one key draws one screen. Sharing the key would need a composable that reads the
+       repository before it knows what to draw.
+   - **Word choice shows a chip only for a word that is not in the sentence.** Expo lists every
+     candidate as a chip as well, so each word is on screen twice. `segmentSentence` already returns
+     `unmatched` for exactly this, and Expo computes it and never uses it.
+   - **A tappable word is a real tap target, not a text span.** The sentence is a `FlowRow` of word
+     tokens. Each candidate is its own `Box` with a content description, so TalkBack reads it and a
+     test can find it by name.
+   - **Both kinds land on the item's detail screen after a save.** M2 sent calendar to Home because
+     the detail screen was M3; that reason is gone. The back stack is cleared to Home first, so Back
+     from the detail screen goes Home instead of into a flow that no longer exists.
+   - **Discard asks on both vocabulary screens**, with the same dialog the draft screen uses. Expo
+     discards on the tap. Back still does not ask.
+   - **Lowercasing for the highlight is root-locale.** Expo uses `toLocaleLowerCase`, so a Turkish
+     phone folds `I` to `ı` there and stops matching English words. Root locale answers the same way
+     on every device.
+   - **Compose UI tests exist now** (reversing the M2/M3 decision, at the user's request). See the
+     testing section of `CLAUDE.md`.
+
 **Answered on 2026-09-09, kept here because the reasoning is the specification:**
 
 2. ~~**No network / backend unreachable**~~ — the Expo copy ("Cannot reach the local Remna backend.
@@ -265,7 +288,7 @@ rather than by translating numbers.
    `AnalysisFlowRepository`, so a submit-and-poll rewrite stays a data-layer change.
 
 **Known and accepted:** no thumbnails in the library list (list reads issue no screenshot token);
-vocabulary is an incomplete reference in Expo; the ~125 s analyze wait is a real user-facing wait
+the ~125 s analyze wait is a real user-facing wait
 with no progress signal beyond a spinner, exactly as today; **the library list has no paging** —
 the backend returns every saved item in one array and adding paging later is a breaking change to
 that shape, which is survivable while the backend is a local single-user one.

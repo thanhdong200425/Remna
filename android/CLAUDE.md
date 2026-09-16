@@ -3,9 +3,9 @@
 Native Kotlin / Jetpack Compose rewrite of `../expo/`, consuming the same backend. **It is not a
 new product.** Read the existing implementation before inventing behavior.
 
-Status: **M0 through M3 done** — foundation; Share Sheet and Photo Picker intake through Analyze;
-the calendar draft, the Android event, and finalize; then Home, the library list and both detail
-screens. M4 (vocabulary) is next.
+Status: **M0 through M4 done** — foundation; Share Sheet and Photo Picker intake through Analyze;
+the calendar draft, the Android event, and finalize; Home, the library list and both detail screens;
+then word choice, the review card and the vocabulary save. Compose has reached parity with `../expo/`.
 This file records decisions made in the migration interview (2026-09-06) and since, so they are not
 re-litigated. Update it when a decision changes, not when code changes.
 
@@ -183,6 +183,28 @@ the token the image on screen was loaded with, and the next fetch would answer 4
 deliberate second read. Disk caching is off for these images for the same reason
 (`core/ui/ScreenshotImage.kt`).
 
+### Vocabulary is the short flow, and that is the point
+
+There is no reservation step and nothing is written to the device, so `confirmVocabulary` is one
+call: finalize, delete the cached screenshot, clear the flow. No `PendingFinalization`, no ordering
+rule, and a failure simply leaves the flow alone so **Save word** can be tapped again.
+
+**Tapping a listed candidate makes no request** (`selectCandidate`). Its card arrived with the
+analyze answer. Only the typed-word fallback reaches the server, through
+`POST /analyses/:id/selection`, and that call returns the whole draft with the new word appended.
+
+**A lookup that selects nothing keeps the word already chosen.** `submitTerm` returns false in that
+case rather than failing, because the server answered — it just could not use the word.
+
+**Both vocabulary screens guard the same race the draft screen does.** A successful save empties the
+flow, and each screen watches that flow; without the `saving` check the watcher reads the empty flow
+as "there is nothing here" and sends the user Home instead of to the word they just saved. Expo
+guards it by comparing the current pathname.
+
+**Part-of-speech chip labels are Kotlin constants, not string resources.** The label is the value
+sent to the server and stored on the item, so translating it would write a translated word into the
+database.
+
 ## Backend
 
 Base URL ends in `/api` (`app.setGlobalPrefix('api')`). Unauthenticated behind
@@ -262,7 +284,8 @@ only to theme native Material date/time dialogs, which Compose themes itself.
 ## Working agreement
 
 **Done means:**
-1. `./gradlew assembleDebug testDebugUnitTest spotlessCheck` all pass.
+1. `./gradlew assembleDebug testDebugUnitTest spotlessCheck` all pass, and
+   `connectedDebugAndroidTest` passes on a device.
 2. A milestone is not closed until it has been driven on a real device or emulator against the
    running backend, via agent-device, with screenshots.
 3. Every handoff names what was **not** covered — skipped paths, stubs, untested error branches,
@@ -288,15 +311,30 @@ happens when one insert of a two-insert write fails. That case is why `createEve
 and its reminder in one `applyBatch`: the provider runs the batch in a single transaction, so a
 failure leaves no half-created event. The test asserts that rollback on the device.
 
-**Testing:** JVM unit tests with hand-written fakes + Turbine (port the 9 Jest logic suites:
+**Testing:** JVM unit tests with hand-written fakes + Turbine. All 9 Jest logic suites are ported:
 datetime, draft validation, candidate highlighting, flow storage, library grouping, saved items,
-intake, vocabulary card validation — only candidate highlighting and vocabulary card validation are
-still owed, both M4). No mocking framework — hand-written fakes, as Monee does.
+intake, vocabulary card validation. No mocking framework — hand-written fakes, as Monee does.
 
-Compose UI tests were planned over the flow screens and have **not** been written: the user chose
-device runs over them for M2 and M3, on the grounds that a screen either looks right on a phone or
-it does not. `androidTest` holds only `CalendarContractCalendarsTest`, which is there because a
-`ContentProvider` cannot be faked honestly. Do not add a UI-test suite without asking.
+**Compose UI tests cover all nine screens** (added 2026-09-16, reversing the M2/M3 decision at the
+user's request). The reason device runs do not cover: one phone is one width at one font size.
+
+- Every test targets the stateless `internal fun XxxScreen(uiState, callbacks…)`, never the `…Route`.
+  So there is no Hilt test runner, no test application, and **no new dependency** —
+  `ui-test-junit4` and `ui-test-manifest` were already wired.
+- `support/RemnaComposeTest.kt` holds `setRemnaContent`, which wraps the screen in
+  `DeviceConfigurationOverride.ForcedSize` + `.FontScale`. Every class ends with the same two cases:
+  the primary actions at **320 × 640 dp** and at **font scale 1.3**.
+- Only sizes *smaller* than the emulator window are forced. A larger one is clipped by the window
+  and the test would fail for a reason that has nothing to do with the layout.
+- Nodes are found by text, content description and role — `testTag` is a last resort. A node a test
+  cannot find by its accessible name is usually one TalkBack cannot find either.
+- Nothing asserts a colour or a pixel. Those break on the next theme change without catching a fault.
+- `androidTest` also holds `CalendarContractCalendarsTest`, which is there because a
+  `ContentProvider` cannot be faked honestly.
+
+`connectedDebugAndroidTest` is **not** part of the three-command check below, so run it explicitly:
+`ANDROID_SERIAL=<device> ./gradlew connectedDebugAndroidTest`. Two devices attached without
+`ANDROID_SERIAL` means the suite runs on both.
 
 A ViewModel whose state comes from `stateIn(WhileSubscribed)` produces nothing while nothing
 collects, so its tests subscribe in `backgroundScope` before asserting on `uiState.value`.
