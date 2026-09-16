@@ -204,6 +204,11 @@ Port `expo/src/constants/theme.ts` and the ~13 primitives in `expo/src/component
 Exact hex values, radii (field 14, card 22, hero 28, pill 999), control heights (52/46/44/38), and
 the four shadow presets. `RemnaColors` + `RemnaTheme` over a Material 3 `lightColorScheme`.
 
+**`RemnaFloatingNavBar` is the one exception** (decided 2026-09-16). It is a 56dp icon-only capsule
+with the screenshot action as a separate disc beside it, not Expo's 68dp full-width pill with two
+labelled tabs and a centre action. The reasoning is in `PLAN.md` → the divergence list. Tokens are
+unchanged; only the layout differs, and the labels live on as `contentDescription`.
+
 **Material You dynamic color is off** — the indigo is the product's identity.
 
 **Light only.** `app.json` claims `userInterfaceStyle: "automatic"`, but only a light palette was

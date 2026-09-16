@@ -180,7 +180,13 @@ object RemnaTextStyles {
         fontSize = 15.sp,
     )
 
-    /** `floating-nav-bar.tsx` — a tab's label. */
+    /**
+     * `floating-nav-bar.tsx` — a tab's label.
+     *
+     * Nothing draws it: the Compose nav bar is icon-only and keeps the labels as
+     * `contentDescription` (`android/PLAN.md` → divergences). Kept because it is the ported value,
+     * and because a tab label is the obvious style for one if the bar ever gains text again.
+     */
     val NavLabel = TextStyle(
         fontFamily = FontFamily.Default,
         fontWeight = FontWeight.SemiBold,

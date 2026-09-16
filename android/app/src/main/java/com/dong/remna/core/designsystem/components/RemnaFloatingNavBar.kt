@@ -7,13 +7,11 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -35,7 +33,6 @@ import com.dong.remna.R
 import com.dong.remna.core.designsystem.theme.RemnaColors
 import com.dong.remna.core.designsystem.theme.RemnaRadii
 import com.dong.remna.core.designsystem.theme.RemnaShadows
-import com.dong.remna.core.designsystem.theme.RemnaTextStyles
 import com.dong.remna.core.designsystem.theme.RemnaTheme
 
 /** Which of the two tabs is showing. Port of `floating-nav-bar.tsx`'s `active`. */
@@ -46,13 +43,22 @@ enum class RemnaNavTab {
 
 /**
  * How much room a screen must leave at the bottom of its scrolling content so the bar does not sit
- * on top of the last row. `NAV_BAR_CLEARANCE` in the Expo component.
+ * on top of the last row. [BAR_HEIGHT] plus the bottom padding plus a 16dp gap.
  */
-val RemnaNavBarClearance: Dp = 108.dp
+val RemnaNavBarClearance: Dp = 92.dp
 
 /**
- * The pill that floats over Home and Library: two tabs with the screenshot action between them.
- * Port of `expo/src/components/floating-nav-bar.tsx`.
+ * The bar that floats over Home and Library: a small capsule holding the two tabs, and the
+ * screenshot action as its own round button beside it.
+ *
+ * **This is the one design-system primitive that is not a 1:1 port of Expo** (approved 2026-09-16,
+ * recorded in `android/PLAN.md`). Expo draws a single 68dp pill across the full width with a label
+ * next to each icon and the action in the middle. Two destinations do not need that much chrome,
+ * and the action repeated the button already sitting in Home's hero card. Splitting the two says
+ * what each one is: the capsule moves you, the disc does something.
+ *
+ * The labels are still here, as `contentDescription` — TalkBack reads them, the screen does not
+ * show them.
  *
  * It floats *over* the content rather than sitting under a divider, which is why screens pad their
  * scroll content by [RemnaNavBarClearance] instead of shrinking. The caller places it — typically
@@ -69,11 +75,8 @@ fun RemnaFloatingNavBar(
     onScanClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val scanInteraction = remember { MutableInteractionSource() }
-    val scanPressed by scanInteraction.collectIsPressedAsState()
-    val scanLabel = stringResource(R.string.nav_scan)
-
     Box(
+        contentAlignment = Alignment.Center,
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
@@ -81,62 +84,52 @@ fun RemnaFloatingNavBar(
             // inset, and this is the 20dp it keeps clear even when there is none.
             .padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
     ) {
+        // The group centres as a whole. The reference spreads the capsule and the button to the two
+        // edges, but it has four tabs; two would leave a wide hole in the middle.
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(68.dp)
-                .dropShadow(RemnaRadii.Pill, RemnaShadows.Floating)
-                .clip(RemnaRadii.Pill)
-                .background(RemnaColors.Card)
-                .padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            NavItem(
-                icon = RemnaIconName.Home,
-                label = stringResource(R.string.nav_home),
-                active = active == RemnaNavTab.Home,
-                onClick = onHomeClick,
-            )
-            Box(
-                contentAlignment = Alignment.Center,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .size(56.dp)
-                    .alpha(if (scanPressed) SCAN_PRESSED_ALPHA else 1f)
-                    .dropShadow(RemnaRadii.Pill, RemnaShadows.Fab)
+                    .height(BAR_HEIGHT)
+                    .dropShadow(RemnaRadii.Pill, RemnaShadows.Floating)
                     .clip(RemnaRadii.Pill)
-                    .background(RemnaColors.Primary)
-                    .clickable(
-                        interactionSource = scanInteraction,
-                        indication = null,
-                        role = Role.Button,
-                        onClick = onScanClick,
-                    )
-                    .semantics { contentDescription = scanLabel },
+                    .background(RemnaColors.Card)
+                    .padding(horizontal = CAPSULE_PADDING),
             ) {
-                RemnaIcon(name = RemnaIconName.Add, size = 26.dp, tint = RemnaColors.OnPrimary)
+                NavTab(
+                    icon = RemnaIconName.Home,
+                    label = stringResource(R.string.nav_home),
+                    active = active == RemnaNavTab.Home,
+                    onClick = onHomeClick,
+                )
+                NavTab(
+                    icon = RemnaIconName.Library,
+                    label = stringResource(R.string.nav_library),
+                    active = active == RemnaNavTab.Library,
+                    onClick = onLibraryClick,
+                )
             }
-            NavItem(
-                icon = RemnaIconName.Library,
-                label = stringResource(R.string.nav_library),
-                active = active == RemnaNavTab.Library,
-                onClick = onLibraryClick,
-            )
+            ScanButton(onClick = onScanClick)
         }
     }
 }
 
+/**
+ * One tab. [TAB_SIZE] is Android's minimum touch target, so the icon can be small without the tap
+ * area following it down.
+ */
 @Composable
-private fun RowScope.NavItem(icon: RemnaIconName, label: String, active: Boolean, onClick: () -> Unit) {
+private fun NavTab(icon: RemnaIconName, label: String, active: Boolean, onClick: () -> Unit) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val ink = if (active) RemnaColors.OnPrimarySoft else RemnaColors.Muted
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    Box(
+        contentAlignment = Alignment.Center,
         modifier = Modifier
-            .weight(1f)
-            .height(52.dp)
+            .size(TAB_SIZE)
             .alpha(if (pressed) PRESSED_ALPHA else 1f)
             .clip(RemnaRadii.Pill)
             .background(if (active) RemnaColors.PrimarySoft else Color.Transparent)
@@ -151,20 +144,73 @@ private fun RowScope.NavItem(icon: RemnaIconName, label: String, active: Boolean
                 selected = active
             },
     ) {
-        RemnaIcon(name = icon, size = 23.dp, tint = ink)
-        Text(text = label, style = RemnaTextStyles.NavLabel, color = ink)
+        RemnaIcon(
+            name = icon,
+            size = 24.dp,
+            tint = if (active) RemnaColors.OnPrimarySoft else RemnaColors.Muted,
+        )
     }
 }
 
+/**
+ * The screenshot action, unchanged from the pill version except that it now stands on its own.
+ *
+ * It keeps the indigo fill and its tinted glow. The reference app's detached button is white
+ * because it opens search; this one is the thing the whole app is for.
+ */
+@Composable
+private fun ScanButton(onClick: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val label = stringResource(R.string.nav_scan)
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(BAR_HEIGHT)
+            .alpha(if (pressed) SCAN_PRESSED_ALPHA else 1f)
+            .dropShadow(RemnaRadii.Pill, RemnaShadows.Fab)
+            .clip(RemnaRadii.Pill)
+            .background(RemnaColors.Primary)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .semantics { contentDescription = label },
+    ) {
+        RemnaIcon(name = RemnaIconName.Add, size = 26.dp, tint = RemnaColors.OnPrimary)
+    }
+}
+
+private val BAR_HEIGHT = 56.dp
+private val TAB_SIZE = 48.dp
+
+/** 4dp leaves the active tab's circle almost touching the capsule edge on a device. 6dp reads. */
+private val CAPSULE_PADDING = 6.dp
 private const val PRESSED_ALPHA = 0.8f
 private const val SCAN_PRESSED_ALPHA = 0.85f
 
-@Preview(showBackground = true, backgroundColor = 0xFFE9ECF6, widthDp = 360, heightDp = 120)
+@Preview(showBackground = true, backgroundColor = 0xFFE9ECF6, widthDp = 360, heightDp = 110)
 @Composable
-private fun RemnaFloatingNavBarPreview() {
+private fun RemnaFloatingNavBarHomePreview() {
     RemnaTheme {
         RemnaFloatingNavBar(
             active = RemnaNavTab.Home,
+            onHomeClick = {},
+            onLibraryClick = {},
+            onScanClick = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFFE9ECF6, widthDp = 360, heightDp = 110)
+@Composable
+private fun RemnaFloatingNavBarLibraryPreview() {
+    RemnaTheme {
+        RemnaFloatingNavBar(
+            active = RemnaNavTab.Library,
             onHomeClick = {},
             onLibraryClick = {},
             onScanClick = {},

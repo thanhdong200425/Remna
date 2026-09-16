@@ -194,7 +194,8 @@ presets. Light only, dynamic color off.
 
 Primitives from `expo/src/components/ui/`: `Button`, `IconButton`, `Card`, `Chip`, `FormField`,
 `DateTimeField`, `DetailRow`, `ListRow`, `ScreenHeader`, `SectionLabel`, `TypeBadge`, `EmptyState`,
-`Icon`, plus `FloatingNavBar`. Each gets a `@Preview`. Shadows are the known trap — Compose
+`Icon`, plus `FloatingNavBar` — **the one primitive that is not a 1:1 port**, see the divergence
+list above. Each gets a `@Preview`. Shadows are the known trap — Compose
 `shadow()` renders differently from RN `boxShadow`; match visually against the running Expo app
 rather than by translating numbers.
 
@@ -236,6 +237,17 @@ rather than by translating numbers.
      way to change anything.
    - **After a save the user lands Home** with a snackbar naming the calendar, rather than on the
      calendar detail screen Expo opens — that screen is M3.
+   - **The nav bar is a capsule plus a separate action button** (added 2026-09-16). Expo draws one
+     68dp full-width pill: two tabs carrying an icon *and* a label, a soft pill behind the active
+     one, and the screenshot action as a 56dp disc between them. Compose draws a 56dp icon-only
+     capsule with the disc beside it, and `RemnaNavBarClearance` drops from 108dp to 92dp.
+     - Why: two destinations do not need a full-width bar with labels, and the action repeated the
+       **Choose screenshot** button already in Home's hero card. Splitting the two says what each
+       one is — the capsule moves you, the disc does something.
+     - The labels stay as `contentDescription`, so TalkBack still reads "Home" and "Library".
+     - The disc keeps `RemnaColors.Primary` and `RemnaShadows.Fab`. The reference the user picked
+       (Linear Mobile) uses a white button there because it opens search; this one is the action
+       the app exists for.
 
 **Answered on 2026-09-09, kept here because the reasoning is the specification:**
 
