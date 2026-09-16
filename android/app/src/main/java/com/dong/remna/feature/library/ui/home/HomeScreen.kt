@@ -1,6 +1,7 @@
 package com.dong.remna.feature.library.ui.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -22,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dong.remna.R
 import com.dong.remna.core.designsystem.components.RemnaButton
@@ -30,6 +34,7 @@ import com.dong.remna.core.designsystem.components.RemnaFloatingNavBar
 import com.dong.remna.core.designsystem.components.RemnaIcon
 import com.dong.remna.core.designsystem.components.RemnaIconButton
 import com.dong.remna.core.designsystem.components.RemnaIconName
+import com.dong.remna.core.designsystem.components.RemnaListRow
 import com.dong.remna.core.designsystem.components.RemnaNavBarClearance
 import com.dong.remna.core.designsystem.components.RemnaNavTab
 import com.dong.remna.core.designsystem.theme.RemnaColors
@@ -38,15 +43,19 @@ import com.dong.remna.core.designsystem.theme.RemnaRadii
 import com.dong.remna.core.designsystem.theme.RemnaTextStyles
 import com.dong.remna.core.designsystem.theme.RemnaTheme
 import com.dong.remna.core.domain.analysis.ResumePoint
+import com.dong.remna.core.domain.library.SavedItem
+import com.dong.remna.core.ui.domainErrorMessage
+import com.dong.remna.feature.library.ui.SavedItemPreviews
+import com.dong.remna.feature.library.ui.savedItemSubtitle
+import com.dong.remna.feature.library.ui.savedItemTitle
 
 /**
  * Home, wired to its ViewModel. Port of `expo/src/components/home-screen.tsx`.
  *
- * **Incomplete on purpose.** Three things the Expo screen has are missing because the data behind
- * them does not exist yet: the "Recent" list and its pull-to-refresh (M3, `GET calendar-items` /
- * `GET vocabulary-items`) and the error line under the hero. Both are slots on this layout, not a
- * redesign of it — the empty card below "Recent" is the state the Expo screen shows when the list
- * comes back empty.
+ * The list refreshes whenever the screen comes back into view, which is what Expo's
+ * `useFocusEffect` does. `LifecycleResumeEffect` is the Compose equivalent that also fires when the
+ * app returns from the background — deleting an item in the calendar app and coming back should not
+ * leave a stale row here.
  */
 @Composable
 fun HomeRoute(
@@ -54,10 +63,16 @@ fun HomeRoute(
     onLibraryClick: () -> Unit,
     onChooseScreenshotClick: () -> Unit,
     onResumeClick: (ResumePoint) -> Unit,
+    onItemClick: (SavedItem) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refresh()
+        onPauseOrDispose {}
+    }
 
     HomeScreen(
         uiState = uiState,
@@ -65,10 +80,13 @@ fun HomeRoute(
         onLibraryClick = onLibraryClick,
         onChooseScreenshotClick = onChooseScreenshotClick,
         onResumeClick = { onResumeClick(uiState.resumePoint) },
+        onItemClick = onItemClick,
+        onRefresh = viewModel::refresh,
         modifier = modifier,
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun HomeScreen(
     uiState: HomeUiState,
@@ -76,62 +94,92 @@ internal fun HomeScreen(
     onLibraryClick: () -> Unit,
     onChooseScreenshotClick: () -> Unit,
     onResumeClick: () -> Unit,
+    onItemClick: (SavedItem) -> Unit,
+    onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.fillMaxSize().background(RemnaColors.Background)) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .statusBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = RemnaNavBarClearance),
+        PullToRefreshBox(
+            isRefreshing = uiState.loading,
+            onRefresh = onRefresh,
+            modifier = Modifier.fillMaxSize(),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.home_title),
-                    style = RemnaTextStyles.AppTitle,
-                    color = RemnaColors.Heading,
-                )
-                RemnaIconButton(
-                    icon = RemnaIconName.Search,
-                    label = stringResource(R.string.home_search_label),
-                    onClick = onSearchClick,
-                )
-            }
-
-            HeroCard(
-                canResumeDraft = uiState.canResumeDraft,
-                onChooseScreenshotClick = onChooseScreenshotClick,
-                onResumeClick = onResumeClick,
-            )
-
             Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.padding(top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .statusBarsPadding()
+                    .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = RemnaNavBarClearance),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
                 ) {
                     Text(
-                        text = stringResource(R.string.home_recent),
-                        style = RemnaTextStyles.SectionHeading,
+                        text = stringResource(R.string.home_title),
+                        style = RemnaTextStyles.AppTitle,
                         color = RemnaColors.Heading,
                     )
-                    Text(
-                        text = stringResource(R.string.home_see_all),
-                        style = RemnaTextStyles.SectionAction,
-                        color = RemnaColors.Primary,
-                        modifier = Modifier.padding(vertical = 13.dp),
+                    RemnaIconButton(
+                        icon = RemnaIconName.Search,
+                        label = stringResource(R.string.home_search_label),
+                        onClick = onSearchClick,
                     )
                 }
-                RecentEmptyCard()
+
+                HeroCard(
+                    canResumeDraft = uiState.canResumeDraft,
+                    onChooseScreenshotClick = onChooseScreenshotClick,
+                    onResumeClick = onResumeClick,
+                )
+
+                // A failed refresh keeps the rows below and explains itself here, rather than
+                // replacing a list the user can still read with an error screen.
+                uiState.error?.let { error ->
+                    Text(
+                        text = domainErrorMessage(error),
+                        style = RemnaTextStyles.DetailSecondary,
+                        color = RemnaColors.Error,
+                    )
+                }
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(top = 8.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.home_recent),
+                            style = RemnaTextStyles.SectionHeading,
+                            color = RemnaColors.Heading,
+                        )
+                        Text(
+                            text = stringResource(R.string.home_see_all),
+                            style = RemnaTextStyles.SectionAction,
+                            color = RemnaColors.Primary,
+                            modifier = Modifier
+                                .clickable(onClick = onLibraryClick)
+                                .padding(vertical = 13.dp),
+                        )
+                    }
+
+                    if (uiState.showEmptyCard) RecentEmptyCard()
+
+                    uiState.recent.forEach { item ->
+                        RemnaListRow(
+                            kind = item.kind,
+                            title = savedItemTitle(item),
+                            subtitle = savedItemSubtitle(item),
+                            onClick = { onItemClick(item) },
+                        )
+                    }
+                }
             }
         }
 
@@ -139,9 +187,6 @@ internal fun HomeScreen(
             active = RemnaNavTab.Home,
             // Home is already the destination showing, so its own tab does nothing.
             onHomeClick = {},
-            // The Expo nav bar switches tabs with `router.replace`, so Home and Library never
-            // stack. Here it pushes, because a two-entry tab host is a decision that belongs with
-            // the Library screen itself (M3) rather than to a stub.
             onLibraryClick = onLibraryClick,
             onScanClick = onChooseScreenshotClick,
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -221,27 +266,31 @@ private fun RecentEmptyCard() {
 @Preview(showBackground = true, widthDp = 360, heightDp = 760)
 @Composable
 private fun HomeScreenPreview() {
-    RemnaTheme {
-        HomeScreen(
-            uiState = HomeUiState(),
-            onSearchClick = {},
-            onLibraryClick = {},
-            onChooseScreenshotClick = {},
-            onResumeClick = {},
-        )
-    }
+    RemnaTheme { HomeScreen(uiState = HomeUiState()) }
 }
 
 @Preview(showBackground = true, widthDp = 360, heightDp = 760)
 @Composable
 private fun HomeScreenResumablePreview() {
-    RemnaTheme {
-        HomeScreen(
-            uiState = HomeUiState(resumePoint = ResumePoint.Draft),
-            onSearchClick = {},
-            onLibraryClick = {},
-            onChooseScreenshotClick = {},
-            onResumeClick = {},
-        )
-    }
+    RemnaTheme { HomeScreen(uiState = HomeUiState(resumePoint = ResumePoint.Draft)) }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 760)
+@Composable
+private fun HomeScreenWithItemsPreview() {
+    RemnaTheme { HomeScreen(uiState = HomeUiState(recent = SavedItemPreviews.items)) }
+}
+
+/** The three-argument overload every preview uses, so each one stays a single line. */
+@Composable
+private fun HomeScreen(uiState: HomeUiState) {
+    HomeScreen(
+        uiState = uiState,
+        onSearchClick = {},
+        onLibraryClick = {},
+        onChooseScreenshotClick = {},
+        onResumeClick = {},
+        onItemClick = {},
+        onRefresh = {},
+    )
 }

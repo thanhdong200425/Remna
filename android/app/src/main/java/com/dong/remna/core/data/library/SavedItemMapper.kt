@@ -1,0 +1,61 @@
+@file:OptIn(ExperimentalTime::class)
+
+package com.dong.remna.core.data.library
+
+import com.dong.remna.core.domain.library.SavedItem
+import com.dong.remna.core.domain.library.ScreenshotAccess
+import kotlinx.datetime.TimeZone
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
+
+/**
+ * Wire shapes to domain models.
+ *
+ * Two jobs beyond copying fields. Timestamps become [Instant] here, so nothing above the data layer
+ * ever parses a string — which is also why `LibraryGrouping` has no "unparsable date" branch the
+ * way its Expo counterpart does. And the screenshot's relative path becomes an absolute URL, so the
+ * UI never has to know where the backend lives.
+ *
+ * A body that will not parse throws, and `apiCall` turns that into `DomainError.Unknown`. That is
+ * the right answer: a saved item with an unreadable `startAt` is a backend contract break, not
+ * something to render half of.
+ */
+class SavedItemMapper(private val baseUrl: String) {
+
+    fun toDomain(dto: CalendarItemDto): SavedItem.Event = SavedItem.Event(
+        id = dto.id,
+        title = dto.title,
+        startAt = Instant.parse(dto.startAt),
+        endAt = Instant.parse(dto.endAt),
+        timeZone = TimeZone.of(dto.timeZone),
+        location = dto.location,
+        notes = dto.notes,
+        reminderMinutesBeforeStart = dto.reminderMinutesBeforeStart,
+        androidCalendarId = dto.androidCalendarId,
+        androidEventId = dto.androidEventId,
+        createdAt = Instant.parse(dto.createdAt),
+        screenshot = dto.screenshot?.toDomain(),
+    )
+
+    fun toDomain(dto: VocabularyItemDto): SavedItem.Word = SavedItem.Word(
+        id = dto.id,
+        term = dto.term,
+        definition = dto.definition,
+        partOfSpeech = dto.partOfSpeech,
+        pronunciation = dto.pronunciation,
+        example = dto.example,
+        sourceSentence = dto.sourceSentence,
+        createdAt = Instant.parse(dto.createdAt),
+        screenshot = dto.screenshot?.toDomain(),
+    )
+
+    private fun ScreenshotAccessDto.toDomain(): ScreenshotAccess =
+        ScreenshotAccess(url = origin() + url, accessToken = accessToken)
+
+    /**
+     * `ApiBaseUrl.VALUE` is `http://host:3001/api/` and the server's `screenshot.url` already
+     * starts with `/api/`, so the suffix comes off before they are joined. Same trick as
+     * `screenshotUrl()` in `expo/src/integrations/remna-api.ts`.
+     */
+    private fun origin(): String = baseUrl.removeSuffix("/").removeSuffix("/api")
+}

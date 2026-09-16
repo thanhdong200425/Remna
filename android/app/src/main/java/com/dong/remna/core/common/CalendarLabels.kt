@@ -1,10 +1,18 @@
+@file:OptIn(ExperimentalTime::class)
+
 package com.dong.remna.core.common
 
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toJavaLocalDate
 import kotlinx.datetime.toJavaLocalTime
+import kotlinx.datetime.toJavaZoneId
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
+import kotlin.time.toJavaInstant
 
 /**
  * The one place in the date and time code that is allowed to use `java.time`.
@@ -41,10 +49,38 @@ object CalendarLabels {
     }
 
     /**
+     * "Sep 8, 2026, 9:00 AM" — a saved event's subtitle in the library list.
+     *
+     * Rendered in the event's **own** timezone, not the phone's, which is what Expo's
+     * `timeZone: saved.item.timeZone` does. An event saved for a meeting in another country reads
+     * as the time that meeting starts there, not as the time it would be here.
+     */
+    fun instantMedium(instant: Instant, zone: TimeZone, locale: Locale = Locale.getDefault()): String =
+        MEDIUM_DATE_TIME.withLocale(locale).format(instant.atZone(zone))
+
+    /** "Tuesday, September 8, 2026 at 9:00 AM" — the same moment on the detail screen. */
+    fun instantFull(instant: Instant, zone: TimeZone, locale: Locale = Locale.getDefault()): String =
+        FULL_DATE_TIME.withLocale(locale).format(instant.atZone(zone))
+
+    /** "September 8, 2026" — the "Saved …" line on a vocabulary item, in the phone's own zone. */
+    fun dateLong(instant: Instant, zone: TimeZone, locale: Locale = Locale.getDefault()): String =
+        LONG_DATE.withLocale(locale).format(instant.atZone(zone))
+
+    private fun Instant.atZone(zone: TimeZone): ZonedDateTime = toJavaInstant().atZone(zone.toJavaZoneId())
+
+    /**
      * A fixed skeleton rather than `ofLocalizedDate(MEDIUM)`, because Expo asks for weekday + short
      * month + numeric day and no localized style includes exactly that set. `ofPattern` still
      * translates the names through the locale, so "Tue, Sep 8" becomes the right words elsewhere.
      */
     private val DATE_PATTERN: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, MMM d")
     private val TIME_PATTERN: DateTimeFormatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+
+    // These three are localized styles rather than patterns, because they match Expo's
+    // `Intl.DateTimeFormat` options one for one: {medium, short}, {full, short} and {long}.
+    private val MEDIUM_DATE_TIME: DateTimeFormatter =
+        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+    private val FULL_DATE_TIME: DateTimeFormatter =
+        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.FULL, FormatStyle.SHORT)
+    private val LONG_DATE: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)
 }

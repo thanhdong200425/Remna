@@ -5,10 +5,13 @@ import com.dong.remna.core.data.analysis.CalendarItemEnvelopeDto
 import com.dong.remna.core.data.analysis.CalendarReserveResponseDto
 import com.dong.remna.core.data.analysis.FinalizeCalendarDto
 import com.dong.remna.core.data.analysis.ReservationDraftDto
+import com.dong.remna.core.data.library.CalendarItemDetailDto
+import com.dong.remna.core.data.library.VocabularyItemDetailDto
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import retrofit2.http.Body
 import retrofit2.http.DELETE
+import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.Multipart
 import retrofit2.http.POST
@@ -98,4 +101,49 @@ interface RemnaApi {
         @Path("id") analysisId: String,
         @Body body: FinalizeCalendarDto,
     ): CalendarItemEnvelopeDto
+
+    /**
+     * The library, in two calls. There is no combined route, so the client merges them.
+     *
+     * Both answer an array of `existing_item` envelopes ordered by `createdAt` descending, with
+     * **no** `screenshot` key: the backend issues an access token only on a single-item read
+     * (`ScreenshotAccessService.issue`), which is why the list cannot show thumbnails.
+     *
+     * There is no paging. The array grows with everything the user has ever saved, which is fine
+     * for a single-user local backend and would be a breaking change to fix later.
+     */
+    @GET("calendar-items")
+    suspend fun calendarItems(): List<CalendarItemDetailDto>
+
+    @GET("vocabulary-items")
+    suspend fun vocabularyItems(): List<VocabularyItemDetailDto>
+
+    /**
+     * One saved item, with a freshly minted screenshot token.
+     *
+     * **Every call rotates that token** and overwrites the stored hash, so the previous one stops
+     * working immediately. Reading the same item twice while an image is loading makes that image
+     * answer 403. Call it once per screen.
+     *
+     * A missing item is 404 `CALENDAR_ITEM_NOT_FOUND` / `VOCABULARY_ITEM_NOT_FOUND`.
+     */
+    @GET("calendar-items/{id}")
+    suspend fun calendarItem(@Path("id") id: String): CalendarItemDetailDto
+
+    @GET("vocabulary-items/{id}")
+    suspend fun vocabularyItem(@Path("id") id: String): VocabularyItemDetailDto
+
+    /**
+     * Deletes a saved item. Answers 204 with no body, **including for an id that does not exist** —
+     * there is no 404 here, so the caller cannot tell "deleted it" from "it was never there" and
+     * should not try to.
+     *
+     * Server-side this is a hard delete and wider than it looks: the screenshot row cascades onto
+     * the item and onto the analysis it came from, and the stored file is removed from disk.
+     */
+    @DELETE("calendar-items/{id}")
+    suspend fun deleteCalendarItem(@Path("id") id: String)
+
+    @DELETE("vocabulary-items/{id}")
+    suspend fun deleteVocabularyItem(@Path("id") id: String)
 }

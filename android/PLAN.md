@@ -18,7 +18,7 @@ reported.
 | **M0** | Foundation | App launches to an empty Home. Gradle + Hilt + Nav3 + Retrofit + DataStore + theme + design system in place; LAN-IP base URL resolving. |
 | ~~**M1**~~ | ~~Intake and analyze~~ | **Done 2026-09-09.** Share Sheet and photo picker both reach Preview; Analyze uploads and routes to draft / existing item / nothing-found. Device-verified on a Pixel 10 Pro against the running NestJS backend. |
 | ~~**M2**~~ | ~~Calendar draft → event~~ | **Done 2026-09-14.** Draft card with validation and pickers; calendar permission; reserve → create → finalize, crash-safe. Device-verified on a Pixel 10 Pro against the running NestJS backend, including a killed-mid-confirm resume that finalized without creating a second event. |
-| **M3** | Library | Home, library list with search/filter/grouping, both detail screens, screenshot rendering, delete. Device-verified delete round trip including the Android event. |
+| ~~**M3**~~ | ~~Library~~ | **Done 2026-09-16.** Home, library list with search/filter/grouping, both detail screens, screenshot rendering, delete. Device-verified on a Samsung A55 against the running NestJS backend, including a create-then-delete round trip that removed the Android event, and a delete with calendar access off that kept the item and said why. |
 | **M4** | Vocabulary | Word choice with inline highlighting, typed-word fallback, card review, finalize, detail screen. Device-verified. |
 
 M0–M3 is the shipped Calendar flow. M4 is the flow still in progress in Expo — expect `../expo/` to
@@ -165,9 +165,9 @@ Each of these is Kotlin-in, Kotlin-out with a JUnit suite ported from its Jest c
 | `calendar-draft-validation.ts` | `core/common/CalendarDraftValidation.kt` | Field errors keyed by `CalendarField` |
 | `vocabulary-card-validation.ts` | `core/common/VocabularyCardValidation.kt` | `term` + `definition` required |
 | `candidate-highlighting.ts` | `core/common/SentenceSegmentation.kt` | **Port the offsets map, don't simplify it.** Kotlin's `lowercase()` is not length-preserving either (Turkish `İ` → `i` + combining dot), so a lowered index cannot slice the original. |
-| `library-grouping.ts` | `core/common/LibraryGrouping.kt` | Search text, filter, two-bucket grouping, counts |
-| `saved-item-display.ts` | `feature/library` | Title/subtitle/route per item kind |
-| `saved-items.ts` | `feature/library` | Merge both kinds, newest first |
+| `library-grouping.ts` | `core/common/LibraryGrouping.kt` | Search text, filter, two-bucket grouping. `countByKind` is **not** ported — nothing in Expo calls it |
+| `saved-item-display.ts` | `feature/library/ui/SavedItemDisplay.kt` | Title/subtitle per item kind. `savedItemHref` has no counterpart: navigation is a callback, and `RemnaNavDisplay` builds the destination |
+| `saved-items.ts` | `core/common/SavedItems.kt` | Merge both kinds, newest first |
 | `persisted-flow.ts` | `core/datastore` | Keep the **cross-field** rules: a vocabulary flow never carries `pendingFinalization`; a calendar flow never carries a selection. Dropping a stale draft is safe — the server purges within 24 h. |
 
 `flow-storage.ts`'s v1→v2 legacy migration is **not** ported: a fresh install has no legacy data.
@@ -184,7 +184,7 @@ Each of these is Kotlin-in, Kotlin-out with a JUnit suite ported from its Jest c
 | Calendar delete | Delete by event id; a missing event is success, not an error. |
 | Open in calendar | `ACTION_VIEW` on the event uri. |
 | Permissions | `READ_CALENDAR`/`WRITE_CALENDAR` requested at confirm time, with a rationale. **Denial UX is undefined — see open questions.** |
-| Screenshots | Coil fetcher attaching `x-remna-screenshot-token`, disk cache off. Token arrives with each single-item read and rotates. |
+| Screenshots | `ImageRequest.httpHeaders` attaching `x-remna-screenshot-token`, disk cache off (`core/ui/ScreenshotImage.kt`). Coil 3 sets a per-request header, so the custom fetcher this row used to call for is not needed. The token arrives with each single-item read and rotates. |
 
 ## Design system port
 
@@ -266,4 +266,6 @@ rather than by translating numbers.
 
 **Known and accepted:** no thumbnails in the library list (list reads issue no screenshot token);
 vocabulary is an incomplete reference in Expo; the ~125 s analyze wait is a real user-facing wait
-with no progress signal beyond a spinner, exactly as today.
+with no progress signal beyond a spinner, exactly as today; **the library list has no paging** —
+the backend returns every saved item in one array and adding paging later is a breaking change to
+that shape, which is survivable while the backend is a local single-user one.

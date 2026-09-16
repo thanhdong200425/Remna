@@ -2,55 +2,89 @@ package com.dong.remna.feature.library.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.dong.remna.core.common.AppResult
+import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.domain.analysis.AnalysisFlowRepository
 import com.dong.remna.core.domain.analysis.ResumePoint
 import com.dong.remna.core.domain.analysis.resumePointOf
+import com.dong.remna.core.domain.library.SavedItem
+import com.dong.remna.core.domain.library.SavedItemsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
  * One flat state class per screen, as `android/CLAUDE.md` requires: flat rather than
  * `Loading | Success | Error`, so a refresh with data already on screen is representable.
- *
- * Recent items arrive with M3, when there is a repository to read them from.
  */
-data class HomeUiState(val resumePoint: ResumePoint = ResumePoint.None) {
+data class HomeUiState(
+    val resumePoint: ResumePoint = ResumePoint.None,
+    val recent: List<SavedItem> = emptyList(),
+    val loading: Boolean = false,
+    val error: DomainError? = null,
+) {
     val canResumeDraft: Boolean get() = resumePoint != ResumePoint.None
+
+    /** Expo's `items.slice(0, 3)`. The empty card shows only once a load has actually finished. */
+    val showEmptyCard: Boolean get() = !loading && recent.isEmpty()
 }
 
-/**
- * Home's state, which until M3 is the answer to one question: is there a screenshot part-way
- * through being turned into something, and how far did it get?
- *
- * The Expo app answers it from `AnalysisFlowProvider`, a React context; here the same state is a
- * `@Singleton` repository, because Home, intake and the draft screen all need it and a composition
- * local cannot outlive the composition (PLAN.md → "Package layout").
- *
- * How far it got matters, not just whether it exists: Resume opens the draft form for a calendar
- * analysis, word choice for a vocabulary one that has no word yet, and Preview when nothing has
- * been analyzed (PLAN.md → "Restore on launch"). The flow is *restored*, not replayed — nothing
- * navigates on its own at launch, exactly as in the Expo app, where the user taps Resume.
- */
 @HiltViewModel
 class HomeViewModel
 @Inject
-constructor(repository: AnalysisFlowRepository) : ViewModel() {
+constructor(
+    flowRepository: AnalysisFlowRepository,
+    private val savedItems: SavedItemsRepository,
+) : ViewModel() {
 
-    val uiState: StateFlow<HomeUiState> = repository.flow
-        .map { flow -> HomeUiState(resumePoint = resumePointOf(flow)) }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            // The screen must tolerate an empty first frame: the DataStore read is asynchronous and
-            // Home is the first thing composed on a cold start.
-            initialValue = HomeUiState(),
+    // Starts true because `init` refreshes immediately. A first frame with `loading = false` and an
+    // empty list would flash "nothing saved yet" at someone who has saved plenty.
+    private val loading = MutableStateFlow(true)
+    private val error = MutableStateFlow<DomainError?>(null)
+
+    val uiState: StateFlow<HomeUiState> = combine(
+        flowRepository.flow,
+        savedItems.items,
+        loading,
+        error,
+    ) { flow, items, isLoading, problem ->
+        HomeUiState(
+            resumePoint = resumePointOf(flow),
+            recent = items.take(RECENT_COUNT),
+            loading = isLoading,
+            error = problem,
         )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+        initialValue = HomeUiState(loading = true),
+    )
+
+    init {
+        refresh()
+    }
+
+    /**
+     * Called again every time Home comes back into view, which is Expo's `useFocusEffect`. Cheap
+     * enough to do unconditionally: the list is small and the user has just navigated.
+     */
+    fun refresh() {
+        viewModelScope.launch {
+            loading.value = true
+            // A failed refresh keeps whatever is already on screen. The cache is untouched by a
+            // failure, so the rows stay and the message explains why they may be old.
+            error.value = (savedItems.refresh() as? AppResult.Failure)?.error
+            loading.value = false
+        }
+    }
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
+        const val RECENT_COUNT = 3
     }
 }

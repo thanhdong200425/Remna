@@ -42,6 +42,7 @@ import com.dong.remna.feature.library.ui.navigation.CalendarItemDetail
 import com.dong.remna.feature.library.ui.navigation.Home
 import com.dong.remna.feature.library.ui.navigation.Library
 import com.dong.remna.feature.library.ui.navigation.VocabularyItemDetail
+import com.dong.remna.feature.library.ui.navigation.destination
 import com.dong.remna.feature.library.ui.navigation.libraryEntries
 import kotlinx.coroutines.launch
 
@@ -129,12 +130,19 @@ fun RemnaNavDisplay(
             ),
             entryProvider = entryProvider<NavKey> {
                 libraryEntries(
-                    // Search is Library with its search field focused (`/library?focus=search` in
-                    // Expo). The focus argument arrives with the screen, in M3.
-                    onSearchClick = { backStack.add(Library) },
-                    onLibraryClick = { backStack.add(Library) },
+                    // Search is Library with its search field focused — `/library?focus=search`.
+                    onSearchClick = { backStack.openLibrary(focusSearch = true) },
+                    onLibraryClick = { backStack.openLibrary(focusSearch = false) },
+                    // Expo's nav bar switches tabs with `router.replace`, so the two never stack.
+                    // Going back to Home is a pop, not a push, for the same reason.
+                    onHomeClick = { backStack.popToHome() },
                     onChooseScreenshotClick = chooseScreenshot,
                     onResumeClick = { resumePoint -> backStack.add(resumePoint.destination()) },
+                    onItemClick = { item -> backStack.add(item.destination()) },
+                    onBack = { backStack.removeLastOrNull() },
+                    // The item no longer exists, so its screen cannot stay on the stack. Expo does
+                    // `router.replace("/")` here, which lands Home with nothing behind it.
+                    onItemDeleted = { backStack.popToHome() },
                 )
                 intakeEntries(
                     onOpenDraft = { backStack.replaceTop(Draft) },
@@ -210,4 +218,16 @@ private fun NavBackStack<NavKey>.replaceTop(destination: NavKey) {
 /** Cancelling anywhere in the flow ends at Home, with nothing of the flow left behind it. */
 private fun NavBackStack<NavKey>.popToHome() {
     while (size > 1) removeAt(lastIndex)
+}
+
+/**
+ * Home and Library are tabs, not a stack: opening Library twice must not put two of it behind Back.
+ *
+ * Expo says this with `router.replace`, which keeps exactly one of them alive. Here Library sits
+ * directly on Home, so anything above it comes off first and a Library already showing is replaced
+ * rather than repeated — which is also how the search entry re-focuses a screen already open.
+ */
+private fun NavBackStack<NavKey>.openLibrary(focusSearch: Boolean) {
+    while (size > 1) removeAt(lastIndex)
+    add(Library(focusSearch = focusSearch))
 }

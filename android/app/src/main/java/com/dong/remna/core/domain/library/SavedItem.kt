@@ -1,0 +1,75 @@
+@file:OptIn(ExperimentalTime::class)
+
+package com.dong.remna.core.domain.library
+
+import com.dong.remna.core.domain.analysis.AnalysisKind
+import kotlinx.datetime.TimeZone
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
+
+/**
+ * Where a saved item's screenshot lives, and the one token that will open it.
+ *
+ * **The token is single use in practice.** The backend mints a fresh one on every single-item read
+ * and overwrites the stored hash, so reading the same item twice kills the first token and any
+ * image request still carrying it answers 403. Fetch the item once, load the image with the token
+ * that answer carried, and never store it.
+ *
+ * [url] is already absolute by the time it reaches here — the data layer joins the server's
+ * relative path onto the base URL, so nothing above it needs to know where the backend is.
+ */
+data class ScreenshotAccess(val url: String, val accessToken: String)
+
+/**
+ * One thing the user has confirmed: an event in their calendar, or a word in their library.
+ *
+ * Expo models this as `{ kind, item }` (`expo/src/types/analysis.ts`) because TypeScript unions
+ * discriminate on a field. A sealed interface says the same thing and makes every `when` over it
+ * exhaustive, so a third kind would break the build rather than fall through a branch.
+ *
+ * The three members they share are on the interface, because the library list only ever needs
+ * those: an id to open, a timestamp to sort and group by, and whether a screenshot came with it.
+ */
+sealed interface SavedItem {
+    val id: String
+    val createdAt: Instant
+    val screenshot: ScreenshotAccess?
+    val kind: AnalysisKind
+
+    /**
+     * A confirmed calendar item. [androidEventId] is the event Remna created on the device, and it
+     * exists nowhere else — deleting this item without deleting that event first leaves an
+     * appointment in the user's calendar with nothing able to find it again.
+     */
+    data class Event(
+        override val id: String,
+        val title: String,
+        val startAt: Instant,
+        val endAt: Instant,
+        val timeZone: TimeZone,
+        val location: String?,
+        val notes: String?,
+        val reminderMinutesBeforeStart: Int?,
+        val androidCalendarId: String,
+        val androidEventId: String,
+        override val createdAt: Instant,
+        override val screenshot: ScreenshotAccess? = null,
+    ) : SavedItem {
+        override val kind: AnalysisKind get() = AnalysisKind.Calendar
+    }
+
+    /** A confirmed vocabulary item. Nothing of it lives on the device, so deleting it is one call. */
+    data class Word(
+        override val id: String,
+        val term: String,
+        val definition: String,
+        val partOfSpeech: String?,
+        val pronunciation: String?,
+        val example: String?,
+        val sourceSentence: String?,
+        override val createdAt: Instant,
+        override val screenshot: ScreenshotAccess? = null,
+    ) : SavedItem {
+        override val kind: AnalysisKind get() = AnalysisKind.Vocabulary
+    }
+}

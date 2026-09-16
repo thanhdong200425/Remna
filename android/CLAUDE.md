@@ -3,8 +3,9 @@
 Native Kotlin / Jetpack Compose rewrite of `../expo/`, consuming the same backend. **It is not a
 new product.** Read the existing implementation before inventing behavior.
 
-Status: **M0, M1 and M2 done** — foundation; Share Sheet and Photo Picker intake through Analyze;
-then the calendar draft, the Android event, and finalize.
+Status: **M0 through M3 done** — foundation; Share Sheet and Photo Picker intake through Analyze;
+the calendar draft, the Android event, and finalize; then Home, the library list and both detail
+screens. M4 (vocabulary) is next.
 This file records decisions made in the migration interview (2026-09-06) and since, so they are not
 re-litigated. Update it when a decision changes, not when code changes.
 
@@ -154,6 +155,34 @@ missing, so the prune at app start is the only path.
 
 Never delete a calendar event because of the local expiry alone.
 
+### The library is one cache, and delete is the dangerous call
+
+`SavedItemsRepository` (M3) is a `@Singleton` holding one `StateFlow`. The backend has no combined
+route, so `refresh()` reads `GET /calendar-items` and `GET /vocabulary-items` and merges them by
+`createdAt`. Home and Library read the same flow, so a delete on a detail screen is already correct
+on both by the time the user lands back.
+
+**A failure on either list leaves the cache untouched.** Half a library reads as items having been
+deleted, which is a worse lie than a list a few seconds old.
+
+**Deleting an event removes the Android event first** (`DefaultSavedItemsRepository.delete`). Its id
+lives only on the item being deleted, so removing the item and then failing would leave the
+appointment in the user's calendar with nothing able to find it — the same rule `discard()` follows.
+If the device delete fails, nothing else happens: the item stays, and with it the only way back to
+that event. The copy for that case is `item_event_delete_failed`; the draft screen's calendar
+strings say "to add this event" and "tap Create event", which is the wrong screen and the wrong verb.
+
+The server delete is a **hard** delete and wider than the dialog suggests: the screenshot row
+cascades onto the item **and** onto the analysis it came from, and the file leaves the disk. It also
+answers 204 for an id it has never seen, so the client cannot tell "deleted it" from "it was never
+there" and must not try.
+
+**A screenshot token rotates on every single-item read.** `SavedItemsRepository.item()` is therefore
+called once per detail screen, not on resume the way the two lists are: a second read invalidates
+the token the image on screen was loaded with, and the next fetch would answer 403. Retry is the one
+deliberate second read. Disk caching is off for these images for the same reason
+(`core/ui/ScreenshotImage.kt`).
+
 ## Backend
 
 Base URL ends in `/api` (`app.setGlobalPrefix('api')`). Unauthenticated behind
@@ -261,8 +290,16 @@ failure leaves no half-created event. The test asserts that rollback on the devi
 
 **Testing:** JVM unit tests with hand-written fakes + Turbine (port the 9 Jest logic suites:
 datetime, draft validation, candidate highlighting, flow storage, library grouping, saved items,
-intake, vocabulary card validation). Compose UI tests over the flow screens. No mocking framework —
-hand-written fakes, as Monee does.
+intake, vocabulary card validation — only candidate highlighting and vocabulary card validation are
+still owed, both M4). No mocking framework — hand-written fakes, as Monee does.
+
+Compose UI tests were planned over the flow screens and have **not** been written: the user chose
+device runs over them for M2 and M3, on the grounds that a screen either looks right on a phone or
+it does not. `androidTest` holds only `CalendarContractCalendarsTest`, which is there because a
+`ContentProvider` cannot be faked honestly. Do not add a UI-test suite without asking.
+
+A ViewModel whose state comes from `stateIn(WhileSubscribed)` produces nothing while nothing
+collects, so its tests subscribe in `backgroundScope` before asserting on `uiState.value`.
 
 ## Scope
 

@@ -180,6 +180,66 @@
     -->
     <string name="error_draft_expired_event_left">A draft expired before Remna could save it. Remna could not remove the calendar event it had added, so please delete it yourself.</string>
 
+    <!--
+      The library (M3). Copied verbatim from expo/src/components/library-screen.tsx. The two group
+      headings are Expo's literal strings; they live here rather than in LibraryGrouping.kt because
+      every other piece of copy in this app does.
+    -->
+    <string name="library_title">Library</string>
+    <string name="library_search">Search saved items</string>
+    <string name="library_filter_all">All</string>
+    <string name="library_filter_events">Events</string>
+    <string name="library_filter_words">Words</string>
+    <string name="library_group_this_week">This week</string>
+    <string name="library_group_earlier">Earlier</string>
+    <string name="library_empty_title">Nothing saved yet</string>
+    <string name="library_empty_body">Share a screenshot to Remna, or choose one here. Confirmed events and words land in this list.</string>
+    <string name="library_no_match_search">Nothing here matches that search.</string>
+    <string name="library_no_events">No events saved yet.</string>
+    <string name="library_no_words">No words saved yet.</string>
+
+    <!--
+      Saved item detail screens (M3). Copy from expo/src/components/calendar-item-detail-screen.tsx
+      and vocabulary-item-detail-screen.tsx.
+    -->
+    <string name="item_event_title">Saved event</string>
+    <string name="item_word_title">Saved word</string>
+    <string name="item_event_loading">Loading event…</string>
+    <string name="item_word_loading">Loading word…</string>
+    <string name="item_retry">Retry</string>
+
+    <string name="item_screenshot_show">View the original screenshot</string>
+    <string name="item_screenshot_hide">Hide the screenshot</string>
+    <string name="item_event_screenshot_label">Original calendar screenshot</string>
+    <string name="item_word_screenshot_label">Original vocabulary screenshot</string>
+
+    <!-- The middle of the event card. `Ends` mirrors the draft screen's own summary line. -->
+    <string name="item_ends">Ends %1$s</string>
+    <string name="item_no_reminder">No reminder</string>
+    <string name="item_reminder_minutes">%1$d minutes before</string>
+    <string name="item_open_in_calendar">Open in Android Calendar</string>
+
+    <string name="item_definition">Definition</string>
+    <string name="item_example">Example</string>
+    <string name="item_source_sentence">From this sentence</string>
+    <string name="item_saved_on">Saved %1$s</string>
+
+    <string name="item_delete_event">Delete event and screenshot</string>
+    <string name="item_delete_word">Delete word and screenshot</string>
+    <string name="item_delete_event_title">Delete calendar event?</string>
+    <string name="item_delete_event_body">Remna will delete the linked Android event, saved item, and screenshot.</string>
+    <string name="item_delete_word_title">Delete vocabulary item?</string>
+    <string name="item_delete_word_body">Remna will delete the saved word and its screenshot.</string>
+    <string name="item_delete_confirm">Delete</string>
+    <string name="item_delete_cancel">Cancel</string>
+
+    <!--
+      New copy, under the rule approved on 2026-09-09: a failure names its cause and the next
+      action. The existing calendar errors cannot be reused here — they say "to add this event" and
+      "tap Create event", which is the draft screen's wording, not this screen's.
+    -->
+    <string name="item_event_delete_failed">Remna could not remove the event from your calendar, so the saved item was kept. Check that calendar access is on, then tap Delete again.</string>
+
     <!-- Intake failures -->
     <string name="intake_error_title">Could not open that screenshot</string>
     <string name="intake_error_dismiss">OK</string>

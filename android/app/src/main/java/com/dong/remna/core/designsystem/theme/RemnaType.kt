@@ -180,6 +180,37 @@ object RemnaTextStyles {
         fontSize = 15.sp,
     )
 
+    /** `calendar-item-detail-screen.tsx` — the event's own title. */
+    val ItemTitle = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.Bold,
+        fontSize = 30.sp,
+        lineHeight = 35.sp,
+        letterSpacing = (-0.6).sp,
+    )
+
+    /** `vocabulary-item-detail-screen.tsx` — the word itself, the largest text in the app. */
+    val TermTitle = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.Bold,
+        fontSize = 38.sp,
+        lineHeight = 42.sp,
+        letterSpacing = (-1).sp,
+    )
+
+    /** The source sentence a word was taken from, and any other running text in a detail screen. */
+    val ItemBody = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
+    )
+
+    /** The "Saved …" line at the foot of a vocabulary item. */
+    val ItemFootnote = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontSize = 13.5.sp,
+    )
+
     /**
      * `floating-nav-bar.tsx` — a tab's label.
      *

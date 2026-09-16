@@ -6,6 +6,10 @@ import com.dong.remna.core.data.analysis.CalendarReserveResponseDto
 import com.dong.remna.core.data.analysis.FinalizeCalendarDto
 import com.dong.remna.core.data.analysis.ReservationDraftDto
 import com.dong.remna.core.data.analysis.SavedItemRefDto
+import com.dong.remna.core.data.library.CalendarItemDetailDto
+import com.dong.remna.core.data.library.CalendarItemDto
+import com.dong.remna.core.data.library.VocabularyItemDetailDto
+import com.dong.remna.core.data.library.VocabularyItemDto
 import com.dong.remna.core.data.network.RemnaApi
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -83,6 +87,65 @@ class FakeRemnaApi(private val journal: TestJournal? = null) : RemnaApi {
         finalizeFailure?.let { throw it }
         return finalizeResponse
     }
+
+    // The library. Lists default to empty, which is a fresh install.
+
+    var calendarItemList: List<CalendarItemDto> = emptyList()
+    var vocabularyItemList: List<VocabularyItemDto> = emptyList()
+    var listCalendarFailure: Throwable? = null
+    var listVocabularyFailure: Throwable? = null
+
+    /** What a single-item read answers. A missing entry is a 404, as the backend gives. */
+    var calendarItemsById: Map<String, CalendarItemDto> = emptyMap()
+    var vocabularyItemsById: Map<String, VocabularyItemDto> = emptyMap()
+
+    var deleteCalendarItemFailure: Throwable? = null
+    var deleteVocabularyItemFailure: Throwable? = null
+
+    val deletedCalendarItemIds = mutableListOf<String>()
+    val deletedVocabularyItemIds = mutableListOf<String>()
+    var calendarListCalls = 0
+    var vocabularyListCalls = 0
+    val readItemIds = mutableListOf<String>()
+
+    override suspend fun calendarItems(): List<CalendarItemDetailDto> {
+        calendarListCalls++
+        listCalendarFailure?.let { throw it }
+        return calendarItemList.map { CalendarItemDetailDto(it) }
+    }
+
+    override suspend fun vocabularyItems(): List<VocabularyItemDetailDto> {
+        vocabularyListCalls++
+        listVocabularyFailure?.let { throw it }
+        return vocabularyItemList.map { VocabularyItemDetailDto(it) }
+    }
+
+    override suspend fun calendarItem(id: String): CalendarItemDetailDto {
+        readItemIds += id
+        val item = calendarItemsById[id] ?: throw notFound("CALENDAR_ITEM_NOT_FOUND")
+        return CalendarItemDetailDto(item)
+    }
+
+    override suspend fun vocabularyItem(id: String): VocabularyItemDetailDto {
+        readItemIds += id
+        val item = vocabularyItemsById[id] ?: throw notFound("VOCABULARY_ITEM_NOT_FOUND")
+        return VocabularyItemDetailDto(item)
+    }
+
+    override suspend fun deleteCalendarItem(id: String) {
+        journal?.record("deleteCalendarItem")
+        deletedCalendarItemIds += id
+        deleteCalendarItemFailure?.let { throw it }
+    }
+
+    override suspend fun deleteVocabularyItem(id: String) {
+        journal?.record("deleteVocabularyItem")
+        deletedVocabularyItemIds += id
+        deleteVocabularyItemFailure?.let { throw it }
+    }
+
+    private fun notFound(code: String): HttpException =
+        httpError(404, """{"code":"$code","message":"Item was not found."}""")
 
     private fun RequestBody.readText(): String = okio.Buffer().also { writeTo(it) }.readUtf8()
 
