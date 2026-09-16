@@ -227,6 +227,10 @@ rather than by translating numbers.
      and the user is told once. With no answer, nothing changes until the next start.
      - Why: finalize can work on the server while the response is lost. The local `expiresAt` is
        then old, and deleting on it removed the event of a saved item.
+   - **The form is read-only once the event exists** (added 2026-09-16). Finalize saves the draft
+     the server reserved, so an edit after that point changes nothing. The fields, the pickers and
+     the calendar chips are disabled, validation stops gating **Retry saving**, and Discard is the
+     way to change anything.
    - **After a save the user lands Home** with a snackbar naming the calendar, rather than on the
      calendar detail screen Expo opens — that screen is M3.
 

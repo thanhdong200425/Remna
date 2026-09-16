@@ -190,6 +190,9 @@ internal fun DraftScreen(
 ) {
     val draft = uiState.draft
     var openPicker by remember { mutableStateOf<DraftPicker?>(null) }
+    // Read-only once the Android event exists: the server finalizes the draft it already reserved,
+    // so an edit here would be thrown away. See CalendarDraftUiState.isLocked.
+    val editable = !uiState.isLocked
 
     Column(modifier = modifier.fillMaxSize().background(RemnaColors.Background)) {
         RemnaScreenHeader(
@@ -245,6 +248,7 @@ internal fun DraftScreen(
                     onValueChange = { onDraftChange(draft.copy(title = it)) },
                     error = uiState.errors[CalendarField.Title],
                     needsReview = CalendarField.Title in uiState.needsReviewFields,
+                    enabled = editable,
                 )
 
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -256,6 +260,7 @@ internal fun DraftScreen(
                             onClick = { openPicker = DraftPicker.StartDate },
                             error = uiState.errors[CalendarField.StartDate],
                             needsReview = CalendarField.StartDate in uiState.needsReviewFields,
+                            enabled = editable,
                             modifier = Modifier.weight(1.4f),
                         )
                         RemnaDateTimeField(
@@ -265,6 +270,7 @@ internal fun DraftScreen(
                             onClick = { openPicker = DraftPicker.StartTime },
                             error = uiState.errors[CalendarField.StartTime],
                             needsReview = CalendarField.StartTime in uiState.needsReviewFields,
+                            enabled = editable,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -277,9 +283,10 @@ internal fun DraftScreen(
                     onValueChange = { onDraftChange(draft.copy(location = it.ifEmpty { null })) },
                     error = uiState.errors[CalendarField.Location],
                     needsReview = CalendarField.Location in uiState.needsReviewFields,
+                    enabled = editable,
                 )
 
-                ReminderChips(draft = draft, onDraftChange = onDraftChange)
+                ReminderChips(draft = draft, onDraftChange = onDraftChange, enabled = editable)
 
                 MoreDisclosure(showMore = uiState.showMore, onToggleMore = onToggleMore)
 
@@ -293,6 +300,7 @@ internal fun DraftScreen(
                                 onClick = { openPicker = DraftPicker.EndDate },
                                 error = uiState.errors[CalendarField.EndDate],
                                 needsReview = CalendarField.EndDate in uiState.needsReviewFields,
+                                enabled = editable,
                                 modifier = Modifier.weight(1.4f),
                             )
                             RemnaDateTimeField(
@@ -302,6 +310,7 @@ internal fun DraftScreen(
                                 onClick = { openPicker = DraftPicker.EndTime },
                                 error = uiState.errors[CalendarField.EndTime],
                                 needsReview = CalendarField.EndTime in uiState.needsReviewFields,
+                                enabled = editable,
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -313,6 +322,7 @@ internal fun DraftScreen(
                             onClick = onTimeZoneSheetOpen,
                             error = uiState.errors[CalendarField.TimeZone],
                             needsReview = CalendarField.TimeZone in uiState.needsReviewFields,
+                            enabled = editable,
                         )
                         RemnaFormField(
                             label = stringResource(R.string.draft_field_notes),
@@ -321,6 +331,7 @@ internal fun DraftScreen(
                             error = uiState.errors[CalendarField.Notes],
                             needsReview = CalendarField.Notes in uiState.needsReviewFields,
                             multiline = true,
+                            enabled = editable,
                             keyboardType = KeyboardType.Text,
                         )
                     }
@@ -331,6 +342,7 @@ internal fun DraftScreen(
                 uiState = uiState,
                 onCalendarChosen = onCalendarChosen,
                 onPermissionRetry = onPermissionRetry,
+                enabled = editable,
             )
 
             if (uiState.hasPendingFinalization) {
@@ -469,7 +481,7 @@ private fun SummaryLine(draft: CalendarDraft) {
  * server sent — the client never invents a reminder.
  */
 @Composable
-private fun ReminderChips(draft: CalendarDraft, onDraftChange: (CalendarDraft) -> Unit) {
+private fun ReminderChips(draft: CalendarDraft, onDraftChange: (CalendarDraft) -> Unit, enabled: Boolean) {
     val current = draft.reminderMinutesBeforeStart
     val presets = buildList {
         add(null to stringResource(R.string.draft_reminder_none))
@@ -490,6 +502,7 @@ private fun ReminderChips(draft: CalendarDraft, onDraftChange: (CalendarDraft) -
                     selected = current == minutes,
                     onClick = { onDraftChange(draft.copy(reminderMinutesBeforeStart = minutes)) },
                     modifier = Modifier.weight(1f),
+                    enabled = enabled,
                 )
             }
         }
@@ -529,6 +542,7 @@ private fun CalendarSection(
     uiState: CalendarDraftUiState,
     onCalendarChosen: (String) -> Unit,
     onPermissionRetry: () -> Unit,
+    enabled: Boolean,
 ) {
     val context = LocalContext.current
 
@@ -546,6 +560,7 @@ private fun CalendarSection(
                             label = calendar.title,
                             selected = calendar.id == uiState.selectedCalendarId,
                             onClick = { onCalendarChosen(calendar.id) },
+                            enabled = enabled,
                         )
                     }
                 }

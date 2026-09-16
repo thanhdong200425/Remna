@@ -65,6 +65,7 @@ fun RemnaDateTimeField(
     modifier: Modifier = Modifier,
     error: String? = null,
     needsReview: Boolean = false,
+    enabled: Boolean = true,
 ) {
     val tone = remnaFieldTone(error, needsReview)
     val interactionSource = remember { MutableInteractionSource() }
@@ -97,6 +98,7 @@ fun RemnaDateTimeField(
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,
+                    enabled = enabled,
                     role = Role.Button,
                     onClickLabel = hint,
                     onClick = onClick,
@@ -117,7 +119,11 @@ fun RemnaDateTimeField(
                 style = RemnaTextStyles.DateTimeValue.copy(
                     fontWeight = if (needsReview) FontWeight.SemiBold else FontWeight.Medium,
                 ),
-                color = if (displayValue != null) RemnaColors.Heading else RemnaColors.IconMuted,
+                color = when {
+                    !enabled -> RemnaColors.Muted
+                    displayValue != null -> RemnaColors.Heading
+                    else -> RemnaColors.IconMuted
+                },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

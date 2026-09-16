@@ -67,6 +67,16 @@ data class CalendarDraftUiState(
     /** Expo's `Continue` label is gone with the one-tap confirm; only these two remain. */
     val isRetry: Boolean get() = hasPendingFinalization
 
+    /**
+     * Whether the form is read-only.
+     *
+     * Once the Android event exists, the server finalizes the draft it stored during the
+     * reservation, so nothing typed here can reach the saved item or the event. Leaving the fields
+     * editable would let the user change text that is then quietly thrown away. Discard is the way
+     * out: it deletes the event and the draft, and the user starts again.
+     */
+    val isLocked: Boolean get() = hasPendingFinalization
+
     val canConfirm: Boolean
         get() = !saving && permission == CalendarPermissionState.Granted && selectedCalendarId != null
 }
@@ -148,8 +158,16 @@ constructor(
 
     // --- editing ---------------------------------------------------------------------------------
 
-    /** Every field except the two that move the start. Empty text becomes null for the optional ones. */
-    fun onDraftChange(draft: CalendarDraft) = applyDraft(draft)
+    /**
+     * Every field except the two that move the start. Empty text becomes null for the optional ones.
+     *
+     * Ignored once the form is locked. The screen already disables its fields; this is the same rule
+     * stated where the state lives, so a future caller cannot edit a draft that is no longer used.
+     */
+    fun onDraftChange(draft: CalendarDraft) {
+        if (_uiState.value.isLocked) return
+        applyDraft(draft)
+    }
 
     /**
      * The start moved, so the end follows it, holding the event's length.
@@ -163,6 +181,7 @@ constructor(
      * worth preserving, and Expo makes the same call.
      */
     fun onStartChange(startDate: String?, startTime: String?) {
+        if (_uiState.value.isLocked) return
         val current = _uiState.value.draft ?: return
         val held = span(current)
         val next = current.copy(startDate = startDate, startTime = startTime)
@@ -195,16 +214,22 @@ constructor(
 
     fun onToggleScreenshot() = _uiState.update { it.copy(showScreenshot = !it.showScreenshot) }
 
-    fun onTimeZoneSheetOpen() = _uiState.update { it.copy(showTimeZoneSheet = true) }
+    fun onTimeZoneSheetOpen() {
+        if (_uiState.value.isLocked) return
+        _uiState.update { it.copy(showTimeZoneSheet = true) }
+    }
 
     fun onTimeZoneSheetDismiss() = _uiState.update { it.copy(showTimeZoneSheet = false) }
 
     fun onTimeZoneChosen(zoneId: String) {
         _uiState.update { it.copy(showTimeZoneSheet = false) }
+        if (_uiState.value.isLocked) return
         _uiState.value.draft?.let { draft -> applyDraft(draft.copy(timeZone = zoneId)) }
     }
 
+    /** Locked too: the event is already in one calendar, and moving it is not what Retry does. */
     fun onCalendarChosen(calendarId: String) {
+        if (_uiState.value.isLocked) return
         _uiState.update { it.copy(selectedCalendarId = calendarId, fallbackCalendarTitle = null, error = null) }
     }
 
@@ -271,7 +296,10 @@ constructor(
         val draft = state.draft ?: return
         if (state.saving) return
 
-        if (state.errors.isNotEmpty()) {
+        // Validation only gates the first attempt. A retry finalizes the draft the server reserved,
+        // so a form error could not stop it from going through - and blocking it would leave the
+        // user with an event and no way to save it.
+        if (!state.isLocked && state.errors.isNotEmpty()) {
             // Reveal the collapsed section when that is where the problem is, or the user is told to
             // fix something they cannot see.
             _uiState.update {
@@ -283,7 +311,9 @@ constructor(
 
         _uiState.update { it.copy(saving = true, error = null, showInvalidNotice = false) }
         viewModelScope.launch {
-            selectedCalendar.write(calendarId)
+            // Not on a retry: the event already lives in the calendar chosen on the first attempt,
+            // and remembering a different one would offer the wrong default next time.
+            if (!state.isLocked) selectedCalendar.write(calendarId)
             when (val result = repository.confirmCalendar(calendarId, draft)) {
                 is AppResult.Success -> when (result.data) {
                     is ConfirmOutcome.Saved -> finish(DraftEvent.Saved(calendarTitleOf(calendarId)))

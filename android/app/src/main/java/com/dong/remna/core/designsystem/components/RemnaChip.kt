@@ -51,6 +51,7 @@ fun RemnaChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     tone: RemnaChipTone = RemnaChipTone.Primary,
+    enabled: Boolean = true,
 ) {
     val fill = if (tone == RemnaChipTone.Word) RemnaColors.SuccessSoft else RemnaColors.PrimarySoft
     val ink = if (tone == RemnaChipTone.Word) RemnaColors.Success else RemnaColors.OnPrimarySoft
@@ -68,6 +69,7 @@ fun RemnaChip(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
+                enabled = enabled,
                 role = Role.RadioButton,
                 onClick = onClick,
             )

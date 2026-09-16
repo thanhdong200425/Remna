@@ -118,6 +118,17 @@ control that destroys anything, so it confirms. Back leaves the flow on disk and
 **Resume draft**, so it needs no dialog — which is true only because `updateCalendarDraft` persists
 every edit as it is made. Do not add a debounce there without adding a lifecycle flush with it.
 
+**The draft form is read-only once the Android event exists** (decided 2026-09-16,
+`CalendarDraftUiState.isLocked`). Finalize sends only the two Android ids: the server saves the
+draft it stored during the reservation, so nothing typed after the event is created can reach the
+item or the event. Leaving the fields editable let the user change text that was then thrown away.
+
+- Fields, pickers and calendar chips are disabled; the `DraftViewModel` handlers ignore edits too.
+- Validation no longer gates **Retry saving**. A locked form cannot be fixed, so an error there
+  would leave the user with an event they cannot save.
+- Retry does not write the remembered calendar. The event is in the one the first attempt used.
+- To change anything, the user taps Discard, which deletes the event and the draft.
+
 **Expired flows are pruned at app start**, silently (`pruneExpiredFlow`, run by
 `FlowMaintenanceViewModel`). The server drops unconfirmed drafts after 24 hours, so resuming one
 could only fail. Nothing is said, because nothing of the user's existed.

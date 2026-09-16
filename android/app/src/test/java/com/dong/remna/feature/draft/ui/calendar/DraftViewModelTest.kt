@@ -345,6 +345,65 @@ class DraftViewModelTest {
 
         assertTrue(viewModel.uiState.value.isRetry)
         assertTrue(viewModel.uiState.value.hasPendingFinalization)
+        assertTrue(viewModel.uiState.value.isLocked)
+    }
+
+    /**
+     * The event exists, and the server finalizes the draft it reserved, so an edit could not reach
+     * either of them. The screen disables its fields; this checks the rule where the state lives.
+     */
+    @Test
+    fun `a resumed flow ignores every edit`() = runTest {
+        val repository = FakeAnalysisFlowRepository(resumedFlow())
+        val viewModel = viewModel(repository = repository)
+        advanceUntilIdle()
+
+        viewModel.onDraftChange(draft.copy(title = "Changed"))
+        viewModel.onStartChange("2026-09-03", "11:00")
+        viewModel.onTimeZoneChosen("Europe/Paris")
+        viewModel.onCalendarChosen("2")
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("Team planning", state.draft?.title)
+        assertEquals("2026-09-02", state.draft?.startDate)
+        assertEquals("Asia/Ho_Chi_Minh", state.draft?.timeZone)
+        assertEquals("1", state.selectedCalendarId)
+        assertTrue(repository.persistedDrafts.isEmpty())
+    }
+
+    /** A locked form cannot be fixed, so a stale validation error must not block the retry. */
+    @Test
+    fun `a resumed flow retries even when the stored draft is invalid`() = runTest {
+        val invalid = flowWithDraft(draft.copy(title = "")).copy(
+            pendingFinalization = PendingFinalization(
+                analysisId = "an_1",
+                androidCalendarId = "1",
+                androidEventId = "event-77",
+            ),
+        )
+        val repository = FakeAnalysisFlowRepository(invalid)
+        val viewModel = viewModel(repository = repository)
+        advanceUntilIdle()
+
+        viewModel.onConfirm()
+        advanceUntilIdle()
+
+        assertEquals(1, repository.confirmedCalendars.size)
+        assertFalse(viewModel.uiState.value.showInvalidNotice)
+    }
+
+    /** The event is in the calendar the first attempt used, so a retry must not remember another. */
+    @Test
+    fun `a retry does not change the remembered calendar`() = runTest {
+        val store = FakeSelectedCalendarStore("1")
+        val viewModel = viewModel(resumedFlow(), selectedCalendar = store)
+        advanceUntilIdle()
+
+        viewModel.onConfirm()
+        advanceUntilIdle()
+
+        assertTrue(store.written.isEmpty())
     }
 
     @Test

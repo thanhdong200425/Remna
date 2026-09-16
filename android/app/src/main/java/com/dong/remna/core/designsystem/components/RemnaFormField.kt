@@ -94,6 +94,7 @@ fun RemnaFormField(
     error: String? = null,
     needsReview: Boolean = false,
     multiline: Boolean = false,
+    enabled: Boolean = true,
     keyboardType: KeyboardType = KeyboardType.Text,
 ) {
     val tone = remnaFieldTone(error, needsReview)
@@ -103,7 +104,12 @@ fun RemnaFormField(
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
-            textStyle = RemnaTextStyles.FieldValue.copy(color = RemnaColors.Heading),
+            enabled = enabled,
+            // Muted rather than Heading when the field is read-only: the value is still the one that
+            // counts, but nothing the user types here can change it.
+            textStyle = RemnaTextStyles.FieldValue.copy(
+                color = if (enabled) RemnaColors.Heading else RemnaColors.Muted,
+            ),
             cursorBrush = SolidColor(RemnaColors.Primary),
             singleLine = !multiline,
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
