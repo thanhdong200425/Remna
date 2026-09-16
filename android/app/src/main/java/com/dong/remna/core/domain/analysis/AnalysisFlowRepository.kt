@@ -4,6 +4,8 @@ import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.domain.calendar.ConfirmOutcome
 import com.dong.remna.core.domain.calendar.PruneResult
+import com.dong.remna.core.domain.vocabulary.VocabularyCandidate
+import com.dong.remna.core.domain.vocabulary.VocabularyCard
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -24,9 +26,6 @@ data class ScreenshotSource(val uri: String, val declaredMimeType: String? = nul
  * `@Singleton` rather than a composition local because Home (its Resume affordance), intake and the
  * draft screen all read the same flow, and a composition local cannot outlive the composition
  * (PLAN.md → "Package layout").
- *
- * **Incomplete on purpose.** `confirmVocabulary` arrives with M4, alongside the word-choice screen
- * it belongs to.
  */
 interface AnalysisFlowRepository {
 
@@ -99,6 +98,52 @@ interface AnalysisFlowRepository {
      * @param draft the draft as edited on screen, which may differ from the stored one.
      */
     suspend fun confirmCalendar(calendarId: String, draft: CalendarDraft): AppResult<ConfirmOutcome>
+
+    /**
+     * Records the candidate the user tapped, and copies its card into the flow to be edited.
+     *
+     * No request is made. The candidate's card arrived with the analyze answer, so the server
+     * already knows everything this writes.
+     *
+     * `selectedTerm` keeps pointing at the candidate even after the user renames the term on the
+     * review screen, which is why the selection stores the term and the card separately.
+     *
+     * A no-op when the flow holds no vocabulary analysis.
+     */
+    suspend fun selectCandidate(candidate: VocabularyCandidate): AppResult<Unit>
+
+    /**
+     * Stores the card as the user has edited it. The vocabulary twin of [updateCalendarDraft], and
+     * needed for the same reason: without it, Back and Resume would hand back the model's text.
+     *
+     * A no-op when nothing has been selected yet.
+     */
+    suspend fun updateVocabularyCard(card: VocabularyCard): AppResult<Unit>
+
+    /**
+     * Asks the server to define a word the user typed, and selects it.
+     *
+     * The answer replaces the whole draft: the server appends the typed word as a candidate and
+     * sets `selectedTerm`. A word already in the list costs no model call — the server matches the
+     * term case-insensitively and only moves the selection.
+     *
+     * @return false when the server answered but selected nothing, so the screen can ask the user to
+     *   pick a word from the sentence instead. An existing selection is kept in that case.
+     */
+    suspend fun submitTerm(term: String): AppResult<Boolean>
+
+    /**
+     * Saves the reviewed card and clears the flow.
+     *
+     * Far simpler than [confirmCalendar]: vocabulary has no reservation step and creates nothing on
+     * the device, so there is no [PendingFinalization] and no crash-safety sequence to follow. One
+     * finalize, then the cached screenshot is deleted and the flow is emptied.
+     *
+     * A failure leaves the flow intact so the user can try again.
+     *
+     * @return the saved item's id.
+     */
+    suspend fun confirmVocabulary(card: VocabularyCard): AppResult<String>
 
     /**
      * Drops a flow whose server-side draft has expired, and says what it had to throw away.

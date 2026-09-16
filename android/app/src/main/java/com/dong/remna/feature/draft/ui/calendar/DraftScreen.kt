@@ -71,6 +71,7 @@ import com.dong.remna.core.domain.calendar.CalendarField
 import com.dong.remna.core.domain.calendar.CalendarWarning
 import com.dong.remna.core.domain.calendar.WritableCalendar
 import com.dong.remna.core.ui.domainErrorMessage
+import com.dong.remna.feature.draft.ui.DiscardDialog
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -87,7 +88,7 @@ import kotlin.time.ExperimentalTime
  */
 @Composable
 fun DraftRoute(
-    onSaved: (String) -> Unit,
+    onSaved: (itemId: String, calendarTitle: String) -> Unit,
     onAlreadySaved: () -> Unit,
     onExpiredWithEvent: (eventRemoved: Boolean) -> Unit,
     onLeft: () -> Unit,
@@ -100,7 +101,7 @@ fun DraftRoute(
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
-                is DraftEvent.Saved -> onSaved(event.calendarTitle)
+                is DraftEvent.Saved -> onSaved(event.itemId, event.calendarTitle)
                 DraftEvent.AlreadySaved -> onAlreadySaved()
                 is DraftEvent.ExpiredWithEvent -> onExpiredWithEvent(event.eventRemoved)
                 DraftEvent.Left -> onLeft()

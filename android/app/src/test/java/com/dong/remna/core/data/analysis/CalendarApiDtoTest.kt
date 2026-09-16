@@ -136,7 +136,7 @@ class CalendarApiDtoTest {
     @Test
     fun `a finalize response carries the saved item id`() {
         val response = json.decodeFromString(
-            CalendarItemEnvelopeDto.serializer(),
+            FinalizeEnvelopeDto.serializer(),
             """
             {"outcome":"existing_item","kind":"calendar","reused":true,
              "item":{"id":"item-9","title":"Team planning","androidEventId":"42"}}

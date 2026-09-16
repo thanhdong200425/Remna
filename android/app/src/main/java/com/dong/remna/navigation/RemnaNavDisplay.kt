@@ -30,6 +30,7 @@ import com.dong.remna.feature.draft.ui.FlowMaintenanceMessage
 import com.dong.remna.feature.draft.ui.FlowMaintenanceViewModel
 import com.dong.remna.feature.draft.ui.navigation.ChooseWord
 import com.dong.remna.feature.draft.ui.navigation.Draft
+import com.dong.remna.feature.draft.ui.navigation.ReviewWord
 import com.dong.remna.feature.draft.ui.navigation.draftEntries
 import com.dong.remna.feature.intake.ui.IntakeDialogs
 import com.dong.remna.feature.intake.ui.IntakeEvent
@@ -152,8 +153,10 @@ fun RemnaNavDisplay(
                     onChooseAnotherScreenshot = chooseScreenshot,
                 )
                 draftEntries(
-                    onSaved = { calendarTitle ->
-                        backStack.popToHome()
+                    onSaved = { itemId, calendarTitle ->
+                        // The saved event's own screen, as Expo opens. The snackbar still shows over
+                        // it: this host is above NavDisplay, not inside any one screen.
+                        backStack.openSavedItem(CalendarItemDetail(itemId))
                         scope.launch { snackbarHostState.showSnackbar(eventSaved.format(calendarTitle)) }
                     },
                     onAlreadySaved = {
@@ -166,9 +169,13 @@ fun RemnaNavDisplay(
                         scope.launch { snackbarHostState.showSnackbar(message) }
                     },
                     onLeft = { backStack.popToHome() },
-                    // Not `add`: word choice replaces the draft screen rather than stacking on it,
-                    // the same way Preview hands over.
-                    onOpenChooseWord = { backStack.replaceTop(ChooseWord) },
+                    onOpenChooseWord = { backStack.openChooseWord() },
+                    // `add`, not `replaceTop`: Back from the review card belongs at word choice, so
+                    // the user can pick a different word without losing the flow.
+                    onOpenReview = { backStack.add(ReviewWord) },
+                    // No snackbar, as in Expo: the word's own screen opening is the confirmation.
+                    onWordSaved = { itemId -> backStack.openSavedItem(VocabularyItemDetail(itemId)) },
+                    onBack = { backStack.removeLastOrNull() },
                 )
             },
         )
@@ -195,6 +202,7 @@ fun RemnaNavDisplay(
 private fun ResumePoint.destination(): NavKey = when (this) {
     ResumePoint.Draft -> Draft
     ResumePoint.ChooseWord -> ChooseWord
+    ResumePoint.ReviewWord -> ReviewWord
     ResumePoint.Preview, ResumePoint.None -> Preview
 }
 
@@ -230,4 +238,27 @@ private fun NavBackStack<NavKey>.popToHome() {
 private fun NavBackStack<NavKey>.openLibrary(focusSearch: Boolean) {
     while (size > 1) removeAt(lastIndex)
     add(Library(focusSearch = focusSearch))
+}
+
+/**
+ * Back to word choice.
+ *
+ * A pop when word choice is already underneath, which is the usual case: the user opened the review
+ * card from it. A replace when it is not — a flow resumed from Home opens the review card with only
+ * Home behind it, and popping there would leave the app.
+ */
+private fun NavBackStack<NavKey>.openChooseWord() {
+    if (size > 1 && this[lastIndex - 1] == ChooseWord) removeAt(lastIndex) else replaceTop(ChooseWord)
+}
+
+/**
+ * The saved item's screen, with Home behind it and nothing else.
+ *
+ * Expo replaces only the top entry, which leaves `/choose-word` on the stack; going back there hits
+ * a guard that bounces the user Home, so the Back arrow flashes a screen it never meant to show.
+ * Clearing to Home first makes Back mean Home.
+ */
+private fun NavBackStack<NavKey>.openSavedItem(destination: NavKey) {
+    popToHome()
+    add(destination)
 }

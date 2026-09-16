@@ -1,4 +1,4 @@
-package com.dong.remna.feature.draft.ui.calendar
+package com.dong.remna.feature.draft.ui
 
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -14,12 +14,15 @@ import com.dong.remna.core.designsystem.theme.RemnaTheme
  * The confirmation in front of Discard.
  *
  * New in the Compose app: Expo's Discard button throws the draft away on the tap. It asks here
- * because Discard is the only control on this screen that destroys anything — **Back does not**,
- * deliberately, since the flow survives and Home offers Resume draft. That split was decided on
- * 2026-09-14, and it is why the confirmation sits on one of the two and not both.
+ * because Discard is the only control that destroys anything — **Back does not**, deliberately,
+ * since the flow survives and Home offers Resume draft. That split was decided on 2026-09-14, and
+ * it is why the confirmation sits on one of the two and not both.
+ *
+ * Shared by all three flow screens, which is why it sits above `calendar/` and `vocabulary/`.
  *
  * [hasPendingFinalization] chooses between the two bodies, and the second is the one that earns the
- * dialog: by then a real event is sitting in the user's calendar, and discarding deletes it.
+ * dialog: by then a real event is sitting in the user's calendar, and discarding deletes it. The two
+ * vocabulary screens always pass false — nothing they do reaches the device.
  */
 @Composable
 fun DiscardDialog(hasPendingFinalization: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {

@@ -60,6 +60,6 @@ class ResumePointTest {
                 card = VocabularyCard(term = "fall through", definition = "to fail to happen"),
             ),
         )
-        assertEquals(ResumePoint.Draft, resumePointOf(flow))
+        assertEquals(ResumePoint.ReviewWord, resumePointOf(flow))
     }
 }

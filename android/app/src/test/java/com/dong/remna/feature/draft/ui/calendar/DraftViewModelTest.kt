@@ -218,7 +218,7 @@ class DraftViewModelTest {
         viewModel.events.test {
             viewModel.onConfirm()
             advanceUntilIdle()
-            assertEquals(DraftEvent.Saved("Personal"), awaitItem())
+            assertEquals(DraftEvent.Saved("item-1", "Personal"), awaitItem())
         }
     }
 
@@ -504,7 +504,7 @@ class DraftViewModelTest {
         viewModel.events.test {
             viewModel.onConfirm()
             advanceUntilIdle()
-            assertEquals(DraftEvent.Saved("Personal"), awaitItem())
+            assertEquals(DraftEvent.Saved("item-1", "Personal"), awaitItem())
 
             repository.flow.value = PersistedFlow()
             advanceUntilIdle()

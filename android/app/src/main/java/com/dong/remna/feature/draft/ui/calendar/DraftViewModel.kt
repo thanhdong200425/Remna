@@ -82,8 +82,8 @@ data class CalendarDraftUiState(
 }
 
 sealed interface DraftEvent {
-    /** Saved. Home shows "Event saved to <calendar>". */
-    data class Saved(val calendarTitle: String) : DraftEvent
+    /** Saved. The event's detail screen opens, with "Event saved to <calendar>" over it. */
+    data class Saved(val itemId: String, val calendarTitle: String) : DraftEvent
 
     /** The backend already had this item — nothing was created here. */
     data object AlreadySaved : DraftEvent
@@ -140,7 +140,9 @@ constructor(
             repository.flow.collect { flow ->
                 if (finished) return@collect
                 when (val analysis = flow.analysis) {
-                    null -> finish(DraftEvent.Left)
+                    // A successful confirm empties the flow before `finished` is set, so an empty
+                    // flow mid-save is this screen's own doing, not a reason to go Home.
+                    null -> if (!_uiState.value.saving) finish(DraftEvent.Left)
 
                     is DraftAnalysis.Vocabulary -> finish(DraftEvent.OpenChooseWord)
 
@@ -320,8 +322,10 @@ constructor(
             // and remembering a different one would offer the wrong default next time.
             if (!state.isLocked) selectedCalendar.write(calendarId)
             when (val result = repository.confirmCalendar(calendarId, draft)) {
-                is AppResult.Success -> when (result.data) {
-                    is ConfirmOutcome.Saved -> finish(DraftEvent.Saved(calendarTitleOf(calendarId)))
+                is AppResult.Success -> when (val outcome = result.data) {
+                    is ConfirmOutcome.Saved ->
+                        finish(DraftEvent.Saved(outcome.itemId, calendarTitleOf(calendarId)))
+
                     is ConfirmOutcome.AlreadySaved -> finish(DraftEvent.AlreadySaved)
                 }
 

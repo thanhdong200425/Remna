@@ -13,10 +13,15 @@ import com.dong.remna.core.domain.analysis.PendingScreenshot
 import com.dong.remna.core.domain.analysis.PersistedFlow
 import com.dong.remna.core.domain.analysis.ScreenshotMimeType
 import com.dong.remna.core.domain.analysis.ScreenshotSource
+import com.dong.remna.core.domain.analysis.VocabularySelection
 import com.dong.remna.core.domain.analysis.isNothingToExtract
 import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.domain.calendar.ConfirmOutcome
 import com.dong.remna.core.domain.calendar.PruneResult
+import com.dong.remna.core.domain.vocabulary.CandidateOrigin
+import com.dong.remna.core.domain.vocabulary.VocabularyCandidate
+import com.dong.remna.core.domain.vocabulary.VocabularyCard
+import com.dong.remna.core.domain.vocabulary.VocabularyDraft
 import com.dong.remna.core.testing.FakeAndroidCalendars
 import com.dong.remna.core.testing.FakeConnectivityChecker
 import com.dong.remna.core.testing.FakeRemnaApi
@@ -110,6 +115,32 @@ class DefaultAnalysisFlowRepositoryTest {
         kind = "calendar",
         reused = true,
         item = SavedItemRefDto(id = "cal_9"),
+    )
+
+    private val skepticism = VocabularyCandidate(
+        card = VocabularyCard(term = "skepticism", definition = "An attitude of doubt.", partOfSpeech = "noun"),
+        surfaceForm = "skepticism",
+        origin = CandidateOrigin.Detected,
+    )
+
+    private val skepticismDto = VocabularyCandidateDto(
+        term = "skepticism",
+        surfaceForm = "skepticism",
+        definition = "An attitude of doubt.",
+        partOfSpeech = "noun",
+    )
+
+    private val quorumDto = VocabularyCandidateDto(
+        term = "quorum",
+        surfaceForm = "quorum",
+        definition = "The least number of people needed.",
+        origin = CandidateOrigin.Typed,
+    )
+
+    private val vocabularyAnalysis = DraftAnalysis.Vocabulary(
+        analysisId = "an_voc",
+        expiresAt = "2026-09-10T00:00:00.000Z",
+        draft = VocabularyDraft(sourceSentence = VOCABULARY_SENTENCE, candidates = listOf(skepticism)),
     )
 
     // --- setPendingScreenshot -------------------------------------------------------------------
@@ -776,6 +807,145 @@ class DefaultAnalysisFlowRepositoryTest {
         assertEquals(before, store.read())
     }
 
+    // --- vocabulary -----------------------------------------------------------------------------
+
+    @Test
+    fun `selectCandidate stores the term and a copy of its card`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(pendingScreenshot = staged, analysis = vocabularyAnalysis))
+        val repository = repository(store)
+
+        assertEquals(AppResult.Success(Unit), repository.selectCandidate(skepticism))
+
+        val selection = store.read().vocabularySelection
+        assertEquals("skepticism", selection?.selectedTerm)
+        assertEquals(skepticism.card, selection?.card)
+    }
+
+    /** The pointer is frozen on purpose: renaming the term must not lose the candidate it came from. */
+    @Test
+    fun `updateVocabularyCard keeps selectedTerm after the term is renamed`() = runTest {
+        val store = store()
+        store.write(
+            PersistedFlow(
+                analysis = vocabularyAnalysis,
+                vocabularySelection = VocabularySelection("skepticism", skepticism.card),
+            ),
+        )
+        val repository = repository(store)
+
+        repository.updateVocabularyCard(skepticism.card.copy(term = "scepticism"))
+
+        val selection = store.read().vocabularySelection
+        assertEquals("skepticism", selection?.selectedTerm)
+        assertEquals("scepticism", selection?.card?.term)
+    }
+
+    @Test
+    fun `submitTerm stores the returned draft and selects the typed word`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(analysis = vocabularyAnalysis))
+        api.selectTermResponse = SelectionResponseDto(
+            draft = VocabularyDraftDto(
+                sourceSentence = VOCABULARY_SENTENCE,
+                candidates = listOf(skepticismDto, quorumDto),
+                selectedTerm = "quorum",
+            ),
+        )
+        val repository = repository(store)
+
+        assertEquals(AppResult.Success(true), repository.submitTerm("quorum"))
+
+        assertEquals(listOf("quorum"), api.selectedTerms)
+        val stored = store.read()
+        assertEquals(
+            listOf("skepticism", "quorum"),
+            (stored.analysis as DraftAnalysis.Vocabulary).draft.candidates.map { it.card.term },
+        )
+        assertEquals("quorum", stored.vocabularySelection?.selectedTerm)
+    }
+
+    @Test
+    fun `submitTerm that selects nothing keeps the word the user already chose`() = runTest {
+        val store = store()
+        store.write(
+            PersistedFlow(
+                analysis = vocabularyAnalysis,
+                vocabularySelection = VocabularySelection("skepticism", skepticism.card),
+            ),
+        )
+        api.selectTermResponse = SelectionResponseDto(
+            draft = VocabularyDraftDto(
+                sourceSentence = VOCABULARY_SENTENCE,
+                candidates = listOf(skepticismDto),
+                selectedTerm = null,
+            ),
+        )
+        val repository = repository(store)
+
+        assertEquals(AppResult.Success(false), repository.submitTerm("qqqq"))
+        assertEquals("skepticism", store.read().vocabularySelection?.selectedTerm)
+    }
+
+    @Test
+    fun `a failed submitTerm leaves the flow exactly as it was`() = runTest {
+        val store = store()
+        val before = PersistedFlow(analysis = vocabularyAnalysis)
+        store.write(before)
+        api.selectTermFailure = FakeRemnaApi.httpError(
+            422,
+            """{"code":"TERM_NOT_DEFINABLE","message":"Check the spelling and try again."}""",
+        )
+        val repository = repository(store)
+
+        val result = repository.submitTerm("qqqq")
+
+        assertTrue(result is AppResult.Failure)
+        assertEquals("TERM_NOT_DEFINABLE", ((result as AppResult.Failure).error as DomainError.Api).code)
+        assertEquals(before, store.read())
+    }
+
+    @Test
+    fun `confirmVocabulary saves the card, empties the flow and deletes the cached file`() = runTest {
+        val store = store()
+        store.write(
+            PersistedFlow(
+                pendingScreenshot = staged,
+                analysis = vocabularyAnalysis,
+                vocabularySelection = VocabularySelection("skepticism", skepticism.card),
+            ),
+        )
+        val repository = repository(store)
+
+        val edited = skepticism.card.copy(definition = "A doubting attitude.")
+        assertEquals(AppResult.Success("word-1"), repository.confirmVocabulary(edited))
+
+        assertEquals("A doubting attitude.", api.finalizedCards.single().definition)
+        assertEquals(emptyFlow, store.read())
+        assertEquals(listOf(staged.uri), cache.deleted)
+    }
+
+    /** No reservation and nothing on the device, so a failure is simply "try again". */
+    @Test
+    fun `a failed confirmVocabulary keeps the flow so Save word can be tapped again`() = runTest {
+        val store = store()
+        val before = PersistedFlow(
+            pendingScreenshot = staged,
+            analysis = vocabularyAnalysis,
+            vocabularySelection = VocabularySelection("skepticism", skepticism.card),
+        )
+        store.write(before)
+        api.finalizeVocabularyFailure = FakeRemnaApi.httpError(
+            422,
+            """{"code":"INVALID_VOCABULARY_DRAFT","message":"Review the highlighted vocabulary fields."}""",
+        )
+        val repository = repository(store)
+
+        assertTrue(repository.confirmVocabulary(skepticism.card) is AppResult.Failure)
+        assertEquals(before, store.read())
+        assertTrue(cache.deleted.isEmpty())
+    }
+
     // --- helpers --------------------------------------------------------------------------------
 
     private fun oldScreenshot() = staged.copy(
@@ -819,5 +989,7 @@ class DefaultAnalysisFlowRepositoryTest {
             Instant.parse("2026-09-09T03:15:30.123Z"),
             ZoneId.of("Asia/Ho_Chi_Minh"),
         )
+
+        const val VOCABULARY_SENTENCE = "The proposal was met with considerable skepticism."
     }
 }

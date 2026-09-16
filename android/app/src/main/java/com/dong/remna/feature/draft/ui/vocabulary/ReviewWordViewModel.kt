@@ -1,0 +1,169 @@
+package com.dong.remna.feature.draft.ui.vocabulary
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.dong.remna.core.common.AppResult
+import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.common.validateVocabularyCard
+import com.dong.remna.core.domain.analysis.AnalysisFlowRepository
+import com.dong.remna.core.domain.analysis.DraftAnalysis
+import com.dong.remna.core.domain.vocabulary.VocabularyCard
+import com.dong.remna.core.domain.vocabulary.VocabularyField
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+/**
+ * The four parts of speech the model is asked for. Kotlin constants and **not** string resources:
+ * the chip's label is the value sent to the server and stored on the item, so a translated label
+ * would write a translated word into the database.
+ */
+private val PARTS_OF_SPEECH = listOf("noun", "verb", "adjective", "adverb")
+
+data class ReviewWordUiState(
+    val sourceSentence: String? = null,
+    val card: VocabularyCard? = null,
+    val errors: Map<VocabularyField, String> = emptyMap(),
+    val partsOfSpeech: List<String> = PARTS_OF_SPEECH,
+    val saving: Boolean = false,
+    /** Set when the user tapped Save with errors showing, cleared on the next edit. */
+    val showInvalidNotice: Boolean = false,
+    val showDiscardDialog: Boolean = false,
+    val error: DomainError? = null,
+)
+
+sealed interface ReviewWordEvent {
+    /** Saved. The word's detail screen opens. */
+    data class Saved(val itemId: String) : ReviewWordEvent
+
+    /** Discarded, or there was nothing here to show. Home, quietly. */
+    data object Left : ReviewWordEvent
+
+    /** A vocabulary flow reached this screen with no word chosen yet. */
+    data object OpenChooseWord : ReviewWordEvent
+}
+
+/** Port of `expo/src/components/vocabulary-draft-card.tsx`. */
+@HiltViewModel
+class ReviewWordViewModel
+@Inject
+constructor(private val repository: AnalysisFlowRepository) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(ReviewWordUiState())
+    val uiState: StateFlow<ReviewWordUiState> = _uiState.asStateFlow()
+
+    private val _events = Channel<ReviewWordEvent>(capacity = Channel.BUFFERED)
+    val events: Flow<ReviewWordEvent> = _events.receiveAsFlow()
+
+    private var finished = false
+
+    init {
+        viewModelScope.launch {
+            repository.flow.collect { flow ->
+                if (finished) return@collect
+                val analysis = flow.analysis
+                val selection = flow.vocabularySelection
+
+                when {
+                    // A successful save empties the flow before `finished` is set. An empty flow
+                    // while saving is this screen's own doing, not a reason to go Home — the same
+                    // race Expo guards with its pathname check.
+                    analysis !is DraftAnalysis.Vocabulary ->
+                        if (!_uiState.value.saving) finish(ReviewWordEvent.Left)
+
+                    selection == null -> finish(ReviewWordEvent.OpenChooseWord)
+
+                    else -> _uiState.update { state ->
+                        // The edited card wins: this collector also runs on Remna's own writes, and
+                        // taking the stored copy back would undo the keystroke that caused them.
+                        val card = state.card ?: selection.card
+                        state.copy(
+                            sourceSentence = analysis.draft.sourceSentence,
+                            card = card,
+                            errors = validateVocabularyCard(card),
+                            partsOfSpeech = partsOfSpeechFor(card),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun onCardChange(card: VocabularyCard) {
+        _uiState.update { state ->
+            state.copy(
+                card = card,
+                errors = validateVocabularyCard(card),
+                partsOfSpeech = partsOfSpeechFor(card),
+                showInvalidNotice = false,
+                error = null,
+            )
+        }
+        // Persisted immediately so Back, Resume and a process death all return the user's own text.
+        viewModelScope.launch { repository.updateVocabularyCard(card) }
+    }
+
+    /** Tapping the chip that is already chosen clears the field, as it does in Expo. */
+    fun onPartOfSpeechToggle(part: String) {
+        val card = _uiState.value.card ?: return
+        onCardChange(card.copy(partOfSpeech = if (card.partOfSpeech == part) null else part))
+    }
+
+    fun onSave() {
+        val state = _uiState.value
+        val card = state.card ?: return
+        if (state.saving) return
+
+        // The button is never disabled, as in Expo: a disabled primary action says nothing about
+        // what is wrong, and the notice plus the field rings do.
+        if (state.errors.isNotEmpty()) {
+            _uiState.update { it.copy(showInvalidNotice = true) }
+            return
+        }
+
+        _uiState.update { it.copy(saving = true, error = null, showInvalidNotice = false) }
+        viewModelScope.launch {
+            when (val result = repository.confirmVocabulary(card)) {
+                is AppResult.Success -> finish(ReviewWordEvent.Saved(result.data))
+                is AppResult.Failure -> _uiState.update { it.copy(saving = false, error = result.error) }
+            }
+        }
+    }
+
+    fun onDiscardRequest() = _uiState.update { it.copy(showDiscardDialog = true) }
+
+    fun onDiscardDismiss() = _uiState.update { it.copy(showDiscardDialog = false) }
+
+    fun onDiscardConfirm() {
+        _uiState.update { it.copy(showDiscardDialog = false, saving = true) }
+        viewModelScope.launch {
+            repository.reject()
+            finish(ReviewWordEvent.Left)
+        }
+    }
+
+    private suspend fun finish(event: ReviewWordEvent) {
+        finished = true
+        _uiState.update { it.copy(saving = false) }
+        _events.send(event)
+    }
+
+    private companion object {
+        /** An unexpected value from the model is appended, so it stays selectable rather than
+         * disappearing the moment the user taps another chip. */
+        fun partsOfSpeechFor(card: VocabularyCard): List<String> {
+            val part = card.partOfSpeech
+            return if (part != null && part !in PARTS_OF_SPEECH) PARTS_OF_SPEECH + part else PARTS_OF_SPEECH
+        }
+    }
+}
+
+private inline fun MutableStateFlow<ReviewWordUiState>.update(transform: (ReviewWordUiState) -> ReviewWordUiState) {
+    value = transform(value)
+}

@@ -16,6 +16,18 @@ data class VocabularyCard(
     val example: String? = null,
 )
 
+/**
+ * One editable field on the card, used as the key of a validation error map. Port of
+ * `VocabularyField` in `expo/src/types/vocabulary.ts`.
+ */
+enum class VocabularyField {
+    Term,
+    Definition,
+    PartOfSpeech,
+    Pronunciation,
+    Example,
+}
+
 /** Where a candidate came from. */
 @Serializable
 enum class CandidateOrigin {

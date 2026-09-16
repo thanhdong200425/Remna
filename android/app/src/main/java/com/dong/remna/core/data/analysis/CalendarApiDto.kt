@@ -57,15 +57,15 @@ data class CalendarReserveResponseDto(
 )
 
 /**
- * What finalize answers: the saved item, wrapped in the same `existing_item` envelope every
- * single-item read uses.
+ * What finalize answers, for **both** kinds: the saved item, wrapped in the same `existing_item`
+ * envelope every single-item read uses.
  *
  * Only the id is declared. The body also carries a freshly minted screenshot token, and taking it
  * here would spend it on a screen that never shows a screenshot — the same reasoning
  * [com.dong.remna.core.domain.analysis.AnalyzeOutcome.ExistingItem] records.
  */
 @Serializable
-data class CalendarItemEnvelopeDto(val outcome: String? = null, val item: SavedItemRefDto? = null)
+data class FinalizeEnvelopeDto(val outcome: String? = null, val item: SavedItemRefDto? = null)
 
 /** The draft as the reservation endpoint wants it: [CalendarDraft] minus the two advisory lists. */
 fun CalendarDraft.toReservationDraftDto(): ReservationDraftDto = ReservationDraftDto(

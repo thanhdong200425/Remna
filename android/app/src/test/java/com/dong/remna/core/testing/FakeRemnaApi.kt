@@ -1,11 +1,15 @@
 package com.dong.remna.core.testing
 
 import com.dong.remna.core.data.analysis.AnalyzeResponseDto
-import com.dong.remna.core.data.analysis.CalendarItemEnvelopeDto
 import com.dong.remna.core.data.analysis.CalendarReserveResponseDto
 import com.dong.remna.core.data.analysis.FinalizeCalendarDto
+import com.dong.remna.core.data.analysis.FinalizeEnvelopeDto
 import com.dong.remna.core.data.analysis.ReservationDraftDto
 import com.dong.remna.core.data.analysis.SavedItemRefDto
+import com.dong.remna.core.data.analysis.SelectTermDto
+import com.dong.remna.core.data.analysis.SelectionResponseDto
+import com.dong.remna.core.data.analysis.VocabularyCardDto
+import com.dong.remna.core.data.analysis.VocabularyDraftDto
 import com.dong.remna.core.data.library.CalendarItemDetailDto
 import com.dong.remna.core.data.library.CalendarItemDto
 import com.dong.remna.core.data.library.VocabularyItemDetailDto
@@ -46,7 +50,7 @@ class FakeRemnaApi(private val journal: TestJournal? = null) : RemnaApi {
     )
     var reserveFailure: Throwable? = null
 
-    var finalizeResponse: CalendarItemEnvelopeDto = CalendarItemEnvelopeDto(
+    var finalizeResponse: FinalizeEnvelopeDto = FinalizeEnvelopeDto(
         outcome = "existing_item",
         item = SavedItemRefDto(id = "item-1"),
     )
@@ -81,11 +85,40 @@ class FakeRemnaApi(private val journal: TestJournal? = null) : RemnaApi {
         return reserveResponse
     }
 
-    override suspend fun finalizeCalendar(analysisId: String, body: FinalizeCalendarDto): CalendarItemEnvelopeDto {
+    override suspend fun finalizeCalendar(analysisId: String, body: FinalizeCalendarDto): FinalizeEnvelopeDto {
         journal?.record("finalizeCalendar")
         finalizedBodies += body
         finalizeFailure?.let { throw it }
         return finalizeResponse
+    }
+
+    // Vocabulary.
+
+    /** What the selection call answers. Defaults to a draft that selected nothing. */
+    var selectTermResponse: SelectionResponseDto = SelectionResponseDto(draft = VocabularyDraftDto())
+    var selectTermFailure: Throwable? = null
+
+    var finalizeVocabularyResponse: FinalizeEnvelopeDto = FinalizeEnvelopeDto(
+        outcome = "existing_item",
+        item = SavedItemRefDto(id = "word-1"),
+    )
+    var finalizeVocabularyFailure: Throwable? = null
+
+    val selectedTerms = mutableListOf<String>()
+    val finalizedCards = mutableListOf<VocabularyCardDto>()
+
+    override suspend fun selectTerm(analysisId: String, body: SelectTermDto): SelectionResponseDto {
+        journal?.record("selectTerm")
+        selectedTerms += body.term
+        selectTermFailure?.let { throw it }
+        return selectTermResponse
+    }
+
+    override suspend fun finalizeVocabulary(analysisId: String, body: VocabularyCardDto): FinalizeEnvelopeDto {
+        journal?.record("finalizeVocabulary")
+        finalizedCards += body
+        finalizeVocabularyFailure?.let { throw it }
+        return finalizeVocabularyResponse
     }
 
     // The library. Lists default to empty, which is a fresh install.

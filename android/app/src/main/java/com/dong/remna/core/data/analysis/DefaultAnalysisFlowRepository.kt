@@ -20,11 +20,14 @@ import com.dong.remna.core.domain.analysis.PendingFinalization
 import com.dong.remna.core.domain.analysis.PendingScreenshot
 import com.dong.remna.core.domain.analysis.PersistedFlow
 import com.dong.remna.core.domain.analysis.ScreenshotSource
+import com.dong.remna.core.domain.analysis.VocabularySelection
 import com.dong.remna.core.domain.analysis.isAnalysisGone
 import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.domain.calendar.ConfirmOutcome
 import com.dong.remna.core.domain.calendar.NewCalendarEvent
 import com.dong.remna.core.domain.calendar.PruneResult
+import com.dong.remna.core.domain.vocabulary.VocabularyCandidate
+import com.dong.remna.core.domain.vocabulary.VocabularyCard
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -174,6 +177,83 @@ constructor(
             // 5. Record it server-side.
             finalize(finalization, stored)
         }
+
+    override suspend fun selectCandidate(candidate: VocabularyCandidate): AppResult<Unit> = writeLock.withLock {
+        val current = dataStore.read()
+        if (current.analysis !is DraftAnalysis.Vocabulary) return AppResult.Success(Unit)
+
+        // The term is a frozen pointer at the candidate; the card is the copy the user will edit.
+        // Keeping them apart is what lets the review screen rename the term without losing the
+        // candidate it came from.
+        dataStore.write(
+            current.copy(
+                vocabularySelection = VocabularySelection(
+                    selectedTerm = candidate.card.term,
+                    card = candidate.card,
+                ),
+            ),
+        )
+    }
+
+    /** The vocabulary twin of [updateCalendarDraft], written straight through for the same reason. */
+    override suspend fun updateVocabularyCard(card: VocabularyCard): AppResult<Unit> = writeLock.withLock {
+        val current = dataStore.read()
+        val selection = current.vocabularySelection ?: return AppResult.Success(Unit)
+        dataStore.write(current.copy(vocabularySelection = selection.copy(card = card)))
+    }
+
+    override suspend fun submitTerm(term: String): AppResult<Boolean> = writeLock.withLock {
+        val current = dataStore.read()
+        val analysis = current.analysis as? DraftAnalysis.Vocabulary
+            ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("No vocabulary draft.")))
+
+        val response = withContext(ioDispatcher) {
+            apiCall(connectivity) { api.selectTerm(analysis.analysisId, SelectTermDto(term)) }
+        }
+        val draft = when (response) {
+            is AppResult.Failure -> return response
+            is AppResult.Success -> response.data.draft.toDomain()
+        }
+
+        // The server appends the typed word and sets selectedTerm. When it selects nothing, the
+        // previous selection stays: a lookup that went nowhere must not cost the user the word they
+        // had already picked.
+        val selected = draft.candidates.firstOrNull { it.card.term == draft.selectedTerm }
+        dataStore.write(
+            current.copy(
+                analysis = analysis.copy(draft = draft),
+                vocabularySelection = selected
+                    ?.let { VocabularySelection(selectedTerm = it.card.term, card = it.card) }
+                    ?: current.vocabularySelection,
+            ),
+        ).map { selected != null }
+    }
+
+    /**
+     * Far shorter than [confirmCalendar], and the reason is worth stating: vocabulary has no
+     * reservation step and writes nothing to the device, so there is no [PendingFinalization] and no
+     * ordering to protect. One call, then clear.
+     */
+    override suspend fun confirmVocabulary(card: VocabularyCard): AppResult<String> = writeLock.withLock {
+        val current = dataStore.read()
+        val analysis = current.analysis as? DraftAnalysis.Vocabulary
+            ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("No word to confirm.")))
+
+        val response = withContext(ioDispatcher) {
+            apiCall(connectivity) { api.finalizeVocabulary(analysis.analysisId, card.toDto()) }
+        }
+        val envelope = when (response) {
+            // The flow is left exactly as it is, so the user can tap Save word again.
+            is AppResult.Failure -> return response
+
+            is AppResult.Success -> response.data
+        }
+        val itemId = envelope.item?.id
+            ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("Finalize returned no item.")))
+
+        screenshots.delete(current.pendingScreenshot?.uri)
+        return dataStore.clear().map { itemId }
+    }
 
     override suspend fun pruneExpiredFlow(): AppResult<PruneResult> = writeLock.withLock {
         val current = dataStore.read()

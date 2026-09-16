@@ -148,6 +148,43 @@
     <string name="discard_confirm">Discard</string>
     <string name="discard_keep">Keep my draft</string>
 
+    <!--
+      Word choice — expo/src/components/word-choice-screen.tsx.
+
+      A plural rather than two strings, because the Expo screen switches on `N === 1` in JSX.
+      The part-of-speech chip labels are NOT here: their text is the value sent to the server and
+      stored on the item, so they live in Kotlin (ReviewWordViewModel.PARTS_OF_SPEECH).
+    -->
+    <string name="choose_word_title">Choose your word</string>
+    <plurals name="choose_word_lead">
+        <item quantity="one">Tap the word you meant. Remna found %1$d word in this sentence.</item>
+        <item quantity="other">Tap the word you meant. Remna found %1$d words in this sentence.</item>
+    </plurals>
+    <string name="choose_word_selected">SELECTED</string>
+    <string name="choose_word_no_word">Don\'t see your word?</string>
+    <string name="choose_word_type_hint">Type another word</string>
+    <string name="choose_word_look_up">Look up</string>
+    <string name="choose_word_term_required">Type the word you want to save.</string>
+    <string name="choose_word_not_selected">Remna could not select that word. Pick one above instead.</string>
+    <string name="choose_word_continue">Continue</string>
+
+    <!--
+      The review card — expo/src/components/vocabulary-draft-card.tsx.
+
+      Field labels are separate from the detail screen's item_* labels even where the word matches:
+      these name an input, those name a value.
+    -->
+    <string name="word_title">Review word</string>
+    <string name="word_field_term">Term</string>
+    <string name="word_field_pronunciation">Pronunciation</string>
+    <string name="word_field_part_of_speech">Part of speech</string>
+    <string name="word_field_definition">Definition</string>
+    <string name="word_field_example">Example</string>
+    <string name="word_pronunciation_hint">Not detected</string>
+    <string name="word_invalid">Complete the required vocabulary fields first.</string>
+    <string name="word_choose_different">Choose a different word</string>
+    <string name="word_save">Save word</string>
+
     <!-- The timezone picker. New in Compose; Expo asks the user to type the id. -->
     <string name="timezone_title">Timezone</string>
     <string name="timezone_search">Search timezones</string>

@@ -3,10 +3,11 @@ package com.dong.remna.feature.draft.ui.navigation
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.dong.remna.feature.draft.ui.calendar.DraftRoute
-import com.dong.remna.navigation.StubScreen
+import com.dong.remna.feature.draft.ui.vocabulary.ChooseWordRoute
+import com.dong.remna.feature.draft.ui.vocabulary.ReviewWordRoute
 import kotlinx.serialization.Serializable
 
-/** `app/draft.tsx` — the calendar card or the vocabulary card, chosen by `analysis.kind`. */
+/** `app/draft.tsx`, the calendar half. */
 @Serializable
 data object Draft : NavKey
 
@@ -15,24 +16,41 @@ data object Draft : NavKey
 data object ChooseWord : NavKey
 
 /**
- * Every way the draft screen can end, handed in by [com.dong.remna.navigation.RemnaNavDisplay].
+ * `app/draft.tsx`, the vocabulary half.
  *
- * They all lead Home; what differs is what Home then says. The screen itself never touches the back
- * stack, for the same reason the design-system header does not.
+ * Expo puts both cards behind one route and picks by `analysis.kind`. Here they are two keys, so
+ * each destination draws one screen and nothing has to read the repository to find out which. The
+ * divergence is recorded in `android/PLAN.md`.
+ */
+@Serializable
+data object ReviewWord : NavKey
+
+/**
+ * Every way a flow screen can end, handed in by [com.dong.remna.navigation.RemnaNavDisplay].
  *
- * @param onSaved the event was created and the item finalized, with the calendar's own name.
+ * The screens themselves never touch the back stack, for the same reason the design-system header
+ * does not.
+ *
+ * @param onSaved the event was created and the item finalized: its id, and the calendar's own name.
  * @param onAlreadySaved the backend already had this item, so nothing was created here.
  * @param onExpiredWithEvent the draft expired with a calendar event behind it. The flag says whether
  *   Remna could delete that event; when it could not, only the user can.
  * @param onLeft discarded, or there was nothing here to show. Quietly.
- * @param onOpenChooseWord a vocabulary analysis reached this destination; word choice comes first.
+ * @param onOpenChooseWord word choice comes next, or comes first.
+ * @param onOpenReview a word is chosen; the review card is next.
+ * @param onWordSaved the vocabulary item was created, with its id.
+ * @param onBack the header's back arrow. Leaves the flow on disk, so Home can offer Resume draft.
  */
+@Suppress("LongParameterList")
 fun EntryProviderScope<NavKey>.draftEntries(
-    onSaved: (String) -> Unit,
+    onSaved: (itemId: String, calendarTitle: String) -> Unit,
     onAlreadySaved: () -> Unit,
     onExpiredWithEvent: (eventRemoved: Boolean) -> Unit,
     onLeft: () -> Unit,
     onOpenChooseWord: () -> Unit,
+    onOpenReview: () -> Unit,
+    onWordSaved: (String) -> Unit,
+    onBack: () -> Unit,
 ) {
     entry<Draft> {
         DraftRoute(
@@ -43,5 +61,15 @@ fun EntryProviderScope<NavKey>.draftEntries(
             onOpenChooseWord = onOpenChooseWord,
         )
     }
-    entry<ChooseWord> { StubScreen(title = "Choose a word", milestone = "M4") }
+    entry<ChooseWord> {
+        ChooseWordRoute(onOpenReview = onOpenReview, onLeft = onLeft, onBack = onBack)
+    }
+    entry<ReviewWord> {
+        ReviewWordRoute(
+            onSaved = onWordSaved,
+            onOpenChooseWord = onOpenChooseWord,
+            onLeft = onLeft,
+            onBack = onBack,
+        )
+    }
 }

@@ -1,10 +1,13 @@
 package com.dong.remna.core.data.network
 
 import com.dong.remna.core.data.analysis.AnalyzeResponseDto
-import com.dong.remna.core.data.analysis.CalendarItemEnvelopeDto
 import com.dong.remna.core.data.analysis.CalendarReserveResponseDto
 import com.dong.remna.core.data.analysis.FinalizeCalendarDto
+import com.dong.remna.core.data.analysis.FinalizeEnvelopeDto
 import com.dong.remna.core.data.analysis.ReservationDraftDto
+import com.dong.remna.core.data.analysis.SelectTermDto
+import com.dong.remna.core.data.analysis.SelectionResponseDto
+import com.dong.remna.core.data.analysis.VocabularyCardDto
 import com.dong.remna.core.data.library.CalendarItemDetailDto
 import com.dong.remna.core.data.library.VocabularyItemDetailDto
 import okhttp3.MultipartBody
@@ -97,10 +100,33 @@ interface RemnaApi {
      * why a retry after a lost response cannot double-book anything.
      */
     @POST("analyses/{id}/finalize")
-    suspend fun finalizeCalendar(
-        @Path("id") analysisId: String,
-        @Body body: FinalizeCalendarDto,
-    ): CalendarItemEnvelopeDto
+    suspend fun finalizeCalendar(@Path("id") analysisId: String, @Body body: FinalizeCalendarDto): FinalizeEnvelopeDto
+
+    /**
+     * `POST /analyses/{id}/selection` — the typed-word fallback, vocabulary only.
+     *
+     * **Tapping a candidate that is already listed must not call this.** That candidate's card
+     * arrived with the analyze answer, so selecting it is a local write; sending it here would pay
+     * for a model call that changes nothing.
+     *
+     * The answer is its own envelope ([SelectionResponseDto]), not the analyze one, and it carries
+     * the whole draft back: the typed word appended as a candidate with `origin: "typed"`, and
+     * `selectedTerm` set. A term the server cannot define is 422 `TERM_NOT_DEFINABLE`.
+     */
+    @POST("analyses/{id}/selection")
+    suspend fun selectTerm(@Path("id") analysisId: String, @Body body: SelectTermDto): SelectionResponseDto
+
+    /**
+     * `POST /analyses/{id}/finalize` — the vocabulary half. Same path as [finalizeCalendar], a
+     * different body, so Retrofit needs a different method name.
+     *
+     * The body is the reviewed card and nothing else; `sourceSentence` comes from the stored draft.
+     * There is no reservation step to do first: vocabulary goes straight from draft to confirmed.
+     * Like the calendar one it is idempotent — an analysis that already has an item answers with
+     * that item.
+     */
+    @POST("analyses/{id}/finalize")
+    suspend fun finalizeVocabulary(@Path("id") analysisId: String, @Body body: VocabularyCardDto): FinalizeEnvelopeDto
 
     /**
      * The library, in two calls. There is no combined route, so the client merges them.

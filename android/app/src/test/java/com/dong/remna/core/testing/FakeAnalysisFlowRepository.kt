@@ -5,9 +5,12 @@ import com.dong.remna.core.domain.analysis.AnalysisFlowRepository
 import com.dong.remna.core.domain.analysis.AnalyzeOutcome
 import com.dong.remna.core.domain.analysis.PersistedFlow
 import com.dong.remna.core.domain.analysis.ScreenshotSource
+import com.dong.remna.core.domain.analysis.VocabularySelection
 import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.domain.calendar.ConfirmOutcome
 import com.dong.remna.core.domain.calendar.PruneResult
+import com.dong.remna.core.domain.vocabulary.VocabularyCandidate
+import com.dong.remna.core.domain.vocabulary.VocabularyCard
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
@@ -43,6 +46,15 @@ class FakeAnalysisFlowRepository(initial: PersistedFlow = PersistedFlow()) : Ana
     /** Every draft the screen persisted, newest last. */
     val persistedDrafts = mutableListOf<CalendarDraft>()
 
+    var submitTermResult: AppResult<Boolean> = AppResult.Success(true)
+    var confirmVocabularyResult: AppResult<String> = AppResult.Success("word-1")
+
+    /** Every candidate tapped, every card persisted, and every term typed, newest last. */
+    val selectedCandidates = mutableListOf<VocabularyCandidate>()
+    val persistedCards = mutableListOf<VocabularyCard>()
+    val submittedTerms = mutableListOf<String>()
+    val confirmedCards = mutableListOf<VocabularyCard>()
+
     override suspend fun setPendingScreenshot(source: ScreenshotSource): AppResult<Unit> {
         staged += source
         return setPendingScreenshotResult
@@ -68,8 +80,40 @@ class FakeAnalysisFlowRepository(initial: PersistedFlow = PersistedFlow()) : Ana
         return confirmCalendarResult
     }
 
+    override suspend fun selectCandidate(candidate: VocabularyCandidate): AppResult<Unit> {
+        selectedCandidates += candidate
+        flow.value = flow.value.withSelection(
+            VocabularySelection(selectedTerm = candidate.card.term, card = candidate.card),
+        )
+        return AppResult.Success(Unit)
+    }
+
+    override suspend fun updateVocabularyCard(card: VocabularyCard): AppResult<Unit> {
+        persistedCards += card
+        val selection = flow.value.vocabularySelection ?: return AppResult.Success(Unit)
+        flow.value = flow.value.withSelection(selection.copy(card = card))
+        return AppResult.Success(Unit)
+    }
+
+    override suspend fun submitTerm(term: String): AppResult<Boolean> {
+        submittedTerms += term
+        return submitTermResult
+    }
+
+    override suspend fun confirmVocabulary(card: VocabularyCard): AppResult<String> {
+        confirmedCards += card
+        return confirmVocabularyResult
+    }
+
     override suspend fun pruneExpiredFlow(): AppResult<PruneResult> {
         pruneCalls++
         return pruneResult
     }
+
+    /**
+     * The two local writes re-emit, because the screens read their state back out of [flow] rather
+     * than keeping a copy. A fake that only recorded the call would leave those screens frozen.
+     */
+    private fun PersistedFlow.withSelection(selection: VocabularySelection): PersistedFlow =
+        copy(vocabularySelection = selection)
 }
