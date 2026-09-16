@@ -3,7 +3,8 @@
 Native Kotlin / Jetpack Compose rewrite of `../expo/`, consuming the same backend. **It is not a
 new product.** Read the existing implementation before inventing behavior.
 
-Status: **M0 and M1 done** — foundation, then Share Sheet and Photo Picker intake through Analyze.
+Status: **M0, M1 and M2 done** — foundation; Share Sheet and Photo Picker intake through Analyze;
+then the calendar draft, the Android event, and finalize.
 This file records decisions made in the migration interview (2026-09-06) and since, so they are not
 re-litigated. Update it when a decision changes, not when code changes.
 
@@ -54,6 +55,11 @@ the repo root.
   not compiled in, and `src/release/` exists for that no-op alone. `assembleRelease` does not
   currently compile — `ApiBaseUrl` is generated for the debug variant only — so what a release build
   points at is still an open question, not a decision.
+- `installation { installOptions.add("-g") }` grants the runtime permissions at install time. The
+  calendar tests in `androidTest` write real rows through `CalendarContract`, and
+  `connectedDebugAndroidTest` installs a fresh app on every run, so without `-g` they would all skip
+  on a missing grant. It changes nothing for a normal `installDebug` run except that the calendar
+  prompt is already answered.
 - The debug API base URL is generated at build time by a port of Monee's `GenerateLanApiBaseUrlTask`:
   it detects the host's LAN IPv4 so a physical device on the same Wi-Fi can reach the backend, and
   falls back to `10.0.2.2` for the emulator. Keep the **port** configurable — NestJS is `:3001`
@@ -95,11 +101,36 @@ the draft server-side, delete the cached file, reset — with **one approved cha
 confirmation before discarding an in-flight draft. The dialog must state that a pending calendar
 event will be deleted.
 
+The Android event goes **first** in that sequence and the order is not cosmetic: its id lives only
+inside the flow being erased, so cancelling the server draft first and then failing to delete the
+event would strand it in the user's calendar with nothing able to find it again. `discard()` in
+`DefaultAnalysisFlowRepository` is where this lives, and `TestJournal` exists so the ordering is
+asserted rather than described.
+
 **What counts as "in flight" is narrower than it sounds** (decided 2026-09-09): the confirmation is
 asked for only when a server-side analysis or a pending finalization exists. A staged screenshot
 that has not been analyzed yet is not work to protect — the user picked it, they are looking at it,
 and picking another one is how they change their mind. Prompting there would turn Preview's "Try
 another" into a dialog about nothing.
+
+**Discard asks; Back does not** (decided 2026-09-14). On the draft screen, Discard is the only
+control that destroys anything, so it confirms. Back leaves the flow on disk and Home offers
+**Resume draft**, so it needs no dialog — which is true only because `updateCalendarDraft` persists
+every edit as it is made. Do not add a debounce there without adding a lifecycle flush with it.
+
+**Expired flows are pruned at app start**, silently (`pruneExpiredFlow`, run by
+`FlowMaintenanceViewModel`). The server drops unconfirmed drafts after 24 hours, so resuming one
+could only fail. Nothing is said, because nothing of the user's existed.
+
+**An expired flow with a pending event asks the server first** (decided 2026-09-15). The stored
+`expiresAt` cannot show whether finalize already worked: the server may have saved the item while
+the response was lost. Prune sends the same idempotent finalize that Retry sends:
+
+- The server returns the item → keep the event, clear the flow, show "Your last event finished saving."
+- The server answers `ANALYSIS_NOT_FOUND` → delete the event, clear the flow, tell the user once.
+- Any other failure (offline, server down) → change nothing and say nothing. The next start asks again.
+
+Never delete a calendar event because of the local expiry alone.
 
 ## Backend
 
@@ -185,6 +216,21 @@ only to theme native Material date/time dialogs, which Compose themes itself.
 
 **Dependencies:** Monee's `libs.versions.toml` is the allowlist, at its pinned versions. Anything
 outside it needs approval first, with the reason and what it replaces.
+
+One addition so far, approved 2026-09-14: **kotlinx-datetime** (`0.7.1`), the project standard for
+date and time **logic** — parsing, zone resolution, comparison, spans. It is Kotlin-first, carries
+real ISO-8601 in and out through `kotlin.time.Duration`, and needs no desugaring at minSdk 26.
+`java.time` keeps exactly one job, **locale-aware display**, because kotlinx-datetime has no locale
+support at all: `core/common/CalendarLabels.kt` is that seam and the only place in the date code
+allowed to import `java.time.format`. Note `kotlin.time.Instant` is still `@ExperimentalTime` on
+Kotlin 2.2, so it stays out of public signatures.
+
+**`CalendarContract` is tested on a device, not with a fake** (added 2026-09-15).
+`app/src/androidTest/.../CalendarContractCalendarsTest.kt` writes real rows through the provider.
+`FakeAndroidCalendars` has only two states, "created" and "created nothing", so it cannot show what
+happens when one insert of a two-insert write fails. That case is why `createEvent` sends the event
+and its reminder in one `applyBatch`: the provider runs the batch in a single transaction, so a
+failure leaves no half-created event. The test asserts that rollback on the device.
 
 **Testing:** JVM unit tests with hand-written fakes + Turbine (port the 9 Jest logic suites:
 datetime, draft validation, candidate highlighting, flow storage, library grouping, saved items,

@@ -5,6 +5,8 @@ import com.dong.remna.core.common.Dispatcher
 import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.common.RemnaDispatcher
 import com.dong.remna.core.common.flatMap
+import com.dong.remna.core.common.map
+import com.dong.remna.core.data.calendar.AndroidCalendars
 import com.dong.remna.core.data.network.AnalyzeClient
 import com.dong.remna.core.data.network.ConnectivityChecker
 import com.dong.remna.core.data.network.RemnaApi
@@ -13,9 +15,16 @@ import com.dong.remna.core.datastore.AnalysisFlowDataStore
 import com.dong.remna.core.datastore.emptyFlow
 import com.dong.remna.core.domain.analysis.AnalysisFlowRepository
 import com.dong.remna.core.domain.analysis.AnalyzeOutcome
+import com.dong.remna.core.domain.analysis.DraftAnalysis
+import com.dong.remna.core.domain.analysis.PendingFinalization
 import com.dong.remna.core.domain.analysis.PendingScreenshot
 import com.dong.remna.core.domain.analysis.PersistedFlow
 import com.dong.remna.core.domain.analysis.ScreenshotSource
+import com.dong.remna.core.domain.analysis.isAnalysisGone
+import com.dong.remna.core.domain.calendar.CalendarDraft
+import com.dong.remna.core.domain.calendar.ConfirmOutcome
+import com.dong.remna.core.domain.calendar.NewCalendarEvent
+import com.dong.remna.core.domain.calendar.PruneResult
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -27,6 +36,8 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.time.Clock
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -51,6 +62,8 @@ constructor(
     private val screenshots: ScreenshotCache,
     private val contextFactory: AnalysisContextFactory,
     private val connectivity: ConnectivityChecker,
+    private val calendars: AndroidCalendars,
+    private val clock: Clock,
     private val json: Json,
     @param:Dispatcher(RemnaDispatcher.IO) private val ioDispatcher: CoroutineDispatcher,
 ) : AnalysisFlowRepository {
@@ -87,6 +100,239 @@ constructor(
     override suspend fun reject(): AppResult<Unit> = writeLock.withLock {
         discard(dataStore.read())
         dataStore.clear()
+    }
+
+    /**
+     * Written straight through rather than debounced, deliberately.
+     *
+     * A debounce would spare the disk a few writes per sentence typed, at the cost of a window where
+     * the newest keystrokes exist only in memory — and Back pops this screen and clears its
+     * ViewModel, so that window would eat edits made in the last moment before leaving. DataStore
+     * serialises writes and the payload is under a kilobyte; the Expo app persists on every change
+     * too. If this ever shows up as jank, debouncing plus a lifecycle flush is the safe fix.
+     */
+    override suspend fun updateCalendarDraft(draft: CalendarDraft): AppResult<Unit> = writeLock.withLock {
+        val current = dataStore.read()
+        val analysis = current.analysis as? DraftAnalysis.Calendar ?: return AppResult.Success(Unit)
+        dataStore.write(current.copy(analysis = analysis.copy(draft = draft)))
+    }
+
+    /**
+     * PLAN.md's confirm sequence, step for step. The numbered comments are the specification, not
+     * decoration — if this method is ever rearranged, the ordering is what has to survive.
+     */
+    override suspend fun confirmCalendar(calendarId: String, draft: CalendarDraft): AppResult<ConfirmOutcome> =
+        writeLock.withLock {
+            val current = dataStore.read()
+            val analysis = current.analysis as? DraftAnalysis.Calendar
+                ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("No calendar draft to confirm.")))
+
+            // 1. A flow that already carries a pending finalization has an event on the device. Reserving
+            //    and inserting again would give the user two of the same appointment.
+            val pending = current.pendingFinalization
+            if (pending != null) return finalize(pending, current)
+
+            // 2. The server resolves the wall-clock draft into real instants, in the draft's own zone.
+            val reservation = when (val reserved = reserve(analysis.analysisId, draft)) {
+                is AppResult.Failure -> return reserved
+                is AppResult.Success -> reserved.data
+            }
+            if (reservation is ReserveOutcome.AlreadySaved) {
+                // Confirmed somewhere else — the Expo app on this same phone shares this backend. Nothing
+                // was created here, so there is nothing to undo; just stop carrying a flow that is done.
+                screenshots.delete(current.pendingScreenshot?.uri)
+                dataStore.clear()
+                return AppResult.Success(ConfirmOutcome.AlreadySaved(reservation.itemId))
+            }
+
+            // 3. Build the event from the server's instants, never from the local strings.
+            val reserved = reservation as ReserveOutcome.Reserved
+            val eventId = when (val created = createEvent(calendarId, draft, reserved)) {
+                is AppResult.Failure -> return created
+                is AppResult.Success -> created.data
+            }
+
+            // 4. Write it down and WAIT. Everything after this point is recoverable; a crash before it
+            //    is not, because the event id would exist only in this coroutine's memory.
+            val finalization = PendingFinalization(
+                analysisId = analysis.analysisId,
+                androidCalendarId = calendarId,
+                androidEventId = eventId,
+            )
+            val stored = current.copy(pendingFinalization = finalization)
+            when (val written = dataStore.write(stored)) {
+                is AppResult.Failure -> {
+                    // The one case where rolling back is right: nothing knows about this event yet, and
+                    // leaving it behind would be an appointment the user never confirmed.
+                    calendars.deleteEvent(eventId)
+                    return written
+                }
+
+                is AppResult.Success -> Unit
+            }
+
+            // 5. Record it server-side.
+            finalize(finalization, stored)
+        }
+
+    override suspend fun pruneExpiredFlow(): AppResult<PruneResult> = writeLock.withLock {
+        val current = dataStore.read()
+        val analysis = current.analysis ?: return AppResult.Success(PruneResult.Nothing)
+        if (!hasExpired(analysis.expiresAt)) return AppResult.Success(PruneResult.Nothing)
+
+        // An event exists, so the local expiry is not enough to delete it. Ask the server first.
+        val pending = current.pendingFinalization
+        if (pending != null) return pruneWithEvent(pending, current)
+
+        screenshots.delete(current.pendingScreenshot?.uri)
+
+        // The server has already dropped the draft on its own timer, so no cancel is sent: it would
+        // be a request that can only 404.
+        return dataStore.clear().map { PruneResult.DroppedDraft }
+    }
+
+    /**
+     * The prune for an expired flow that already created an Android event.
+     *
+     * The stored `expiresAt` cannot show whether finalize already worked. The server may have saved
+     * the item while the response was lost; the server then removes the expiry, but the app never
+     * learns the new value. So this sends the same finalize that **Retry saving** sends:
+     *
+     * - The server returns the item → keep the event, clear the flow.
+     * - The server answers `ANALYSIS_NOT_FOUND` → `failedFinalize` deletes the event and clears the flow.
+     * - Any other failure (offline, server down) → change nothing. The next app start asks again.
+     *
+     * Why finalize and not a read: finalize is idempotent (safe to send many times), and it also
+     * finishes the save when the server still has the draft, for example when the phone clock is ahead.
+     */
+    private suspend fun pruneWithEvent(pending: PendingFinalization, current: PersistedFlow): AppResult<PruneResult> =
+        when (val finalized = finalize(pending, current)) {
+            is AppResult.Success -> AppResult.Success(PruneResult.FinishedSaving)
+
+            is AppResult.Failure -> if (finalized.error == DomainError.DraftExpiredWithEvent) {
+                AppResult.Success(PruneResult.DeletedOrphanedEvent)
+            } else {
+                finalized
+            }
+        }
+
+    /**
+     * Step 5, on its own because step 1 jumps straight to it.
+     *
+     * Finalize is idempotent server-side — an analysis that already has an item hands that item back
+     * instead of creating a second one — so a retry after a lost response is safe, and that is what
+     * makes `Retry saving` trustworthy.
+     */
+    private suspend fun finalize(pending: PendingFinalization, current: PersistedFlow): AppResult<ConfirmOutcome> {
+        val response = withContext(ioDispatcher) {
+            apiCall(connectivity) {
+                api.finalizeCalendar(
+                    analysisId = pending.analysisId,
+                    body = FinalizeCalendarDto(
+                        androidCalendarId = pending.androidCalendarId,
+                        androidEventId = pending.androidEventId,
+                    ),
+                )
+            }
+        }
+
+        val envelope = when (response) {
+            is AppResult.Failure -> return failedFinalize(response.error, pending, current)
+            is AppResult.Success -> response.data
+        }
+        val itemId = envelope.item?.id
+            ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("Finalize returned no item.")))
+
+        screenshots.delete(current.pendingScreenshot?.uri)
+        return dataStore.clear().map { ConfirmOutcome.Saved(itemId) }
+    }
+
+    /**
+     * What to do when finalize will not go through.
+     *
+     * Almost always: keep the flow exactly as it is. The event exists, the pending finalization is
+     * on disk, and `Retry saving` finishes the job once the network or the backend comes back.
+     *
+     * The exception is the server reporting that the analysis is gone, which means the draft expired
+     * while an event was already sitting in the user's calendar. Retrying can never succeed, so the
+     * event is deleted and the flow cleared — and the user is told, because an appointment vanishing
+     * from their calendar without a word would read as a bug.
+     */
+    private suspend fun failedFinalize(
+        error: DomainError,
+        pending: PendingFinalization,
+        current: PersistedFlow,
+    ): AppResult<ConfirmOutcome> {
+        if (!error.isAnalysisGone) return AppResult.Failure(error)
+
+        calendars.deleteEvent(pending.androidEventId)
+        screenshots.delete(current.pendingScreenshot?.uri)
+        dataStore.clear()
+        return AppResult.Failure(DomainError.DraftExpiredWithEvent)
+    }
+
+    private suspend fun reserve(analysisId: String, draft: CalendarDraft): AppResult<ReserveOutcome> {
+        val response = withContext(ioDispatcher) {
+            apiCall(connectivity) { api.reserveCalendar(analysisId, draft.toReservationDraftDto()) }
+        }
+
+        return response.flatMap { body ->
+            val savedItemId = body.item?.id
+            when {
+                savedItemId != null -> AppResult.Success(ReserveOutcome.AlreadySaved(savedItemId))
+
+                body.startAt != null && body.endAt != null ->
+                    AppResult.Success(ReserveOutcome.Reserved(body.startAt, body.endAt))
+
+                else -> AppResult.Failure(
+                    DomainError.Unknown(IllegalStateException("Reservation returned neither instants nor an item.")),
+                )
+            }
+        }
+    }
+
+    private suspend fun createEvent(
+        calendarId: String,
+        draft: CalendarDraft,
+        reserved: ReserveOutcome.Reserved,
+    ): AppResult<String> {
+        val startAt = parseInstant(reserved.startAt)
+        val endAt = parseInstant(reserved.endAt)
+        if (startAt == null || endAt == null) {
+            return AppResult.Failure(
+                DomainError.Unknown(IllegalStateException("Reservation returned unreadable instants.")),
+            )
+        }
+
+        return calendars.createEvent(
+            calendarId = calendarId,
+            event = NewCalendarEvent(
+                // The server rejects a blank title before it ever reserves, so by here it is set.
+                title = draft.title.orEmpty(),
+                startAtEpochMillis = startAt,
+                endAtEpochMillis = endAt,
+                timeZone = draft.timeZone,
+                location = draft.location,
+                notes = draft.notes,
+                reminderMinutesBeforeStart = draft.reminderMinutesBeforeStart,
+            ),
+        )
+    }
+
+    private fun parseInstant(value: String): Long? = runCatching { Instant.parse(value).toEpochMilli() }.getOrNull()
+
+    private fun hasExpired(expiresAt: String): Boolean {
+        // An unreadable expiry is treated as not expired. Throwing the flow away over a string this
+        // code failed to understand would cost the user real work for a parsing bug.
+        val expiry = runCatching { Instant.parse(expiresAt) }.getOrNull() ?: return false
+        return !expiry.isAfter(clock.instant())
+    }
+
+    /** Which of the two shapes `POST /analyses/{id}/reservation` answered with. */
+    private sealed interface ReserveOutcome {
+        data class Reserved(val startAt: String, val endAt: String) : ReserveOutcome
+
+        data class AlreadySaved(val itemId: String) : ReserveOutcome
     }
 
     private suspend fun store(outcome: AnalyzeOutcome, current: PersistedFlow): AppResult<AnalyzeOutcome> {
@@ -130,17 +376,21 @@ constructor(
     }
 
     /**
-     * The teardown half of the Expo provider's `setPendingScreenshot` and `reject`: cancel the
-     * draft server-side, then delete the staged file.
+     * The teardown half of the Expo provider's `setPendingScreenshot` and `reject`: delete the
+     * pending Android event, cancel the draft server-side, then delete the staged file.
      *
-     * **One step is missing and it is the important one.** Deleting the pending Android calendar
-     * event comes first in that sequence, and it lands with M2 together with the
-     * `CalendarContract` integration that can delete it. Nothing in M1 writes a
-     * `pendingFinalization`, so the gap is not reachable yet — but it is the difference between a
-     * clean reset and an event stranded in the user's calendar, so it is called out here rather
-     * than left to be noticed.
+     * **The event goes first, and that is the whole point of the ordering.** Its id lives only
+     * inside the flow being erased. Cancel the server draft first, fail to delete the event, and it
+     * stays in the user's calendar with nothing anywhere able to find it again — which is exactly
+     * the failure `replace_body_with_event` promises will not happen.
+     *
+     * A failed delete does not stop the reset, for the same reason a failed cancel does not: the
+     * user asked for this draft to go away, and refusing would leave them staring at work they have
+     * already thrown out. `deleteEvent` treats an event that is already gone as success, so the
+     * common causes of failure here are a revoked permission or a provider error, not a stale id.
      */
     private suspend fun discard(current: PersistedFlow) {
+        current.pendingFinalization?.let { pending -> calendars.deleteEvent(pending.androidEventId) }
         current.analysis?.let { analysis -> cancelDraft(analysis.analysisId) }
         screenshots.delete(current.pendingScreenshot?.uri)
     }

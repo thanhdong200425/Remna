@@ -25,13 +25,13 @@ class SelectedCalendarDataStore
 @Inject
 constructor(
     @param:RemnaPreferencesStore private val dataStore: DataStore<Preferences>,
-) {
+) : SelectedCalendarStore {
 
     val calendarId: Flow<String?> = dataStore.data.map { preferences -> preferences[SELECTED_CALENDAR_ID] }
 
-    suspend fun read(): String? = calendarId.first()
+    override suspend fun read(): String? = calendarId.first()
 
-    suspend fun write(calendarId: String): AppResult<Unit> = dataStoreResultOf {
+    override suspend fun write(calendarId: String): AppResult<Unit> = dataStoreResultOf {
         dataStore.edit { preferences -> preferences[SELECTED_CALENDAR_ID] = calendarId }
     }
 

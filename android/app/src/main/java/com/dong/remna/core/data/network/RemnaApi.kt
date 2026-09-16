@@ -1,8 +1,13 @@
 package com.dong.remna.core.data.network
 
 import com.dong.remna.core.data.analysis.AnalyzeResponseDto
+import com.dong.remna.core.data.analysis.CalendarItemEnvelopeDto
+import com.dong.remna.core.data.analysis.CalendarReserveResponseDto
+import com.dong.remna.core.data.analysis.FinalizeCalendarDto
+import com.dong.remna.core.data.analysis.ReservationDraftDto
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
+import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.Header
 import retrofit2.http.Multipart
@@ -58,4 +63,39 @@ interface RemnaApi {
      */
     @DELETE("analyses/{id}")
     suspend fun cancelAnalysis(@Path("id") analysisId: String)
+
+    /**
+     * `POST /analyses/{id}/reservation` — hand the edited draft over and get back real instants.
+     *
+     * The answer's `startAt` / `endAt` are the resolved moments, computed by the server in the
+     * draft's own timezone. **They are what the Android event is built from.** Resolving the
+     * wall-clock strings again on the device would drift for any event outside the phone's zone,
+     * and would disagree with the item the backend has already stored.
+     *
+     * Two things about the reply are easy to miss. It is not always a reservation: when the analysis
+     * has already been confirmed, `AnalysisService.reserve` returns the saved-item envelope instead.
+     * And a draft the server will not accept comes back 422 `INVALID_CALENDAR_DRAFT` with a
+     * `fieldErrors` map keyed by the same names [com.dong.remna.core.domain.calendar.CalendarField]
+     * serializes to, so it maps straight onto the form.
+     */
+    @POST("analyses/{id}/reservation")
+    suspend fun reserveCalendar(
+        @Path("id") analysisId: String,
+        @Body draft: ReservationDraftDto,
+    ): CalendarReserveResponseDto
+
+    /**
+     * `POST /analyses/{id}/finalize` — the event exists on the device, record it server-side.
+     *
+     * The body carries no event data at all, only the two Android ids: the server re-validates the
+     * `reservedDraft` it stored during [reserveCalendar] and treats that as the truth. It is also
+     * **idempotent** — a second call for an analysis that already has an item returns that same
+     * item rather than creating another. That is what makes the crash-resume path safe, and it is
+     * why a retry after a lost response cannot double-book anything.
+     */
+    @POST("analyses/{id}/finalize")
+    suspend fun finalizeCalendar(
+        @Path("id") analysisId: String,
+        @Body body: FinalizeCalendarDto,
+    ): CalendarItemEnvelopeDto
 }

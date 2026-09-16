@@ -17,7 +17,7 @@ reported.
 |---|---|---|
 | **M0** | Foundation | App launches to an empty Home. Gradle + Hilt + Nav3 + Retrofit + DataStore + theme + design system in place; LAN-IP base URL resolving. |
 | ~~**M1**~~ | ~~Intake and analyze~~ | **Done 2026-09-09.** Share Sheet and photo picker both reach Preview; Analyze uploads and routes to draft / existing item / nothing-found. Device-verified on a Pixel 10 Pro against the running NestJS backend. |
-| **M2** | Calendar draft → event | Draft card with validation and pickers; calendar permission; reserve → create → finalize, crash-safe. Device-verified: event in Google Calendar, item in Remna. |
+| ~~**M2**~~ | ~~Calendar draft → event~~ | **Done 2026-09-14.** Draft card with validation and pickers; calendar permission; reserve → create → finalize, crash-safe. Device-verified on a Pixel 10 Pro against the running NestJS backend, including a killed-mid-confirm resume that finalized without creating a second event. |
 | **M3** | Library | Home, library list with search/filter/grouping, both detail screens, screenshot rendering, delete. Device-verified delete round trip including the Android event. |
 | **M4** | Vocabulary | Word choice with inline highlighting, typed-word fallback, card review, finalize, detail screen. Device-verified. |
 
@@ -81,11 +81,20 @@ Direct ports of `expo/src/types/`, validated against the backend zod schemas in
   `ExistingItem(kind, item)` — discriminated on the wire by `outcome`.
 - `PersistedFlow(pendingScreenshot, analysis, vocabularySelection, pendingFinalization)`.
 
-**Dates:** the Expo code carries wall-clock strings and converts through `Date` purely as a
-component carrier, with a long comment explaining why it must never cross zones. On minSdk 26,
-`LocalDate`/`LocalTime` express that directly, so the hazard disappears rather than being ported.
-Serialize back to the same `YYYY-MM-DD` / `HH:mm` strings the API requires — the regexes in
-`calendar.schemas.ts` are the contract.
+**Dates:** the draft keeps wall-clock strings plus an IANA zone, because that is the wire shape
+`calendar.schemas.ts` requires. **Every comparison and every span resolves through that zone first**
+(`core/common/CalendarDateTime.kt`), for two reasons the Expo code gets wrong:
+
+- The server compares the resolved instants with Luxon, in the draft's timezone. Expo compares the
+  raw `"YYYY-MM-DDTHH:mm"` strings lexicographically, so around a daylight-saving transition the
+  client can pass a draft the server then answers 422 for.
+- The event that results is an instant range — its `DTSTART`/`DTEND` come from the server's
+  `startAt`/`endAt` — so a wall-clock subtraction would label a genuinely 47-hour event "2 d".
+
+Written on **kotlinx-datetime** (see `CLAUDE.md` → Dependencies), except the locale-aware labels,
+which stay on `java.time` in `core/common/CalendarLabels.kt`. Serialize back to the same
+`YYYY-MM-DD` / `HH:mm` strings the API requires — those regexes are the contract, and they gate
+parsing before the library sees the value.
 
 ## API mapping
 
@@ -191,11 +200,35 @@ rather than by translating numbers.
 
 ## Risks and open questions
 
-**Blocking nothing yet, but needs answers before the milestone that hits it:**
+**Answered on 2026-09-13/14, kept here because the reasoning is the specification:**
 
-1. **Calendar permission denied** (M2) — the Expo app throws `"Calendar permission is required."` and
-   that is all. What should the user see, and can they still save the Remna item without an event?
-   That question is currently unanswerable from `PLAN.md`.
+1. ~~**Calendar permission denied**~~ — the confirm is **blocked**, and no Remna item is ever saved
+   without a real event behind it: an item claiming an event exists when it does not is worse than a
+   confirm that waits. The draft screen swaps its calendar section for a card naming the reason, with
+   **Try again**, or **Open settings** once `shouldShowRequestPermissionRationale` reports that
+   Android will no longer show the dialog. Copy in `calendar_permission_*`.
+
+1b. **M2's other divergences from Expo**, all approved rather than inferred:
+   - **One-tap confirm.** Expo's first tap says `Continue` and only requests the permission and loads
+     the calendar list — it saves nothing despite looking like the button that does. Here the
+     permission is requested as the screen opens, the chips are on screen from the start, and the
+     button always means what it says. The `Continue` label is gone; `Create event` and `Retry
+     saving` remain.
+   - **Timezone picker.** A searchable bottom sheet — half height, dragged to full — over Expo's
+     free-text IANA box. Matching covers words *and* numbers (`ho chi`, `gmt+7`, `+07:00`, `7`).
+   - **Discard asks; Back does not.** Discard is the only control that destroys anything, so it
+     confirms. Back leaves the flow intact and Home offers **Resume draft**, so it needs no dialog —
+     and every edit is persisted immediately (`updateCalendarDraft`) to make that true.
+   - **Expired drafts are pruned silently at app start.** Nothing of the user's existed, so nothing
+     is explained.
+   - **An expired draft with a calendar event asks the server first** (changed 2026-09-15). Prune
+     sends the idempotent finalize. If the item is saved, the event stays and the user sees "Your
+     last event finished saving." If the server answers `ANALYSIS_NOT_FOUND`, the event is deleted
+     and the user is told once. With no answer, nothing changes until the next start.
+     - Why: finalize can work on the server while the response is lost. The local `expiresAt` is
+       then old, and deleting on it removed the event of a saved item.
+   - **After a save the user lands Home** with a snackbar naming the calendar, rather than on the
+     calendar detail screen Expo opens — that screen is M3.
 
 **Answered on 2026-09-09, kept here because the reasoning is the specification:**
 

@@ -60,6 +60,46 @@ sealed interface DomainError {
     /** Remna could not copy the incoming screenshot into its own cache. Also local. */
     data object ScreenshotCopyFailed : DomainError
 
+    /**
+     * `READ_CALENDAR` / `WRITE_CALENDAR` have not been granted.
+     *
+     * Local, and never recoverable by retrying the request — the user has to grant the permission or
+     * open system settings. The draft screen blocks its confirm on this rather than saving a Remna
+     * item with no event behind it: an item that claims an event exists when it does not is worse
+     * than a confirm that will not go through.
+     */
+    data object CalendarPermissionRequired : DomainError
+
+    /**
+     * The device has no calendar Remna is allowed to write into.
+     *
+     * Rarer than it sounds and genuinely distinct from a denied permission: a phone with no account
+     * signed in, or one whose calendars are all read-only subscriptions. Granting a permission does
+     * not fix it, so it needs its own message.
+     */
+    data object NoWritableCalendar : DomainError
+
+    /**
+     * `CalendarContract` refused the insert or the delete.
+     *
+     * The provider answers with a null uri rather than an exception, so there is nothing to pass on
+     * — hence a data object, not a wrapped cause.
+     */
+    data object CalendarWriteFailed : DomainError
+
+    /**
+     * The draft expired while a calendar event Remna created was still waiting to be finalized, so
+     * that event has been deleted and the flow cleared.
+     *
+     * A failure, because nothing was saved — but the only one that must be *reported* rather than
+     * retried, and the only one that leaves nothing behind to retry with. The screen it reaches
+     * sends the user Home and says this once.
+     *
+     * An expired draft with **no** event behind it is not an error at all and never reaches the
+     * user: `pruneExpiredFlow` drops it in silence, because nothing of theirs existed.
+     */
+    data object DraftExpiredWithEvent : DomainError
+
     /** Anything else: a serialization failure, a bug. Never show [cause] to a user. */
     data class Unknown(val cause: Throwable) : DomainError
 }

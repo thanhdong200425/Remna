@@ -1,6 +1,9 @@
 package com.dong.remna.core.domain.analysis
 
 import com.dong.remna.core.common.AppResult
+import com.dong.remna.core.domain.calendar.CalendarDraft
+import com.dong.remna.core.domain.calendar.ConfirmOutcome
+import com.dong.remna.core.domain.calendar.PruneResult
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -22,8 +25,8 @@ data class ScreenshotSource(val uri: String, val declaredMimeType: String? = nul
  * draft screen all read the same flow, and a composition local cannot outlive the composition
  * (PLAN.md → "Package layout").
  *
- * **Incomplete on purpose.** M1 needs the three methods below. `confirmCalendar` and
- * `confirmVocabulary` arrive with M2 and M4, alongside the platform code they depend on.
+ * **Incomplete on purpose.** `confirmVocabulary` arrives with M4, alongside the word-choice screen
+ * it belongs to.
  */
 interface AnalysisFlowRepository {
 
@@ -53,11 +56,66 @@ interface AnalysisFlowRepository {
     suspend fun analyze(): AppResult<AnalyzeOutcome>
 
     /**
-     * Throws the flow away: cancel the draft server-side, delete the cached file, reset.
+     * Throws the flow away: delete the pending Android event, cancel the draft server-side, delete
+     * the cached file, reset.
      *
-     * Deleting the pending Android calendar event is the first step of this sequence and lands with
-     * M2, when there is a `CalendarContract` integration to delete it with. Nothing in M1 can
-     * create one.
+     * The Android event goes **first**, and the order is not cosmetic. Its id lives only inside the
+     * flow this call is about to erase, so cancelling the server draft first and then failing to
+     * delete the event would leave it in the user's calendar with nothing anywhere able to find it
+     * again.
      */
     suspend fun reject(): AppResult<Unit>
+
+    /**
+     * Stores the draft as the user has edited it, leaving the rest of the flow alone.
+     *
+     * Called on every change the draft screen makes, which is what `updateDraft` does in the Expo
+     * provider. It is not an optimisation and it is not optional: the screen's edits live only in a
+     * ViewModel until this runs, so without it a process death — or simply going Back to Home and
+     * tapping **Resume draft** — would hand the user the model's original text instead of their own.
+     *
+     * A no-op when the flow holds no calendar analysis.
+     */
+    suspend fun updateCalendarDraft(draft: CalendarDraft): AppResult<Unit>
+
+    /**
+     * Turns the reviewed draft into a real calendar event and a saved item.
+     *
+     * The sequence is fixed and the reason is crash safety, not tidiness:
+     *
+     * 1. If a [PendingFinalization] already exists, **skip to step 5.** A resumed flow must never
+     *    create a second event.
+     * 2. Reserve the edited draft; the server answers with the resolved instants.
+     * 3. Create the Android event from those instants.
+     * 4. Persist the [PendingFinalization] **and wait for the write** before going on. A crash
+     *    between 3 and 5 with nothing on disk strands a real event in the user's calendar forever.
+     * 5. Finalize, then clear the flow and delete the cached screenshot.
+     *
+     * A failure at step 5 deliberately leaves the flow intact so the user can retry — except when
+     * the server says the analysis is gone, in which case the event is deleted and the flow cleared,
+     * because retrying could never succeed.
+     *
+     * @param calendarId a `CalendarContract.Calendars._ID`, already chosen by the user.
+     * @param draft the draft as edited on screen, which may differ from the stored one.
+     */
+    suspend fun confirmCalendar(calendarId: String, draft: CalendarDraft): AppResult<ConfirmOutcome>
+
+    /**
+     * Drops a flow whose server-side draft has expired, and says what it had to throw away.
+     *
+     * Run once at app start. The server deletes unconfirmed drafts after 24 hours, so a flow older
+     * than that can no longer be reserved or finalized — resuming it would only fail. Clearing it
+     * up front means the user meets an empty Home instead of a draft that breaks when they touch it.
+     *
+     * A plain expired draft goes silently: nothing of the user's existed.
+     *
+     * An expired draft that had already produced a calendar event is **never deleted on the local
+     * expiry alone**. Finalize may have worked on the server while the response was lost, so the
+     * server is asked first with the same idempotent finalize that Retry uses:
+     *
+     * - The item is saved → the event stays, [PruneResult.FinishedSaving].
+     * - `ANALYSIS_NOT_FOUND` → the event is deleted, [PruneResult.DeletedOrphanedEvent].
+     * - Any other failure → the flow is kept exactly as it is, and the failure is returned.
+     */
+    suspend fun pruneExpiredFlow(): AppResult<PruneResult>
 }

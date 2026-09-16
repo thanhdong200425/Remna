@@ -27,10 +27,19 @@ import com.dong.remna.core.designsystem.theme.RemnaColors
 import com.dong.remna.core.designsystem.theme.RemnaTextStyles
 import com.dong.remna.core.designsystem.theme.RemnaTheme
 
-/** Whether the field stands for a date or a time. Port of `date-time-field.tsx`'s `mode`. */
+/**
+ * What the field stands for, which decides its icon, placeholder and spoken hint.
+ *
+ * [Date] and [Time] are `date-time-field.tsx`'s two modes. [TimeZone] is Compose's own: the Expo
+ * draft asks the user to type an IANA id into a plain text box, and M2 replaced that with a picker
+ * (approved 2026-09-13). It belongs here rather than as a caller-supplied icon because a field that
+ * opens a picker is exactly what this component is, and a timezone row showing a calendar glyph
+ * tells the user the wrong thing.
+ */
 enum class RemnaDateTimeMode {
     Date,
     Time,
+    TimeZone,
 }
 
 /**
@@ -40,10 +49,10 @@ enum class RemnaDateTimeMode {
  * branch has no successor here — this app is Android only, so only the Android arm is ported.
  *
  * The picker itself is **not** part of this primitive. The Expo version reaches straight for
- * `DateTimePickerAndroid`; the Compose equivalent is a dialog belonging to the draft screen, and it
- * arrives with M2 along with the date logic it needs. Until then the caller owns [onClick] and
- * hands back the formatted [displayValue], which keeps every `java.time` decision in one place
- * instead of half of it living in a design-system component.
+ * `DateTimePickerAndroid`; here the dialogs belong to the draft screen that owns the date logic
+ * (`feature/draft/ui/calendar/CalendarPickers.kt` and `TimeZoneSheet.kt`). The caller owns [onClick]
+ * and hands back the formatted [displayValue], which keeps every date decision in one place instead
+ * of half of it living in a design-system component.
  *
  * @param displayValue the already-formatted label, or null for "nothing picked yet".
  */
@@ -61,10 +70,18 @@ fun RemnaDateTimeField(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val placeholder = stringResource(
-        if (mode == RemnaDateTimeMode.Date) R.string.field_pick_date else R.string.field_pick_time,
+        when (mode) {
+            RemnaDateTimeMode.Date -> R.string.field_pick_date
+            RemnaDateTimeMode.Time -> R.string.field_pick_time
+            RemnaDateTimeMode.TimeZone -> R.string.field_pick_timezone
+        },
     )
     val hint = stringResource(
-        if (mode == RemnaDateTimeMode.Date) R.string.field_date_picker_hint else R.string.field_time_picker_hint,
+        when (mode) {
+            RemnaDateTimeMode.Date -> R.string.field_date_picker_hint
+            RemnaDateTimeMode.Time -> R.string.field_time_picker_hint
+            RemnaDateTimeMode.TimeZone -> R.string.field_timezone_picker_hint
+        },
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = modifier) {
@@ -87,7 +104,11 @@ fun RemnaDateTimeField(
                 .padding(horizontal = 14.dp),
         ) {
             RemnaIcon(
-                name = if (mode == RemnaDateTimeMode.Date) RemnaIconName.Calendar else RemnaIconName.Clock,
+                name = when (mode) {
+                    RemnaDateTimeMode.Date -> RemnaIconName.Calendar
+                    RemnaDateTimeMode.Time -> RemnaIconName.Clock
+                    RemnaDateTimeMode.TimeZone -> RemnaIconName.Timezone
+                },
                 size = 18.dp,
                 tint = if (needsReview) RemnaColors.Warning else RemnaColors.Muted,
             )

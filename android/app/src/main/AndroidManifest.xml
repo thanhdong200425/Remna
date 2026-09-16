@@ -7,13 +7,21 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!--
-      READ_CALENDAR / WRITE_CALENDAR are deliberately absent until M2, when CalendarContract
-      actually writes an event. Declaring a permission before anything uses it only teaches the
-      user to ignore the prompt.
+      The calendar pair, requested at run time by the draft screen and nowhere else (M2).
 
-      Share Sheet intake needs no permission of its own: the sending app grants read access to the
-      one URI it hands over, and Remna copies those bytes into its own cache immediately.
+      Both are needed and for different reasons: WRITE_CALENDAR inserts the event, and READ_CALENDAR
+      is what lets Remna list the calendars the user can choose between. Asking for write alone
+      would leave the picker empty.
+
+      They are requested when the draft screen opens rather than at app start, so the prompt arrives
+      with the screen that explains why. Remna never reads a calendar's contents - only the list of
+      calendars, and the one event it created itself.
+
+      Share Sheet intake still needs no permission of its own: the sending app grants read access to
+      the one URI it hands over, and Remna copies those bytes into its own cache immediately.
     -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
 
     <application
         android:name=".RemnaApplication"

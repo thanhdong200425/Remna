@@ -60,7 +60,18 @@ object NetworkModule {
     @Singleton
     fun providesJson(): Json = Json {
         ignoreUnknownKeys = true
-        explicitNulls = false
+        // Nulls are written out, and this is a contract requirement rather than a preference.
+        // The backend's zod schemas declare optional draft fields `.nullable()`, not `.optional()`,
+        // so a reservation body that omits `location` is a 422 with `{"location": "Required"}` —
+        // which on screen looks like the model produced a bad draft rather than like the client
+        // dropped a key. `explicitNulls = false` (the setting this replaces, harmless while M1 only
+        // ever sent a body of three non-null strings) omits them. CalendarApiDtoTest pins both
+        // halves, including the mistake.
+        //
+        // Decoding is unaffected: every nullable response field still accepts null, and
+        // coerceInputValues keeps a null landing on a non-nullable property with a default from
+        // throwing.
+        explicitNulls = true
         coerceInputValues = true
     }
 

@@ -31,6 +31,13 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // `-g` grants the runtime permissions at install time. The calendar tests in androidTest write
+    // real rows through CalendarContract, and connectedDebugAndroidTest installs a fresh app every
+    // run, so without this every one of them would skip on a missing grant.
+    installation {
+        installOptions.add("-g")
+    }
+
     // Debug only, deliberately. This is a sideload build with no Play release planned, so there is
     // no signing config, no R8 and no release variant — see android/CLAUDE.md ("Build
     // configuration"). Do not add release infrastructure without being asked.
@@ -224,6 +231,8 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.serialization.json.v190)
     implementation(libs.kotlinx.coroutines.android)
+    // Date and time logic. Display labels stay on java.time - see core/common/CalendarLabels.kt.
+    implementation(libs.kotlinx.datetime)
 
     // Networking
     implementation(libs.retrofit)

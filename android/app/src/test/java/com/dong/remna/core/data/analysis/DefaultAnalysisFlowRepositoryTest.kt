@@ -8,15 +8,20 @@ import com.dong.remna.core.datastore.emptyFlow
 import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.analysis.AnalyzeOutcome
 import com.dong.remna.core.domain.analysis.DraftAnalysis
+import com.dong.remna.core.domain.analysis.PendingFinalization
 import com.dong.remna.core.domain.analysis.PendingScreenshot
 import com.dong.remna.core.domain.analysis.PersistedFlow
 import com.dong.remna.core.domain.analysis.ScreenshotMimeType
 import com.dong.remna.core.domain.analysis.ScreenshotSource
 import com.dong.remna.core.domain.analysis.isNothingToExtract
 import com.dong.remna.core.domain.calendar.CalendarDraft
+import com.dong.remna.core.domain.calendar.ConfirmOutcome
+import com.dong.remna.core.domain.calendar.PruneResult
+import com.dong.remna.core.testing.FakeAndroidCalendars
 import com.dong.remna.core.testing.FakeConnectivityChecker
 import com.dong.remna.core.testing.FakeRemnaApi
 import com.dong.remna.core.testing.FakeScreenshotCache
+import com.dong.remna.core.testing.TestJournal
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -46,8 +51,10 @@ class DefaultAnalysisFlowRepositoryTest {
     @get:Rule
     val temporaryFolder = TemporaryFolder()
 
-    private val api = FakeRemnaApi()
+    private val journal = TestJournal()
+    private val api = FakeRemnaApi(journal)
     private val connectivity = FakeConnectivityChecker()
+    private val calendars = FakeAndroidCalendars(journal)
     private lateinit var cache: FakeScreenshotCache
 
     private val staged = PendingScreenshot(
@@ -61,6 +68,31 @@ class DefaultAnalysisFlowRepositoryTest {
         analysisId = "an_old",
         expiresAt = "2026-09-10T00:00:00.000Z",
         draft = CalendarDraft(title = "Old", timeZone = "UTC"),
+    )
+
+    /** Expired against FIXED_CLOCK, which sits at 2026-09-09T03:15:30Z. */
+    private val expiredAnalysis = existingAnalysis.copy(expiresAt = "2026-09-08T00:00:00.000Z")
+
+    /** A flow interrupted between creating the event and finalizing it — what Resume picks up. */
+    private val resumedFlow = PersistedFlow(
+        pendingScreenshot = staged,
+        analysis = existingAnalysis,
+        pendingFinalization = PendingFinalization(
+            analysisId = "an_old",
+            androidCalendarId = "3",
+            androidEventId = "event-77",
+        ),
+    )
+
+    /** The draft as the user left it on screen, deliberately unlike the stored one. */
+    private val editedDraft = CalendarDraft(
+        title = "Team planning",
+        startDate = "2026-09-02",
+        startTime = "09:30",
+        endDate = "2026-09-02",
+        endTime = "10:30",
+        timeZone = "Asia/Ho_Chi_Minh",
+        reminderMinutesBeforeStart = 30,
     )
 
     private val calendarDraftResponse = AnalyzeResponseDto(
@@ -293,6 +325,417 @@ class DefaultAnalysisFlowRepositoryTest {
         assertNull(store.read().analysis)
     }
 
+    // --- confirmCalendar ------------------------------------------------------------------------
+
+    @Test
+    fun `confirmCalendar reserves, creates the event, finalizes and empties the flow`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(pendingScreenshot = staged, analysis = existingAnalysis))
+        val repository = repository(store)
+
+        val result = repository.confirmCalendar(calendarId = "1", draft = editedDraft)
+
+        assertEquals(AppResult.Success(ConfirmOutcome.Saved("item-1")), result)
+        assertTrue(
+            journal.all().toString(),
+            journal.happenedInOrder("reserveCalendar", "createEvent") &&
+                journal.happenedInOrder("createEvent", "finalizeCalendar"),
+        )
+        assertEquals(emptyFlow, store.read())
+        assertEquals(listOf(staged.uri), cache.deleted)
+    }
+
+    /** The draft on screen is the one that counts, not the one the model first produced. */
+    @Test
+    fun `confirmCalendar reserves the edited draft, not the stored one`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(pendingScreenshot = staged, analysis = existingAnalysis))
+        val repository = repository(store)
+
+        repository.confirmCalendar(calendarId = "1", draft = editedDraft)
+
+        val sent = api.reservedDrafts.single()
+        assertEquals("Team planning", sent.title)
+        assertEquals("Asia/Ho_Chi_Minh", sent.timeZone)
+        assertEquals(30, sent.reminderMinutesBeforeStart)
+    }
+
+    /**
+     * The event is built from the instants the server resolved, never from the wall-clock strings.
+     * 09:30 in Asia/Ho_Chi_Minh is 02:30 UTC, and that is the number the calendar has to store.
+     */
+    @Test
+    fun `confirmCalendar builds the event from the server's instants`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(pendingScreenshot = staged, analysis = existingAnalysis))
+        val repository = repository(store)
+
+        repository.confirmCalendar(calendarId = "2", draft = editedDraft)
+
+        val (calendarId, event) = calendars.createdEvents.single()
+        assertEquals("2", calendarId)
+        assertEquals(Instant.parse(FakeRemnaApi.RESERVED_START_AT).toEpochMilli(), event.startAtEpochMillis)
+        assertEquals(Instant.parse(FakeRemnaApi.RESERVED_END_AT).toEpochMilli(), event.endAtEpochMillis)
+        assertEquals("Asia/Ho_Chi_Minh", event.timeZone)
+        assertEquals(30, event.reminderMinutesBeforeStart)
+    }
+
+    /** Zero means a reminder at the start time. It must not be mistaken for "no reminder". */
+    @Test
+    fun `confirmCalendar carries a zero reminder through to the event`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(pendingScreenshot = staged, analysis = existingAnalysis))
+        val repository = repository(store)
+
+        repository.confirmCalendar(calendarId = "1", draft = editedDraft.copy(reminderMinutesBeforeStart = 0))
+
+        assertEquals(0, calendars.createdEvents.single().second.reminderMinutesBeforeStart)
+    }
+
+    /** The pending finalization has to be on disk before finalize is allowed to run. */
+    @Test
+    fun `confirmCalendar persists the pending finalization before finalizing`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(pendingScreenshot = staged, analysis = existingAnalysis))
+        val repository = repository(store)
+        api.finalizeFailure = java.io.IOException("connection reset")
+
+        repository.confirmCalendar(calendarId = "1", draft = editedDraft)
+
+        val pending = store.read().pendingFinalization
+        assertNotNull(pending)
+        assertEquals("an_old", pending?.analysisId)
+        assertEquals("1", pending?.androidCalendarId)
+        assertEquals("event-1", pending?.androidEventId)
+    }
+
+    /**
+     * The crash-safety invariant, and the single most important assertion in this file. A flow that
+     * already holds a pending finalization has an event on the device; reserving and inserting again
+     * would give the user two of the same appointment.
+     */
+    @Test
+    fun `confirmCalendar on a resumed flow creates no second event`() = runTest {
+        val store = store()
+        store.write(resumedFlow)
+        val repository = repository(store)
+
+        val result = repository.confirmCalendar(calendarId = "1", draft = editedDraft)
+
+        assertEquals(AppResult.Success(ConfirmOutcome.Saved("item-1")), result)
+        assertTrue(calendars.createdEvents.isEmpty())
+        assertTrue(api.reservedDrafts.isEmpty())
+        assertEquals(listOf("event-77"), api.finalizedBodies.map { it.androidEventId })
+        assertEquals(emptyFlow, store.read())
+    }
+
+    /** A retry has to go to the calendar and event the first attempt actually used. */
+    @Test
+    fun `confirmCalendar on a resumed flow finalizes the stored ids, not the chosen ones`() = runTest {
+        val store = store()
+        store.write(resumedFlow)
+        val repository = repository(store)
+
+        repository.confirmCalendar(calendarId = "9", draft = editedDraft)
+
+        val body = api.finalizedBodies.single()
+        assertEquals("3", body.androidCalendarId)
+        assertEquals("event-77", body.androidEventId)
+    }
+
+    /** Almost every finalize failure is worth retrying, so the flow must survive it intact. */
+    @Test
+    fun `a failed finalize keeps the flow so the user can retry`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(pendingScreenshot = staged, analysis = existingAnalysis))
+        val repository = repository(store)
+        api.finalizeFailure = java.io.IOException("connection reset")
+
+        val result = repository.confirmCalendar(calendarId = "1", draft = editedDraft)
+
+        assertTrue(result is AppResult.Failure)
+        assertNotNull(store.read().pendingFinalization)
+        assertTrue(calendars.deletedEventIds.isEmpty())
+        assertTrue(cache.deleted.isEmpty())
+    }
+
+    /**
+     * The one finalize failure that is not worth retrying: the draft expired while a real event was
+     * already in the user's calendar. Retrying could never succeed, so the event is removed and the
+     * flow cleared — and the caller is handed the one error that is meant to be reported, not retried.
+     */
+    @Test
+    fun `a finalize on an expired analysis deletes the orphaned event and clears the flow`() = runTest {
+        val store = store()
+        store.write(resumedFlow)
+        val repository = repository(store)
+        api.finalizeFailure = FakeRemnaApi.httpError(
+            status = 404,
+            body = """{"code":"ANALYSIS_NOT_FOUND","message":"Draft was not found or has expired."}""",
+        )
+
+        val result = repository.confirmCalendar(calendarId = "1", draft = editedDraft)
+
+        assertEquals(AppResult.Failure(DomainError.DraftExpiredWithEvent), result)
+        assertEquals(listOf("event-77"), calendars.deletedEventIds)
+        assertEquals(emptyFlow, store.read())
+        assertEquals(listOf(staged.uri), cache.deleted)
+    }
+
+    /**
+     * The same analysis can be confirmed from the Expo app on this phone — both share one backend.
+     * Nothing was created here, so there is nothing to undo; the flow just stops carrying finished work.
+     */
+    @Test
+    fun `confirmCalendar reports an analysis that was already saved elsewhere`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(pendingScreenshot = staged, analysis = existingAnalysis))
+        val repository = repository(store)
+        api.reserveResponse = CalendarReserveResponseDto(
+            outcome = "existing_item",
+            item = SavedItemRefDto(id = "item-42"),
+        )
+
+        val result = repository.confirmCalendar(calendarId = "1", draft = editedDraft)
+
+        assertEquals(AppResult.Success(ConfirmOutcome.AlreadySaved("item-42")), result)
+        assertTrue(calendars.createdEvents.isEmpty())
+        assertEquals(emptyFlow, store.read())
+    }
+
+    /** A rejected draft must leave no event and no trace — the user still has work to fix. */
+    @Test
+    fun `a failed reservation creates nothing and keeps the flow`() = runTest {
+        val store = store()
+        val before = PersistedFlow(pendingScreenshot = staged, analysis = existingAnalysis)
+        store.write(before)
+        val repository = repository(store)
+        api.reserveFailure = FakeRemnaApi.httpError(
+            status = 422,
+            body = """{"code":"INVALID_CALENDAR_DRAFT","message":"Review the highlighted calendar fields.",""" +
+                """"fieldErrors":{"startDate":"Start date is required."}}""",
+        )
+
+        val result = repository.confirmCalendar(calendarId = "1", draft = editedDraft)
+
+        assertTrue(result is AppResult.Failure)
+        assertEquals(
+            mapOf("startDate" to "Start date is required."),
+            ((result as AppResult.Failure).error as DomainError.Api).fieldErrors,
+        )
+        assertTrue(calendars.createdEvents.isEmpty())
+        assertEquals(before, store.read())
+    }
+
+    @Test
+    fun `a failed event insert leaves no pending finalization behind`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(pendingScreenshot = staged, analysis = existingAnalysis))
+        val repository = repository(store)
+        calendars.createResult = AppResult.Failure(DomainError.CalendarWriteFailed)
+
+        val result = repository.confirmCalendar(calendarId = "1", draft = editedDraft)
+
+        assertEquals(AppResult.Failure(DomainError.CalendarWriteFailed), result)
+        assertNull(store.read().pendingFinalization)
+        assertTrue(api.finalizedBodies.isEmpty())
+    }
+
+    @Test
+    fun `confirmCalendar refuses a flow with no calendar draft`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(pendingScreenshot = staged))
+        val repository = repository(store)
+
+        assertTrue(repository.confirmCalendar(calendarId = "1", draft = editedDraft) is AppResult.Failure)
+        assertTrue(api.reservedDrafts.isEmpty())
+    }
+
+    // --- discarding an event that already exists -------------------------------------------------
+
+    /**
+     * The ordering that keeps an event from being stranded: its id lives only inside the flow being
+     * torn down, so it has to be deleted before anything else starts erasing that flow.
+     */
+    @Test
+    fun `reject deletes the Android event before cancelling the draft`() = runTest {
+        val store = store()
+        store.write(resumedFlow)
+        val repository = repository(store)
+
+        assertEquals(AppResult.Success(Unit), repository.reject())
+
+        assertTrue(journal.all().toString(), journal.happenedInOrder("deleteEvent", "cancelAnalysis"))
+        assertEquals(listOf("event-77"), calendars.deletedEventIds)
+        assertEquals(emptyFlow, store.read())
+    }
+
+    /** Replacing the screenshot runs the same teardown, which is what makes replace_body_with_event true. */
+    @Test
+    fun `a new screenshot deletes the event the old draft had already created`() = runTest {
+        val store = store()
+        store.write(resumedFlow)
+        val repository = repository(store)
+
+        repository.setPendingScreenshot(ScreenshotSource(uri = "content://new.png", declaredMimeType = "image/png"))
+
+        assertEquals(listOf("event-77"), calendars.deletedEventIds)
+        assertNull(store.read().pendingFinalization)
+    }
+
+    /** The user asked for this draft to go. A calendar that will not cooperate cannot trap them in it. */
+    @Test
+    fun `reject still empties the flow when the event cannot be deleted`() = runTest {
+        val store = store()
+        store.write(resumedFlow)
+        val repository = repository(store)
+        calendars.deleteResult = AppResult.Failure(DomainError.CalendarPermissionRequired)
+
+        assertEquals(AppResult.Success(Unit), repository.reject())
+
+        assertEquals(emptyFlow, store.read())
+    }
+
+    // --- pruneExpiredFlow -----------------------------------------------------------------------
+
+    @Test
+    fun `prune leaves a draft that has not expired alone`() = runTest {
+        val store = store()
+        val before = PersistedFlow(pendingScreenshot = staged, analysis = existingAnalysis)
+        store.write(before)
+        val repository = repository(store)
+
+        assertEquals(AppResult.Success(PruneResult.Nothing), repository.pruneExpiredFlow())
+        assertEquals(before, store.read())
+    }
+
+    /** Prune runs on every app start. A flow that has not expired must not cost a request. */
+    @Test
+    fun `prune does not call the server for a pending event that has not expired`() = runTest {
+        val store = store()
+        store.write(resumedFlow)
+        val repository = repository(store)
+
+        assertEquals(AppResult.Success(PruneResult.Nothing), repository.pruneExpiredFlow())
+        assertTrue(api.finalizedBodies.isEmpty())
+        assertEquals(resumedFlow, store.read())
+    }
+
+    @Test
+    fun `prune leaves an empty flow alone`() = runTest {
+        val store = store()
+        val repository = repository(store)
+
+        assertEquals(AppResult.Success(PruneResult.Nothing), repository.pruneExpiredFlow())
+    }
+
+    /**
+     * Silent on purpose. Nothing of the user's existed — no event, no saved item — so there is
+     * nothing to report, and reporting it would only explain an absence they had not noticed.
+     */
+    @Test
+    fun `prune drops an expired draft quietly`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(pendingScreenshot = staged, analysis = expiredAnalysis))
+        val repository = repository(store)
+
+        assertEquals(AppResult.Success(PruneResult.DroppedDraft), repository.pruneExpiredFlow())
+
+        assertEquals(emptyFlow, store.read())
+        assertEquals(listOf(staged.uri), cache.deleted)
+        assertTrue(calendars.deletedEventIds.isEmpty())
+    }
+
+    /**
+     * The server has already purged it on its own timer, so a cancel could only ever 404. With no
+     * event on the device there is nothing to finalize either.
+     */
+    @Test
+    fun `prune sends no request for an expired draft with no event`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(pendingScreenshot = staged, analysis = expiredAnalysis))
+        val repository = repository(store)
+
+        repository.pruneExpiredFlow()
+
+        assertTrue(api.cancelledAnalysisIds.isEmpty())
+        assertTrue(api.finalizedBodies.isEmpty())
+    }
+
+    /**
+     * The server says the draft is gone, so the event really is an orphan. An event in someone's
+     * calendar is theirs. Removing it silently would read as a bug, so the result says so.
+     */
+    @Test
+    fun `prune deletes the event when the server says the draft is gone`() = runTest {
+        val store = store()
+        store.write(resumedFlow.copy(analysis = expiredAnalysis))
+        val repository = repository(store)
+        api.finalizeFailure = FakeRemnaApi.httpError(
+            status = 404,
+            body = """{"code":"ANALYSIS_NOT_FOUND","message":"Draft was not found or has expired."}""",
+        )
+
+        assertEquals(AppResult.Success(PruneResult.DeletedOrphanedEvent), repository.pruneExpiredFlow())
+
+        assertEquals(listOf("event-77"), calendars.deletedEventIds)
+        assertEquals(emptyFlow, store.read())
+    }
+
+    /**
+     * Finalize worked on the server, but the response never reached the app. The stored expiresAt
+     * is old, because the server only removes the expiry when it saves the item. The event belongs
+     * to a saved item, so it must stay.
+     *
+     * FakeRemnaApi answers finalize with an item by default. That is the server's idempotent reply
+     * for an analysis that is already saved.
+     */
+    @Test
+    fun `prune keeps the event when the server had already saved the item`() = runTest {
+        val store = store()
+        store.write(resumedFlow.copy(analysis = expiredAnalysis))
+        val repository = repository(store)
+
+        assertEquals(AppResult.Success(PruneResult.FinishedSaving), repository.pruneExpiredFlow())
+
+        assertEquals(listOf("event-77"), api.finalizedBodies.map { it.androidEventId })
+        assertTrue(calendars.deletedEventIds.isEmpty())
+        assertEquals(emptyFlow, store.read())
+        assertEquals(listOf(staged.uri), cache.deleted)
+    }
+
+    /** Without an answer from the server, any delete would be a guess. The next app start asks again. */
+    @Test
+    fun `prune changes nothing when the server cannot be reached`() = runTest {
+        val store = store()
+        val before = resumedFlow.copy(analysis = expiredAnalysis)
+        store.write(before)
+        val repository = repository(store)
+        connectivity.online = false
+        api.finalizeFailure = java.io.IOException("Network is unreachable")
+
+        assertEquals(AppResult.Failure(DomainError.Network), repository.pruneExpiredFlow())
+
+        assertTrue(calendars.deletedEventIds.isEmpty())
+        assertTrue(cache.deleted.isEmpty())
+        assertEquals(before, store.read())
+    }
+
+    /** Throwing work away over a string this code failed to parse would be the wrong trade. */
+    @Test
+    fun `prune keeps a flow whose expiry it cannot read`() = runTest {
+        val store = store()
+        val before = PersistedFlow(
+            pendingScreenshot = staged,
+            analysis = existingAnalysis.copy(expiresAt = "whenever"),
+        )
+        store.write(before)
+        val repository = repository(store)
+
+        assertEquals(AppResult.Success(PruneResult.Nothing), repository.pruneExpiredFlow())
+        assertEquals(before, store.read())
+    }
+
     // --- helpers --------------------------------------------------------------------------------
 
     private fun oldScreenshot() = staged.copy(
@@ -318,9 +761,13 @@ class DefaultAnalysisFlowRepositoryTest {
             screenshots = cache,
             contextFactory = AnalysisContextFactory(FIXED_CLOCK),
             connectivity = connectivity,
+            calendars = calendars,
+            clock = FIXED_CLOCK,
+            // Built exactly as NetworkModule builds it. explicitNulls stays on: the reservation body
+            // has to send its null keys, or the server answers 422.
             json = Json {
                 ignoreUnknownKeys = true
-                explicitNulls = false
+                explicitNulls = true
                 coerceInputValues = true
             },
             ioDispatcher = StandardTestDispatcher(testScheduler),

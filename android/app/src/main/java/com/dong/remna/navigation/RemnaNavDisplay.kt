@@ -2,10 +2,17 @@ package com.dong.remna.navigation
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -15,9 +22,12 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.dong.remna.R
 import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.analysis.ResumePoint
 import com.dong.remna.core.domain.analysis.ScreenshotSource
+import com.dong.remna.feature.draft.ui.FlowMaintenanceMessage
+import com.dong.remna.feature.draft.ui.FlowMaintenanceViewModel
 import com.dong.remna.feature.draft.ui.navigation.ChooseWord
 import com.dong.remna.feature.draft.ui.navigation.Draft
 import com.dong.remna.feature.draft.ui.navigation.draftEntries
@@ -33,6 +43,7 @@ import com.dong.remna.feature.library.ui.navigation.Home
 import com.dong.remna.feature.library.ui.navigation.Library
 import com.dong.remna.feature.library.ui.navigation.VocabularyItemDetail
 import com.dong.remna.feature.library.ui.navigation.libraryEntries
+import kotlinx.coroutines.launch
 
 /**
  * The app's one back stack, and the one file allowed to know how features connect to each other.
@@ -47,6 +58,10 @@ import com.dong.remna.feature.library.ui.navigation.libraryEntries
  * Intake is hosted here rather than on a screen because a screenshot can arrive with no screen of
  * Remna's own on display — a cold start from the Share Sheet — and the question it may have to ask
  * (throw away the draft?) has to be answered before anything is discarded.
+ *
+ * The snackbar host lives here for a related reason: everything it reports happens as a screen is
+ * being left. "Event saved to Personal" belongs to a draft screen that has already gone, so a host
+ * owned by any one screen would be torn down before it could show anything.
  *
  * @param sharedScreenshot the oldest unhandled Share Sheet payload, or null.
  * @param onSharedScreenshotHandled called once [sharedScreenshot] has been passed to intake, so the
@@ -63,6 +78,23 @@ fun RemnaNavDisplay(
     val intakeViewModel: IntakeViewModel = hiltViewModel()
     val intakeState by intakeViewModel.uiState.collectAsStateWithLifecycle()
     val chooseScreenshot = rememberScreenshotPicker(onPicked = intakeViewModel::onScreenshotChosen)
+    val scope = rememberCoroutineScope()
+    val maintenanceViewModel: FlowMaintenanceViewModel = hiltViewModel()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    val eventSaved = stringResource(R.string.snackbar_event_saved)
+    val alreadySaved = stringResource(R.string.snackbar_already_saved)
+    val expiredWithEvent = stringResource(R.string.error_draft_expired_with_event)
+    val pendingEventSaved = stringResource(R.string.snackbar_pending_event_saved)
+
+    LaunchedEffect(maintenanceViewModel) {
+        maintenanceViewModel.messages.collect { message ->
+            when (message) {
+                FlowMaintenanceMessage.OrphanedEventRemoved -> snackbarHostState.showSnackbar(expiredWithEvent)
+                FlowMaintenanceMessage.PendingEventSaved -> snackbarHostState.showSnackbar(pendingEventSaved)
+            }
+        }
+    }
 
     LaunchedEffect(sharedScreenshot) {
         val source = sharedScreenshot ?: return@LaunchedEffect
@@ -109,7 +141,24 @@ fun RemnaNavDisplay(
                     onGoHome = { backStack.popToHome() },
                     onChooseAnotherScreenshot = chooseScreenshot,
                 )
-                draftEntries()
+                draftEntries(
+                    onSaved = { calendarTitle ->
+                        backStack.popToHome()
+                        scope.launch { snackbarHostState.showSnackbar(eventSaved.format(calendarTitle)) }
+                    },
+                    onAlreadySaved = {
+                        backStack.popToHome()
+                        scope.launch { snackbarHostState.showSnackbar(alreadySaved) }
+                    },
+                    onExpiredWithEvent = {
+                        backStack.popToHome()
+                        scope.launch { snackbarHostState.showSnackbar(expiredWithEvent) }
+                    },
+                    onLeft = { backStack.popToHome() },
+                    // Not `add`: word choice replaces the draft screen rather than stacking on it,
+                    // the same way Preview hands over.
+                    onOpenChooseWord = { backStack.replaceTop(ChooseWord) },
+                )
             },
         )
 
@@ -118,6 +167,11 @@ fun RemnaNavDisplay(
             onConfirmReplace = intakeViewModel::confirmReplace,
             onDismissReplace = intakeViewModel::dismissReplace,
             onDismissError = intakeViewModel::dismissError,
+        )
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
         )
     }
 }

@@ -34,6 +34,9 @@
     <string name="field_pick_time">Pick a time</string>
     <string name="field_date_picker_hint">Opens the date picker</string>
     <string name="field_time_picker_hint">Opens the time picker</string>
+    <!-- Compose only: the Expo draft has a free-text timezone box, not a picker. -->
+    <string name="field_pick_timezone">Pick a timezone</string>
+    <string name="field_timezone_picker_hint">Opens the timezone picker</string>
 
     <!-- TypeBadge / ListRow -->
     <string name="kind_calendar">Event</string>
@@ -50,6 +53,9 @@
     <string name="error_unsupported_type">Remna reads PNG, JPEG and WebP screenshots. Choose one of those.</string>
     <string name="error_copy_failed">Remna could not copy that screenshot. Choose it again.</string>
     <string name="error_unknown">Something went wrong. Tap Retry.</string>
+    <string name="error_calendar_permission">Remna needs calendar access to add this event. Allow it, then tap Create event.</string>
+    <string name="error_no_writable_calendar">This phone has no calendar Remna can add events to. Add an account under Settings \u2192 Passwords &amp; accounts, then tap Try again.</string>
+    <string name="error_calendar_write_failed">Android would not add the event to your calendar. Tap Create event again, or choose a different calendar.</string>
 
     <!-- Preview -->
     <string name="preview_title_review">Review before upload</string>
@@ -75,6 +81,98 @@
     <string name="replace_body_with_event">Remna already added an event to your calendar for the last screenshot. Starting over deletes that event and throws the draft away.</string>
     <string name="replace_confirm">Start over</string>
     <string name="replace_keep">Keep my draft</string>
+
+    <!--
+      The calendar draft (M2). Labels and warning text are copied verbatim from
+      expo/src/components/calendar-draft-card.tsx. The permission, discard and timezone strings are
+      new: the Expo app has no permission UX beyond a thrown error, discards without asking, and
+      asks the user to type an IANA id into a text box. All three were approved on 2026-09-13/14.
+    -->
+    <string name="draft_title">Review event</string>
+    <string name="draft_show_screenshot">View the screenshot</string>
+    <string name="draft_hide_screenshot">Hide the screenshot</string>
+    <string name="draft_screenshot_label">Screenshot this draft came from</string>
+
+    <string name="draft_field_title">Title</string>
+    <string name="draft_field_date">Date</string>
+    <string name="draft_field_start_time">Starts</string>
+    <string name="draft_field_location">Location</string>
+    <string name="draft_field_end_date">End date</string>
+    <string name="draft_field_end_time">Ends</string>
+    <string name="draft_field_timezone">Timezone</string>
+    <string name="draft_field_notes">Notes</string>
+    <!-- The middle of "Ends 10:30 AM · 1 hr · Asia/Ho_Chi_Minh". -->
+    <string name="draft_summary_ends">Ends %1$s</string>
+    <!-- Quoted, or aapt strips the spaces and the line reads "Ends 4:30 PM·2 hr 30 min". -->
+    <string name="draft_summary_separator">" · "</string>
+
+    <string name="draft_reminder">Reminder</string>
+    <string name="draft_reminder_none">None</string>
+    <string name="draft_reminder_minutes">%1$d min</string>
+    <string name="draft_reminder_hour">1 hr</string>
+
+    <string name="draft_more_show">End time, timezone and notes</string>
+    <string name="draft_more_hide">Hide extra fields</string>
+
+    <string name="draft_add_to_calendar">Add to calendar</string>
+    <!-- Shown when the calendar the user picked last time is no longer on the device. -->
+    <string name="draft_calendar_fallback">The calendar you used last time is not on this phone anymore. Remna will use %1$s.</string>
+
+    <string name="draft_pending_notice">The Android event exists. Retry will only finish saving it in Remna.</string>
+    <string name="draft_discard">Discard</string>
+    <string name="draft_create">Create event</string>
+    <string name="draft_retry">Retry saving</string>
+    <string name="draft_invalid">Complete the required calendar fields first.</string>
+
+    <!-- Warning banners, one per CalendarWarning the model returned. -->
+    <string name="warning_multiple_events">Several events were found. Remna picked the one below.</string>
+    <string name="warning_past_start">This event starts in the past. Confirm the date and time.</string>
+    <string name="warning_all_day_needs_time">The screenshot shows an all-day event. Add a start time to continue.</string>
+    <string name="warning_recurrence_reduced">Only the first occurrence will be created; recurrence is not included yet.</string>
+
+    <!--
+      Calendar permission. Remna blocks the confirm rather than saving an item with no event behind
+      it: an item that claims an event exists when it does not is worse than a confirm that waits.
+    -->
+    <string name="calendar_permission_title">Remna needs your calendar</string>
+    <string name="calendar_permission_body">Remna puts this event straight into your Android calendar, so it needs permission to read and change calendar events. It reads nothing else.</string>
+    <string name="calendar_permission_blocked">Calendar access is turned off for Remna. Turn it on in Settings, then come back and tap Try again.</string>
+    <string name="calendar_permission_allow">Allow calendar access</string>
+    <string name="calendar_permission_retry">Try again</string>
+    <string name="calendar_permission_settings">Open settings</string>
+
+    <!-- Discarding a draft. Unlike Back, this destroys work, so it always asks. -->
+    <string name="discard_title">Discard this draft?</string>
+    <string name="discard_body">Remna will throw this draft away. Nothing has been saved yet, so only the draft is lost.</string>
+    <string name="discard_body_with_event">Remna already added this event to your calendar. Discarding deletes that event and throws the draft away.</string>
+    <string name="discard_confirm">Discard</string>
+    <string name="discard_keep">Keep my draft</string>
+
+    <!-- The timezone picker. New in Compose; Expo asks the user to type the id. -->
+    <string name="timezone_title">Timezone</string>
+    <string name="timezone_search">Search timezones</string>
+    <string name="timezone_section_device">This phone</string>
+    <string name="timezone_section_all">All timezones</string>
+    <string name="timezone_no_match">No timezone matches that search.</string>
+
+    <!-- Date and time picker dialogs. -->
+    <string name="dialog_ok">OK</string>
+    <string name="dialog_cancel">Cancel</string>
+
+    <!-- Confirmations shown on Home after the draft screen has closed. -->
+    <string name="snackbar_event_saved">Event saved to %1$s</string>
+    <string name="snackbar_already_saved">That screenshot was already saved.</string>
+    <!--
+      Shown by the start-up prune when a pending event was already saved on the server. No calendar
+      name: the prune does not read the calendar list, so it does not know the name.
+    -->
+    <string name="snackbar_pending_event_saved">Your last event finished saving.</string>
+    <!--
+      Shown after an expired draft is cleaned up, from the confirm and from the start-up prune
+      alike. Named for the error rather than for the snackbar, because DomainErrorMessages maps
+      DraftExpiredWithEvent onto it too.
+    -->
+    <string name="error_draft_expired_with_event">A draft expired before Remna could save it. The calendar event it had already added has been removed.</string>
 
     <!-- Intake failures -->
     <string name="intake_error_title">Could not open that screenshot</string>

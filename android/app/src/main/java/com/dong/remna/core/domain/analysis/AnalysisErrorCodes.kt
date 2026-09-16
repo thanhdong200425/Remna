@@ -18,3 +18,15 @@ private val NOTHING_TO_EXTRACT_CODES = setOf("UNSUPPORTED_SCREENSHOT", "UNREADAB
  */
 val DomainError.isNothingToExtract: Boolean
     get() = this is DomainError.Api && code in NOTHING_TO_EXTRACT_CODES
+
+/**
+ * The backend saying the draft this flow is about no longer exists.
+ *
+ * Two causes, one answer: the analysis expired (the server purges unconfirmed drafts after 24 hours)
+ * or it was cancelled from somewhere else. Either way retrying cannot help, so the confirm stops
+ * asking and cleans up instead.
+ */
+val DomainError.isAnalysisGone: Boolean
+    get() = this is DomainError.Api && code == ANALYSIS_NOT_FOUND
+
+private const val ANALYSIS_NOT_FOUND = "ANALYSIS_NOT_FOUND"
