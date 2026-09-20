@@ -8,14 +8,14 @@
 
 ## Architecture
 
-- `android/` is the Jetpack Compose application. It has its own `CLAUDE.md` and `PLAN.md`; read them before working there.
+- `android/` is the Jetpack Compose application. It has its own `CLAUDE.md` / `AGENTS.md` and `PLAN.md`; read them before working there.
 - `landing/` is the marketing page, extracted from that app when it was removed. Plain React DOM with Vite and TypeScript — it never used React Native. It is deployed to GitHub Pages at `/Remna/` by `.github/workflows/deploy-pages.yml`, on every push to `main`.
 - New product work belongs in `android/`. `landing/` changes only when the marketing copy or the page itself changes.
-- `nestjs-backend/` is an independent NestJS service with its own PostgreSQL database. It has its own [CLAUDE.md](http://CLAUDE.md) before making changes
+- `nestjs-backend/` is an independent NestJS service with its own PostgreSQL database. It has its own `CLAUDE.md` / `AGENTS.md`; read them before making changes
 
 ## Commands and quality
 
-- Use Node 24 and yarn classisc commands, which I already installed globally.
+- Use Node 24 and Yarn classic (`yarn@1.22.22` via Corepack), which I already installed globally.
 - `landing/` uses Vite, strict `tsc` and Vitest. `yarn --cwd landing check` runs all three. A change there is not finished until `yarn build:web` passes, because that build is what GitHub Pages publishes.
 - Add or update tests for changed behavior. Keep functions idempotent and validate every external boundary before persistence.
 

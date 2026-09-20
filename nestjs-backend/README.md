@@ -12,7 +12,7 @@ NestJS API for Remna. It owns the local PostgreSQL database, private screenshot 
 
 ```bash
 cp .env.example .env
-yarn install --immutable
+yarn install --frozen-lockfile
 ```
 
 The example configuration is only for local development. Do not reuse its password outside a local machine.

@@ -34,7 +34,7 @@ jobs:
         run: corepack enable
 
       - name: Install landing dependencies
-        run: yarn --cwd landing install --immutable
+        run: yarn --cwd landing install --frozen-lockfile
 
       - name: Build static website
         run: yarn build:web

@@ -9,7 +9,7 @@ package com.dong.remna.core.common
  *
  * Ported from Monee with one omission: there is no `Unauthorized`. Remna's backend is
  * unauthenticated behind `ENABLE_UNAUTHENTICATED_PRODUCT_API`, sends no tokens and reads no auth
- * headers (`android/CLAUDE.md` → Backend), so a 401 here would be a bug, not a session that ended
+ * headers (`nestjs-backend/CLAUDE.md`), so a 401 here would be a bug, not a session that ended
  * — and it is already representable as an [Api] failure. Add the case with the authentication
  * contract, not before it.
  */

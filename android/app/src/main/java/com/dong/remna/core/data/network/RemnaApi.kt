@@ -40,7 +40,7 @@ interface RemnaApi {
      *   issued through the [AnalyzeClient]-qualified Retrofit, never the shared one. See
      *   [NetworkModule].
      * - It sits behind a repository seam, because the Cloudflare Workers rewrite may turn it into
-     *   submit-and-poll or a split upload (`android/CLAUDE.md` → Backend). Nothing above `data`
+     *   submit-and-poll or a split upload (`nestjs-backend/CLAUDE.md`). Nothing above `data`
      *   should be shaped around it being a single blocking call.
      *
      * [context] is a [RequestBody] and not a `String` on purpose. Retrofit runs a non-`RequestBody`

@@ -1,0 +1,36 @@
+# Remna Android
+
+Native Kotlin / Jetpack Compose app for Remna. Product behavior and parity history live in
+`PLAN.md` and the `expo-parity` git tag; the API contract lives in `../nestjs-backend/CLAUDE.md`.
+Do not invent product behavior, API contracts, schemas, retention policies, or UX — surface
+conflicts and ask.
+
+## Architecture
+
+Single Gradle module (`:app`), packages by feature, three layers:
+
+```
+   ui  ──────────>  domain  <──────────  data
+```
+
+`domain` depends on nothing. `data` and `ui` both depend on `domain`, never on each other. A
+ViewModel never sees a DTO; a repository implementation never sees a UI state class.
+
+Stack, pinned to the versions Monee already proves: Hilt + KSP, **Navigation 3**, Retrofit 3 +
+kotlinx.serialization, OkHttp 5, DataStore Preferences, Coil 3, Spotless/ktlint, JUnit 4 + Turbine.
+
+- **No Room, no local database.** Repositories are the cache: a `@Singleton` holding a
+  `MutableStateFlow`, serving reads from it and refreshing from the network on demand. Screens must
+  tolerate an empty first frame.
+- **DataStore holds exactly two things**: the in-flight analysis flow, and the selected Android
+  calendar id. This replaces `expo/src/lib/flow-storage.ts` (`localStorage` over SQLite).
+- **Errors are values.** Repositories return `AppResult<T>` and never throw across a layer boundary.
+  Map HTTP failures to `DomainError` **once**, in the network layer.
+- **UI state**: one flat state class per screen plus a channel for one-shot events. Flat rather than
+  `Loading | Success | Error`, because refresh-with-data-showing must be representable.
+
+## Scope
+
+In: Calendar and Vocabulary flows on Android. Out, unless the user expands it: authentication UX,
+analytics, crash reporting, CI for this app, backend deployment, iOS, Play release infrastructure,
+dark mode, offline support.

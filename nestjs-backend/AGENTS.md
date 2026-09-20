@@ -1,0 +1,43 @@
+# Remna NestJS backend
+
+Independent NestJS service with its own PostgreSQL database. The Android app and any other client
+build against this contract — do not invent endpoints, envelopes, or retention behavior here
+without approval.
+
+## Auth and environment
+
+- Global prefix: `/api` (`app.setGlobalPrefix('api')`).
+- Liveness and readiness routes are public.
+- The calendar product API may be unauthenticated only behind
+  `ENABLE_UNAUTHENTICATED_PRODUCT_API=true` (local development). No tokens, no auth headers on those
+  routes. That flag cannot be true in production.
+- Future hosted user-data routes require an approved authentication and authorization contract.
+
+## Product API
+
+| Endpoint | Notes |
+|---|---|
+| `POST /analyses` | multipart `screenshot` + `context` JSON string, header `Idempotency-Key`. Answers `outcome: "draft"` or `outcome: "existing_item"`; an unsupported screenshot is an error with code `UNSUPPORTED_SCREENSHOT`. |
+| `POST /analyses/:id/reservation` | Calendar only |
+| `POST /analyses/:id/finalize` | Calendar sends `androidCalendarId` + `androidEventId`; vocabulary sends the card |
+| `POST /analyses/:id/selection` | Vocabulary typed-word fallback only — tapping a listed candidate makes no request |
+| `DELETE /analyses/:id` | Reject / discard |
+| `GET`, `DELETE /calendar-items[/:id]` | |
+| `GET`, `DELETE /vocabulary-items[/:id]` | |
+| `GET /{items}/:id/screenshot` | See below |
+
+Error envelope on non-2xx: `{ code, message, fieldErrors? }`. Map `code` to typed client errors.
+
+**Screenshots are not plain URLs.** A fresh 32-byte access token is minted on **every single-item
+read** and never on list reads; the client passes it back in the `x-remna-screenshot-token`
+**header**, and the route sends `Cache-Control: private, no-store`. Cached screenshot URLs are stale
+by design. List reads issue no token, so the library list cannot show thumbnails.
+
+**`POST /analyses` can block ~125 s** (`MAX_ATTEMPTS=2 × ATTEMPT_TIMEOUT_MS=60_000`). Keep the
+client call behind a repository seam: it is the single most likely thing to change (for example to
+submit+poll or a split upload).
+
+## Tooling
+
+Strict TypeScript, ESLint, Prettier, Jest, Supertest, Prisma migrations, and a separate
+Docker-dependent PostgreSQL integration test. See `README.md` for run and quality commands.
