@@ -15,7 +15,7 @@
 
 ## Commands and quality
 
-- Use Node 24 and Yarn classic (`yarn@1.22.22` via Corepack), which I already installed globally.
+- Use Node 24 and Yarn classic (`yarn@1.22.22`), which I already installed globally.
 - `landing/` uses Vite, strict `tsc` and Vitest. `yarn --cwd landing check` runs all three. A change there is not finished until `yarn build:web` passes, because that build is what GitHub Pages publishes.
 - Add or update tests for changed behavior. Keep functions idempotent and validate every external boundary before persistence.
 

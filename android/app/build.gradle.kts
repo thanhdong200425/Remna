@@ -177,13 +177,7 @@ abstract class GenerateLanApiBaseUrlTask : DefaultTask() {
     }
 
     private companion object {
-        /**
-         * NestJS local development, from `nestjs-backend/.env`.
-         *
-         * Named rather than inlined because it is expected to change: `android/CLAUDE.md` records
-         * that the backend is being rewritten as a Cloudflare Worker, and `wrangler dev` serves on
-         * 8787. When that lands, this is the one line to edit.
-         */
+        /** NestJS local development port, from `nestjs-backend/.env`. */
         const val BACKEND_PORT = 3001
         const val BACKEND_PATH = "/api/"
         const val FALLBACK_HOST = "10.0.2.2"

@@ -39,9 +39,9 @@ interface RemnaApi {
      * - It can block for about 125 seconds (`MAX_ATTEMPTS=2 × ATTEMPT_TIMEOUT_MS=60_000`), so it is
      *   issued through the [AnalyzeClient]-qualified Retrofit, never the shared one. See
      *   [NetworkModule].
-     * - It sits behind a repository seam, because the Cloudflare Workers rewrite may turn it into
-     *   submit-and-poll or a split upload (`nestjs-backend/CLAUDE.md`). Nothing above `data`
-     *   should be shaped around it being a single blocking call.
+     * - It sits behind a repository, because it may later change to submit-and-poll or a split
+     *   upload (`nestjs-backend/CLAUDE.md`). Code above `data` must not depend on it being a
+     *   single blocking call.
      *
      * [context] is a [RequestBody] and not a `String` on purpose. Retrofit runs a non-`RequestBody`
      * part through the configured converter, and the kotlinx-serialization one would encode a

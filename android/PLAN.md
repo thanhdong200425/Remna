@@ -118,8 +118,8 @@ Base URL ends `/api`. One `RemnaApi` Retrofit interface, one file.
 
 **Two client-level details that will bite if missed.** OkHttp's default read timeout is 10 s and
 analyze can block ~125 s, so analyze needs its own derived client with a raised read timeout — do
-not raise it globally. And the analyze call goes behind a repository seam, because the Workers
-migration may turn it into submit+poll or a split upload (`CLAUDE.md` → Backend).
+not raise it globally. And the analyze call goes behind a repository, because it may later change
+to submit+poll or a split upload (`../nestjs-backend/CLAUDE.md`).
 
 Errors: `{code, message, fieldErrors?}` → `DomainError`, mapped once in `core/data/network`.
 `UNSUPPORTED_SCREENSHOT` is a normal outcome the UI explains, not a crash. `fieldErrors` maps onto
@@ -287,9 +287,6 @@ rather than by translating numbers.
    `replace_body_with_event` / `replace_confirm` / `replace_keep`. The `_with_event` variant is the
    one that matters and is **not reachable until M2**, because nothing before it writes a
    `pendingFinalization`.
-4. ~~**`POST /analyses` on Workers**~~ — deferred by the user: build against the live NestJS contract
-   and revisit only once Compose reaches parity. The analyze call still sits behind
-   `AnalysisFlowRepository`, so a submit-and-poll rewrite stays a data-layer change.
 
 **Known and accepted:** no thumbnails in the library list (list reads issue no screenshot token);
 the ~125 s analyze wait is a real user-facing wait
