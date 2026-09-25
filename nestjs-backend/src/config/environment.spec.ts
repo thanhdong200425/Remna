@@ -1,14 +1,18 @@
 import { validateEnvironment } from './environment';
 
+const required = {
+  DATABASE_URL: 'postgresql://remna:secret@127.0.0.1:5433/remna',
+  REDIS_URL: 'redis://127.0.0.1:6380',
+  JWT_ACCESS_SECRET: 'j'.repeat(32),
+  AUTH_HMAC_SECRET: 'h'.repeat(32),
+  EMAIL_TRANSPORT: 'console',
+};
+
 describe('validateEnvironment', () => {
-  it('applies development defaults and coerces the port', () => {
-    expect(
-      validateEnvironment({
-        DATABASE_URL: 'postgresql://remna:secret@127.0.0.1:5433/remna',
-        PORT: '4000',
-      }),
-    ).toEqual({
-      DATABASE_URL: 'postgresql://remna:secret@127.0.0.1:5433/remna',
+  it('applies development defaults and coerces numbers', () => {
+    expect(validateEnvironment({ ...required, PORT: '4000' })).toEqual({
+      ...required,
+      EMAIL_DAILY_CAP: 90,
       ENABLE_UNAUTHENTICATED_PRODUCT_API: false,
       NODE_ENV: 'development',
       PORT: 4000,
@@ -19,17 +23,46 @@ describe('validateEnvironment', () => {
   it('rejects unauthenticated product routes in production', () => {
     expect(() =>
       validateEnvironment({
-        DATABASE_URL: 'postgresql://remna:secret@127.0.0.1:5433/remna',
+        ...required,
         ENABLE_UNAUTHENTICATED_PRODUCT_API: 'true',
         NODE_ENV: 'production',
       }),
     ).toThrow('ENABLE_UNAUTHENTICATED_PRODUCT_API');
   });
 
+  it('rejects the console email transport in production', () => {
+    expect(() =>
+      validateEnvironment({
+        ...required,
+        GOOGLE_OAUTH_WEB_CLIENT_ID: 'web-client.apps.googleusercontent.com',
+        NODE_ENV: 'production',
+      }),
+    ).toThrow('EMAIL_TRANSPORT');
+  });
+
+  it('requires the Google web client ID in production', () => {
+    expect(() =>
+      validateEnvironment({ ...required, NODE_ENV: 'production' }),
+    ).toThrow('GOOGLE_OAUTH_WEB_CLIENT_ID');
+  });
+
+  it('rejects the same secret for JWTs and HMACs', () => {
+    expect(() =>
+      validateEnvironment({
+        ...required,
+        AUTH_HMAC_SECRET: required.JWT_ACCESS_SECRET,
+      }),
+    ).toThrow('AUTH_HMAC_SECRET');
+  });
+
   it.each([
     {},
-    { DATABASE_URL: 'https://example.com/database' },
-    { DATABASE_URL: 'postgresql://localhost/remna', PORT: 'not-a-port' },
+    { ...required, DATABASE_URL: 'https://example.com/database' },
+    { ...required, PORT: 'not-a-port' },
+    { ...required, REDIS_URL: 'http://127.0.0.1:6380' },
+    { ...required, JWT_ACCESS_SECRET: 'too-short' },
+    { ...required, EMAIL_TRANSPORT: 'smtp' },
+    { ...required, EMAIL_DAILY_CAP: '0' },
   ])('rejects invalid configuration: %o', (configuration) => {
     expect(() => validateEnvironment(configuration)).toThrow();
   });

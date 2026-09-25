@@ -19,13 +19,13 @@ The example configuration is only for local development. Do not reuse its passwo
 
 ## Run locally
 
-Start the namespaced PostgreSQL service:
+Start the namespaced PostgreSQL and Redis services:
 
 ```bash
 yarn db:start
 ```
 
-Compose uses the fixed project name `remna-nestjs`, does not set `container_name`, and binds PostgreSQL to `127.0.0.1:5433`. Repeating `yarn db:start` updates or reuses the same service rather than creating duplicate containers. `yarn db:stop` removes the Compose container and network but preserves the database volume.
+Compose uses the fixed project name `remna-nestjs`, does not set `container_name`, binds PostgreSQL to `127.0.0.1:5433`, and binds Redis to `127.0.0.1:6380`. Redis keeps only short-lived auth data (rate limits, email codes, pending sign-ups) and writes nothing to disk. Repeating `yarn db:start` updates or reuses the same service rather than creating duplicate containers. `yarn db:stop` removes the Compose container and network but preserves the database volume.
 
 Apply the committed empty baseline migration and start NestJS in watch mode:
 
@@ -41,7 +41,7 @@ The API listens on `http://127.0.0.1:3001` by default:
 - `/api/docs` serves Swagger UI outside production.
 - `/api/docs-json` serves the OpenAPI document outside production.
 
-CORS is intentionally disabled. No product tables, authentication, storage, queues, or external providers are configured.
+CORS is disabled on purpose. Authentication follows [`docs/auth-contract.md`](docs/auth-contract.md). With `EMAIL_TRANSPORT=console`, email codes are printed to the server log instead of being sent.
 
 ## Database workflow
 
@@ -59,12 +59,12 @@ Use `db:migrate` while developing an approved schema change. Use `db:migrate:dep
 
 ```bash
 yarn format
-yarn check
+yarn verify
 ```
 
-`yarn check` runs formatting checks, linting, strict type checking, unit tests, mocked end-to-end tests, and a production build without requiring Docker.
+`yarn verify` runs formatting checks, linting, strict type checking, unit tests, mocked end-to-end tests, and a production build without requiring Docker.
 
-With PostgreSQL already running, verify real database readiness separately:
+With PostgreSQL and Redis already running, run the integration tests separately. They use Redis logical database 15 and flush it:
 
 ```bash
 yarn test:integration

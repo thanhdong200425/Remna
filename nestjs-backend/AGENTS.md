@@ -12,19 +12,22 @@ without approval.
   `ENABLE_UNAUTHENTICATED_PRODUCT_API=true` (local development). No tokens, no auth headers on those
   routes. That flag cannot be true in production.
 - Future hosted user-data routes require an approved authentication and authorization contract.
+- Auth follows `docs/auth-contract.md`: `/api/auth/*` and `/api/me` (`src/auth/`), sessions in
+  PostgreSQL, rate limits and email codes in Redis. Product data has no owner yet (rollout step 3).
+  Read the contract before any change to auth, sessions, rate limits, or data ownership.
 
 ## Product API
 
-| Endpoint | Notes |
-|---|---|
-| `POST /analyses` | multipart `screenshot` + `context` JSON string, header `Idempotency-Key`. Answers `outcome: "draft"` or `outcome: "existing_item"`; an unsupported screenshot is an error with code `UNSUPPORTED_SCREENSHOT`. |
-| `POST /analyses/:id/reservation` | Calendar only |
-| `POST /analyses/:id/finalize` | Calendar sends `androidCalendarId` + `androidEventId`; vocabulary sends the card |
-| `POST /analyses/:id/selection` | Vocabulary typed-word fallback only — tapping a listed candidate makes no request |
-| `DELETE /analyses/:id` | Reject / discard |
-| `GET`, `DELETE /calendar-items[/:id]` | |
-| `GET`, `DELETE /vocabulary-items[/:id]` | |
-| `GET /{items}/:id/screenshot` | See below |
+| Endpoint                                | Notes                                                                                                                                                                                                         |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /analyses`                        | multipart `screenshot` + `context` JSON string, header `Idempotency-Key`. Answers `outcome: "draft"` or `outcome: "existing_item"`; an unsupported screenshot is an error with code `UNSUPPORTED_SCREENSHOT`. |
+| `POST /analyses/:id/reservation`        | Calendar only                                                                                                                                                                                                 |
+| `POST /analyses/:id/finalize`           | Calendar sends `androidCalendarId` + `androidEventId`; vocabulary sends the card                                                                                                                              |
+| `POST /analyses/:id/selection`          | Vocabulary typed-word fallback only — tapping a listed candidate makes no request                                                                                                                             |
+| `DELETE /analyses/:id`                  | Reject / discard                                                                                                                                                                                              |
+| `GET`, `DELETE /calendar-items[/:id]`   |                                                                                                                                                                                                               |
+| `GET`, `DELETE /vocabulary-items[/:id]` |                                                                                                                                                                                                               |
+| `GET /{items}/:id/screenshot`           | See below                                                                                                                                                                                                     |
 
 Error envelope on non-2xx: `{ code, message, fieldErrors? }`. Map `code` to typed client errors.
 
@@ -39,5 +42,5 @@ submit+poll or a split upload).
 
 ## Tooling
 
-Strict TypeScript, ESLint, Prettier, Jest, Supertest, Prisma migrations, and a separate
-Docker-dependent PostgreSQL integration test. See `README.md` for run and quality commands.
+Strict TypeScript, ESLint, Prettier, Jest, Supertest, Prisma migrations, and separate
+Docker-dependent integration tests (PostgreSQL + Redis). See `README.md` for run and quality commands.

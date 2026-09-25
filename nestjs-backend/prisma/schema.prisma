@@ -89,3 +89,39 @@ model VocabularyItem {
 
   @@index([createdAt])
 }
+
+/// An account. Every create path verifies the email, so `emailVerifiedAt` is
+/// never empty: sign-up checks an email code, and Google sign-in requires
+/// `email_verified`.
+model User {
+  id              String    @id @default(uuid()) @db.Uuid
+  /// Trimmed and lowercase.
+  email           String    @unique
+  emailVerifiedAt DateTime  @db.Timestamptz(3)
+  /// argon2id PHC string. Null means the account has no password (Google only).
+  passwordHash    String?
+  googleSub       String?   @unique
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
+  sessions        Session[]
+}
+
+/// One row per refresh token. Rows of one login share `familyId`, which is the
+/// access token's `sid`. A rotated row keeps its `revokedAt` so a reused old
+/// token can revoke the whole family.
+model Session {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @db.Uuid
+  familyId         String    @db.Uuid
+  /// SHA-256 of the refresh token, hex.
+  refreshTokenHash String    @unique
+  deviceId         String    @db.Uuid
+  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt        DateTime  @db.Timestamptz(3)
+  revokedAt        DateTime? @db.Timestamptz(3)
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@index([userId])
+  @@index([expiresAt])
+}

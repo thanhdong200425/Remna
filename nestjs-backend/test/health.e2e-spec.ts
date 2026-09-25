@@ -4,7 +4,9 @@ import type { Server } from 'node:http';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { REDIS_CLIENT } from '../src/redis/redis.module';
 import { configureApplication } from '../src/setup-application';
+import { fakeRedisClient } from './support/fake-redis';
 
 describe('Health API (e2e)', () => {
   let app: INestApplication;
@@ -23,6 +25,8 @@ describe('Health API (e2e)', () => {
     })
       .overrideProvider(PrismaService)
       .useValue({ $queryRaw: queryRaw, $disconnect: jest.fn() })
+      .overrideProvider(REDIS_CLIENT)
+      .useValue(fakeRedisClient())
       .compile();
 
     app = moduleFixture.createNestApplication();
@@ -91,6 +95,8 @@ describe('Health API (e2e)', () => {
     })
       .overrideProvider(PrismaService)
       .useValue({ $queryRaw: queryRaw, $disconnect: jest.fn() })
+      .overrideProvider(REDIS_CLIENT)
+      .useValue(fakeRedisClient())
       .compile();
     const productionApp = moduleFixture.createNestApplication();
     configureApplication(productionApp, 'production');
