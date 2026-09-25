@@ -21,7 +21,7 @@
     "lint": "yarn --cwd nestjs-backend lint",
     "typecheck": "yarn --cwd landing typecheck && yarn --cwd nestjs-backend typecheck",
     "test": "yarn --cwd landing test && yarn --cwd nestjs-backend test && yarn --cwd nestjs-backend test:e2e",
-    "check": "yarn --cwd landing check && yarn --cwd nestjs-backend check"
+    "verify": "yarn --cwd landing verify && yarn --cwd nestjs-backend verify"
   },
   "packageManager": "yarn@1.22.22"
 }

@@ -36,4 +36,4 @@ A calendar screenshot returns one draft; the user reviews the required fields be
 
 Confirmed items and screenshots remain until the user deletes them; abandoned drafts are purged after 24 hours.
 
-Run `yarn check` after changes. Docker-backed database verification is available through `yarn nestjs:test:integration`.
+Run `yarn verify` after changes. Docker-backed database verification is available through `yarn nestjs:test:integration`.
