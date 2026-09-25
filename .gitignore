@@ -32,3 +32,7 @@ yarn-error.*
 .kotlin/
 
 .idea/
+
+# Claude Code: local worktrees and personal settings. Shared .claude/settings.json stays tracked.
+.claude/worktrees/
+.claude/settings.local.json
