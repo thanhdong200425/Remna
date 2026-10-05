@@ -14,13 +14,16 @@ import com.dong.remna.core.testing.authHttp
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -95,6 +98,64 @@ class DefaultAuthRepositoryTest {
         val results = listOf(first, second).awaitAll()
         assertTrue(results.all { it is AppResult.Success })
         assertEquals(1, api.refreshCalls)
+    }
+
+    @Test
+    fun `a cancelled caller does not let a second refresh start`() = runTest {
+        sessions.session = StoredAuthSession(refreshToken = "refresh-token", user = api.session.user.toDomain())
+        api.refreshGate = CompletableDeferred()
+        val repository = repository()
+
+        // The first caller starts the refresh. The refresh waits at the gate.
+        val first = launch { repository.me() }
+        runCurrent()
+        assertEquals(1, api.refreshCalls)
+
+        // The first caller leaves while its refresh is still running.
+        first.cancelAndJoin()
+
+        // A new caller must join the running refresh. A second one would reuse the same token.
+        val second = async { repository.me() }
+        runCurrent()
+        assertEquals(1, api.refreshCalls)
+
+        api.refreshGate?.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(second.await() is AppResult.Success)
+    }
+
+    @Test
+    fun `a waiting caller still gets the result when the first caller is cancelled`() = runTest {
+        sessions.session = StoredAuthSession(refreshToken = "refresh-token", user = api.session.user.toDomain())
+        api.refreshGate = CompletableDeferred()
+        val repository = repository()
+
+        val first = launch { repository.me() }
+        runCurrent()
+        val second = async { repository.me() }
+        runCurrent()
+
+        first.cancelAndJoin()
+        api.refreshGate?.complete(Unit)
+        advanceUntilIdle()
+
+        // The second caller did not leave, so it must not be cancelled with the first one.
+        assertFalse(second.isCancelled)
+        assertTrue(second.await() is AppResult.Success)
+        assertEquals(1, api.refreshCalls)
+    }
+
+    @Test
+    fun `an unexpected exception during refresh is returned as a failure`() = runTest {
+        sessions.session = StoredAuthSession(refreshToken = "refresh-token", user = api.session.user.toDomain())
+        val failure = IllegalStateException("keystore is not available")
+        sessions.writeFailure = failure
+        val repository = repository()
+
+        val result = repository.me()
+
+        assertTrue(result is AppResult.Failure)
+        assertEquals(DomainError.Unknown(failure), (result as AppResult.Failure).error)
     }
 
     @Test

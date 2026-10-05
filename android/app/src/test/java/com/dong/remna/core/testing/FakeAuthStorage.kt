@@ -12,9 +12,13 @@ class FakeDeviceIdStore(private val id: String = "11111111-1111-4111-8111-111111
 class FakeAuthSessionStore : AuthSessionStore {
     var session: StoredAuthSession? = null
 
+    /** When set, [write] throws it. This stands in for a Keystore or disk failure. */
+    var writeFailure: Throwable? = null
+
     override suspend fun read(): StoredAuthSession? = session
 
     override suspend fun write(session: StoredAuthSession) {
+        writeFailure?.let { throw it }
         this.session = session
     }
 

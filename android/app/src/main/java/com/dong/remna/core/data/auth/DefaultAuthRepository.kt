@@ -20,9 +20,10 @@ import com.dong.remna.core.domain.auth.PasswordSaver
 import com.dong.remna.core.domain.auth.SignUpPasswordStore
 import com.dong.remna.core.domain.auth.StoredAuthSession
 import com.dong.remna.core.domain.auth.normalizeEmail
-import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,7 +65,7 @@ constructor(
 
     private val appScope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val refreshMutex = Mutex()
-    private var refreshInFlight: CompletableDeferred<AppResult<AuthUser>>? = null
+    private var refreshInFlight: Deferred<AppResult<AuthUser>>? = null
     private val restoreStarted = AtomicBoolean(false)
 
     @Volatile
@@ -175,38 +176,30 @@ constructor(
     }
 
     /**
-     * Joiners await the same [CompletableDeferred] the owner completes. The work runs on
-     * [appScope], so one caller leaving does not cancel the refresh the other is waiting on.
+     * Every caller awaits the same [Deferred]. The work runs on [appScope], so a caller that leaves
+     * cancels only its own wait. The refresh keeps running and later callers join it.
      */
     private suspend fun refreshSingleFlight(): AppResult<AuthUser> {
-        val existing = refreshMutex.withLock { refreshInFlight?.takeIf { it.isActive } }
-        if (existing != null) return existing.await()
-
-        val created = CompletableDeferred<AppResult<AuthUser>>()
-        val owner = refreshMutex.withLock {
-            val current = refreshInFlight?.takeIf { it.isActive }
-            if (current != null) {
-                current
-            } else {
-                refreshInFlight = created
-                null
-            }
+        val task = refreshMutex.withLock {
+            refreshInFlight?.takeIf { it.isActive }
+                ?: appScope.async { refreshAsValue() }.also { refreshInFlight = it }
         }
-        if (owner != null) return owner.await()
+        return task.await()
+    }
 
-        val task = appScope.async { performRefresh() }
-        try {
-            val result = task.await()
-            created.complete(result)
-            return result
-        } catch (error: Throwable) {
-            created.completeExceptionally(error)
-            throw error
-        } finally {
-            refreshMutex.withLock {
-                if (refreshInFlight === created) refreshInFlight = null
-            }
-        }
+    /**
+     * [performRefresh], with an unexpected exception returned as a value.
+     *
+     * The session store can throw, for example when the Keystore fails. Without this, every caller
+     * waiting on the refresh would get that exception, and a repository must not throw across a
+     * layer boundary.
+     */
+    private suspend fun refreshAsValue(): AppResult<AuthUser> = try {
+        performRefresh()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        AppResult.Failure(DomainError.Unknown(e))
     }
 
     private suspend fun performRefresh(): AppResult<AuthUser> {
