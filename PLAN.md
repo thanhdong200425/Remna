@@ -60,6 +60,11 @@ Optional fields:
 
 When the user confirms the draft, Remna saves the vocabulary item inside Remna for later viewing.
 
+
+## Configure Server to run app
+
+resume in chat
+claude --resume Set-up-vps
 ## Flowchart
 
 ```mermaid

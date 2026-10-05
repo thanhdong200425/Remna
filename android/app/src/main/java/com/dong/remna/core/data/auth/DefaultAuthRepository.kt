@@ -1,0 +1,254 @@
+package com.dong.remna.core.data.auth
+
+import com.dong.remna.core.common.AppResult
+import com.dong.remna.core.common.Dispatcher
+import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.common.RemnaDispatcher
+import com.dong.remna.core.common.flatMap
+import com.dong.remna.core.common.map
+import com.dong.remna.core.data.network.ConnectivityChecker
+import com.dong.remna.core.data.network.apiCall
+import com.dong.remna.core.domain.auth.AuthErrorCodes
+import com.dong.remna.core.domain.auth.AuthRepository
+import com.dong.remna.core.domain.auth.AuthSessionStore
+import com.dong.remna.core.domain.auth.AuthUser
+import com.dong.remna.core.domain.auth.CodePurpose
+import com.dong.remna.core.domain.auth.CodeSent
+import com.dong.remna.core.domain.auth.DeviceIdStore
+import com.dong.remna.core.domain.auth.EmailNext
+import com.dong.remna.core.domain.auth.PasswordSaver
+import com.dong.remna.core.domain.auth.SignUpPasswordStore
+import com.dong.remna.core.domain.auth.StoredAuthSession
+import com.dong.remna.core.domain.auth.normalizeEmail
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Sessions, refresh, and the auth routes.
+ *
+ * Two rules from the contract are easy to get wrong, and both live here:
+ *
+ * - Only one refresh runs at a time. Two parallel refreshes with the same token revoke the
+ *   session, because the server treats the loser as reuse.
+ * - `401 UNAUTHENTICATED` refreshes once and retries the call once. `401 INVALID_REFRESH_TOKEN`
+ *   deletes the stored token. Any other refresh failure keeps it, so a dead network does not
+ *   sign the user out.
+ *
+ * The access token is the [accessToken] field. It is not written by [AuthSessionStore].
+ */
+@Singleton
+class DefaultAuthRepository
+@Inject
+constructor(
+    private val api: AuthApi,
+    private val deviceIds: DeviceIdStore,
+    private val sessions: AuthSessionStore,
+    private val passwords: SignUpPasswordStore,
+    private val passwordSaver: PasswordSaver,
+    private val connectivity: ConnectivityChecker,
+    @param:Dispatcher(RemnaDispatcher.IO) private val ioDispatcher: CoroutineDispatcher,
+) : AuthRepository {
+
+    private val appScope = CoroutineScope(SupervisorJob() + ioDispatcher)
+    private val refreshMutex = Mutex()
+    private var refreshInFlight: CompletableDeferred<AppResult<AuthUser>>? = null
+    private val restoreStarted = AtomicBoolean(false)
+
+    @Volatile
+    private var accessToken: String? = null
+
+    private val _user = MutableStateFlow<AuthUser?>(null)
+    override val user: StateFlow<AuthUser?> = _user.asStateFlow()
+
+    private val _restored = MutableStateFlow(false)
+    override val restored: StateFlow<Boolean> = _restored.asStateFlow()
+
+    override fun restoreSession() {
+        if (!restoreStarted.compareAndSet(false, true)) return
+        appScope.launch {
+            val stored = sessions.read()
+            if (stored != null) _user.value = stored.user
+            _restored.value = true
+            if (stored != null) refreshSingleFlight()
+        }
+    }
+
+    override suspend fun checkEmail(email: String): AppResult<EmailNext> = authCall {
+        val dto = api.checkEmail(deviceIds.getOrCreate(), EmailBody(normalizeEmail(email)))
+        dto.toEmailNext() ?: error("Unexpected email/check next: ${dto.next}")
+    }
+
+    override suspend fun signUp(email: String, password: String): AppResult<CodeSent> = authCall {
+        api.signUp(deviceIds.getOrCreate(), PasswordBody(normalizeEmail(email), password)).toDomain()
+    }
+
+    override suspend fun verifySignUp(email: String, code: String, password: String): AppResult<AuthUser> =
+        acceptSession(
+            authCall {
+                api.verifySignUp(deviceIds.getOrCreate(), EmailCodeBody(normalizeEmail(email), code))
+            },
+            password,
+        )
+
+    override suspend fun logIn(email: String, password: String): AppResult<AuthUser> = acceptSession(
+        authCall { api.logIn(deviceIds.getOrCreate(), PasswordBody(normalizeEmail(email), password)) },
+        password,
+    )
+
+    override suspend fun requestCode(email: String, purpose: CodePurpose): AppResult<CodeSent> = authCall {
+        api.requestCode(
+            deviceIds.getOrCreate(),
+            CodeRequestBody(normalizeEmail(email), purpose.toWire()),
+        ).toDomain()
+    }
+
+    override suspend fun logInWithCode(email: String, code: String): AppResult<AuthUser> = acceptSession(
+        authCall { api.logInWithCode(deviceIds.getOrCreate(), EmailCodeBody(normalizeEmail(email), code)) },
+    )
+
+    override suspend fun resetPassword(email: String, code: String, newPassword: String): AppResult<AuthUser> =
+        acceptSession(
+            authCall {
+                api.resetPassword(
+                    deviceIds.getOrCreate(),
+                    PasswordResetBody(normalizeEmail(email), code, newPassword),
+                )
+            },
+            newPassword,
+        )
+
+    override suspend fun signInWithGoogle(idToken: String): AppResult<AuthUser> = acceptSession(
+        authCall { api.signInWithGoogle(deviceIds.getOrCreate(), GoogleBody(idToken)) },
+    )
+
+    override suspend fun logOut(): AppResult<Unit> = withContext(ioDispatcher) {
+        val token = sessions.read()?.refreshToken
+        if (token != null) {
+            // Best effort. An unknown token is already 204, and a missing network must not keep
+            // the local session: the user asked to be signed out on this phone.
+            apiCall(connectivity) { api.logOut(deviceIds.getOrCreate(), RefreshBody(token)) }
+        }
+        clearLocal()
+        AppResult.Success(Unit)
+    }
+
+    override suspend fun me(): AppResult<AuthUser> = authorized { bearer ->
+        api.me(bearer).toDomain()
+    }
+
+    /**
+     * Calls that send a bearer token.
+     *
+     * No token yet, or `UNAUTHENTICATED`: refresh once, then try the call once. A second 401 is
+     * returned as itself. Refresh failure is returned as itself, and only `INVALID_REFRESH_TOKEN`
+     * has cleared the session by then.
+     */
+    private suspend fun <T> authorized(block: suspend (bearer: String) -> T): AppResult<T> {
+        var alreadyRefreshed = false
+        var token = accessToken
+        if (token == null) {
+            val refreshed = refreshSingleFlight()
+            if (refreshed is AppResult.Failure) return refreshed
+            token = accessToken
+            alreadyRefreshed = true
+        }
+        val current = token ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("no access token")))
+        val first = authCall { block("Bearer $current") }
+        if (!first.isUnauthenticated() || alreadyRefreshed) return first
+        val refreshed = refreshSingleFlight()
+        if (refreshed is AppResult.Failure) return refreshed
+        val next = accessToken ?: return refreshed.map { error("missing access token after refresh") }
+        return authCall { block("Bearer $next") }
+    }
+
+    /**
+     * Joiners await the same [CompletableDeferred] the owner completes. The work runs on
+     * [appScope], so one caller leaving does not cancel the refresh the other is waiting on.
+     */
+    private suspend fun refreshSingleFlight(): AppResult<AuthUser> {
+        val existing = refreshMutex.withLock { refreshInFlight?.takeIf { it.isActive } }
+        if (existing != null) return existing.await()
+
+        val created = CompletableDeferred<AppResult<AuthUser>>()
+        val owner = refreshMutex.withLock {
+            val current = refreshInFlight?.takeIf { it.isActive }
+            if (current != null) {
+                current
+            } else {
+                refreshInFlight = created
+                null
+            }
+        }
+        if (owner != null) return owner.await()
+
+        val task = appScope.async { performRefresh() }
+        try {
+            val result = task.await()
+            created.complete(result)
+            return result
+        } catch (error: Throwable) {
+            created.completeExceptionally(error)
+            throw error
+        } finally {
+            refreshMutex.withLock {
+                if (refreshInFlight === created) refreshInFlight = null
+            }
+        }
+    }
+
+    private suspend fun performRefresh(): AppResult<AuthUser> {
+        val stored = sessions.read()
+            ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("no refresh token")))
+        val result = authCall { api.refresh(deviceIds.getOrCreate(), RefreshBody(stored.refreshToken)) }
+        if (result is AppResult.Failure && result.error.isInvalidRefreshToken()) {
+            clearLocal()
+            return result
+        }
+        return acceptSession(result)
+    }
+
+    private suspend fun acceptSession(result: AppResult<SessionDto>, password: String? = null): AppResult<AuthUser> =
+        result.map { dto ->
+            val user = dto.user.toDomain()
+            accessToken = dto.accessToken
+            _user.value = user
+            sessions.write(StoredAuthSession(refreshToken = dto.refreshToken, user = user))
+            passwords.clear()
+            if (!password.isNullOrEmpty()) passwordSaver.save(user.email, password)
+            user
+        }
+
+    private suspend fun clearLocal() {
+        accessToken = null
+        _user.value = null
+        sessions.clear()
+        passwords.clear()
+    }
+
+    private suspend fun <T> authCall(block: suspend () -> T): AppResult<T> = withContext(ioDispatcher) {
+        apiCall(connectivity, block).flatMap { value ->
+            AppResult.Success(value)
+        }
+    }
+}
+
+private fun AppResult<*>.isUnauthenticated(): Boolean {
+    val error = (this as? AppResult.Failure)?.error as? DomainError.Api ?: return false
+    return error.code == AuthErrorCodes.UNAUTHENTICATED
+}
+
+private fun DomainError.isInvalidRefreshToken(): Boolean =
+    this is DomainError.Api && code == AuthErrorCodes.INVALID_REFRESH_TOKEN

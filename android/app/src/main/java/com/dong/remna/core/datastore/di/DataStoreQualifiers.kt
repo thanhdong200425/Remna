@@ -7,7 +7,7 @@ import javax.inject.Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class AnalysisFlowStore
 
-/** Device-local preferences. Today that is only the selected Android calendar id. */
+/** Device-local preferences: the selected calendar, the device id, and the encrypted auth session. */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class RemnaPreferencesStore

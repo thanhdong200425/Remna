@@ -46,6 +46,7 @@ fun EntryProviderScope<NavKey>.libraryEntries(
     onItemClick: (SavedItem) -> Unit,
     onBack: () -> Unit,
     onItemDeleted: () -> Unit,
+    onSignIn: () -> Unit,
 ) {
     entry<Home> {
         HomeRoute(
@@ -54,6 +55,7 @@ fun EntryProviderScope<NavKey>.libraryEntries(
             onChooseScreenshotClick = onChooseScreenshotClick,
             onResumeClick = onResumeClick,
             onItemClick = onItemClick,
+            onSignIn = onSignIn,
         )
     }
     entry<Library> { key ->

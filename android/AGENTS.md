@@ -22,8 +22,10 @@ kotlinx.serialization, OkHttp 5, DataStore Preferences, Coil 3, Spotless/ktlint,
 - **No Room, no local database.** Repositories are the cache: a `@Singleton` holding a
   `MutableStateFlow`, serving reads from it and refreshing from the network on demand. Screens must
   tolerate an empty first frame.
-- **DataStore holds exactly two things**: the in-flight analysis flow, and the selected Android
-  calendar id. This replaces `expo/src/lib/flow-storage.ts` (`localStorage` over SQLite).
+- **DataStore holds the in-flight analysis flow, the selected Android calendar id, a device id,
+  and the encrypted auth session.** The refresh token is encrypted with an Android Keystore key
+  before it is written; the access token stays in memory. This replaces
+  `expo/src/lib/flow-storage.ts` (`localStorage` over SQLite).
 - **Errors are values.** Repositories return `AppResult<T>` and never throw across a layer boundary.
   Map HTTP failures to `DomainError` **once**, in the network layer.
 - **UI state**: one flat state class per screen plus a channel for one-shot events. Flat rather than
@@ -31,6 +33,7 @@ kotlinx.serialization, OkHttp 5, DataStore Preferences, Coil 3, Spotless/ktlint,
 
 ## Scope
 
-In: Calendar and Vocabulary flows on Android. Out, unless the user expands it: authentication UX,
-analytics, crash reporting, CI for this app, backend deployment, iOS, Play release infrastructure,
-dark mode, offline support.
+In: Calendar and Vocabulary flows on Android, and authentication UX (email, email code, Google).
+Out, unless the user expands it: analytics, crash reporting, CI for this app, backend deployment,
+iOS, Play release infrastructure, dark mode, offline support. Product API calls still do not send
+an access token; data ownership is a later step.

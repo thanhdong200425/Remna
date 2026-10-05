@@ -5,6 +5,7 @@ import android.content.Context
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import com.dong.remna.core.domain.auth.AuthRepository
 import dagger.hilt.android.HiltAndroidApp
 import okhttp3.OkHttpClient
 import javax.inject.Inject
@@ -26,6 +27,14 @@ class RemnaApplication :
     SingletonImageLoader.Factory {
     @Inject
     lateinit var okHttpClient: OkHttpClient
+
+    @Inject
+    lateinit var authRepository: AuthRepository
+
+    override fun onCreate() {
+        super.onCreate()
+        authRepository.restoreSession()
+    }
 
     override fun newImageLoader(context: Context): ImageLoader = ImageLoader.Builder(context)
         .components { add(OkHttpNetworkFetcherFactory(callFactory = { okHttpClient })) }

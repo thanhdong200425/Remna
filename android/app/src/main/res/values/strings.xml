@@ -30,6 +30,8 @@
 
     <!-- FormField / DateTimeField -->
     <string name="field_needs_review">Low model confidence — confirm this.</string>
+    <string name="field_show_password">Show password</string>
+    <string name="field_hide_password">Hide password</string>
     <string name="field_pick_date">Pick a date</string>
     <string name="field_pick_time">Pick a time</string>
     <string name="field_date_picker_hint">Opens the date picker</string>
@@ -280,4 +282,55 @@
     <!-- Intake failures -->
     <string name="intake_error_title">Could not open that screenshot</string>
     <string name="intake_error_dismiss">OK</string>
+
+    <!--
+      Auth. Copy is the approved mockup in remna-auth-flow-reference, plus the contract's
+      weak-password sentences which arrive in fieldErrors and are not duplicated here.
+    -->
+    <string name="home_sign_in">Sign in</string>
+    <string name="home_sign_out">Sign out</string>
+
+    <string name="auth_welcome_title">Sign in to Remna</string>
+    <string name="auth_welcome_body">Use your email or Google account.</string>
+    <string name="auth_continue_google">Continue with Google</string>
+    <string name="auth_or">or</string>
+    <string name="auth_art_event_text">Team planning · Fri 14:00</string>
+    <string name="auth_art_word_text">serendipity</string>
+    <string name="auth_email_label">Email</string>
+    <string name="auth_continue">Continue</string>
+    <string name="auth_email_required">Enter your email address.</string>
+    <string name="auth_password_title">Enter your password</string>
+    <string name="auth_password_label">Password</string>
+    <string name="auth_sign_in_action">Sign in</string>
+    <string name="auth_email_code">Email me a code instead</string>
+    <string name="auth_forgot">Forgot password?</string>
+    <string name="auth_change">Change</string>
+    <string name="auth_create_title">Create a password</string>
+    <string name="auth_password_hint">Use at least 8 characters.</string>
+    <string name="auth_create_account">Create account</string>
+    <string name="auth_verify_title">Verify your email</string>
+    <string name="auth_check_title">Check your email</string>
+    <string name="auth_reset_title">Reset your password</string>
+    <string name="auth_code_body">Enter the 6-digit code we sent to %1$s.</string>
+    <string name="auth_code_label">Verification code</string>
+    <string name="auth_resend_countdown">Resend code in %1$s</string>
+    <string name="auth_resend">Resend code</string>
+    <string name="auth_different_email">Use a different email</string>
+    <string name="auth_google_title">This email uses Google</string>
+    <string name="auth_google_body">Sign in with the Google account for this email.</string>
+    <string name="auth_new_password_title">Choose a new password</string>
+    <string name="auth_new_password_label">New password</string>
+    <string name="auth_save_sign_in">Save and sign in</string>
+    <string name="auth_error_invalid_credentials">That email and password don\'t match.</string>
+    <string name="auth_error_invalid_code">That code is wrong or has expired.</string>
+    <string name="auth_error_google">Google sign-in didn\'t work. Try again.</string>
+    <string name="auth_google_not_configured">Google sign-in isn\'t configured.</string>
+    <plurals name="auth_error_rate_limited_minutes">
+        <item quantity="one">Too many tries. Try again in %d minute.</item>
+        <item quantity="other">Too many tries. Try again in %d minutes.</item>
+    </plurals>
+    <plurals name="auth_error_rate_limited_seconds">
+        <item quantity="one">Too many tries. Try again in %d second.</item>
+        <item quantity="other">Too many tries. Try again in %d seconds.</item>
+    </plurals>
 </resources>

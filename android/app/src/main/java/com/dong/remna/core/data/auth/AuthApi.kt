@@ -1,0 +1,50 @@
+package com.dong.remna.core.data.auth
+
+import retrofit2.Response
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.Header
+import retrofit2.http.POST
+
+/**
+ * Auth routes and `GET /me`. Not part of [com.dong.remna.core.data.network.RemnaApi]: that interface is
+ * the product API, which must not send an access token until data ownership lands.
+ *
+ * Every auth method takes [deviceId] explicitly. There is no interceptor adding it, so a
+ * product call cannot pick the header up by sharing the client.
+ */
+interface AuthApi {
+    @POST("auth/email/check")
+    suspend fun checkEmail(@Header("X-Remna-Device-Id") deviceId: String, @Body body: EmailBody): EmailCheckDto
+
+    @POST("auth/signup")
+    suspend fun signUp(@Header("X-Remna-Device-Id") deviceId: String, @Body body: PasswordBody): CodeSentDto
+
+    @POST("auth/signup/verify")
+    suspend fun verifySignUp(@Header("X-Remna-Device-Id") deviceId: String, @Body body: EmailCodeBody): SessionDto
+
+    @POST("auth/login")
+    suspend fun logIn(@Header("X-Remna-Device-Id") deviceId: String, @Body body: PasswordBody): SessionDto
+
+    @POST("auth/code")
+    suspend fun requestCode(@Header("X-Remna-Device-Id") deviceId: String, @Body body: CodeRequestBody): CodeSentDto
+
+    @POST("auth/code/login")
+    suspend fun logInWithCode(@Header("X-Remna-Device-Id") deviceId: String, @Body body: EmailCodeBody): SessionDto
+
+    @POST("auth/password/reset")
+    suspend fun resetPassword(@Header("X-Remna-Device-Id") deviceId: String, @Body body: PasswordResetBody): SessionDto
+
+    @POST("auth/google")
+    suspend fun signInWithGoogle(@Header("X-Remna-Device-Id") deviceId: String, @Body body: GoogleBody): SessionDto
+
+    @POST("auth/refresh")
+    suspend fun refresh(@Header("X-Remna-Device-Id") deviceId: String, @Body body: RefreshBody): SessionDto
+
+    /** 204 with no body, including for an unknown token. */
+    @POST("auth/logout")
+    suspend fun logOut(@Header("X-Remna-Device-Id") deviceId: String, @Body body: RefreshBody): Response<Unit>
+
+    @GET("me")
+    suspend fun me(@Header("Authorization") authorization: String): AuthUserDto
+}

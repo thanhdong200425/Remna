@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Read by AndroidConnectivityChecker, so apiCall() can tell "no internet" from
@@ -32,7 +33,14 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Remna">
+        android:theme="@style/Theme.Remna"
+        tools:ignore="CredManMissingDal">
+        <!--
+          CredManMissingDal is suppressed on purpose. Credential Manager's password save wants a
+          Digital Asset Links file so a website can share the password. Remna has no web client
+          and no site for that file (auth contract: web clients are out of scope), so there is
+          nothing honest to declare. The save still goes to this device's credential store.
+        -->
         <!--
           singleTop because a share arriving while Remna is already running must come through
           onNewIntent rather than stacking a second MainActivity on top of the first (M1). The

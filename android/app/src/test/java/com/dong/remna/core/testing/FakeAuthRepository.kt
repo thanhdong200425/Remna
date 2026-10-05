@@ -1,0 +1,109 @@
+package com.dong.remna.core.testing
+
+import com.dong.remna.core.common.AppResult
+import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.domain.auth.AuthRepository
+import com.dong.remna.core.domain.auth.AuthUser
+import com.dong.remna.core.domain.auth.CodePurpose
+import com.dong.remna.core.domain.auth.CodeSent
+import com.dong.remna.core.domain.auth.EmailNext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** Scripted [AuthRepository] for ViewModels. The real repository is tested against [FakeAuthApi]. */
+class FakeAuthRepository : AuthRepository {
+    private val users = MutableStateFlow<AuthUser?>(null)
+    override val user: StateFlow<AuthUser?> = users.asStateFlow()
+
+    private val restoredFlag = MutableStateFlow(true)
+    override val restored: StateFlow<Boolean> = restoredFlag.asStateFlow()
+
+    var checkResult: AppResult<EmailNext> = AppResult.Success(EmailNext.Password)
+    var signUpResult: AppResult<CodeSent> = AppResult.Success(CodeSent(60))
+    var verifyResult: AppResult<AuthUser> = AppResult.Success(AuthFixtures.user)
+    var loginResult: AppResult<AuthUser> = AppResult.Success(AuthFixtures.user)
+    var requestCodeResult: AppResult<CodeSent> = AppResult.Success(CodeSent(60))
+    var codeLoginResult: AppResult<AuthUser> = AppResult.Success(AuthFixtures.user)
+    var resetResult: AppResult<AuthUser> = AppResult.Success(AuthFixtures.user)
+    var googleResult: AppResult<AuthUser> = AppResult.Success(AuthFixtures.user)
+
+    val checkedEmails = mutableListOf<String>()
+    val logins = mutableListOf<Pair<String, String>>()
+    val signUps = mutableListOf<Pair<String, String>>()
+    val verifyCalls = mutableListOf<Pair<String, String>>()
+    val codeRequests = mutableListOf<Pair<String, CodePurpose>>()
+    val codeLogins = mutableListOf<Pair<String, String>>()
+    val resets = mutableListOf<Triple<String, String, String>>()
+    val googleTokens = mutableListOf<String>()
+    var signOuts = 0
+    var restoreCalls = 0
+
+    fun setUser(user: AuthUser?) {
+        users.value = user
+    }
+
+    override fun restoreSession() {
+        restoreCalls++
+    }
+
+    override suspend fun checkEmail(email: String): AppResult<EmailNext> {
+        checkedEmails += email
+        return checkResult
+    }
+
+    override suspend fun signUp(email: String, password: String): AppResult<CodeSent> {
+        signUps += email to password
+        return signUpResult
+    }
+
+    override suspend fun verifySignUp(email: String, code: String, password: String): AppResult<AuthUser> {
+        verifyCalls += email to code
+        return verifyResult.also { if (it is AppResult.Success) users.value = it.data }
+    }
+
+    override suspend fun logIn(email: String, password: String): AppResult<AuthUser> {
+        logins += email to password
+        return loginResult.also { if (it is AppResult.Success) users.value = it.data }
+    }
+
+    override suspend fun requestCode(email: String, purpose: CodePurpose): AppResult<CodeSent> {
+        codeRequests += email to purpose
+        return requestCodeResult
+    }
+
+    override suspend fun logInWithCode(email: String, code: String): AppResult<AuthUser> {
+        codeLogins += email to code
+        return codeLoginResult.also { if (it is AppResult.Success) users.value = it.data }
+    }
+
+    override suspend fun resetPassword(email: String, code: String, newPassword: String): AppResult<AuthUser> {
+        resets += Triple(email, code, newPassword)
+        return resetResult.also { if (it is AppResult.Success) users.value = it.data }
+    }
+
+    override suspend fun signInWithGoogle(idToken: String): AppResult<AuthUser> {
+        googleTokens += idToken
+        return googleResult.also { if (it is AppResult.Success) users.value = it.data }
+    }
+
+    override suspend fun logOut(): AppResult<Unit> {
+        signOuts++
+        users.value = null
+        return AppResult.Success(Unit)
+    }
+
+    override suspend fun me(): AppResult<AuthUser> {
+        val current = users.value ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("signed out")))
+        return AppResult.Success(current)
+    }
+}
+
+object AuthFixtures {
+    val user = AuthUser(
+        id = "user_1",
+        email = "an@example.com",
+        hasPassword = true,
+        hasGoogle = false,
+    )
+}

@@ -5,6 +5,7 @@ import org.gradle.api.tasks.TaskAction
 import org.gradle.work.DisableCachingByDefault
 import java.net.Inet4Address
 import java.net.NetworkInterface
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -29,6 +30,12 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Public OAuth web client id. Empty unless android/local.properties sets
+        // remna.googleWebClientId. Never hardcoded: a missing value disables Google sign-in
+        // instead of shipping someone else's client id.
+        val googleWebClientId = localProperty("remna.googleWebClientId")
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
     }
 
     // `-g` grants the runtime permissions at install time. The calendar tests in androidTest write
@@ -186,6 +193,17 @@ abstract class GenerateLanApiBaseUrlTask : DefaultTask() {
     }
 }
 
+/** `android/local.properties`, which is gitignored. Missing file or key yields an empty string. */
+private fun localProperty(name: String): String {
+    val file = rootProject.file("local.properties")
+    if (!file.exists()) return ""
+    val properties = Properties()
+    file.inputStream().use { properties.load(it) }
+    return properties.getProperty(name).orEmpty()
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+}
+
 spotless {
     kotlin {
         target("src/**/*.kt")
@@ -240,6 +258,11 @@ dependencies {
     // RemnaApplication from the shared OkHttpClient, which is a wiring decision, not a feature one.
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+
+    // Credential Manager: save the password after sign-up/login, and Google ID tokens.
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services)
+    implementation(libs.googleid)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

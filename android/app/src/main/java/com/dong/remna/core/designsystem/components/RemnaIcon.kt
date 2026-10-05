@@ -67,6 +67,8 @@ enum class RemnaIconName {
     Resume,
     Timezone,
     Lock,
+    Visibility,
+    VisibilityOff,
 }
 
 /**
@@ -77,7 +79,7 @@ enum class RemnaIconName {
  * sits inside a labelled parent — a button, a row, a badge — and announcing it separately would
  * read the meaning twice.
  *
- * The Expo app draws these from `MaterialCommunityIcons`. Here, eighteen of the twenty-five resolve
+ * The Expo app draws these from `MaterialCommunityIcons`. Here, nineteen of the twenty-seven resolve
  * to a Material icon in `material-icons-core`; the rest are vector drawables in `res/drawable`,
  * because `material-icons-extended` is not on the dependency allowlist. **Six glyphs are therefore
  * near-equivalents rather than the same drawing** — Sparkle is a five-pointed star where the Expo
@@ -121,9 +123,11 @@ private fun glyphOf(name: RemnaIconName): Painter = when (name) {
     RemnaIconName.Resume -> rememberVectorPainter(Icons.Outlined.Refresh)
     RemnaIconName.Timezone -> painterResource(R.drawable.ic_globe)
     RemnaIconName.Lock -> rememberVectorPainter(Icons.Outlined.Lock)
+    RemnaIconName.Visibility -> painterResource(R.drawable.ic_visibility)
+    RemnaIconName.VisibilityOff -> painterResource(R.drawable.ic_visibility_off)
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFFE9ECF6, widthDp = 360)
+@Preview(showBackground = true, backgroundColor = 0xFFF3F5F8, widthDp = 360)
 @Composable
 private fun RemnaIconPreview() {
     RemnaTheme {
@@ -133,7 +137,7 @@ private fun RemnaIconPreview() {
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFFE9ECF6, widthDp = 360)
+@Preview(showBackground = true, backgroundColor = 0xFFF3F5F8, widthDp = 360)
 @Composable
 private fun RemnaIconRestPreview() {
     RemnaTheme {

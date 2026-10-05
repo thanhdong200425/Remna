@@ -25,9 +25,18 @@ class ApiCallTest {
 
     private suspend fun <T> call(block: suspend () -> T) = apiCall(connectivity, block)
 
-    private fun httpException(status: Int, body: String) = HttpException(
-        Response.error<Any>(status, body.toResponseBody("application/json".toMediaType())),
-    )
+    private fun httpException(status: Int, body: String, retryAfter: String? = null): HttpException {
+        val responseBody = body.toResponseBody("application/json".toMediaType())
+        val raw = okhttp3.Response.Builder()
+            .request(okhttp3.Request.Builder().url("http://localhost/").build())
+            .protocol(okhttp3.Protocol.HTTP_1_1)
+            .code(status)
+            .message("error")
+            .body(responseBody)
+            .apply { if (retryAfter != null) header("Retry-After", retryAfter) }
+            .build()
+        return HttpException(Response.error<Any>(responseBody, raw))
+    }
 
     @Test
     fun `success wraps the value`() = runTest {
@@ -79,6 +88,30 @@ class ApiCallTest {
                     code = "INVALID_CALENDAR_DRAFT",
                     message = "The draft is not valid.",
                     fieldErrors = mapOf("title" to "Title is required.", "startTime" to "Not a time."),
+                ),
+            ),
+            result,
+        )
+    }
+
+    /** Auth rate limits put the wait on the header, not in the JSON. */
+    @Test
+    fun `Retry-After is kept with the auth code`() = runTest {
+        val result = call<Unit> {
+            throw httpException(
+                429,
+                """{"code":"RATE_LIMITED","message":"Too many attempts. Try again later."}""",
+                retryAfter = "90",
+            )
+        }
+
+        assertEquals(
+            AppResult.Failure(
+                DomainError.Api(
+                    status = 429,
+                    code = "RATE_LIMITED",
+                    message = "Too many attempts. Try again later.",
+                    retryAfterSeconds = 90,
                 ),
             ),
             result,

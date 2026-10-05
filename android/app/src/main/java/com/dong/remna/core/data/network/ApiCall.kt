@@ -51,13 +51,19 @@ suspend fun <T> apiCall(connectivity: ConnectivityChecker, block: suspend () -> 
  *
  * [fallbackMessage] is used only when the body carries no usable text of its own.
  */
-fun httpFailureToDomainError(status: Int, body: String?, fallbackMessage: String): DomainError {
+fun httpFailureToDomainError(
+    status: Int,
+    body: String?,
+    fallbackMessage: String,
+    retryAfterSeconds: Long? = null,
+): DomainError {
     val errorBody = parseErrorBody(body)
     return DomainError.Api(
         status = status,
         code = errorBody?.code,
         message = errorBody?.message ?: fallbackMessage,
         fieldErrors = errorBody?.fieldErrors.orEmpty(),
+        retryAfterSeconds = retryAfterSeconds,
     )
 }
 
@@ -65,6 +71,9 @@ private fun HttpException.toDomainError(): DomainError = httpFailureToDomainErro
     status = code(),
     body = runCatching { response()?.errorBody()?.string() }.getOrNull(),
     fallbackMessage = message(),
+    // The auth contract puts the wait on the header, not in the JSON body. A non-numeric
+    // Retry-After (an HTTP date) is ignored; this server sends a number of seconds.
+    retryAfterSeconds = response()?.headers()?.get("Retry-After")?.trim()?.toLongOrNull(),
 )
 
 /**

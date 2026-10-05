@@ -26,6 +26,13 @@ import com.dong.remna.R
 import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.analysis.ResumePoint
 import com.dong.remna.core.domain.analysis.ScreenshotSource
+import com.dong.remna.feature.auth.ui.navigation.AuthCode
+import com.dong.remna.feature.auth.ui.navigation.AuthGoogle
+import com.dong.remna.feature.auth.ui.navigation.AuthNewPassword
+import com.dong.remna.feature.auth.ui.navigation.AuthPassword
+import com.dong.remna.feature.auth.ui.navigation.AuthSignUp
+import com.dong.remna.feature.auth.ui.navigation.AuthWelcome
+import com.dong.remna.feature.auth.ui.navigation.authEntries
 import com.dong.remna.feature.draft.ui.FlowMaintenanceMessage
 import com.dong.remna.feature.draft.ui.FlowMaintenanceViewModel
 import com.dong.remna.feature.draft.ui.navigation.ChooseWord
@@ -54,8 +61,8 @@ import kotlinx.coroutines.launch
  * screen only has to replace its entry — no destination is introduced later, and none can go missing
  * at run time, because `entryProvider` fails on an unhandled key.
  *
- * There is no start-destination decision to make: Remna has no authentication and no onboarding, so
- * [Home] is always where a cold start lands, and a share intent pushes [Preview] on top of it.
+ * There is no sign-in gate: a cold start still lands on [Home], signed out or not. Sign in is a
+ * row on Home. A share intent pushes [Preview] on top of Home, as before.
  *
  * Intake is hosted here rather than on a screen because a screenshot can arrive with no screen of
  * Remna's own on display — a cold start from the Share Sheet — and the question it may have to ask
@@ -144,6 +151,18 @@ fun RemnaNavDisplay(
                     // The item no longer exists, so its screen cannot stay on the stack. Expo does
                     // `router.replace("/")` here, which lands Home with nothing behind it.
                     onItemDeleted = { backStack.popToHome() },
+                    onSignIn = { backStack.add(AuthWelcome) },
+                )
+                authEntries(
+                    onBack = { backStack.removeLastOrNull() },
+                    onWelcome = { backStack.popToAuthWelcome() },
+                    onPassword = { email -> backStack.add(AuthPassword(email)) },
+                    onSignUp = { email -> backStack.add(AuthSignUp(email)) },
+                    onGoogle = { email -> backStack.add(AuthGoogle(email)) },
+                    onCode = { email, purpose, seconds -> backStack.add(AuthCode(email, purpose, seconds)) },
+                    onNewPassword = { email, code -> backStack.add(AuthNewPassword(email, code)) },
+                    onSignedIn = { backStack.popToHome() },
+                    onInvalidCode = { backStack.removeLastOrNull() },
                 )
                 intakeEntries(
                     onOpenDraft = { backStack.replaceTop(Draft) },
@@ -226,6 +245,12 @@ private fun NavBackStack<NavKey>.replaceTop(destination: NavKey) {
 /** Cancelling anywhere in the flow ends at Home, with nothing of the flow left behind it. */
 private fun NavBackStack<NavKey>.popToHome() {
     while (size > 1) removeAt(lastIndex)
+}
+
+/** Change email / use a different email: Welcome is still under the auth screens. */
+private fun NavBackStack<NavKey>.popToAuthWelcome() {
+    while (size > 1 && last() != AuthWelcome) removeAt(lastIndex)
+    if (lastOrNull() != AuthWelcome) add(AuthWelcome)
 }
 
 /**

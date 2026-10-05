@@ -135,6 +135,51 @@ class HomeScreenTest {
         compose.onNodeWithText("Turn a screenshot into an event or a word.").assertIsDisplayed()
     }
 
+    @Test
+    fun signInShowsWhileSignedOut() {
+        var signs = 0
+        compose.setRemnaContent(size = Screen.Compact, fontScale = LARGE_FONT_SCALE) {
+            HomeScreen(
+                uiState = HomeUiState(loading = false, authReady = true),
+                onSearchClick = {},
+                onLibraryClick = {},
+                onChooseScreenshotClick = {},
+                onResumeClick = {},
+                onItemClick = {},
+                onRefresh = {},
+                onSignIn = { signs++ },
+                onSignOut = {},
+            )
+        }
+
+        compose.onNodeWithText("Sign in").performClick()
+        compose.onNodeWithText("Sign out").assertDoesNotExist()
+        assertEquals(1, signs)
+    }
+
+    @Test
+    fun aSignedInEmailOffersSignOut() {
+        var outs = 0
+        compose.setRemnaContent {
+            HomeScreen(
+                uiState = HomeUiState(loading = false, authReady = true, signedInEmail = "an@example.com"),
+                onSearchClick = {},
+                onLibraryClick = {},
+                onChooseScreenshotClick = {},
+                onResumeClick = {},
+                onItemClick = {},
+                onRefresh = {},
+                onSignIn = {},
+                onSignOut = { outs++ },
+            )
+        }
+
+        compose.onNodeWithText("an@example.com").assertIsDisplayed()
+        compose.onNodeWithText("Sign out").performClick()
+        compose.onNodeWithText("Sign in").assertDoesNotExist()
+        assertEquals(1, outs)
+    }
+
     private fun setHome(
         uiState: HomeUiState,
         size: androidx.compose.ui.unit.DpSize = Screen.Default,

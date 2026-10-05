@@ -7,9 +7,9 @@ Conventions, decisions and working agreement live in `CLAUDE.md`; this file is t
 `../landing/`; `../expo/` was deleted. Every `expo/src/...` path below still names a real file — read
 it with `git show expo-parity:<path>`.
 
-**Not in scope:** authentication, analytics, crash reporting, backend deployment, iOS, Play release
-infrastructure, dark mode, offline support. CI covers only the landing page's Pages deploy; nothing
-builds or tests this app in CI.
+**Not in scope:** analytics, crash reporting, backend deployment, iOS, Play release
+infrastructure, dark mode, offline support. Authentication UX is in scope as of the Auth section
+below. CI covers only the landing page's Pages deploy; nothing builds or tests this app in CI.
 
 ## Milestones
 
@@ -293,3 +293,38 @@ the ~125 s analyze wait is a real user-facing wait
 with no progress signal beyond a spinner, exactly as today; **the library list has no paging** —
 the backend returns every saved item in one array and adding paging later is a breaking change to
 that shape, which is survivable while the backend is a local single-user one.
+
+## Auth
+
+Android client for `nestjs-backend/docs/auth-contract.md`, rollout step 2. Auth is not a launch
+gate: Home still opens first, and the rest of the app works signed out exactly as before. Home
+shows **Sign in** while signed out, and the email plus **Sign out** while signed in.
+
+Built:
+
+- Screens from the approved mockup: Welcome (email first), Enter password, Create password, Enter
+  code (signup / login / reset), This email uses Google, New password. Copy is in
+  `res/values/strings.xml`.
+- `POST /auth/*` with `X-Remna-Device-Id` (a UUID created once in DataStore). Session handling:
+  refresh token encrypted with an Android Keystore AES/GCM key, access token in memory, user kept
+  so Home can show the email. Single-flight refresh. `401 UNAUTHENTICATED` refreshes once and
+  retries once; `401 INVALID_REFRESH_TOKEN` deletes the tokens. Other refresh failures keep the
+  token. Startup refreshes when a token is stored.
+- Password sign-up, login, and reset save the password with Credential Manager
+  `CreatePasswordRequest`. Google uses `GetSignInWithGoogleOption`, then `GetGoogleIdOption`, with
+  `serverClientId` from `local.properties` key `remna.googleWebClientId` (BuildConfig, empty
+  default). An empty id shows that Google sign-in isn't configured.
+- Auth error codes are mapped once in `core/data/network`. Product routes (analyses, calendar
+  items, vocabulary items) still send no access token.
+
+Still open:
+
+- **Ownership (rollout step 3).** Sending the access token on product routes, and `userId` on the
+  server, are a later change that has to ship with the backend together.
+- **Google client id setup.** Create the OAuth web client and the Android client (package + SHA-1)
+  and put the web client id in `android/local.properties` as `remna.googleWebClientId`. Nothing in
+  the repo hardcodes it.
+- **Sign-in gate.** Undecided. Today the app is usable while signed out.
+- **Onboarding.** Undecided how this flow relates to a future onboarding Welcome. They are not the
+  same screen.
+

@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -64,6 +65,7 @@ fun HomeRoute(
     onChooseScreenshotClick: () -> Unit,
     onResumeClick: (ResumePoint) -> Unit,
     onItemClick: (SavedItem) -> Unit,
+    onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -82,6 +84,8 @@ fun HomeRoute(
         onResumeClick = { onResumeClick(uiState.resumePoint) },
         onItemClick = onItemClick,
         onRefresh = viewModel::refresh,
+        onSignIn = onSignIn,
+        onSignOut = viewModel::signOut,
         modifier = modifier,
     )
 }
@@ -96,6 +100,8 @@ internal fun HomeScreen(
     onResumeClick: () -> Unit,
     onItemClick: (SavedItem) -> Unit,
     onRefresh: () -> Unit,
+    onSignIn: () -> Unit = {},
+    onSignOut: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.fillMaxSize().background(RemnaColors.Background)) {
@@ -126,6 +132,14 @@ internal fun HomeScreen(
                         icon = RemnaIconName.Search,
                         label = stringResource(R.string.home_search_label),
                         onClick = onSearchClick,
+                    )
+                }
+
+                if (uiState.authReady) {
+                    AccountRow(
+                        email = uiState.signedInEmail,
+                        onSignIn = onSignIn,
+                        onSignOut = onSignOut,
                     )
                 }
 
@@ -191,6 +205,40 @@ internal fun HomeScreen(
             onScanClick = onChooseScreenshotClick,
             modifier = Modifier.align(Alignment.BottomCenter),
         )
+    }
+}
+
+/** Signed out: a Sign in action. Signed in: the email and Sign out. Hidden until [HomeUiState.authReady]. */
+@Composable
+private fun AccountRow(email: String?, onSignIn: () -> Unit, onSignOut: () -> Unit) {
+    if (email == null) {
+        Text(
+            text = stringResource(R.string.home_sign_in),
+            style = RemnaTextStyles.SectionAction,
+            color = RemnaColors.Primary,
+            modifier = Modifier.clickable(onClick = onSignIn).padding(vertical = 4.dp),
+        )
+    } else {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = email,
+                style = RemnaTextStyles.DetailSecondary,
+                color = RemnaColors.Muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = stringResource(R.string.home_sign_out),
+                style = RemnaTextStyles.SectionAction,
+                color = RemnaColors.Primary,
+                modifier = Modifier.clickable(onClick = onSignOut).padding(vertical = 4.dp),
+            )
+        }
     }
 }
 
@@ -292,5 +340,7 @@ private fun HomeScreen(uiState: HomeUiState) {
         onResumeClick = {},
         onItemClick = {},
         onRefresh = {},
+        onSignIn = {},
+        onSignOut = {},
     )
 }

@@ -7,11 +7,10 @@ package com.dong.remna.core.common
  * [com.dong.remna.core.data.network.httpFailureToDomainError] — and turned into one of these. No
  * layer above `data` ever sees a status code, an `HttpException`, or an `IOException`.
  *
- * Ported from Monee with one omission: there is no `Unauthorized`. Remna's backend is
- * unauthenticated behind `ENABLE_UNAUTHENTICATED_PRODUCT_API`, sends no tokens and reads no auth
- * headers (`nestjs-backend/CLAUDE.md`), so a 401 here would be a bug, not a session that ended
- * — and it is already representable as an [Api] failure. Add the case with the authentication
- * contract, not before it.
+ * Auth failures stay [Api] values distinguished by [Api.code] (`INVALID_CREDENTIALS`,
+ * `RATE_LIMITED`, … from `docs/auth-contract.md`). Product routes still send no access token, so a
+ * 401 on those routes is a bug and is the same [Api] shape. [Api.retryAfterSeconds] is the
+ * `Retry-After` header, read in the same function that reads the status code.
  */
 sealed interface DomainError {
     /** No usable internet — the request was never sent. */
@@ -37,14 +36,17 @@ sealed interface DomainError {
      *   this rather than on [message] whenever a particular failure deserves the app's own words —
      *   `UNSUPPORTED_SCREENSHOT` in particular is a normal outcome the UI explains, not a crash.
      * @param message the backend's own text, which is what makes it safe to show to the user.
-     * @param fieldErrors per-field messages from a rejected draft, keyed by the field name the
-     *   backend uses. Empty for everything else.
+     * @param fieldErrors per-field messages from a rejected draft or a weak password, keyed by the
+     *   field name the backend uses. Empty for everything else.
+     * @param retryAfterSeconds the `Retry-After` header, in seconds, when the server sent one.
+     *   Rate-limit copy uses it. Null when the header was absent.
      */
     data class Api(
         val status: Int,
         val code: String?,
         val message: String,
         val fieldErrors: Map<String, String> = emptyMap(),
+        val retryAfterSeconds: Long? = null,
     ) : DomainError
 
     /**
@@ -111,6 +113,14 @@ sealed interface DomainError {
      * confirmed sitting in their calendar with nothing to explain it.
      */
     data object DraftExpiredEventLeft : DomainError
+
+    /**
+     * Google sign-in was tapped and `BuildConfig.GOOGLE_WEB_CLIENT_ID` is empty.
+     *
+     * Local, never from HTTP. The button stays on screen and says so, rather than calling
+     * Credential Manager with a blank server client id.
+     */
+    data object GoogleSignInNotConfigured : DomainError
 
     /** Anything else: a serialization failure, a bug. Never show [cause] to a user. */
     data class Unknown(val cause: Throwable) : DomainError
