@@ -5,10 +5,10 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 
 /**
- * Remna's indigo over a Material 3 [lightColorScheme].
+ * The Harbor Blue palette over a Material 3 [lightColorScheme].
  *
  * **Material You dynamic colour is deliberately not used.** On Android 12+ it would repaint the
- * indigo with the user's wallpaper palette, and the indigo is the product's identity
+ * blue with the user's wallpaper palette, and the Harbor Blue palette is the product's identity
  * (`android/CLAUDE.md` → Design). There is no `dynamicLightColorScheme` call here and there should
  * not be one.
  *

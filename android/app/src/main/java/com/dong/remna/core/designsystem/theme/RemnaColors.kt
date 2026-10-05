@@ -3,31 +3,32 @@ package com.dong.remna.core.designsystem.theme
 import androidx.compose.ui.graphics.Color
 
 /**
- * The indigo palette, ported value-for-value from `expo/src/constants/theme.ts`.
+ * The Harbor Blue palette. The user chose it on 2026-10-05. It replaces the indigo palette that
+ * the Android app took from the Expo app (`expo/src/constants/theme.ts`).
  *
- * [Background] sits a clear step below [Card] so surfaces read as separate layers; fields inside a
- * card use [FieldFill], which stays lighter than the page so a field never reads as a card of its
- * own. Those two sentences are the design's own comment and are the reason the three greys are so
- * close together — do not collapse them.
+ * Background, Card and FieldFill are three separate steps. [Background] is the page and sits a
+ * clear step below [Card], so surfaces read as separate layers. A field inside a card uses
+ * [FieldFill], which stays lighter than the page, so a field never looks like a card of its own.
+ * Do not merge these three colours.
  *
  * Nothing here is invented. If a screen needs a colour this object does not have, that is a
  * question for the user, not a value to pick.
  */
 object RemnaColors {
-    val Background = Color(0xFFE9ECF6)
+    val Background = Color(0xFFF3F5F8)
     val Card = Color(0xFFFFFFFF)
-    val SurfaceTonal = Color(0xFFDDE1EF)
-    val FieldFill = Color(0xFFF2F4FB)
+    val SurfaceTonal = Color(0xFFE3E8F0)
+    val FieldFill = Color(0xFFFAFBFD)
 
-    val Heading = Color(0xFF1A1C22)
-    val Body = Color(0xFF3E4149)
-    val Muted = Color(0xFF63666E)
-    val IconMuted = Color(0xFF9A9DA8)
+    val Heading = Color(0xFF141A26)
+    val Body = Color(0xFF384152)
+    val Muted = Color(0xFF5A6474)
+    val IconMuted = Color(0xFF8F99AA)
 
-    val Primary = Color(0xFF40468F)
-    val PrimaryInk = Color(0xFF2B3273)
-    val PrimarySoft = Color(0xFFDEE1FF)
-    val OnPrimarySoft = Color(0xFF131A45)
+    val Primary = Color(0xFF3B68AE)
+    val PrimaryInk = Color(0xFF2C5293)
+    val PrimarySoft = Color(0xFFE9EFF9)
+    val OnPrimarySoft = Color(0xFF13294D)
 
     val Error = Color(0xFFB3261E)
     val ErrorSoft = Color(0xFFF9DEDC)
@@ -38,8 +39,8 @@ object RemnaColors {
     val WarningRing = Color(0xFFC79A00)
     val WarningFill = Color(0xFFFFF9E8)
 
-    val Outline = Color(0xFFC6CAD9)
-    val Divider = Color(0xFFEDEFF6)
+    val Outline = Color(0xFFC8CFDB)
+    val Divider = Color(0xFFEAEEF3)
 
     /** The label on a filled button and the glyph in the nav bar's action. Literal in the Expo UI. */
     val OnPrimary = Color(0xFFFFFFFF)
@@ -56,8 +57,9 @@ object RemnaColors {
     /**
      * The supporting line under the Home hero's headline.
      *
-     * Also literal in the Expo source (`home-screen.tsx`, `#4C5170`) rather than a token: it is a
-     * step between [Muted] and [OnPrimarySoft] chosen to sit on [PrimarySoft].
+     * Also literal in the Expo source (`home-screen.tsx`) rather than a token: it is a step
+     * between [Muted] and [OnPrimarySoft] chosen to sit on [PrimarySoft]. The value is now the
+     * Harbor Blue one.
      */
-    val OnPrimarySoftMuted = Color(0xFF4C5170)
+    val OnPrimarySoftMuted = Color(0xFF485A78)
 }

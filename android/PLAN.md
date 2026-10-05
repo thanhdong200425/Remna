@@ -193,8 +193,12 @@ Each of these is Kotlin-in, Kotlin-out with a JUnit suite ported from its Jest c
 ## Design system port
 
 `expo/src/constants/theme.ts` → `core/designsystem/theme/RemnaColors.kt`, `RemnaTheme.kt`,
-`RemnaType.kt`. Exact hex values; radii 14/22/28/999; control heights 52/46/44/38; four shadow
-presets. Light only, dynamic color off.
+`RemnaType.kt`. Radii 14/22/28/999; control heights 52/46/44/38. Light only, dynamic color off.
+
+- Colors: the Harbor Blue palette. The user chose it on 2026-10-05. It replaces the indigo hex
+  values from the Expo theme. The token names are the same.
+- Shadows: five presets. `Card`, `Chip`, `Floating` and `Fab` come from the Expo theme. `Button`
+  is new: a Primary-tinted shadow under the filled button.
 
 Primitives from `expo/src/components/ui/`: `Button`, `IconButton`, `Card`, `Chip`, `FormField`,
 `DateTimeField`, `DetailRow`, `ListRow`, `ScreenHeader`, `SectionLabel`, `TypeBadge`, `EmptyState`,

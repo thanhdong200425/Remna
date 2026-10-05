@@ -134,7 +134,7 @@ fun RemnaDateTimeField(
 
 private const val PRESSED_ALPHA = 0.8f
 
-@Preview(showBackground = true, backgroundColor = 0xFFE9ECF6, widthDp = 360)
+@Preview(showBackground = true, backgroundColor = 0xFFF3F5F8, widthDp = 360)
 @Composable
 private fun RemnaDateTimeFieldPreview() {
     RemnaTheme {

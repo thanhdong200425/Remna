@@ -183,7 +183,7 @@ private fun TextLine(widthFraction: Float, faint: Boolean = false) {
     )
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFFE9ECF6, widthDp = 360, heightDp = 380)
+@Preview(showBackground = true, backgroundColor = 0xFFF3F5F8, widthDp = 360, heightDp = 380)
 @Composable
 private fun RemnaEmptyStateLibraryPreview() {
     RemnaTheme {
@@ -197,7 +197,7 @@ private fun RemnaEmptyStateLibraryPreview() {
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFFE9ECF6, widthDp = 360, heightDp = 380)
+@Preview(showBackground = true, backgroundColor = 0xFFF3F5F8, widthDp = 360, heightDp = 380)
 @Composable
 private fun RemnaEmptyStateUnsupportedPreview() {
     RemnaTheme {

@@ -6,7 +6,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 
 /**
- * The four shadow presets from `expo/src/constants/theme.ts`, as Compose [Shadow]s.
+ * The shadow presets from `expo/src/constants/theme.ts`, as Compose [Shadow]s.
  *
  * They are expressed with `Modifier.dropShadow(shape, shadow)` rather than `Modifier.shadow(
  * elevation)` because the source is a CSS `box-shadow`, and `dropShadow` takes the same three
@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
  * downstream has to change when they are retuned — every caller names a preset.
  */
 object RemnaShadows {
-    /** `rgba(19, 22, 40, …)` — the ink all four shadows are tinted with, except [Fab]. */
+    /** `rgba(19, 22, 40, …)` — the ink the shadows are tinted with, except [Fab] and [Button]. */
     private val ShadowInk = Color(0xFF131628)
 
     /** `0 2px 10px rgba(19, 22, 40, 0.06)` — cards and list rows. */
@@ -45,14 +45,25 @@ object RemnaShadows {
     )
 
     /**
-     * `0 6px 16px rgba(64, 70, 143, 0.38)` — the nav bar's action button.
+     * `0 6px 16px` in [RemnaColors.Primary] at 0.38 — the nav bar's action button.
      *
-     * Tinted with [RemnaColors.Primary] rather than the ink, so the indigo disc glows rather than
+     * Tinted with [RemnaColors.Primary] rather than the ink, so the blue disc glows rather than
      * casting a grey shadow. That is the design's choice, not a rounding of the other three.
      */
     val Fab = Shadow(
         radius = 16.dp,
         color = RemnaColors.Primary.copy(alpha = 0.38f),
+        offset = DpOffset(0.dp, 6.dp),
+    )
+
+    /**
+     * `0 6px 16px` in [RemnaColors.Primary] at 0.28 — the filled button.
+     *
+     * The same idea as [Fab], with a lower alpha so a full-width button does not glow too much.
+     */
+    val Button = Shadow(
+        radius = 16.dp,
+        color = RemnaColors.Primary.copy(alpha = 0.28f),
         offset = DpOffset(0.dp, 6.dp),
     )
 }

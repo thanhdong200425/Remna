@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.dong.remna.core.designsystem.theme.RemnaColors
 import com.dong.remna.core.designsystem.theme.RemnaControlHeight
 import com.dong.remna.core.designsystem.theme.RemnaRadii
+import com.dong.remna.core.designsystem.theme.RemnaShadows
 import com.dong.remna.core.designsystem.theme.RemnaTextStyles
 import com.dong.remna.core.designsystem.theme.RemnaTheme
 
@@ -89,6 +91,14 @@ fun RemnaButton(
                     PRESSED_ALPHA
                 } else {
                     1f
+                },
+            )
+            .then(
+                // A soft shadow under the filled button only, and only while it can be pressed.
+                if (variant == RemnaButtonVariant.Filled && !inactive) {
+                    Modifier.dropShadow(RemnaRadii.Pill, RemnaShadows.Button)
+                } else {
+                    Modifier
                 },
             )
             .clip(RemnaRadii.Pill)
@@ -194,7 +204,7 @@ private const val DISABLED_ALPHA = 0.5f
 private const val PRESSED_ALPHA = 0.85f
 private const val TEXT_PRESSED_ALPHA = 0.7f
 
-@Preview(showBackground = true, backgroundColor = 0xFFE9ECF6, widthDp = 360)
+@Preview(showBackground = true, backgroundColor = 0xFFF3F5F8, widthDp = 360)
 @Composable
 private fun RemnaButtonPreview() {
     RemnaTheme {

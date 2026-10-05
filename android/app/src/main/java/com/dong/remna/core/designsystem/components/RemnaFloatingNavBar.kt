@@ -192,7 +192,7 @@ private val CAPSULE_PADDING = 6.dp
 private const val PRESSED_ALPHA = 0.8f
 private const val SCAN_PRESSED_ALPHA = 0.85f
 
-@Preview(showBackground = true, backgroundColor = 0xFFE9ECF6, widthDp = 360, heightDp = 110)
+@Preview(showBackground = true, backgroundColor = 0xFFF3F5F8, widthDp = 360, heightDp = 110)
 @Composable
 private fun RemnaFloatingNavBarHomePreview() {
     RemnaTheme {
@@ -205,7 +205,7 @@ private fun RemnaFloatingNavBarHomePreview() {
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFFE9ECF6, widthDp = 360, heightDp = 110)
+@Preview(showBackground = true, backgroundColor = 0xFFF3F5F8, widthDp = 360, heightDp = 110)
 @Composable
 private fun RemnaFloatingNavBarLibraryPreview() {
     RemnaTheme {
