@@ -1,17 +1,30 @@
 package com.dong.remna
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dong.remna.core.designsystem.theme.RemnaTheme
 import com.dong.remna.core.domain.analysis.ScreenshotSource
 import com.dong.remna.feature.intake.sharedScreenshot
+import com.dong.remna.feature.splash.showsSplashOnStart
+import com.dong.remna.feature.splash.ui.SplashScreen
 import com.dong.remna.navigation.RemnaNavDisplay
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +51,10 @@ class MainActivity : ComponentActivity() {
     private val pendingShares = MutableStateFlow<List<ScreenshotSource>>(emptyList())
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The manifest starts the window with Theme.Remna.Starting, which is cobalt. That theme is
+        // only for the time before the first frame, so the normal theme is set before anything
+        // reads it.
+        setTheme(R.style.Theme_Remna)
         super.onCreate(savedInstanceState)
         // Resolved per source set, not at runtime: the debug twin asks for ACCESS_LOCAL_NETWORK so
         // the LAN development backend is reachable, the release twin does nothing. See
@@ -48,16 +65,45 @@ class MainActivity : ComponentActivity() {
         // Only on a cold start: on a recreation the same intent is still attached, and reading it
         // again would re-stage a screenshot the user already dealt with.
         if (savedInstanceState == null) accept(intent)
+        val splashOnStart = showsSplashOnStart(isColdStart = savedInstanceState == null, action = intent?.action)
 
         setContent {
             val shares by pendingShares.collectAsStateWithLifecycle()
+            // Saveable, so a rotation during the splash does not lose it and a rotation after it
+            // does not bring it back.
+            var showSplash by rememberSaveable { mutableStateOf(splashOnStart) }
+            LaunchedEffect(showSplash) { styleSystemBars(overSplash = showSplash) }
             RemnaTheme {
-                RemnaNavDisplay(
-                    sharedScreenshot = shares.firstOrNull(),
-                    onSharedScreenshotHandled = ::consumeShare,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                Box(modifier = Modifier.fillMaxSize()) {
+                    RemnaNavDisplay(
+                        sharedScreenshot = shares.firstOrNull(),
+                        onSharedScreenshotHandled = ::consumeShare,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    // On top of the app, so Home loads while the splash plays. No enter
+                    // transition: the splash must be there on the first frame.
+                    AnimatedVisibility(
+                        visible = showSplash,
+                        enter = EnterTransition.None,
+                        exit = fadeOut(tween(SPLASH_FADE_OUT_MILLIS)),
+                    ) {
+                        SplashScreen(onFinished = { showSplash = false })
+                    }
+                }
             }
+        }
+    }
+
+    /**
+     * White status and navigation bar icons while the cobalt splash is behind them, and the
+     * normal automatic ones after it.
+     */
+    private fun styleSystemBars(overSplash: Boolean) {
+        if (overSplash) {
+            val lightIcons = SystemBarStyle.dark(Color.TRANSPARENT)
+            enableEdgeToEdge(statusBarStyle = lightIcons, navigationBarStyle = lightIcons)
+        } else {
+            enableEdgeToEdge()
         }
     }
 
@@ -73,4 +119,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun consumeShare() = pendingShares.update { it.drop(1) }
+
+    private companion object {
+        const val SPLASH_FADE_OUT_MILLIS = 250
+    }
 }

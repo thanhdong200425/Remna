@@ -7,6 +7,14 @@
       makes the shipping Expo app the parity target for copy as much as for behaviour.
     -->
 
+    <!--
+      Splash. The tagline is the title of the landing page (landing/index.html), chosen by the
+      user on 2026-10-07. The wordmark is a picture, so it needs its own spoken name: app_name
+      cannot be used, because the debug build changes it to "Remna Debug".
+    -->
+    <string name="splash_wordmark">Remna</string>
+    <string name="splash_tagline">Turn screenshots into actions</string>
+
     <!-- Home -->
     <string name="home_title">Remna</string>
     <string name="home_search_label">Search saved items</string>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  An empty icon for the Android 12+ system splash. The system splash cuts its icon to a circle,
+  and that would cut Peek's body. So the system splash shows only the cobalt colour, and
+  SplashScreen.kt draws Peek on the first frame after it.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@android:color/transparent" />
+</shape>

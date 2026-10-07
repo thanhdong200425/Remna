@@ -4,4 +4,14 @@
     <!-- Compose owns every pixel; this exists only so the window has a background and no
          ActionBar before the first frame. -->
     <style name="Theme.Remna" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!--
+      What the window shows before the first Compose frame. The manifest gives it to MainActivity,
+      and MainActivity switches to Theme.Remna in onCreate. The cobalt background matches
+      SplashScreen.kt, so the change from the system window to the Compose splash is not visible.
+      Android 12+ reads the extra splash attributes in values-v31.
+    -->
+    <style name="Theme.Remna.Starting" parent="Theme.Remna">
+        <item name="android:windowBackground">@color/brand_cobalt</item>
+    </style>
 </resources>

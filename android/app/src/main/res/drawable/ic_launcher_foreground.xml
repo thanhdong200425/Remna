@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Peek, the app mascot: a white character that looks over the bottom edge of the icon.
+
+  The canvas is the 108dp adaptive-icon canvas. The launcher shows the middle 72dp and cuts it to
+  its own shape, so the body runs to the bottom edge on purpose: the mask is what cuts it. The
+  face and the sparkle stay inside the 66dp safe zone. PeekMascot.kt draws the same shapes for the
+  splash screen; keep the two files the same.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Body -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M24,108V72Q24,46 54,46Q84,46 84,72V108Z" />
+    <!-- Eyes -->
+    <path
+        android:fillColor="@color/brand_ink"
+        android:pathData="M39,64a5,5 0,1 0,10 0a5,5 0,1 0,-10 0ZM59,64a5,5 0,1 0,10 0a5,5 0,1 0,-10 0Z" />
+    <!-- Eye highlights -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M44,62.2a1.7,1.7 0,1 0,3.4 0a1.7,1.7 0,1 0,-3.4 0ZM64,62.2a1.7,1.7 0,1 0,3.4 0a1.7,1.7 0,1 0,-3.4 0Z" />
+    <!-- Cheeks -->
+    <path
+        android:fillColor="@color/brand_lime"
+        android:pathData="M32.3,74a3.2,3.2 0,1 0,6.4 0a3.2,3.2 0,1 0,-6.4 0ZM69.3,74a3.2,3.2 0,1 0,6.4 0a3.2,3.2 0,1 0,-6.4 0Z" />
+    <!-- Sparkle -->
+    <path
+        android:fillColor="@color/brand_lime"
+        android:pathData="M73,27Q74,32 79,33Q74,34 73,39Q72,34 67,33Q72,32 73,27Z"
+        android:strokeColor="@color/brand_lime"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.5" />
+</vector>

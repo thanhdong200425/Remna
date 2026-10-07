@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      The colours of the Peek app icon and the splash screen ("Cobalt"). The user chose them on
+      2026-10-07. They are XML resources, not RemnaColors entries, because the launcher icon and
+      the window theme can only read XML. The Compose splash reads the same resources, so each
+      colour has one definition. Screens inside the app keep the Harbor Blue palette.
+    -->
+    <color name="brand_cobalt">#2B4BFF</color>
+    <color name="brand_ink">#0B1340</color>
+    <color name="brand_lime">#C8F23A</color>
+</resources>
