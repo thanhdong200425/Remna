@@ -4,12 +4,38 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <!-- Carried over from expo/src/app/index.web.tsx, which set these through expo-router/head. -->
-    <title>Remna — Turn screenshots into actions</title>
+    <title>Remnas — Turn screenshots into actions</title>
     <meta
       name="description"
-      content="Share a screenshot with Remna and turn it into a calendar event or vocabulary you can use."
+      content="Share a screenshot with Remnas and turn it into a calendar event or vocabulary you can use."
     />
-    <meta name="theme-color" content="#f4f1ea" />
+    <!-- The same value as --page in src/landing-page.css. -->
+    <meta name="theme-color" content="#f3f5f8" />
+
+    <!--
+      The public address of the page. Search engines and link previews need full URLs, so these
+      are written here and not built from the base path. Keep them the same as src/site.ts.
+    -->
+    <link rel="canonical" href="https://remnas.app/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Remnas" />
+    <meta property="og:url" content="https://remnas.app/" />
+    <meta property="og:title" content="Remnas — Turn screenshots into actions" />
+    <meta
+      property="og:description"
+      content="Share a screenshot with Remnas and turn it into a calendar event or vocabulary you can use."
+    />
+    <meta property="og:image" content="https://remnas.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The Remnas logo and Peek, the mascot, on a blue background." />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- Vite rewrites these three URLs with the base path. The PNG files are made by
+         scripts/make-brand-images.mjs. -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   </head>
   <body>
     <div id="root"></div>

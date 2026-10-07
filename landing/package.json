@@ -13,7 +13,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "verify": "yarn typecheck && yarn test && yarn build"
+    "verify": "yarn typecheck && yarn test && yarn build",
+    "brand:images": "node scripts/make-brand-images.mjs"
   },
   "dependencies": {
     "motion": "^13.1.0",

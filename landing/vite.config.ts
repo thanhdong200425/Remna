@@ -3,11 +3,12 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [react()],
-  // GitHub Pages serves this repo at /Remna/, so every asset URL needs that prefix. It was
-  // `expo.experiments.baseUrl` in app.json before, and `asset()` in landing-page.tsx reads it back
-  // out of `import.meta.env.BASE_URL`. Getting it wrong does not fail the build — it 404s every
-  // asset on the live site and nowhere else.
-  base: "/Remna/",
+  // The page is served from two places: https://remnas.app/ (the root) and GitHub Pages at /Remna/.
+  // A relative base makes every asset URL relative to the page, so one build works in both.
+  // `asset()` in landing-page.tsx reads the same value from `import.meta.env.BASE_URL`.
+  // A wrong base does not fail the build: the page loads, every asset returns 404, and the screen
+  // stays empty. That happened on remnas.app while this was "/Remna/".
+  base: "./",
   build: {
     outDir: "dist",
     emptyOutDir: true,
@@ -18,5 +19,9 @@ export default defineConfig({
     globals: true,
     environment: "node",
     include: ["src/**/__tests__/**/*-test.ts"],
+    // Vitest replaces every CSS import with an empty string by default. brand-test.ts reads the
+    // stylesheet as text (`?raw`) to compare its brand colours with the Android app, so this one
+    // file must keep its content.
+    css: { include: [/landing-page\.css/] },
   },
 });

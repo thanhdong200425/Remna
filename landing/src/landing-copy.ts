@@ -11,7 +11,7 @@ export const landingCopy = {
     hero: {
       eyebrow: "Your screenshots, finally useful.",
       title: "Turn screenshots into actions, not clutter.",
-      body: "Share any screenshot with Remna. AI extracts what matters and turns it into calendar events or vocabulary you can actually use.",
+      body: "Share any screenshot with Remnas. AI extracts what matters and turns it into calendar events or vocabulary you can actually use.",
       calendar: "Calendar event",
       vocabulary: "Vocabulary",
       watch: "Watch how it works",
@@ -70,8 +70,8 @@ export const landingCopy = {
         ],
         [
           "Share Sheet",
-          "You pass it to Remna",
-          "Open the shot, tap share, and choose Remna from the very menu you'd use to text or email it.",
+          "You pass it to Remnas",
+          "Open the shot, tap share, and choose Remnas from the very menu you'd use to text or email it.",
         ],
         [
           "Ready to save",
@@ -107,7 +107,7 @@ export const landingCopy = {
     privacy: {
       eyebrow: "Privacy",
       title: "Privacy details are being finalized.",
-      body: "Before launch, Remna will publish clear details about how screenshots and analysis results are handled.",
+      body: "Before launch, Remnas will publish clear details about how screenshots and analysis results are handled.",
       points: [
         [
           "Treated as private data",
@@ -144,7 +144,7 @@ export const landingCopy = {
         ],
         [
           "When can I use it?",
-          "Remna is in active development. Launch timing has not been finalized.",
+          "Remnas is in active development. Launch timing has not been finalized.",
         ],
       ],
     },
@@ -161,14 +161,16 @@ export const landingCopy = {
       body: "Be first to turn your screenshots into actions. No spam — one launch email.",
       placeholder: "you@email.com",
       submit: "Request early access",
+      sending: "Sending…",
       invalid: "Please enter a valid email address.",
+      failed: "We could not save your email. Please try again.",
       success: "You're on the list.",
-      successBody: "We'll email you when Remna opens up.",
+      successBody: "We'll email you when Remnas opens up.",
     },
     modal: {
       close: "Close",
       eyebrow: "Live demo",
-      title: "How Remna works",
+      title: "How Remnas works",
       body: "Screenshot → AI analysis → Useful action",
       calendarSteps: ["Screenshot", "AI analysis", "Ready to save"],
       vocabularySteps: [
@@ -178,7 +180,7 @@ export const landingCopy = {
         "Ready to save",
       ],
       progress: "Demo progress",
-      detected: "What Remna found",
+      detected: "What Remnas found",
       calendarFields: ["Event title", "Date and time", "Location"],
       vocabularyFields: ["Text detected", "Possible words", "Selection status"],
       vocabularyAnalysis: [
@@ -192,10 +194,10 @@ export const landingCopy = {
       wordsFound: "4 possible words found — none selected",
       chooseTitle: "Tap the word you meant",
       chooseBody:
-        "Remna highlights the words it found. You choose which one becomes a vocabulary card.",
+        "Remnas highlights the words it found. You choose which one becomes a vocabulary card.",
       selected: "Selected",
       missingWord: "Don't see your word?",
-      retryWord: "Enter it and Remna will look again",
+      retryWord: "Enter it and Remnas will look again",
       wordPlaceholder: "Type another word",
       play: "Play overview",
       pause: "Pause overview",
@@ -214,7 +216,7 @@ export const landingCopy = {
       eyebrow: "Screenshot của bạn, giờ đã thực sự hữu ích.",
       title:
         "Biến screenshot thành hành động, không còn nằm quên trong thư viện.",
-      body: "Chia sẻ bất kỳ screenshot nào với Remna. AI sẽ trích xuất thông tin quan trọng và biến chúng thành sự kiện lịch hoặc từ vựng bạn có thể sử dụng.",
+      body: "Chia sẻ bất kỳ screenshot nào với Remnas. AI sẽ trích xuất thông tin quan trọng và biến chúng thành sự kiện lịch hoặc từ vựng bạn có thể sử dụng.",
       calendar: "Sự kiện lịch",
       vocabulary: "Từ vựng",
       watch: "Xem cách hoạt động",
@@ -273,8 +275,8 @@ export const landingCopy = {
         ],
         [
           "Share Sheet",
-          "Bạn chuyển nó cho Remna",
-          "Mở tấm ảnh, chạm chia sẻ, rồi chọn Remna ngay trong bảng chọn bạn dùng để nhắn tin hay gửi mail.",
+          "Bạn chuyển nó cho Remnas",
+          "Mở tấm ảnh, chạm chia sẻ, rồi chọn Remnas ngay trong bảng chọn bạn dùng để nhắn tin hay gửi mail.",
         ],
         [
           "Sẵn sàng lưu",
@@ -307,7 +309,7 @@ export const landingCopy = {
     privacy: {
       eyebrow: "Bảo mật",
       title: "Chi tiết quyền riêng tư đang được hoàn thiện.",
-      body: "Trước khi ra mắt, Remna sẽ công bố rõ cách screenshot và kết quả phân tích được xử lý.",
+      body: "Trước khi ra mắt, Remnas sẽ công bố rõ cách screenshot và kết quả phân tích được xử lý.",
       points: [
         [
           "Được xem là dữ liệu riêng tư",
@@ -344,7 +346,7 @@ export const landingCopy = {
         ],
         [
           "Khi nào tôi dùng được?",
-          "Remna đang được phát triển. Thời điểm ra mắt chưa được chốt.",
+          "Remnas đang được phát triển. Thời điểm ra mắt chưa được chốt.",
         ],
       ],
     },
@@ -361,14 +363,16 @@ export const landingCopy = {
       body: "Là người đầu tiên biến screenshot thành hành động. Không spam — chỉ một email khi ra mắt.",
       placeholder: "ban@email.com",
       submit: "Đăng ký trải nghiệm sớm",
+      sending: "Đang gửi…",
       invalid: "Vui lòng nhập địa chỉ email hợp lệ.",
+      failed: "Chưa lưu được email của bạn. Vui lòng thử lại.",
       success: "Bạn đã có trong danh sách.",
-      successBody: "Chúng tôi sẽ gửi email khi Remna mở cửa.",
+      successBody: "Chúng tôi sẽ gửi email khi Remnas mở cửa.",
     },
     modal: {
       close: "Đóng",
       eyebrow: "Live demo",
-      title: "Remna hoạt động thế nào",
+      title: "Remnas hoạt động thế nào",
       body: "Screenshot → AI phân tích → Hành động hữu ích",
       calendarSteps: ["Screenshot", "AI phân tích", "Sẵn sàng lưu"],
       vocabularySteps: [
@@ -378,7 +382,7 @@ export const landingCopy = {
         "Sẵn sàng lưu",
       ],
       progress: "Tiến trình demo",
-      detected: "Thông tin Remna tìm thấy",
+      detected: "Thông tin Remnas tìm thấy",
       calendarFields: ["Tên sự kiện", "Ngày và giờ", "Địa điểm"],
       vocabularyFields: [
         "Văn bản được nhận diện",
@@ -396,10 +400,10 @@ export const landingCopy = {
       wordsFound: "Tìm thấy 4 từ có thể chọn — chưa chọn từ nào",
       chooseTitle: "Chạm vào từ bạn muốn",
       chooseBody:
-        "Remna tô sáng những từ tìm thấy. Bạn chọn từ nào sẽ trở thành thẻ từ vựng.",
+        "Remnas tô sáng những từ tìm thấy. Bạn chọn từ nào sẽ trở thành thẻ từ vựng.",
       selected: "Đã chọn",
       missingWord: "Không thấy từ bạn muốn?",
-      retryWord: "Nhập từ đó để Remna tìm lại",
+      retryWord: "Nhập từ đó để Remnas tìm lại",
       wordPlaceholder: "Nhập một từ khác",
       play: "Phát tổng quan",
       pause: "Tạm dừng tổng quan",

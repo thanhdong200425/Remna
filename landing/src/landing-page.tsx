@@ -6,6 +6,7 @@ import {
 } from "motion/react";
 import { FormEvent, ReactNode, useEffect, useId, useState } from "react";
 
+import { PeekIcon, Wordmark } from "./brand";
 import {
   advanceDemoPlayback,
   createDemoPlayback,
@@ -17,7 +18,12 @@ import {
   toggleDemoPlayback,
 } from "./demo-flow";
 import { landingCopy, type LandingCopy, type Locale } from "./landing-copy";
-import { isValidWaitlistEmail } from "./waitlist";
+import { contactEmail } from "./site";
+import {
+  isValidWaitlistEmail,
+  submitWaitlistEmail,
+  waitlistVariantFrom,
+} from "./waitlist";
 
 import "./landing-page.css";
 
@@ -26,6 +32,10 @@ type DemoKind = 0 | 1;
 type DemoPlaybackSet = [DemoPlayback, DemoPlayback];
 
 const iconNames = ["arrow", "clock", "check"] as const;
+// The animation library needs colour values, not CSS variables. These two are --lime and
+// --cobalt-selected in landing-page.css; the rgba() values near them are --lime and --cobalt.
+const highlightColor = "#c8f23a";
+const selectedColor = "#cfd8ff";
 const calendarPhaseDurations: readonly number[] = [1900, 2300];
 const vocabularyPhaseDurations: readonly number[] = [1900, 1800, 3000];
 
@@ -79,11 +89,9 @@ function Reveal({
 
 function Brand() {
   return (
-    <a className="brand" href="#top" aria-label="Remna">
-      <span className="brand-mark">
-        <Icon name="scan" size={19} />
-      </span>
-      <span>Remna</span>
+    <a className="brand" href="#top" aria-label="Remnas">
+      <PeekIcon />
+      <Wordmark />
     </a>
   );
 }
@@ -272,13 +280,13 @@ function VocabularySourceCard({
             <motion.span
               animate={
                 scanning
-                  ? { backgroundColor: "#f5dcae", opacity: 1 }
+                  ? { backgroundColor: highlightColor, opacity: 1 }
                   : undefined
               }
               className={scanning ? "scan-candidate" : undefined}
               initial={
                 scanning && !reduceMotion
-                  ? { backgroundColor: "rgba(245, 220, 174, 0)", opacity: 0.72 }
+                  ? { backgroundColor: "rgba(200, 242, 58, 0)", opacity: 0.72 }
                   : false
               }
               transition={{ delay: reduceMotion ? 0 : 0.28 * index }}
@@ -424,11 +432,15 @@ function VocabularyChoiceScene({
             reduceMotion
               ? undefined
               : {
-                  backgroundColor: ["#f5dcae", "#f5dcae", "#bfe0cd"],
+                  backgroundColor: [
+                    highlightColor,
+                    highlightColor,
+                    selectedColor,
+                  ],
                   boxShadow: [
-                    "0 0 0 0 rgba(15, 95, 82, 0)",
-                    "0 0 0 0 rgba(15, 95, 82, 0)",
-                    "0 0 0 4px rgba(15, 95, 82, 0.14)",
+                    "0 0 0 0 rgba(43, 75, 255, 0)",
+                    "0 0 0 0 rgba(43, 75, 255, 0)",
+                    "0 0 0 4px rgba(43, 75, 255, 0.14)",
                   ],
                 }
           }
@@ -696,7 +708,7 @@ function ProblemSection({ copy }: { copy: LandingCopy }) {
             ))}
           </div>
           <div className="roll-note">
-            <span className="status-dot amber" />
+            <span className="status-dot idle" />
             {copy.problem.unopened}
           </div>
         </div>
@@ -716,10 +728,8 @@ function StepVisual({ index, copy }: { index: number; copy: LandingCopy }) {
     return (
       <div className="step-visual share-sheet">
         <div className="share-app featured">
-          <span>
-            <Icon name="scan" size={19} />
-          </span>
-          Remna
+          <PeekIcon />
+          Remnas
         </div>
         {copy.how.shareApps.map((app) => (
           <div className="share-app" key={app}>
@@ -994,15 +1004,31 @@ function WaitlistModal({
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+  const [sending, setSending] = useState(false);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (sending) {
+      return;
+    }
     if (!isValidWaitlistEmail(email)) {
       setError(copy.waitlist.invalid);
       return;
     }
     setError("");
-    setDone(true);
+    setSending(true);
+    const result = await submitWaitlistEmail(
+      email,
+      waitlistVariantFrom(window.location.search),
+    );
+    setSending(false);
+    // Show success only after the sheet confirms the row. A failed save keeps the form open so
+    // the visitor can try again.
+    if (result === "saved") {
+      setDone(true);
+    } else {
+      setError(copy.waitlist.failed);
+    }
   }
 
   return (
@@ -1038,8 +1064,12 @@ function WaitlistModal({
                 {error}
               </p>
             )}
-            <button className="button button-primary" type="submit">
-              {copy.waitlist.submit}
+            <button
+              className="button button-primary"
+              disabled={sending}
+              type="submit"
+            >
+              {sending ? copy.waitlist.sending : copy.waitlist.submit}
               <Icon name="arrow" size={15} />
             </button>
           </form>
@@ -1230,7 +1260,10 @@ export function LandingPage() {
         <footer className="site-footer section-shell">
           <Brand />
           <p>{copy.final.footer}</p>
-          <span>© 2026 Remna</span>
+          <div className="footer-meta">
+            <a href={`mailto:${contactEmail}`}>{contactEmail}</a>
+            <span>© 2026 Remnas</span>
+          </div>
         </footer>
         <AnimatePresence>
           {modal === "waitlist" && (

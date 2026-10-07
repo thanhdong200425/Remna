@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72">
+  <!-- The Remna app icon: Peek on cobalt. Same shapes and colours as
+       android/app/src/main/res/drawable/ic_launcher_foreground.xml. A browser cannot read CSS
+       variables in a favicon, so the colours are written here. brand-test.ts checks them. -->
+  <clipPath id="shape">
+    <rect x="18" y="18" width="72" height="72" rx="17" />
+  </clipPath>
+  <g clip-path="url(#shape)">
+    <rect x="18" y="18" width="72" height="72" fill="#2B4BFF" />
+    <path d="M24,108V72Q24,46 54,46Q84,46 84,72V108Z" fill="#FFFFFF" />
+    <circle cx="44" cy="64" r="5" fill="#0B1340" />
+    <circle cx="64" cy="64" r="5" fill="#0B1340" />
+    <circle cx="45.7" cy="62.2" r="1.7" fill="#FFFFFF" />
+    <circle cx="65.7" cy="62.2" r="1.7" fill="#FFFFFF" />
+    <circle cx="35.5" cy="74" r="3.2" fill="#C8F23A" />
+    <circle cx="72.5" cy="74" r="3.2" fill="#C8F23A" />
+    <path d="M73,27Q74,32 79,33Q74,34 73,39Q72,34 67,33Q72,32 73,27Z" fill="#C8F23A" stroke="#C8F23A" stroke-linejoin="round" stroke-width="1.5" />
+  </g>
+</svg>
