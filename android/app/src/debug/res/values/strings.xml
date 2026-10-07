@@ -5,5 +5,5 @@
       installed side by side during the migration (see applicationIdSuffix in build.gradle.kts),
       so the launcher needs to tell them apart.
     -->
-    <string name="app_name">Remna Debug</string>
+    <string name="app_name">Remnas Debug</string>
 </resources>

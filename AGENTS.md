@@ -1,8 +1,8 @@
-# Remna repository instructions
+# Remnas repository instructions
 
 ## Product boundaries
 
-- Remna is Android-first and English-first. iOS is outside the MVP
+- Remnas is Android-first and English-first. iOS is outside the MVP
 - The primary future trigger is the Android Share Sheet, with in-app screenshot selection as a secondary path.
 - Do not invent product behavior, API contracts, schemas, retention policies, or UX that the source or user has not approved. Ask when a choice materially affects the product or do not know some changes (Use tool to ask, for example with Claude Code, use AskQuestionTool to ask rather than normal questions in chat
 

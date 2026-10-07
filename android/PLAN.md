@@ -1,4 +1,4 @@
-# Remna Android migration plan
+# Remnas Android migration plan
 
 Rewrite of the Expo app as a native Kotlin / Jetpack Compose app against the same backend.
 Conventions, decisions and working agreement live in `CLAUDE.md`; this file is the build order.
@@ -211,7 +211,7 @@ rather than by translating numbers.
 
 **Answered on 2026-09-13/14, kept here because the reasoning is the specification:**
 
-1. ~~**Calendar permission denied**~~ — the confirm is **blocked**, and no Remna item is ever saved
+1. ~~**Calendar permission denied**~~ — the confirm is **blocked**, and no Remnas item is ever saved
    without a real event behind it: an item claiming an event exists when it does not is worse than a
    confirm that waits. The draft screen swaps its calendar section for a card naming the reason, with
    **Try again**, or **Open settings** once `shouldShowRequestPermissionRationale` reports that
@@ -237,7 +237,7 @@ rather than by translating numbers.
      - Why: finalize can work on the server while the response is lost. The local `expiresAt` is
        then old, and deleting on it removed the event of a saved item.
      - A delete that fails (a calendar permission that has gone) is reported as itself: the flow is
-       still cleared, and the user is asked to remove the event, because Remna has just thrown away
+       still cleared, and the user is asked to remove the event, because Remnas has just thrown away
        the only copy of its id.
    - **The form is read-only once the event exists** (added 2026-09-16). Finalize saves the draft
      the server reserved, so an edit after that point changes nothing. The fields, the pickers and

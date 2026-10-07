@@ -1,6 +1,6 @@
-# Remna
+# Remnas
 
-Remna is an Android-first application that turns screenshots into reviewed Android calendar events and saved vocabulary items. The implementation follows the [Remna MVP plan](https://app.notion.com/p/3bbb386fe87b81898fd3d8270ce95c0e).
+Remnas is an Android-first application that turns screenshots into reviewed Android calendar events and saved vocabulary items. The implementation follows the [Remna MVP plan](https://app.notion.com/p/3bbb386fe87b81898fd3d8270ce95c0e).
 
 ## Repository layout
 
@@ -30,9 +30,9 @@ The product API is intentionally unauthenticated only when `ENABLE_UNAUTHENTICAT
 
 ## Feature behavior
 
-Users can share one PNG, JPEG, or WebP image (up to 10 MB and 25 megapixels) from the Android Share Sheet or choose it in-app. Remna uploads it synchronously and asks Gemini 3.5 Flash Lite, through a LangChain agent, to classify the screenshot and extract one action from it.
+Users can share one PNG, JPEG, or WebP image (up to 10 MB and 25 megapixels) from the Android Share Sheet or choose it in-app. Remnas uploads it synchronously and asks Gemini 3.5 Flash Lite, through a LangChain agent, to classify the screenshot and extract one action from it.
 
-A calendar screenshot returns one draft; the user reviews the required fields before Remna creates the Android calendar event. A vocabulary screenshot returns up to four candidate terms with the sentence they appear in; the user taps the word they meant, or types one that was not listed, then reviews the card before Remna saves it. Definitions, examples, and parts of speech are written in English; the term itself is kept as it appears.
+A calendar screenshot returns one draft; the user reviews the required fields before Remnas creates the Android calendar event. A vocabulary screenshot returns up to four candidate terms with the sentence they appear in; the user taps the word they meant, or types one that was not listed, then reviews the card before Remnas saves it. Definitions, examples, and parts of speech are written in English; the term itself is kept as it appears.
 
 Confirmed items and screenshots remain until the user deletes them; abandoned drafts are purged after 24 hours.
 

@@ -47,8 +47,8 @@ class CalendarContractCalendarsTest {
      * grant is already there. Grant it once per device with:
      *
      * ```
-     * adb shell pm grant com.dong.remna.debug android.permission.READ_CALENDAR
-     * adb shell pm grant com.dong.remna.debug android.permission.WRITE_CALENDAR
+     * adb shell pm grant com.dong.remnas.debug android.permission.READ_CALENDAR
+     * adb shell pm grant com.dong.remnas.debug android.permission.WRITE_CALENDAR
      * ```
      */
     @Before

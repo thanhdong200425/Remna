@@ -1,6 +1,6 @@
-# Remna Android
+# Remnas Android
 
-Native Kotlin / Jetpack Compose app for Remna. Product behavior and parity history live in
+Native Kotlin / Jetpack Compose app for Remnas. Product behavior and parity history live in
 `PLAN.md` and the `expo-parity` git tag; the API contract lives in `../nestjs-backend/CLAUDE.md`.
 Do not invent product behavior, API contracts, schemas, retention policies, or UX — surface
 conflicts and ask.

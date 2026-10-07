@@ -35,7 +35,7 @@ class PreviewScreenTest {
         compose.setRemnaContent { PreviewScreen(PreviewUiState(analyzing = true), {}, {}, {}) }
 
         compose.onNodeWithText("Analyzing").assertIsDisplayed()
-        compose.onNodeWithText("Remna is asking Gemini to find one action in this screenshot.").assertIsDisplayed()
+        compose.onNodeWithText("Remnas is asking Gemini to find one action in this screenshot.").assertIsDisplayed()
         compose.onNodeWithText("Cancel").assertIsNotEnabled()
     }
 

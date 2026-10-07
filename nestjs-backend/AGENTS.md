@@ -1,4 +1,4 @@
-# Remna NestJS backend
+# Remnas NestJS backend
 
 Independent NestJS service with its own PostgreSQL database. The Android app and any other client
 build against this contract — do not invent endpoints, envelopes, or retention behavior here

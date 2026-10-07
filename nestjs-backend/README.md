@@ -1,6 +1,6 @@
-# Remna NestJS Backend
+# Remnas NestJS Backend
 
-NestJS API for Remna. It owns the local PostgreSQL database, private screenshot storage, and LangChain/Gemini calendar analysis boundary.
+NestJS API for Remnas. It owns the local PostgreSQL database, private screenshot storage, and LangChain/Gemini calendar analysis boundary.
 
 ## Prerequisites
 

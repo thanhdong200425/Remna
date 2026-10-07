@@ -98,7 +98,7 @@ export class AnalysisService {
             ? 'UNREADABLE_SCREENSHOT'
             : 'UNSUPPORTED_SCREENSHOT',
           extraction.unsupportedMessage ??
-            'Remna can only create calendar events and vocabulary items in this first version.',
+            'Remnas can only create calendar events and vocabulary items in this first version.',
         );
       }
 

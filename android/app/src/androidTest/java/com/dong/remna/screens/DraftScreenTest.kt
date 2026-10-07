@@ -98,7 +98,7 @@ class DraftScreenTest {
 
         compose.onNodeWithText("Retry saving").assertIsDisplayed()
         compose.onNodeWithText("Create event").assertDoesNotExist()
-        compose.onNodeWithText("The Android event exists. Retry will only finish saving it in Remna.")
+        compose.onNodeWithText("The Android event exists. Retry will only finish saving it in Remnas.")
             .assertIsDisplayed()
         compose.onNodeWithContentDescription("Title").assertIsNotEnabled()
     }
@@ -114,7 +114,7 @@ class DraftScreenTest {
         )
 
         compose.onNodeWithText(
-            "Calendar access is turned off for Remna. Turn it on in Settings, then come back and tap Try again.",
+            "Calendar access is turned off for Remnas. Turn it on in Settings, then come back and tap Try again.",
         )
             .assertIsDisplayed()
         compose.onNodeWithText("Personal").assertDoesNotExist()

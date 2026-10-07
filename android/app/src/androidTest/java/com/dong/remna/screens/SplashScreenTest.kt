@@ -24,7 +24,7 @@ class SplashScreenTest {
 
         compose.mainClock.advanceTimeBy(SPLASH_MILLIS)
 
-        compose.onNodeWithContentDescription("Remna").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Remnas").assertIsDisplayed()
         compose.onNodeWithText("Turn screenshots into actions").assertIsDisplayed()
     }
 
@@ -50,7 +50,7 @@ class SplashScreenTest {
 
         compose.mainClock.advanceTimeBy(SPLASH_MILLIS)
 
-        compose.onNodeWithContentDescription("Remna").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Remnas").assertIsDisplayed()
         compose.onNodeWithText("Turn screenshots into actions").assertIsDisplayed()
     }
 }

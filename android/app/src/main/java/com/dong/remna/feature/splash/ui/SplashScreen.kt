@@ -175,10 +175,10 @@ private val FadeUpEasing = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
 private const val PHONE_WIDTH_TO_HEIGHT = 9f / 19f
 
 // Sizes and positions, each as a fraction of the unit. They are the numbers of the approved
-// design. The wordmark numbers come from the font: at a text size of 0.15 units the word is 0.4159
-// units wide and its top is 0.5632 units from the top of the screen.
+// design. The wordmark numbers come from the font: at a text size of 0.15 units the word "remnas"
+// is 0.4909 units wide (3272.98 font units) and its top is 0.5632 units from the top of the screen.
 private const val WORDMARK_TOP = 0.5632f
-private const val WORDMARK_WIDTH = 0.4159f
+private const val WORDMARK_WIDTH = 0.4909f
 private const val WORDMARK_SHIFT = 0.06f
 private const val TAGLINE_GAP = 0.0534f
 private const val TAGLINE_SIZE = 0.043f

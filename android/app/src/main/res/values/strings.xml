@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Remna</string>
+    <string name="app_name">Remnas</string>
 
     <!--
       Every string below is copied verbatim from expo/src/components/home-screen.tsx and the
@@ -10,13 +10,13 @@
     <!--
       Splash. The tagline is the title of the landing page (landing/index.html), chosen by the
       user on 2026-10-07. The wordmark is a picture, so it needs its own spoken name: app_name
-      cannot be used, because the debug build changes it to "Remna Debug".
+      cannot be used, because the debug build changes it to "Remnas Debug".
     -->
-    <string name="splash_wordmark">Remna</string>
+    <string name="splash_wordmark">Remnas</string>
     <string name="splash_tagline">Turn screenshots into actions</string>
 
     <!-- Home -->
-    <string name="home_title">Remna</string>
+    <string name="home_title">Remnas</string>
     <string name="home_search_label">Search saved items</string>
     <string name="home_hero_eyebrow">SCREENSHOTS</string>
     <string name="home_hero_title">Turn a screenshot into an event or a word.</string>
@@ -33,8 +33,8 @@
     <string name="nav_scan">Choose a screenshot</string>
     <string name="header_back">Go back</string>
     <string name="header_close">Close</string>
-    <!-- What the Share Sheet shows under Remna's icon. -->
-    <string name="share_target_label">Save to Remna</string>
+    <!-- What the Share Sheet shows under the Remnas icon. -->
+    <string name="share_target_label">Save to Remnas</string>
 
     <!-- FormField / DateTimeField -->
     <string name="field_needs_review">Low model confidence — confirm this.</string>
@@ -59,19 +59,19 @@
       say what to do about it. Each one names the cause and the next action.
     -->
     <string name="error_offline">You are offline. Turn on Wi-Fi or mobile data, then tap Retry.</string>
-    <string name="error_unreachable">Remna reached the internet but not its server. Check that the backend is running on the same Wi-Fi as this phone, then tap Retry.</string>
-    <string name="error_unsupported_type">Remna reads PNG, JPEG and WebP screenshots. Choose one of those.</string>
-    <string name="error_copy_failed">Remna could not copy that screenshot. Choose it again.</string>
+    <string name="error_unreachable">Remnas reached the internet but not its server. Check that the backend is running on the same Wi-Fi as this phone, then tap Retry.</string>
+    <string name="error_unsupported_type">Remnas reads PNG, JPEG and WebP screenshots. Choose one of those.</string>
+    <string name="error_copy_failed">Remnas could not copy that screenshot. Choose it again.</string>
     <string name="error_unknown">Something went wrong. Tap Retry.</string>
-    <string name="error_calendar_permission">Remna needs calendar access to add this event. Allow it, then tap Create event.</string>
-    <string name="error_no_writable_calendar">This phone has no calendar Remna can add events to. Add an account under Settings \u2192 Passwords &amp; accounts, then tap Try again.</string>
+    <string name="error_calendar_permission">Remnas needs calendar access to add this event. Allow it, then tap Create event.</string>
+    <string name="error_no_writable_calendar">This phone has no calendar Remnas can add events to. Add an account under Settings \u2192 Passwords &amp; accounts, then tap Try again.</string>
     <string name="error_calendar_write_failed">Android would not add the event to your calendar. Tap Create event again, or choose a different calendar.</string>
 
     <!-- Preview -->
     <string name="preview_title_review">Review before upload</string>
     <string name="preview_title_analyzing">Analyzing</string>
-    <string name="preview_intro">This image stays on your device until you confirm. Remna uploads only this screenshot.</string>
-    <string name="preview_intro_analyzing">Remna is asking Gemini to find one action in this screenshot.</string>
+    <string name="preview_intro">This image stays on your device until you confirm. Remnas uploads only this screenshot.</string>
+    <string name="preview_intro_analyzing">Remnas is asking Gemini to find one action in this screenshot.</string>
     <string name="preview_privacy">Nothing leaves your phone until you tap analyze.</string>
     <string name="preview_image_label">Screenshot preview</string>
     <string name="preview_cancel">Cancel</string>
@@ -87,8 +87,8 @@
       is the one that matters, because by then a real event exists in the user's calendar.
     -->
     <string name="replace_title">Start over with this screenshot?</string>
-    <string name="replace_body">Remna will throw away the draft it made from your last screenshot. Nothing has been saved yet, so only the draft is lost.</string>
-    <string name="replace_body_with_event">Remna already added an event to your calendar for the last screenshot. Starting over deletes that event and throws the draft away.</string>
+    <string name="replace_body">Remnas will throw away the draft it made from your last screenshot. Nothing has been saved yet, so only the draft is lost.</string>
+    <string name="replace_body_with_event">Remnas already added an event to your calendar for the last screenshot. Starting over deletes that event and throws the draft away.</string>
     <string name="replace_confirm">Start over</string>
     <string name="replace_keep">Keep my draft</string>
 
@@ -126,35 +126,35 @@
 
     <string name="draft_add_to_calendar">Add to calendar</string>
     <!-- Shown when the calendar the user picked last time is no longer on the device. -->
-    <string name="draft_calendar_fallback">The calendar you used last time is not on this phone anymore. Remna will use %1$s.</string>
+    <string name="draft_calendar_fallback">The calendar you used last time is not on this phone anymore. Remnas will use %1$s.</string>
 
-    <string name="draft_pending_notice">The Android event exists. Retry will only finish saving it in Remna.</string>
+    <string name="draft_pending_notice">The Android event exists. Retry will only finish saving it in Remnas.</string>
     <string name="draft_discard">Discard</string>
     <string name="draft_create">Create event</string>
     <string name="draft_retry">Retry saving</string>
     <string name="draft_invalid">Complete the required calendar fields first.</string>
 
     <!-- Warning banners, one per CalendarWarning the model returned. -->
-    <string name="warning_multiple_events">Several events were found. Remna picked the one below.</string>
+    <string name="warning_multiple_events">Several events were found. Remnas picked the one below.</string>
     <string name="warning_past_start">This event starts in the past. Confirm the date and time.</string>
     <string name="warning_all_day_needs_time">The screenshot shows an all-day event. Add a start time to continue.</string>
     <string name="warning_recurrence_reduced">Only the first occurrence will be created; recurrence is not included yet.</string>
 
     <!--
-      Calendar permission. Remna blocks the confirm rather than saving an item with no event behind
+      Calendar permission. Remnas blocks the confirm rather than saving an item with no event behind
       it: an item that claims an event exists when it does not is worse than a confirm that waits.
     -->
-    <string name="calendar_permission_title">Remna needs your calendar</string>
-    <string name="calendar_permission_body">Remna puts this event straight into your Android calendar, so it needs permission to read and change calendar events. It reads nothing else.</string>
-    <string name="calendar_permission_blocked">Calendar access is turned off for Remna. Turn it on in Settings, then come back and tap Try again.</string>
+    <string name="calendar_permission_title">Remnas needs your calendar</string>
+    <string name="calendar_permission_body">Remnas puts this event straight into your Android calendar, so it needs permission to read and change calendar events. It reads nothing else.</string>
+    <string name="calendar_permission_blocked">Calendar access is turned off for Remnas. Turn it on in Settings, then come back and tap Try again.</string>
     <string name="calendar_permission_allow">Allow calendar access</string>
     <string name="calendar_permission_retry">Try again</string>
     <string name="calendar_permission_settings">Open settings</string>
 
     <!-- Discarding a draft. Unlike Back, this destroys work, so it always asks. -->
     <string name="discard_title">Discard this draft?</string>
-    <string name="discard_body">Remna will throw this draft away. Nothing has been saved yet, so only the draft is lost.</string>
-    <string name="discard_body_with_event">Remna already added this event to your calendar. Discarding deletes that event and throws the draft away.</string>
+    <string name="discard_body">Remnas will throw this draft away. Nothing has been saved yet, so only the draft is lost.</string>
+    <string name="discard_body_with_event">Remnas already added this event to your calendar. Discarding deletes that event and throws the draft away.</string>
     <string name="discard_confirm">Discard</string>
     <string name="discard_keep">Keep my draft</string>
 
@@ -167,15 +167,15 @@
     -->
     <string name="choose_word_title">Choose your word</string>
     <plurals name="choose_word_lead">
-        <item quantity="one">Tap the word you meant. Remna found %1$d word in this sentence.</item>
-        <item quantity="other">Tap the word you meant. Remna found %1$d words in this sentence.</item>
+        <item quantity="one">Tap the word you meant. Remnas found %1$d word in this sentence.</item>
+        <item quantity="other">Tap the word you meant. Remnas found %1$d words in this sentence.</item>
     </plurals>
     <string name="choose_word_selected">SELECTED</string>
     <string name="choose_word_no_word">Don\'t see your word?</string>
     <string name="choose_word_type_hint">Type another word</string>
     <string name="choose_word_look_up">Look up</string>
     <string name="choose_word_term_required">Type the word you want to save.</string>
-    <string name="choose_word_not_selected">Remna could not select that word. Pick one above instead.</string>
+    <string name="choose_word_not_selected">Remnas could not select that word. Pick one above instead.</string>
     <string name="choose_word_continue">Continue</string>
 
     <!--
@@ -219,13 +219,13 @@
       alike. Named for the error rather than for the snackbar, because DomainErrorMessages maps
       DraftExpiredWithEvent onto it too.
     -->
-    <string name="error_draft_expired_with_event">A draft expired before Remna could save it. The calendar event it had already added has been removed.</string>
+    <string name="error_draft_expired_with_event">A draft expired before Remnas could save it. The calendar event it had already added has been removed.</string>
     <!--
       The same moment, but the event could not be deleted - usually a calendar permission that has
-      gone. Remna has just thrown away the only copy of that event's id, so the user is the only one
+      gone. Remnas has just thrown away the only copy of that event's id, so the user is the only one
       who can finish the job, and the text says which event to look for.
     -->
-    <string name="error_draft_expired_event_left">A draft expired before Remna could save it. Remna could not remove the calendar event it had added, so please delete it yourself.</string>
+    <string name="error_draft_expired_event_left">A draft expired before Remnas could save it. Remnas could not remove the calendar event it had added, so please delete it yourself.</string>
 
     <!--
       The library (M3). Copied verbatim from expo/src/components/library-screen.tsx. The two group
@@ -240,7 +240,7 @@
     <string name="library_group_this_week">This week</string>
     <string name="library_group_earlier">Earlier</string>
     <string name="library_empty_title">Nothing saved yet</string>
-    <string name="library_empty_body">Share a screenshot to Remna, or choose one here. Confirmed events and words land in this list.</string>
+    <string name="library_empty_body">Share a screenshot to Remnas, or choose one here. Confirmed events and words land in this list.</string>
     <string name="library_no_match_search">Nothing here matches that search.</string>
     <string name="library_no_events">No events saved yet.</string>
     <string name="library_no_words">No words saved yet.</string>
@@ -274,9 +274,9 @@
     <string name="item_delete_event">Delete event and screenshot</string>
     <string name="item_delete_word">Delete word and screenshot</string>
     <string name="item_delete_event_title">Delete calendar event?</string>
-    <string name="item_delete_event_body">Remna will delete the linked Android event, saved item, and screenshot.</string>
+    <string name="item_delete_event_body">Remnas will delete the linked Android event, saved item, and screenshot.</string>
     <string name="item_delete_word_title">Delete vocabulary item?</string>
-    <string name="item_delete_word_body">Remna will delete the saved word and its screenshot.</string>
+    <string name="item_delete_word_body">Remnas will delete the saved word and its screenshot.</string>
     <string name="item_delete_confirm">Delete</string>
     <string name="item_delete_cancel">Cancel</string>
 
@@ -285,7 +285,7 @@
       action. The existing calendar errors cannot be reused here — they say "to add this event" and
       "tap Create event", which is the draft screen's wording, not this screen's.
     -->
-    <string name="item_event_delete_failed">Remna could not remove the event from your calendar, so the saved item was kept. Check that calendar access is on, then tap Delete again.</string>
+    <string name="item_event_delete_failed">Remnas could not remove the event from your calendar, so the saved item was kept. Check that calendar access is on, then tap Delete again.</string>
 
     <!-- Intake failures -->
     <string name="intake_error_title">Could not open that screenshot</string>
@@ -298,7 +298,7 @@
     <string name="home_sign_in">Sign in</string>
     <string name="home_sign_out">Sign out</string>
 
-    <string name="auth_welcome_title">Sign in to Remna</string>
+    <string name="auth_welcome_title">Sign in to Remnas</string>
     <string name="auth_welcome_body">Use your email or Google account.</string>
     <string name="auth_continue_google">Continue with Google</string>
     <string name="auth_or">or</string>

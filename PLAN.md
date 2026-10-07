@@ -1,4 +1,4 @@
-# Remna v1
+# Remnas v1
 
 **The app is the Compose one.** The Expo SDK 57 app that shipped v1 was replaced app for app, and
 removed on 2026-09-16 once Compose reached parity with it at M4. Its build order and its approved
@@ -6,7 +6,7 @@ differences from Expo are in `android/PLAN.md`; the app itself is still readable
 `expo-parity` tag. The marketing page it also carried was extracted to `landing/` at the same time
 and still deploys to GitHub Pages.
 
-Remna v1 accepts a single screenshot from either the Android Share Sheet or the in-app screenshot picker. The user previews the screenshot and confirms it before Remna uploads or analyzes it.
+Remnas v1 accepts a single screenshot from either the Android Share Sheet or the in-app screenshot picker. The user previews the screenshot and confirms it before Remnas uploads or analyzes it.
 
 The NestJS backend stores the confirmed screenshot in a repository-local runtime folder and returns a URL for it. This is a temporary v1 development arrangement; the future storage service and URL access model remain undecided. Stored screenshots must not be committed to Git.
 
@@ -14,13 +14,13 @@ The NestJS analysis agent uses LangChain and returns only one supported action p
 
 Identical screenshot bytes reuse the existing live draft or confirmed item. Expired unconfirmed drafts are deleted so the same image can be analyzed again.
 
-If the agent finds neither supported action, Remna deletes the uploaded screenshot and displays a meaningful message explaining that the screenshot's actions are not supported yet. If the user rejects a draft, Remna also deletes its uploaded screenshot. A confirmed screenshot and its saved Remna result are retained until the user deletes the item.
+If the agent finds neither supported action, Remnas deletes the uploaded screenshot and displays a meaningful message explaining that the screenshot's actions are not supported yet. If the user rejects a draft, Remnas also deletes its uploaded screenshot. A confirmed screenshot and its saved Remnas result are retained until the user deletes the item.
 
 ## Calendar
 
 **Status:** Shipped.
 
-Remna detects a calendar action and presents it as a draft card for the user to review.
+Remnas detects a calendar action and presents it as a draft card for the user to review.
 
 Required fields:
 
@@ -35,15 +35,15 @@ Optional fields:
 - Location
 - Notes
 
-When the user confirms the draft, Remna saves the calendar item inside Remna and creates the event in the Android calendar.
+When the user confirms the draft, Remnas saves the calendar item inside Remnas and creates the event in the Android calendar.
 
 ## Vocabulary
 
 **Status:** Shipped (2026-09-16).
 
-Remna detects a vocabulary action and presents up to four candidate terms from the screenshot, together with the sentence they appear in. Each candidate arrives as a complete card. The user taps the word they meant and reviews that card.
+Remnas detects a vocabulary action and presents up to four candidate terms from the screenshot, together with the sentence they appear in. Each candidate arrives as a complete card. The user taps the word they meant and reviews that card.
 
-A user who does not see their word types it instead, and Remna defines that word using the screenshot's sentence as context.
+A user who does not see their word types it instead, and Remnas defines that word using the screenshot's sentence as context.
 
 Candidates are single content words. Multi-word phrases and idioms are out of scope for v1.
 
@@ -58,7 +58,7 @@ Optional fields:
 - Part of speech
 - Pronunciation
 
-When the user confirms the draft, Remna saves the vocabulary item inside Remna for later viewing.
+When the user confirms the draft, Remnas saves the vocabulary item inside Remnas for later viewing.
 
 
 ## Configure Server to run app
@@ -83,11 +83,11 @@ flowchart TD
     J -->|Calendar| CA[Show one calendar draft card]
     CA --> CB{Confirm draft?}
     CB -->|No| X[Delete the uploaded screenshot]
-    CB -->|Yes| CC[Save calendar item inside Remna]
+    CB -->|Yes| CC[Save calendar item inside Remnas]
     CC --> CD[Create event in Android calendar]
     CD --> CE[Retain item and screenshot until deletion]
-    CE --> CF[User deletes the Remna item]
-    CF --> CG[Delete Remna result and screenshot]
+    CE --> CF[User deletes the Remnas item]
+    CF --> CG[Delete Remnas result and screenshot]
     CG --> CH[Delete Android calendar event]
     CH --> Z[The screenshot URL no longer resolves]
 
@@ -99,11 +99,11 @@ flowchart TD
     VB -->|Yes| VC[Show one vocabulary draft card]
     VC --> VD{Confirm draft?}
     VD -->|No| X
-    VD -->|Yes| VE[Save vocabulary item inside Remna]
+    VD -->|Yes| VE[Save vocabulary item inside Remnas]
     VE --> VF[Make item available for later viewing]
     VF --> VG[Retain item and screenshot until deletion]
-    VG --> VH[User deletes the Remna item]
-    VH --> VI[Delete Remna result and screenshot]
+    VG --> VH[User deletes the Remnas item]
+    VH --> VI[Delete Remnas result and screenshot]
     VI --> Z
 
     J -->|Unsupported| UA[Delete the uploaded screenshot]

@@ -290,7 +290,7 @@ private fun PreviewScreenNothingFoundPreview() {
                 nothingFound = DomainError.Api(
                     status = 422,
                     code = "UNSUPPORTED_SCREENSHOT",
-                    message = "Remna can only create calendar events and vocabulary items in this first version.",
+                    message = "Remnas can only create calendar events and vocabulary items in this first version.",
                 ),
             ),
             onAnalyze = {},

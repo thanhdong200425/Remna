@@ -71,7 +71,7 @@ export class VocabularySelectionService {
       throw new AnalysisApiException(
         HttpStatus.UNPROCESSABLE_ENTITY,
         'TERM_NOT_DEFINABLE',
-        'Remna could not define that word. Check the spelling and try again.',
+        'Remnas could not define that word. Check the spelling and try again.',
       );
     }
 

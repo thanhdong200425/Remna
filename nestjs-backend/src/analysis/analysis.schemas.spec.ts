@@ -53,7 +53,7 @@ describe('agentExtractionSchema', () => {
         ...calendarPayload,
         kind: 'unsupported',
         unsupportedReason: 'not_supported',
-        unsupportedMessage: 'Remna does not support this screenshot yet.',
+        unsupportedMessage: 'Remnas does not support this screenshot yet.',
         title: null,
         startDate: null,
         startTime: null,

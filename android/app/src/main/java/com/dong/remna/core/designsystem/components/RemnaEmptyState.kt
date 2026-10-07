@@ -190,7 +190,7 @@ private fun RemnaEmptyStateLibraryPreview() {
         RemnaEmptyState(
             art = RemnaEmptyArt.Library,
             title = "Nothing saved yet",
-            body = "Share a screenshot to Remna, or choose one here. Confirmed events and words " +
+            body = "Share a screenshot to Remnas, or choose one here. Confirmed events and words " +
                 "land in this list.",
             modifier = Modifier.padding(16.dp),
         )

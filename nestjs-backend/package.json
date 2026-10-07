@@ -1,7 +1,7 @@
 {
   "name": "@remna/nestjs-backend",
   "version": "0.1.0",
-  "description": "Independent NestJS API for Remna",
+  "description": "Independent NestJS API for Remnas",
   "author": "",
   "private": true,
   "license": "UNLICENSED",

@@ -17,8 +17,8 @@ export function configureApplication(
   }
 
   const swaggerConfig = new DocumentBuilder()
-    .setTitle('Remna NestJS API')
-    .setDescription('Independent NestJS API for Remna')
+    .setTitle('Remnas NestJS API')
+    .setDescription('Independent NestJS API for Remnas')
     .setVersion('0.1.0')
     .addBearerAuth()
     .build();

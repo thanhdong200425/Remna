@@ -20,7 +20,7 @@ const ATTEMPT_TIMEOUT_MS = 60_000;
 const MAX_ATTEMPTS = 2;
 
 const EXTRACTION_PROMPT = [
-  'You classify one screenshot for Remna and extract exactly one action from it: a calendar event or a vocabulary entry.',
+  'You classify one screenshot for Remnas and extract exactly one action from it: a calendar event or a vocabulary entry.',
   'Never return both kinds. Leave the fields of the kind you did not choose null or empty.',
   'Never invent missing information. Use null and needsReviewFields.',
   'Set kind to unsupported when the screenshot is neither a calendar event nor a vocabulary entry, or is unreadable.',
@@ -42,7 +42,7 @@ const EXTRACTION_PROMPT = [
 ].join(' ');
 
 const DEFINITION_PROMPT = [
-  'You define one word for Remna.',
+  'You define one word for Remnas.',
   'Any sentence you are given is optional context only. The word does not have to appear in it; define the word on its own when it does not.',
   'Write definition and partOfSpeech in English, and keep term and surfaceForm in the word’s original language and script.',
   'Set term to the dictionary headword and surfaceForm to the form the user typed.',

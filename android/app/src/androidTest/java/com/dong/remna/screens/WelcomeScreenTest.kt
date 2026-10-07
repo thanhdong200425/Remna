@@ -29,7 +29,7 @@ class WelcomeScreenTest {
             )
         }
 
-        compose.onNodeWithText("Sign in to Remna").assertIsDisplayed()
+        compose.onNodeWithText("Sign in to Remnas").assertIsDisplayed()
         compose.onNodeWithText("Use your email or Google account.").assertIsDisplayed()
         compose.onNodeWithText("Continue with Google").assertIsDisplayed()
         compose.onNodeWithText("Continue").performClick()

@@ -44,7 +44,7 @@ class ChooseWordScreenTest {
 
         compose.onNodeWithContentDescription("proposal").assertIsDisplayed()
         compose.onNodeWithContentDescription("skepticism").assertIsDisplayed()
-        compose.onNodeWithText("Tap the word you meant. Remna found 2 words in this sentence.").assertIsDisplayed()
+        compose.onNodeWithText("Tap the word you meant. Remnas found 2 words in this sentence.").assertIsDisplayed()
     }
 
     @Test
@@ -124,7 +124,7 @@ class ChooseWordScreenTest {
     fun aWordTheServerCouldNotSelectSendsTheUserBackToTheSentence() {
         setScreen(state(termProblem = TermProblem.NotSelected))
 
-        compose.onNodeWithText("Remna could not select that word. Pick one above instead.").assertIsDisplayed()
+        compose.onNodeWithText("Remnas could not select that word. Pick one above instead.").assertIsDisplayed()
     }
 
     @Test
