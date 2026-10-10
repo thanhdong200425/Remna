@@ -1,27 +1,44 @@
 package com.dong.remna.feature.auth.ui
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import com.dong.remna.R
 import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.designsystem.components.RemnaIcon
@@ -35,19 +52,83 @@ import com.dong.remna.core.domain.auth.hasMinimumPasswordLength
 import com.dong.remna.core.ui.domainErrorMessage
 import java.util.Locale
 
+/**
+ * The page every auth screen uses.
+ *
+ * [hero] is an optional picture above the content. It is as wide as the screen and starts at the
+ * top edge, behind the status bar, and it scrolls with the page. A screen with no hero starts
+ * below the status bar.
+ *
+ * [heroColor] is the background colour of the hero. It must be dark, because the status bar icons
+ * are white while the hero is behind them. When the page scrolls, a strip of this colour covers
+ * the status bar, so a light object in the hero never passes under the white icons.
+ */
 @Composable
-internal fun AuthScaffold(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = modifier
-            .fillMaxSize()
-            .background(RemnaColors.Background)
-            .verticalScroll(rememberScrollState())
-            .statusBarsPadding()
-            .imePadding()
-            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
-        content = content,
-    )
+internal fun AuthScaffold(
+    modifier: Modifier = Modifier,
+    hero: (@Composable () -> Unit)? = null,
+    heroColor: Color = Color.Unspecified,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val scroll = rememberScrollState()
+    var heroHeight by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val statusBarHeight = WindowInsets.statusBars.getTop(density)
+    // False again when the page scrolls the hero away from the status bar. This happens when the
+    // keyboard opens on a short screen.
+    val heroBehindStatusBar by remember(statusBarHeight) {
+        derivedStateOf { scroll.value + statusBarHeight / 2 < heroHeight }
+    }
+    if (hero != null) WhiteStatusBarIcons(enabled = heroBehindStatusBar)
+
+    Box(modifier = modifier.fillMaxSize().background(RemnaColors.Background)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(scroll)
+                .imePadding(),
+        ) {
+            if (hero != null) {
+                Box(Modifier.onSizeChanged { heroHeight = it.height }) { hero() }
+            }
+            Column(
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier
+                    .then(if (hero == null) Modifier.statusBarsPadding() else Modifier)
+                    .padding(start = 20.dp, end = 20.dp, top = if (hero == null) 8.dp else 28.dp, bottom = 24.dp),
+                content = content,
+            )
+        }
+        if (hero != null && heroBehindStatusBar && statusBarHeight > 0) {
+            // Clear when the page is at the top, and solid after one status bar height of scroll.
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(with(density) { statusBarHeight.toDp() })
+                    .graphicsLayer { alpha = (scroll.value / statusBarHeight.toFloat()).coerceAtMost(1f) }
+                    .background(heroColor),
+            )
+        }
+    }
+}
+
+/**
+ * White status bar icons while [enabled] is true. The icons from before come back when it turns
+ * false or when the screen leaves.
+ *
+ * Does nothing where there is no activity, for example in a preview.
+ */
+@Composable
+private fun WhiteStatusBarIcons(enabled: Boolean) {
+    val window = LocalActivity.current?.window
+    val view = LocalView.current
+    DisposableEffect(window, view, enabled) {
+        if (window == null || !enabled) return@DisposableEffect onDispose {}
+        val bars = WindowCompat.getInsetsController(window, view)
+        val before = bars.isAppearanceLightStatusBars
+        bars.isAppearanceLightStatusBars = false
+        onDispose { bars.isAppearanceLightStatusBars = before }
+    }
 }
 
 @Composable

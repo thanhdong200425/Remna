@@ -298,12 +298,10 @@
     <string name="home_sign_in">Sign in</string>
     <string name="home_sign_out">Sign out</string>
 
-    <string name="auth_welcome_title">Sign in to Remnas</string>
-    <string name="auth_welcome_body">Use your email or Google account.</string>
+    <string name="auth_welcome_title">Sign in</string>
+    <string name="auth_welcome_body">Use your Google account or email.</string>
     <string name="auth_continue_google">Continue with Google</string>
     <string name="auth_or">or</string>
-    <string name="auth_art_event_text">Team planning · Fri 14:00</string>
-    <string name="auth_art_word_text">serendipity</string>
     <string name="auth_email_label">Email</string>
     <string name="auth_continue">Continue</string>
     <string name="auth_email_required">Enter your email address.</string>

@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -65,9 +66,11 @@ internal fun WelcomeScreen(
     val missing = if (uiState.emailMissing) stringResource(R.string.auth_email_required) else null
     val fieldError = uiState.error?.emailFieldMessage()
     val fieldText = missing ?: fieldError
-    AuthScaffold(modifier) {
-        Spacer(Modifier.height(24.dp))
-        WelcomeArt()
+    AuthScaffold(
+        modifier = modifier,
+        hero = { WelcomeArt() },
+        heroColor = colorResource(R.color.brand_cobalt),
+    ) {
         AuthTitle(stringResource(R.string.auth_welcome_title))
         AuthBody(stringResource(R.string.auth_welcome_body))
         Spacer(Modifier.height(8.dp))
