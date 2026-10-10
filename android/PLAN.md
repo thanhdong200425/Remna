@@ -256,6 +256,9 @@ rather than by translating numbers.
      - The disc keeps `RemnaColors.Primary` and `RemnaShadows.Fab`. The reference the user picked
        (Linear Mobile) uses a white button there because it opens search; this one is the action
        the app exists for.
+     - **A third tab, Profile, was added on 2026-10-11.** The capsule is still icon-only. Three
+       48dp tabs and the disc are 224dp wide, so the bar fits a 320dp phone. Profile is not in the
+       Expo app; see the Auth section.
 
 1c. **M4's divergences from Expo**, all approved rather than inferred (2026-09-16):
    - **The review card has its own destination.** Expo puts both cards behind `/draft` and picks by
@@ -302,8 +305,8 @@ that shape, which is survivable while the backend is a local single-user one.
 
 Android client for `nestjs-backend/docs/auth-contract.md`, rollout steps 2 and 3. Sign in is a
 launch gate (decided 2026-10-10): every product route needs an access token, so a signed-out user
-sees the Sign in screen first and Home opens only when a session exists. Home shows the email
-and **Sign out**.
+sees the Sign in screen first and Home opens only when a session exists. The nav bar has a
+third tab, **Profile**, which shows the email, **Sign out** and **Delete account**.
 
 Built:
 
@@ -341,14 +344,36 @@ Built:
     disk.
 - Known limit: a screenshot shared while signed out waits in the Activity, in memory. It is lost
   if Android destroys the Activity or the process before sign-in ends.
+- Profile tab and Delete account (decided 2026-10-10 and 2026-10-11). Google Play requires
+  account deletion inside the app.
+  - `Profile` is a destination of `RemnaNavDisplay`, in `feature/profile`. It is the third tab of
+    the nav bar (2026-10-11), so it shows the bar and has no back arrow. Like Library, it sits
+    directly on Home: Back from it is Home, and the tabs never stack.
+  - Home has no email row and no Sign out any more. Both are on the Profile tab.
+  - Delete account asks first in one dialog. The dialog says what is deleted, that it cannot be
+    undone, and that events already in the Android calendar stay (the contract does not delete
+    them).
+  - `AuthRepository.deleteAccount()` sends `DELETE /me` with the same 401 rule as `GET /me`. The
+    request runs in the repository's own scope, so it does not stop when the user leaves the
+    screen.
+  - After a `204` the repository deletes the local session. The session gate then opens the
+    Sign in screen, and `SessionViewModel` deletes the local data, the same as after Sign out.
+  - The Sign in screen says "Your account was deleted." until the next sign-in
+    (`AuthRepository.accountDeleted`, in memory only).
+  - A failure keeps the session and shows one sentence. The user can tap Delete account again.
+  - Before the local delete, the repository waits for a refresh that is still running. Without
+    this, a refresh that answers late saves the session of the deleted user again.
+- Known limit: the app says "Your account was deleted." only after a `204`. When the first
+  request deleted the account but its answer was lost, the second request is rejected and the
+  user is signed out with no sentence.
 
 Still open:
 
 - **Google client id setup.** Create the OAuth web client and the Android client (package + SHA-1)
   and put the web client id in `android/local.properties` as `remna.googleWebClientId`. Nothing in
   the repo hardcodes it.
-- **Delete account.** The backend has `DELETE /me`. The app has no action for it yet. Google
-  Play requires one before release.
+- **Web page for account deletion requests.** Google Play requires it as well. It belongs in
+  `landing/` and is not built.
 - **Onboarding.** Undecided how this flow relates to a future onboarding Welcome. They are not the
   same screen.
 

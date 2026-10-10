@@ -7,6 +7,7 @@ import com.dong.remna.core.domain.auth.AuthUser
 import com.dong.remna.core.domain.auth.CodePurpose
 import com.dong.remna.core.domain.auth.CodeSent
 import com.dong.remna.core.domain.auth.EmailNext
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,6 +20,9 @@ class FakeAuthRepository : AuthRepository {
     private val restoredFlag = MutableStateFlow(true)
     override val restored: StateFlow<Boolean> = restoredFlag.asStateFlow()
 
+    private val accountDeletedFlag = MutableStateFlow(false)
+    override val accountDeleted: StateFlow<Boolean> = accountDeletedFlag.asStateFlow()
+
     var checkResult: AppResult<EmailNext> = AppResult.Success(EmailNext.Password)
     var signUpResult: AppResult<CodeSent> = AppResult.Success(CodeSent(60))
     var verifyResult: AppResult<AuthUser> = AppResult.Success(AuthFixtures.user)
@@ -27,6 +31,10 @@ class FakeAuthRepository : AuthRepository {
     var codeLoginResult: AppResult<AuthUser> = AppResult.Success(AuthFixtures.user)
     var resetResult: AppResult<AuthUser> = AppResult.Success(AuthFixtures.user)
     var googleResult: AppResult<AuthUser> = AppResult.Success(AuthFixtures.user)
+    var deleteAccountResult: AppResult<Unit> = AppResult.Success(Unit)
+
+    /** Holds [deleteAccount] open, so a test can look at the screen while the request runs. */
+    var deleteAccountGate: CompletableDeferred<Unit>? = null
 
     val checkedEmails = mutableListOf<String>()
     val logins = mutableListOf<Pair<String, String>>()
@@ -37,6 +45,7 @@ class FakeAuthRepository : AuthRepository {
     val resets = mutableListOf<Triple<String, String, String>>()
     val googleTokens = mutableListOf<String>()
     var signOuts = 0
+    var deleteAccountCalls = 0
     var restoreCalls = 0
 
     fun setUser(user: AuthUser?) {
@@ -45,6 +54,10 @@ class FakeAuthRepository : AuthRepository {
 
     fun setRestored(restored: Boolean) {
         restoredFlag.value = restored
+    }
+
+    fun setAccountDeleted(deleted: Boolean) {
+        accountDeletedFlag.value = deleted
     }
 
     override fun restoreSession() {
@@ -95,6 +108,17 @@ class FakeAuthRepository : AuthRepository {
         signOuts++
         users.value = null
         return AppResult.Success(Unit)
+    }
+
+    override suspend fun deleteAccount(): AppResult<Unit> {
+        deleteAccountCalls++
+        deleteAccountGate?.await()
+        return deleteAccountResult.also {
+            if (it is AppResult.Success) {
+                accountDeletedFlag.value = true
+                users.value = null
+            }
+        }
     }
 
     override suspend fun me(): AppResult<AuthUser> {

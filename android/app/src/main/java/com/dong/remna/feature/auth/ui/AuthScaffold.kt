@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,12 +28,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -177,6 +182,34 @@ internal fun AuthPasswordHint(password: String) {
             text = stringResource(R.string.auth_password_hint),
             style = RemnaTextStyles.FieldNote,
             color = color,
+        )
+    }
+}
+
+/**
+ * A line about something that already happened, for example "Your account was deleted."
+ *
+ * It is a live region, so TalkBack reads it when the screen opens. The user has just left
+ * another screen and does not know that this line is here.
+ */
+@Composable
+internal fun AuthNotice(text: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(RemnaColors.SuccessSoft)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        RemnaIcon(name = RemnaIconName.Check, size = 18.dp, tint = RemnaColors.Success)
+        Text(
+            text = text,
+            style = RemnaTextStyles.FieldNote,
+            color = RemnaColors.Success,
+            modifier = Modifier.weight(1f),
         )
     }
 }

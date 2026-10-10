@@ -26,6 +26,8 @@ data class WelcomeUiState(
     val emailMissing: Boolean = false,
     val error: DomainError? = null,
     val busy: Boolean = false,
+    /** The user has just deleted their account. The screen says so until the next sign-in. */
+    val accountDeleted: Boolean = false,
 )
 
 sealed interface WelcomeEvent {
@@ -49,6 +51,14 @@ constructor(private val auth: AuthRepository, private val googleSignIn: GoogleSi
 
     private val _events = Channel<WelcomeEvent>(Channel.BUFFERED)
     val events: Flow<WelcomeEvent> = _events.receiveAsFlow()
+
+    init {
+        // Collected, not read once. This screen can open a moment before the value turns true:
+        // a refresh that fails while the delete runs ends the session first.
+        viewModelScope.launch {
+            auth.accountDeleted.collect { deleted -> _uiState.update { it.copy(accountDeleted = deleted) } }
+        }
+    }
 
     fun onEmailChange(value: String) {
         _uiState.update { it.copy(email = value, emailMissing = false, error = null) }

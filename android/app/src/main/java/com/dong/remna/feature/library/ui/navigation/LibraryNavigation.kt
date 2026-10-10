@@ -41,6 +41,7 @@ fun EntryProviderScope<NavKey>.libraryEntries(
     onSearchClick: () -> Unit,
     onLibraryClick: () -> Unit,
     onHomeClick: () -> Unit,
+    onProfileClick: () -> Unit,
     onChooseScreenshotClick: () -> Unit,
     onResumeClick: (ResumePoint) -> Unit,
     onItemClick: (SavedItem) -> Unit,
@@ -51,6 +52,7 @@ fun EntryProviderScope<NavKey>.libraryEntries(
         HomeRoute(
             onSearchClick = onSearchClick,
             onLibraryClick = onLibraryClick,
+            onProfileClick = onProfileClick,
             onChooseScreenshotClick = onChooseScreenshotClick,
             onResumeClick = onResumeClick,
             onItemClick = onItemClick,
@@ -60,6 +62,7 @@ fun EntryProviderScope<NavKey>.libraryEntries(
         LibraryRoute(
             focusSearch = key.focusSearch,
             onHomeClick = onHomeClick,
+            onProfileClick = onProfileClick,
             onChooseScreenshotClick = onChooseScreenshotClick,
             onItemClick = onItemClick,
         )

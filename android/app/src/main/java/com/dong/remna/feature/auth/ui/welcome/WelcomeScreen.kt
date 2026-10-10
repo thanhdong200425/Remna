@@ -22,6 +22,7 @@ import com.dong.remna.core.designsystem.components.RemnaOrDivider
 import com.dong.remna.core.designsystem.theme.RemnaTheme
 import com.dong.remna.feature.auth.ui.AuthBanner
 import com.dong.remna.feature.auth.ui.AuthBody
+import com.dong.remna.feature.auth.ui.AuthNotice
 import com.dong.remna.feature.auth.ui.AuthScaffold
 import com.dong.remna.feature.auth.ui.AuthTitle
 import com.dong.remna.feature.auth.ui.emailFieldMessage
@@ -71,6 +72,7 @@ internal fun WelcomeScreen(
         hero = { WelcomeArt() },
         heroColor = colorResource(R.color.brand_cobalt),
     ) {
+        if (uiState.accountDeleted) AuthNotice(stringResource(R.string.auth_account_deleted))
         AuthTitle(stringResource(R.string.auth_welcome_title))
         AuthBody(stringResource(R.string.auth_welcome_body))
         Spacer(Modifier.height(8.dp))
@@ -98,6 +100,19 @@ internal fun WelcomeScreen(
             onClick = onContinue,
             loading = uiState.busy,
             modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 760)
+@Composable
+private fun WelcomeScreenAccountDeletedPreview() {
+    RemnaTheme {
+        WelcomeScreen(
+            uiState = WelcomeUiState(accountDeleted = true),
+            onEmailChange = {},
+            onContinue = {},
+            onGoogle = {},
         )
     }
 }

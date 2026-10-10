@@ -32,8 +32,18 @@ class FakeAuthApi : AuthApi {
     var meFailure: HttpException? = null
     var meFailuresLeft = 0
 
+    /** Holds `DELETE /me` open, so a test can do something while the request runs. */
+    var deleteGate: CompletableDeferred<Unit>? = null
+
+    /** Thrown by every `DELETE /me`, after [deleteUnauthenticatedLeft] has run out. */
+    var deleteFailure: Throwable? = null
+
+    /** This many `DELETE /me` calls answer `401 UNAUTHENTICATED` first. */
+    var deleteUnauthenticatedLeft = 0
+
     var refreshCalls = 0
     var meCalls = 0
+    var deleteCalls = 0
     val deviceIds = mutableListOf<String>()
     val authorizationHeaders = mutableListOf<String>()
 
@@ -83,6 +93,17 @@ class FakeAuthApi : AuthApi {
             throw meFailure ?: http(401, "UNAUTHENTICATED", "Log in to continue.")
         }
         return session.user
+    }
+
+    override suspend fun deleteAccount(authorization: String) {
+        authorizationHeaders += authorization
+        deleteCalls++
+        deleteGate?.await()
+        if (deleteUnauthenticatedLeft > 0) {
+            deleteUnauthenticatedLeft -= 1
+            throw http(401, "UNAUTHENTICATED", "Log in to continue.")
+        }
+        deleteFailure?.let { throw it }
     }
 
     private fun session(deviceId: String): SessionDto {

@@ -45,6 +45,8 @@ import com.dong.remna.feature.library.ui.navigation.Library
 import com.dong.remna.feature.library.ui.navigation.VocabularyItemDetail
 import com.dong.remna.feature.library.ui.navigation.destination
 import com.dong.remna.feature.library.ui.navigation.libraryEntries
+import com.dong.remna.feature.profile.ui.navigation.Profile
+import com.dong.remna.feature.profile.ui.navigation.profileEntries
 import kotlinx.coroutines.launch
 
 /**
@@ -138,6 +140,7 @@ fun RemnaNavDisplay(
                     // Expo's nav bar switches tabs with `router.replace`, so the two never stack.
                     // Going back to Home is a pop, not a push, for the same reason.
                     onHomeClick = { backStack.popToHome() },
+                    onProfileClick = { backStack.openProfile() },
                     onChooseScreenshotClick = chooseScreenshot,
                     onResumeClick = { resumePoint -> backStack.add(resumePoint.destination()) },
                     onItemClick = { item -> backStack.add(item.destination()) },
@@ -145,6 +148,13 @@ fun RemnaNavDisplay(
                     // The item no longer exists, so its screen cannot stay on the stack. Expo does
                     // `router.replace("/")` here, which lands Home with nothing behind it.
                     onItemDeleted = { backStack.popToHome() },
+                )
+                // Sign out and Delete account navigate nowhere. Both end the session, and
+                // RemnaSessionGate then replaces this whole display with the Sign in screen.
+                profileEntries(
+                    onHomeClick = { backStack.popToHome() },
+                    onLibraryClick = { backStack.openLibrary(focusSearch = false) },
+                    onChooseScreenshotClick = chooseScreenshot,
                 )
                 intakeEntries(
                     onOpenDraft = { backStack.replaceTop(Draft) },
@@ -239,6 +249,15 @@ private fun NavBackStack<NavKey>.popToHome() {
 private fun NavBackStack<NavKey>.openLibrary(focusSearch: Boolean) {
     while (size > 1) removeAt(lastIndex)
     add(Library(focusSearch = focusSearch))
+}
+
+/**
+ * Profile is the third tab. Like Library, it sits directly on Home, so Back from it is Home and
+ * the tabs never stack on each other.
+ */
+private fun NavBackStack<NavKey>.openProfile() {
+    while (size > 1) removeAt(lastIndex)
+    add(Profile)
 }
 
 /**

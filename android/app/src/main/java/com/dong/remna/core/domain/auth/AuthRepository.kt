@@ -19,6 +19,12 @@ interface AuthRepository {
     val restored: StateFlow<Boolean>
 
     /**
+     * True after [deleteAccount] succeeded, until the next session starts. The Sign in screen
+     * reads it to say that the account was deleted. It is kept in memory only.
+     */
+    val accountDeleted: StateFlow<Boolean>
+
+    /**
      * Called from [android.app.Application.onCreate]. If a refresh token is stored, refreshes
      * once to restore the access token. A failure other than `INVALID_REFRESH_TOKEN` keeps the
      * stored token; that code deletes it.
@@ -59,4 +65,16 @@ interface AuthRepository {
      * token, so the retry rule has to live on a real call.
      */
     suspend fun me(): AppResult<AuthUser>
+
+    /**
+     * `DELETE /me`, with the same 401 rule as [me]. On success the local session is deleted too,
+     * so [user] becomes null.
+     *
+     * A failure keeps the session, and the caller can call again. When an earlier call already
+     * deleted the account and only its answer was lost, the server rejects the session of the
+     * next call, and the user is signed out.
+     *
+     * The request does not stop when the caller is cancelled.
+     */
+    suspend fun deleteAccount(): AppResult<Unit>
 }

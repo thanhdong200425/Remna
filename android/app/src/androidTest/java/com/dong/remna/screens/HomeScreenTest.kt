@@ -135,9 +135,11 @@ class HomeScreenTest {
         compose.onNodeWithText("Turn a screenshot into an event or a word.").assertIsDisplayed()
     }
 
+    /** The account actions are on the Profile tab. Home only opens it, from the nav bar. */
     @Test
-    fun noAccountRowBeforeTheEmailIsKnown() {
-        compose.setRemnaContent(size = Screen.Compact, fontScale = LARGE_FONT_SCALE) {
+    fun theProfileTabCallsBackAndHomeHasNoAccountActions() {
+        var opened = 0
+        compose.setRemnaContent {
             HomeScreen(
                 uiState = HomeUiState(loading = false),
                 onSearchClick = {},
@@ -146,35 +148,15 @@ class HomeScreenTest {
                 onResumeClick = {},
                 onItemClick = {},
                 onRefresh = {},
-                onSignOut = {},
+                onProfileClick = { opened++ },
             )
         }
 
-        // Home has no Sign in action. A signed-out user is on the Sign in screen, not here.
-        compose.onNodeWithText("Sign in").assertDoesNotExist()
         compose.onNodeWithText("Sign out").assertDoesNotExist()
-    }
+        compose.onNodeWithText("Delete account").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Profile").performClick()
 
-    @Test
-    fun aSignedInEmailOffersSignOut() {
-        var outs = 0
-        compose.setRemnaContent {
-            HomeScreen(
-                uiState = HomeUiState(loading = false, signedInEmail = "an@example.com"),
-                onSearchClick = {},
-                onLibraryClick = {},
-                onChooseScreenshotClick = {},
-                onResumeClick = {},
-                onItemClick = {},
-                onRefresh = {},
-                onSignOut = { outs++ },
-            )
-        }
-
-        compose.onNodeWithText("an@example.com").assertIsDisplayed()
-        compose.onNodeWithText("Sign out").performClick()
-        compose.onNodeWithText("Sign in").assertDoesNotExist()
-        assertEquals(1, outs)
+        assertEquals(1, opened)
     }
 
     private fun setHome(

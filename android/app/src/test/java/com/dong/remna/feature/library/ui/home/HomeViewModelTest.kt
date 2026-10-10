@@ -5,7 +5,6 @@ import com.dong.remna.core.domain.analysis.PendingScreenshot
 import com.dong.remna.core.domain.analysis.PersistedFlow
 import com.dong.remna.core.domain.analysis.ScreenshotMimeType
 import com.dong.remna.core.testing.FakeAnalysisFlowRepository
-import com.dong.remna.core.testing.FakeAuthRepository
 import com.dong.remna.core.testing.FakeSavedItemsRepository
 import com.dong.remna.core.testing.SavedItemFixtures
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +28,6 @@ class HomeViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val flow = FakeAnalysisFlowRepository()
     private val savedItems = FakeSavedItemsRepository()
-    private val auth = FakeAuthRepository()
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -41,7 +39,7 @@ class HomeViewModelTest {
      * `stateIn(WhileSubscribed)` produces nothing while nothing collects, so every test subscribes.
      * The collector lives in `backgroundScope`, which `runTest` cancels for us at the end.
      */
-    private fun TestScope.viewModel(): HomeViewModel = HomeViewModel(flow, savedItems, auth).also {
+    private fun TestScope.viewModel(): HomeViewModel = HomeViewModel(flow, savedItems).also {
         backgroundScope.launch(dispatcher) { it.uiState.collect { } }
     }
 

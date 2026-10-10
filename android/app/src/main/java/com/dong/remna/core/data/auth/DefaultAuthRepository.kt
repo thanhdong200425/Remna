@@ -81,6 +81,9 @@ constructor(
     private val _restored = MutableStateFlow(false)
     override val restored: StateFlow<Boolean> = _restored.asStateFlow()
 
+    private val _accountDeleted = MutableStateFlow(false)
+    override val accountDeleted: StateFlow<Boolean> = _accountDeleted.asStateFlow()
+
     override fun restoreSession() {
         if (!restoreStarted.compareAndSet(false, true)) return
         appScope.launch {
@@ -152,6 +155,33 @@ constructor(
 
     override suspend fun me(): AppResult<AuthUser> = authorized { bearer ->
         api.me(bearer).toDomain()
+    }
+
+    /**
+     * The work runs on [appScope], so a caller that leaves cancels only its own wait.
+     *
+     * Why: the user has confirmed, and the delete cannot be undone. A request that stops in the
+     * middle can leave an account that is deleted on the server with a session on this phone.
+     */
+    override suspend fun deleteAccount(): AppResult<Unit> = appScope.async { deleteAccountAsValue() }.await()
+
+    /** An unexpected exception is returned as a value, for the same reason as in [refreshAsValue]. */
+    private suspend fun deleteAccountAsValue(): AppResult<Unit> = try {
+        val result = authorized { bearer -> api.deleteAccount(bearer) }
+        if (result is AppResult.Success) {
+            // A refresh that started before the delete can still answer with a session. It would
+            // save the deleted user again, so the local delete waits for it.
+            refreshMutex.withLock { refreshInFlight }?.join()
+            // Set before clearLocal(): the Sign in screen opens when the user becomes null, and
+            // it must already see this value.
+            _accountDeleted.value = true
+            clearLocal()
+        }
+        result
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        AppResult.Failure(DomainError.Unknown(e))
     }
 
     override fun current(): AccessToken? = accessToken
@@ -226,6 +256,7 @@ constructor(
         result.map { dto ->
             val user = dto.user.toDomain()
             accessToken = AccessToken(value = dto.accessToken, userId = user.id)
+            _accountDeleted.value = false
             _user.value = user
             sessions.write(StoredAuthSession(refreshToken = dto.refreshToken, user = user))
             passwords.clear()

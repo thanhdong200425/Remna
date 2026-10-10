@@ -53,6 +53,35 @@ class WelcomeScreenTest {
     }
 
     @Test
+    fun aDeletedAccountIsConfirmedAboveTheTitle() {
+        compose.setRemnaContent {
+            WelcomeScreen(
+                uiState = WelcomeUiState(accountDeleted = true),
+                onEmailChange = {},
+                onContinue = {},
+                onGoogle = {},
+            )
+        }
+
+        compose.onNodeWithText("Your account was deleted.").assertIsDisplayed()
+        compose.onNodeWithText("Sign in").assertIsDisplayed()
+    }
+
+    @Test
+    fun noLineAboutADeletedAccountOnANormalStart() {
+        compose.setRemnaContent {
+            WelcomeScreen(
+                uiState = WelcomeUiState(),
+                onEmailChange = {},
+                onContinue = {},
+                onGoogle = {},
+            )
+        }
+
+        compose.onNodeWithText("Your account was deleted.").assertDoesNotExist()
+    }
+
+    @Test
     fun theContinueButtonStaysOnScreenOnANarrowPhoneAtLargeText() {
         compose.setRemnaContent(size = Screen.Compact, fontScale = LARGE_FONT_SCALE) {
             WelcomeScreen(

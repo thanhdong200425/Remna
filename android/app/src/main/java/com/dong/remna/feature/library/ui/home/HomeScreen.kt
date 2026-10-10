@@ -22,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -62,6 +61,7 @@ import com.dong.remna.feature.library.ui.savedItemTitle
 fun HomeRoute(
     onSearchClick: () -> Unit,
     onLibraryClick: () -> Unit,
+    onProfileClick: () -> Unit,
     onChooseScreenshotClick: () -> Unit,
     onResumeClick: (ResumePoint) -> Unit,
     onItemClick: (SavedItem) -> Unit,
@@ -79,11 +79,11 @@ fun HomeRoute(
         uiState = uiState,
         onSearchClick = onSearchClick,
         onLibraryClick = onLibraryClick,
+        onProfileClick = onProfileClick,
         onChooseScreenshotClick = onChooseScreenshotClick,
         onResumeClick = { onResumeClick(uiState.resumePoint) },
         onItemClick = onItemClick,
         onRefresh = viewModel::refresh,
-        onSignOut = viewModel::signOut,
         modifier = modifier,
     )
 }
@@ -98,8 +98,8 @@ internal fun HomeScreen(
     onResumeClick: () -> Unit,
     onItemClick: (SavedItem) -> Unit,
     onRefresh: () -> Unit,
-    onSignOut: () -> Unit = {},
     modifier: Modifier = Modifier,
+    onProfileClick: () -> Unit = {},
 ) {
     Box(modifier = modifier.fillMaxSize().background(RemnaColors.Background)) {
         PullToRefreshBox(
@@ -131,8 +131,6 @@ internal fun HomeScreen(
                         onClick = onSearchClick,
                     )
                 }
-
-                uiState.signedInEmail?.let { email -> AccountRow(email = email, onSignOut = onSignOut) }
 
                 HeroCard(
                     canResumeDraft = uiState.canResumeDraft,
@@ -193,38 +191,9 @@ internal fun HomeScreen(
             // Home is already the destination showing, so its own tab does nothing.
             onHomeClick = {},
             onLibraryClick = onLibraryClick,
+            onProfileClick = onProfileClick,
             onScanClick = onChooseScreenshotClick,
             modifier = Modifier.align(Alignment.BottomCenter),
-        )
-    }
-}
-
-/**
- * The email of the account and Sign out.
- *
- * Home has no Sign in action. A signed-out user never sees Home: the session gate shows the
- * Sign in screen instead.
- */
-@Composable
-private fun AccountRow(email: String, onSignOut: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Text(
-            text = email,
-            style = RemnaTextStyles.DetailSecondary,
-            color = RemnaColors.Muted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = stringResource(R.string.home_sign_out),
-            style = RemnaTextStyles.SectionAction,
-            color = RemnaColors.Primary,
-            modifier = Modifier.clickable(onClick = onSignOut).padding(vertical = 4.dp),
         )
     }
 }
@@ -327,6 +296,5 @@ private fun HomeScreen(uiState: HomeUiState) {
         onResumeClick = {},
         onItemClick = {},
         onRefresh = {},
-        onSignOut = {},
     )
 }
