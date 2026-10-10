@@ -3,9 +3,13 @@
 package com.dong.remna.core.testing
 
 import com.dong.remna.core.data.library.CalendarItemDto
+import com.dong.remna.core.data.library.SavedItemEnvelopeDto
 import com.dong.remna.core.data.library.VocabularyItemDto
+import com.dong.remna.core.data.network.NetworkModule
 import com.dong.remna.core.domain.library.SavedItem
 import kotlinx.datetime.TimeZone
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
@@ -95,4 +99,21 @@ object SavedItemFixtures {
         createdAt = createdAt,
         screenshot = screenshot,
     )
+
+    /**
+     * A DTO wrapped the way every item route answers, encoded with the app's own [Json] so the
+     * `item` object carries exactly the keys the backend would send.
+     */
+    fun envelope(dto: CalendarItemDto): SavedItemEnvelopeDto = SavedItemEnvelopeDto(
+        kind = "calendar",
+        item = JSON.encodeToJsonElement(CalendarItemDto.serializer(), dto).jsonObject,
+    )
+
+    fun envelope(dto: VocabularyItemDto): SavedItemEnvelopeDto = SavedItemEnvelopeDto(
+        kind = "vocabulary",
+        item = JSON.encodeToJsonElement(VocabularyItemDto.serializer(), dto).jsonObject,
+    )
+
+    /** The same instance the app decodes responses with. */
+    val JSON: Json = NetworkModule.providesJson()
 }

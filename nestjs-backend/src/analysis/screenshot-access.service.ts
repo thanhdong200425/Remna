@@ -13,9 +13,8 @@ export type ScreenshotRef = {
 export type ScreenshotAccess = { url: string; accessToken: string };
 
 /**
- * Shared by both item services so `/api/calendar-items/:id/screenshot` and
- * `/api/vocabulary-items/:id/screenshot` behave identically. Tokens rotate on
- * every single-item read and are never issued when listing.
+ * Screenshot access for `/api/items/:id/screenshot`, the same for every kind.
+ * Tokens rotate on every single-item read and are never issued when listing.
  */
 @Injectable()
 export class ScreenshotAccessService {

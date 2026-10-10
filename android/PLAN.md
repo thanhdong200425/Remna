@@ -112,7 +112,7 @@ Base URL ends `/api`. One `RemnaApi` Retrofit interface, one file.
 | Finalize (vocabulary) | same path, body is the reviewed card |
 | Typed term | `POST("analyses/{id}/selection")` with `{term}` → draft with `selectedTerm` set |
 | Cancel | `DELETE("analyses/{id}")` — treat 404 as success |
-| Items | `GET`/`DELETE` on `calendar-items[/{id}]` and `vocabulary-items[/{id}]` |
+| Items | `GET`/`DELETE` on `items[/{id}]` — every kind in one list; the envelope's `kind` picks the DTO |
 
 `context` is `{now, timeZone, locale}` — ISO-8601 with offset, IANA zone, BCP-47 locale.
 

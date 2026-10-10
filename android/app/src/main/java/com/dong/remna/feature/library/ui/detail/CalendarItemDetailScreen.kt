@@ -44,7 +44,7 @@ import kotlin.time.ExperimentalTime
 fun CalendarItemDetailRoute(itemId: String, onBack: () -> Unit, onDeleted: () -> Unit, modifier: Modifier = Modifier) {
     val viewModel: SavedItemDetailViewModel =
         hiltViewModel<SavedItemDetailViewModel, SavedItemDetailViewModel.Factory>(
-            creationCallback = { factory -> factory.create(AnalysisKind.Calendar, itemId) },
+            creationCallback = { factory -> factory.create(itemId) },
         )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current

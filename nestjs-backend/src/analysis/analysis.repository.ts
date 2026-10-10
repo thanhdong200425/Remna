@@ -5,10 +5,7 @@ import {
   Prisma,
 } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import type {
-  CalendarDraft,
-  ReservationDraft,
-} from '../calendar/calendar.schemas';
+import type { ReservationDraft } from '../calendar/calendar.schemas';
 import type { VocabularyDraft } from '../vocabulary/vocabulary.schemas';
 import type { ValidatedImage } from './image-validator.service';
 
@@ -17,42 +14,23 @@ const NEVER_EXPIRES = new Date('9999-12-31T23:59:59.999Z');
 
 const itemInclude = {
   screenshot: true,
-} satisfies Prisma.CalendarItemInclude;
+} satisfies Prisma.ItemInclude;
 
 const analysisInclude = {
   screenshot: true,
-  calendarItem: { include: itemInclude },
-  vocabularyItem: { include: itemInclude },
+  item: { include: itemInclude },
 } satisfies Prisma.AnalysisInclude;
 
 export type AnalysisRecord = Prisma.AnalysisGetPayload<{
   include: typeof analysisInclude;
 }>;
-export type CalendarItemRecord = Prisma.CalendarItemGetPayload<{
+export type ItemRecord = Prisma.ItemGetPayload<{
   include: typeof itemInclude;
 }>;
-export type VocabularyItemRecord = Prisma.VocabularyItemGetPayload<{
-  include: typeof itemInclude;
-}>;
-
-export type AnalysisItem =
-  | { kind: 'calendar'; record: CalendarItemRecord }
-  | { kind: 'vocabulary'; record: VocabularyItemRecord };
 
 @Injectable()
 export class AnalysisRepository {
   constructor(private readonly prisma: PrismaService) {}
-
-  /** The confirmed item behind an analysis, of whichever kind, if it exists. */
-  itemOf(analysis: AnalysisRecord): AnalysisItem | null {
-    if (analysis.calendarItem) {
-      return { kind: 'calendar', record: analysis.calendarItem };
-    }
-    if (analysis.vocabularyItem) {
-      return { kind: 'vocabulary', record: analysis.vocabularyItem };
-    }
-    return null;
-  }
 
   findDuplicate(
     idempotencyKey: string,
@@ -81,7 +59,7 @@ export class AnalysisRepository {
     kind: AnalysisKind;
     model: string;
     attemptCount: number;
-    draft: CalendarDraft | VocabularyDraft;
+    draft: Prisma.InputJsonObject;
     expiresAt: Date;
   }): Promise<AnalysisRecord> {
     return this.prisma.$transaction(async (transaction) => {
@@ -133,20 +111,18 @@ export class AnalysisRepository {
     });
   }
 
-  async finalizeCalendar(input: {
+  /**
+   * The one write path for a confirmed item of any kind. Idempotent: a second
+   * call for the same analysis returns the item the first one created.
+   */
+  async finalizeItem(input: {
     analysisId: string;
-    title: string;
-    startAt: Date;
-    endAt: Date;
-    timeZone: string;
-    location: string | null;
-    notes: string | null;
-    reminderMinutesBeforeStart: number | null;
-    androidCalendarId: string;
-    androidEventId: string;
-  }): Promise<CalendarItemRecord> {
+    kind: AnalysisKind;
+    payload: Prisma.InputJsonObject;
+    externalId: string | null;
+  }): Promise<ItemRecord> {
     return this.prisma.$transaction(async (transaction) => {
-      const existing = await transaction.calendarItem.findUnique({
+      const existing = await transaction.item.findUnique({
         where: { analysisId: input.analysisId },
         include: itemInclude,
       });
@@ -155,21 +131,13 @@ export class AnalysisRepository {
       const analysis = await transaction.analysis.findUniqueOrThrow({
         where: { id: input.analysisId },
       });
-      const item = await transaction.calendarItem.create({
+      const item = await transaction.item.create({
         data: {
           analysisId: analysis.id,
           screenshotId: analysis.screenshotId,
-          title: input.title,
-          startAt: input.startAt,
-          endAt: input.endAt,
-          timeZone: input.timeZone,
-          androidCalendarId: input.androidCalendarId,
-          androidEventId: input.androidEventId,
-          optionalFields: {
-            location: input.location,
-            notes: input.notes,
-            reminderMinutesBeforeStart: input.reminderMinutesBeforeStart,
-          },
+          kind: input.kind,
+          payload: input.payload,
+          externalId: input.externalId,
         },
         include: itemInclude,
       });
@@ -178,66 +146,15 @@ export class AnalysisRepository {
     });
   }
 
-  async finalizeVocabulary(input: {
-    analysisId: string;
-    term: string;
-    definition: string;
-    partOfSpeech: string | null;
-    pronunciation: string | null;
-    example: string | null;
-    sourceSentence: string | null;
-  }): Promise<VocabularyItemRecord> {
-    return this.prisma.$transaction(async (transaction) => {
-      const existing = await transaction.vocabularyItem.findUnique({
-        where: { analysisId: input.analysisId },
-        include: itemInclude,
-      });
-      if (existing) return existing;
-
-      const analysis = await transaction.analysis.findUniqueOrThrow({
-        where: { id: input.analysisId },
-      });
-      const item = await transaction.vocabularyItem.create({
-        data: {
-          analysisId: analysis.id,
-          screenshotId: analysis.screenshotId,
-          term: input.term,
-          definition: input.definition,
-          partOfSpeech: input.partOfSpeech,
-          pronunciation: input.pronunciation,
-          example: input.example,
-          sourceSentence: input.sourceSentence,
-        },
-        include: itemInclude,
-      });
-      await this.confirm(transaction, analysis.id, analysis.screenshotId);
-      return item;
-    });
-  }
-
-  listCalendarItems(): Promise<CalendarItemRecord[]> {
-    return this.prisma.calendarItem.findMany({
+  listItems(): Promise<ItemRecord[]> {
+    return this.prisma.item.findMany({
       orderBy: { createdAt: 'desc' },
       include: itemInclude,
     });
   }
 
-  findCalendarItem(id: string): Promise<CalendarItemRecord | null> {
-    return this.prisma.calendarItem.findUnique({
-      where: { id },
-      include: itemInclude,
-    });
-  }
-
-  listVocabularyItems(): Promise<VocabularyItemRecord[]> {
-    return this.prisma.vocabularyItem.findMany({
-      orderBy: { createdAt: 'desc' },
-      include: itemInclude,
-    });
-  }
-
-  findVocabularyItem(id: string): Promise<VocabularyItemRecord | null> {
-    return this.prisma.vocabularyItem.findUnique({
+  findItem(id: string): Promise<ItemRecord | null> {
+    return this.prisma.item.findUnique({
       where: { id },
       include: itemInclude,
     });
@@ -264,15 +181,8 @@ export class AnalysisRepository {
     return analysis.screenshot.storageKey;
   }
 
-  async deleteCalendarItem(id: string): Promise<string | null> {
-    const item = await this.findCalendarItem(id);
-    if (!item) return null;
-    await this.prisma.screenshot.delete({ where: { id: item.screenshotId } });
-    return item.screenshot.storageKey;
-  }
-
-  async deleteVocabularyItem(id: string): Promise<string | null> {
-    const item = await this.findVocabularyItem(id);
+  async deleteItem(id: string): Promise<string | null> {
+    const item = await this.findItem(id);
     if (!item) return null;
     await this.prisma.screenshot.delete({ where: { id: item.screenshotId } });
     return item.screenshot.storageKey;

@@ -5,6 +5,7 @@ import { AuthModule } from './auth/auth.module';
 import { CalendarModule } from './calendar/calendar.module';
 import { validateEnvironment } from './config/environment';
 import { HealthModule } from './health/health.module';
+import { ItemsModule } from './items/items.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RedisModule } from './redis/redis.module';
 import { VocabularyModule } from './vocabulary/vocabulary.module';
@@ -23,6 +24,7 @@ import { VocabularyModule } from './vocabulary/vocabulary.module';
     AnalysisModule,
     CalendarModule,
     VocabularyModule,
+    ItemsModule,
   ],
 })
 export class AppModule {}

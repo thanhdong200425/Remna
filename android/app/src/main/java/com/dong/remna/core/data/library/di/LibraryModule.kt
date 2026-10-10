@@ -9,6 +9,7 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import kotlinx.serialization.json.Json
 import javax.inject.Singleton
 
 @Module
@@ -27,6 +28,6 @@ abstract class LibraryModule {
          */
         @Provides
         @Singleton
-        fun providesSavedItemMapper(): SavedItemMapper = SavedItemMapper(ApiBaseUrl.VALUE)
+        fun providesSavedItemMapper(json: Json): SavedItemMapper = SavedItemMapper(ApiBaseUrl.VALUE, json)
     }
 }

@@ -2,7 +2,6 @@ package com.dong.remna.core.testing
 
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
-import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.domain.library.SavedItemsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,7 +28,7 @@ class FakeSavedItemsRepository : SavedItemsRepository {
     var deleteFailure: DomainError? = null
 
     var refreshCalls = 0
-    val readItems = mutableListOf<Pair<AnalysisKind, String>>()
+    val readItemIds = mutableListOf<String>()
     val deletedItems = mutableListOf<SavedItem>()
 
     override suspend fun refresh(): AppResult<Unit> {
@@ -39,10 +38,10 @@ class FakeSavedItemsRepository : SavedItemsRepository {
         return AppResult.Success(Unit)
     }
 
-    override suspend fun item(kind: AnalysisKind, id: String): AppResult<SavedItem> {
-        readItems += kind to id
+    override suspend fun item(id: String): AppResult<SavedItem> {
+        readItemIds += id
         return itemResult ?: AppResult.Failure(
-            DomainError.Api(status = 404, code = "CALENDAR_ITEM_NOT_FOUND", message = "Not found."),
+            DomainError.Api(status = 404, code = "ITEM_NOT_FOUND", message = "Not found."),
         )
     }
 

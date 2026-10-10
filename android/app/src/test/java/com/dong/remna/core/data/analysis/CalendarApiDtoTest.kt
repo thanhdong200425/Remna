@@ -124,7 +124,7 @@ class CalendarApiDtoTest {
             """
             {"outcome":"existing_item","kind":"calendar","reused":true,
              "item":{"id":"item-1","title":"Team planning","startAt":"2026-09-02T02:30:00.000Z",
-                     "screenshot":{"url":"/api/calendar-items/item-1/screenshot","accessToken":"t"}}}
+                     "screenshot":{"url":"/api/items/item-1/screenshot","accessToken":"t"}}}
             """.trimIndent(),
         )
 

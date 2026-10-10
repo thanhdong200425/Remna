@@ -1,9 +1,11 @@
 import { HttpStatus } from '@nestjs/common';
 import { CalendarDraftService } from '../calendar/calendar-draft.service';
-import type { CalendarItemService } from '../calendar/calendar-item.service';
+import { CalendarHandler } from '../calendar/calendar.handler';
 import { AnalysisKind, AnalysisStatus } from '../generated/prisma/client';
+import type { ItemService } from '../items/item.service';
+import { KindRegistry } from '../items/kind-registry';
 import { VocabularyDraftService } from '../vocabulary/vocabulary-draft.service';
-import type { VocabularyItemService } from '../vocabulary/vocabulary-item.service';
+import { VocabularyHandler } from '../vocabulary/vocabulary.handler';
 import type { VocabularySelectionService } from '../vocabulary/vocabulary-selection.service';
 import { AnalysisApiException } from './analysis-api.exception';
 import {
@@ -15,7 +17,7 @@ import type { AgentExtraction } from './analysis.schemas';
 import type {
   AnalysisRecord,
   AnalysisRepository,
-  CalendarItemRecord,
+  ItemRecord,
 } from './analysis.repository';
 import { AnalysisService } from './analysis.service';
 import type { ImageStorageService } from './image-storage.service';
@@ -63,28 +65,43 @@ const screenshot = {
   accessTokenHash: 'hash',
   createdAt: new Date('2026-09-02T00:00:00.000Z'),
   purgeAt: null,
-  analysis: null,
-  calendarItem: null,
-  vocabularyItem: null,
 };
 
-const item: CalendarItemRecord = {
+const item: ItemRecord = {
   id: 'item-1',
+  kind: AnalysisKind.CALENDAR,
   analysisId: 'analysis-1',
   screenshotId: 'shot-1',
-  title: 'Team planning',
-  startAt: new Date('2026-09-02T02:30:00.000Z'),
-  endAt: new Date('2026-09-02T03:30:00.000Z'),
-  timeZone: 'Asia/Ho_Chi_Minh',
-  androidCalendarId: 'cal-1',
-  androidEventId: 'event-1',
-  optionalFields: {
+  payload: {
+    title: 'Team planning',
+    startAt: '2026-09-02T02:30:00.000Z',
+    endAt: '2026-09-02T03:30:00.000Z',
+    timeZone: 'Asia/Ho_Chi_Minh',
     location: null,
     notes: null,
     reminderMinutesBeforeStart: null,
+    androidCalendarId: 'cal-1',
   },
+  payloadVersion: 1,
+  externalId: 'event-1',
   createdAt: new Date('2026-09-02T03:00:00.000Z'),
   screenshot,
+};
+
+const vocabularyDraft = {
+  sourceSentence: 'The proposal was met with considerable skepticism.',
+  candidates: [
+    {
+      term: 'skepticism',
+      surfaceForm: 'skepticism',
+      definition: 'An attitude of doubting whether something is true.',
+      partOfSpeech: 'noun',
+      pronunciation: null,
+      example: null,
+      origin: 'detected',
+    },
+  ],
+  selectedTerm: null,
 };
 
 const calendarExtraction = {
@@ -155,49 +172,44 @@ function analysisRecord(
     updatedAt: new Date('2026-09-02T00:00:00.000Z'),
     expiresAt: new Date(Date.now() + 60_000),
     screenshot,
-    calendarItem: null,
-    vocabularyItem: null,
+    item: null,
     ...overrides,
   };
 }
 
 describe(AnalysisService.name, () => {
   const repository = {
-    itemOf: jest.fn(),
     findDuplicate: jest.fn(),
     findAnalysis: jest.fn(),
     createAnalysis: jest.fn(),
     updateDraft: jest.fn(),
     reserve: jest.fn(),
-    finalizeCalendar: jest.fn(),
-    finalizeVocabulary: jest.fn(),
+    finalizeItem: jest.fn(),
     deleteDraft: jest.fn(),
     expiredDrafts: jest.fn(),
   };
   const storage = { save: jest.fn(), delete: jest.fn() };
   const imageValidator = { validate: jest.fn() };
-  const calendarItems = {
-    parseDraft: jest.fn(),
-    reserve: jest.fn(),
-    finalize: jest.fn(),
-    mapWithFreshToken: jest.fn(),
-  };
-  const vocabularyItems = {
-    parseDraft: jest.fn(),
-    finalize: jest.fn(),
-    mapWithFreshToken: jest.fn(),
-  };
+  const items = { envelopeWithFreshToken: jest.fn() };
   const vocabularySelection = { selectTerm: jest.fn() };
   const agent = { analyze: jest.fn(), defineTerm: jest.fn() };
 
+  // The handlers are real, so these tests also cover the wiring between the
+  // service, the registry, and each kind.
+  const calendar = new CalendarHandler(
+    repository as unknown as AnalysisRepository,
+    new CalendarDraftService(),
+  );
   const service = new AnalysisService(
     repository as unknown as AnalysisRepository,
     storage as unknown as ImageStorageService,
     imageValidator,
-    new CalendarDraftService(),
-    calendarItems as unknown as CalendarItemService,
-    new VocabularyDraftService(),
-    vocabularyItems as unknown as VocabularyItemService,
+    new KindRegistry([
+      calendar,
+      new VocabularyHandler(new VocabularyDraftService()),
+    ]),
+    items as unknown as ItemService,
+    calendar,
     vocabularySelection as unknown as VocabularySelectionService,
     agent as unknown as LangChainAnalysisAgent,
   );
@@ -225,18 +237,7 @@ describe(AnalysisService.name, () => {
       accessToken: 'token',
       accessTokenHash: 'hash',
     });
-    repository.itemOf.mockImplementation((analysis: AnalysisRecord) => {
-      if (analysis.calendarItem) {
-        return { kind: 'calendar', record: analysis.calendarItem };
-      }
-      if (analysis.vocabularyItem) {
-        return { kind: 'vocabulary', record: analysis.vocabularyItem };
-      }
-      return null;
-    });
-    calendarItems.parseDraft.mockImplementation((draft: unknown) => draft);
-    vocabularyItems.parseDraft.mockImplementation((draft: unknown) => draft);
-    calendarItems.mapWithFreshToken.mockResolvedValue({
+    items.envelopeWithFreshToken.mockResolvedValue({
       outcome: 'existing_item',
       kind: 'calendar',
     });
@@ -309,12 +310,11 @@ describe(AnalysisService.name, () => {
       extraction: calendarExtraction,
       attemptCount: 1,
     });
-    repository.createAnalysis.mockResolvedValue(analysisRecord());
-    calendarItems.parseDraft.mockImplementation(() => {
-      throw new Error('draft no longer parses');
-    });
+    repository.createAnalysis.mockResolvedValue(
+      analysisRecord({ draft: { title: 5 } }),
+    );
 
-    await expect(analyze()).rejects.toThrow('draft no longer parses');
+    await expect(analyze()).rejects.toThrow();
 
     expect(storage.delete).not.toHaveBeenCalled();
     // Only the lookup before the write; a second one would find our own row.
@@ -340,7 +340,7 @@ describe(AnalysisService.name, () => {
       },
     );
     repository.createAnalysis.mockResolvedValue(
-      analysisRecord({ kind: AnalysisKind.VOCABULARY }),
+      analysisRecord({ kind: AnalysisKind.VOCABULARY, draft: vocabularyDraft }),
     );
 
     await analyze();
@@ -394,8 +394,8 @@ describe(AnalysisService.name, () => {
         androidEventId: 'event-1',
       }),
     ).rejects.toBeInstanceOf(AnalysisApiException);
-    expect(calendarItems.reserve).not.toHaveBeenCalled();
-    expect(calendarItems.finalize).not.toHaveBeenCalled();
+    expect(repository.reserve).not.toHaveBeenCalled();
+    expect(repository.finalizeItem).not.toHaveBeenCalled();
   });
 
   it('keeps reservation and selection on the kind that supports them', async () => {
@@ -422,7 +422,7 @@ describe(AnalysisService.name, () => {
 
   it('returns the saved item instead of finalizing a second time', async () => {
     repository.findAnalysis.mockResolvedValue(
-      analysisRecord({ status: AnalysisStatus.CONFIRMED, calendarItem: item }),
+      analysisRecord({ status: AnalysisStatus.CONFIRMED, item }),
     );
 
     await expect(
@@ -432,12 +432,43 @@ describe(AnalysisService.name, () => {
       }),
     ).resolves.toMatchObject({ outcome: 'existing_item', kind: 'calendar' });
 
-    expect(calendarItems.finalize).not.toHaveBeenCalled();
+    expect(items.envelopeWithFreshToken).toHaveBeenCalledWith(item);
+    expect(repository.finalizeItem).not.toHaveBeenCalled();
+  });
+
+  it('finalizes a draft through the handler of its kind', async () => {
+    repository.findAnalysis.mockResolvedValue(
+      analysisRecord({ kind: AnalysisKind.VOCABULARY, draft: vocabularyDraft }),
+    );
+    repository.finalizeItem.mockResolvedValue(item);
+
+    await service.finalize('analysis-1', {
+      term: ' skepticism ',
+      definition: 'Doubt.',
+      partOfSpeech: null,
+      pronunciation: null,
+      example: null,
+    });
+
+    expect(repository.finalizeItem).toHaveBeenCalledWith({
+      analysisId: 'analysis-1',
+      kind: AnalysisKind.VOCABULARY,
+      externalId: null,
+      payload: {
+        term: 'skepticism',
+        definition: 'Doubt.',
+        partOfSpeech: null,
+        pronunciation: null,
+        example: null,
+        sourceSentence: 'The proposal was met with considerable skepticism.',
+      },
+    });
+    expect(items.envelopeWithFreshToken).toHaveBeenCalledWith(item);
   });
 
   it('refuses to cancel a confirmed analysis', async () => {
     repository.findAnalysis.mockResolvedValue(
-      analysisRecord({ status: AnalysisStatus.CONFIRMED, calendarItem: item }),
+      analysisRecord({ status: AnalysisStatus.CONFIRMED, item }),
     );
 
     await expect(service.cancel('analysis-1')).rejects.toMatchObject({

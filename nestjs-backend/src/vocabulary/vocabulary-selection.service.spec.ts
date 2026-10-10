@@ -54,8 +54,7 @@ function analysisRecord(candidates: StoredCandidate[]): AnalysisRecord {
       createdAt: new Date('2026-09-02T00:00:00.000Z'),
       purgeAt: null,
     },
-    calendarItem: null,
-    vocabularyItem: null,
+    item: null,
   };
 }
 

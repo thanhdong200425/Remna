@@ -2,7 +2,6 @@ package com.dong.remna.core.data.library
 
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
-import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.testing.FakeAndroidCalendars
 import com.dong.remna.core.testing.FakeConnectivityChecker
@@ -30,54 +29,83 @@ class DefaultSavedItemsRepositoryTest {
     private fun TestScope.repository() = DefaultSavedItemsRepository(
         api = api,
         calendars = calendars,
-        mapper = SavedItemMapper("http://host:3001/api/"),
+        mapper = SavedItemMapper("http://host:3001/api/", SavedItemFixtures.JSON),
         connectivity = connectivity,
         ioDispatcher = StandardTestDispatcher(testScheduler),
     )
 
     // Refresh
 
+    private fun event(id: String, createdAt: String = "2026-09-04T00:00:00.000Z") =
+        SavedItemFixtures.envelope(SavedItemFixtures.eventDto(id, createdAt = createdAt))
+
+    private fun word(id: String, createdAt: String = "2026-09-03T00:00:00.000Z") =
+        SavedItemFixtures.envelope(SavedItemFixtures.wordDto(id, createdAt = createdAt))
+
+    /** The server already sorts across kinds, so the client publishes the order it was given. */
     @Test
-    fun `refresh merges both lists newest first`() = runTest {
-        api.calendarItemList = listOf(SavedItemFixtures.eventDto("e1", createdAt = "2026-09-01T00:00:00.000Z"))
-        api.vocabularyItemList = listOf(SavedItemFixtures.wordDto("w1", createdAt = "2026-09-02T00:00:00.000Z"))
+    fun `refresh loads every kind in one request, in the server's order`() = runTest {
+        api.itemList =
+            listOf(
+                word("w1", createdAt = "2026-09-02T00:00:00.000Z"),
+                event("e1", createdAt = "2026-09-01T00:00:00.000Z"),
+            )
         val repository = repository()
 
         assertTrue(repository.refresh() is AppResult.Success)
 
         assertEquals(listOf("w1", "e1"), repository.items.value.map { it.id })
+        assertEquals(1, api.listCalls)
     }
 
-    /** Half a library reads as items having been deleted, so a partial answer is not published. */
+    /** An empty library reads as items having been deleted, so a failed answer is not published. */
     @Test
-    fun `a failed vocabulary list leaves the cache alone`() = runTest {
-        api.calendarItemList = listOf(SavedItemFixtures.eventDto("e1"))
-        api.vocabularyItemList = listOf(SavedItemFixtures.wordDto("w1"))
+    fun `a failed refresh leaves the cache alone`() = runTest {
+        api.itemList = listOf(event("e1"), word("w1"))
         val repository = repository()
         repository.refresh()
 
         val loaded = repository.items.value.map { it.id }
 
-        api.listVocabularyFailure = FakeRemnaApi.httpError(500, """{"message":"boom"}""")
+        api.listFailure = FakeRemnaApi.httpError(500, """{"message":"boom"}""")
         val result = repository.refresh()
 
         assertTrue(result is AppResult.Failure)
         assertEquals(loaded, repository.items.value.map { it.id })
     }
 
+    /** A backend that has gained a kind must still open in an app that predates it. */
     @Test
-    fun `a failed calendar list leaves the cache alone`() = runTest {
+    fun `an item of an unknown kind is skipped`() = runTest {
+        api.itemList = listOf(event("e1"), word("p1").copy(kind = "place"), word("w1"))
         val repository = repository()
-        api.listCalendarFailure = FakeRemnaApi.httpError(500, """{"message":"boom"}""")
 
-        assertTrue(repository.refresh() is AppResult.Failure)
-        assertEquals(emptyList<SavedItem>(), repository.items.value)
+        assertTrue(repository.refresh() is AppResult.Success)
+
+        assertEquals(listOf("e1", "w1"), repository.items.value.map { it.id })
+    }
+
+    /**
+     * A known kind with a body that does not match is a contract break. It fails the refresh as a
+     * whole rather than crash the app or publish a list with a row missing.
+     */
+    @Test
+    fun `a body that does not parse is a failure, not a crash`() = runTest {
+        api.itemList = listOf(event("e1"))
+        val repository = repository()
+        repository.refresh()
+
+        api.itemList = listOf(event("e1"), word("w1").copy(kind = "calendar"))
+        val result = repository.refresh()
+
+        assertTrue((result as AppResult.Failure).error is DomainError.Unknown)
+        assertEquals(listOf("e1"), repository.items.value.map { it.id })
     }
 
     @Test
     fun `offline is reported as offline`() = runTest {
         connectivity.online = false
-        api.listCalendarFailure = java.io.IOException("no route")
+        api.listFailure = java.io.IOException("no route")
         val repository = repository()
 
         val result = repository.refresh()
@@ -89,32 +117,43 @@ class DefaultSavedItemsRepositoryTest {
 
     @Test
     fun `reading one item returns it with its screenshot token`() = runTest {
-        val access = ScreenshotAccessDto("/api/calendar-items/e1/screenshot", "token-1")
-        api.calendarItemsById = mapOf("e1" to SavedItemFixtures.eventDto("e1", screenshot = access))
+        val access = ScreenshotAccessDto("/api/items/e1/screenshot", "token-1")
+        api.itemsById = mapOf("e1" to SavedItemFixtures.envelope(SavedItemFixtures.eventDto("e1", screenshot = access)))
 
-        val result = repository().item(AnalysisKind.Calendar, "e1")
+        val result = repository().item("e1")
 
         val item = (result as AppResult.Success).data
-        assertEquals("http://host:3001/api/calendar-items/e1/screenshot", item.screenshot?.url)
+        assertEquals("http://host:3001/api/items/e1/screenshot", item.screenshot?.url)
         assertEquals("token-1", item.screenshot?.accessToken)
     }
 
     @Test
     fun `an item that is gone keeps the backend's own message`() = runTest {
-        val result = repository().item(AnalysisKind.Calendar, "missing")
+        val result = repository().item("missing")
 
         val error = (result as AppResult.Failure).error as DomainError.Api
         assertEquals(404, error.status)
-        assertEquals("CALENDAR_ITEM_NOT_FOUND", error.code)
+        assertEquals("ITEM_NOT_FOUND", error.code)
     }
 
     @Test
-    fun `a vocabulary read uses the vocabulary route`() = runTest {
-        api.vocabularyItemsById = mapOf("w1" to SavedItemFixtures.wordDto("w1", term = "ubiquitous"))
+    fun `a vocabulary item is read from the same route`() = runTest {
+        api.itemsById = mapOf("w1" to SavedItemFixtures.envelope(SavedItemFixtures.wordDto("w1", term = "ubiquitous")))
 
-        val result = repository().item(AnalysisKind.Vocabulary, "w1")
+        val result = repository().item("w1")
 
         assertEquals("ubiquitous", ((result as AppResult.Success).data as SavedItem.Word).term)
+        assertEquals(listOf("w1"), api.readItemIds)
+    }
+
+    /** There is no screen that could draw it, so the read fails instead of returning nothing. */
+    @Test
+    fun `reading an item of an unknown kind is a failure`() = runTest {
+        api.itemsById = mapOf("p1" to word("p1").copy(kind = "place"))
+
+        val result = repository().item("p1")
+
+        assertTrue((result as AppResult.Failure).error is DomainError.Unknown)
     }
 
     // Delete
@@ -125,21 +164,21 @@ class DefaultSavedItemsRepositoryTest {
      */
     @Test
     fun `deleting an event removes the Android event before the item`() = runTest {
-        api.calendarItemList = listOf(SavedItemFixtures.eventDto("e1"))
+        api.itemList = listOf(event("e1"))
         val repository = repository()
         repository.refresh()
 
         val result = repository.delete(repository.items.value.single())
 
         assertTrue(result is AppResult.Success)
-        assertTrue(journal.happenedInOrder("deleteEvent", "deleteCalendarItem"))
+        assertTrue(journal.happenedInOrder("deleteEvent", "deleteItem"))
         assertEquals(listOf("event-e1"), calendars.deletedEventIds)
-        assertEquals(listOf("e1"), api.deletedCalendarItemIds)
+        assertEquals(listOf("e1"), api.deletedItemIds)
     }
 
     @Test
     fun `a successful delete drops the row from the cache`() = runTest {
-        api.calendarItemList = listOf(SavedItemFixtures.eventDto("e1"), SavedItemFixtures.eventDto("e2"))
+        api.itemList = listOf(event("e1"), event("e2"))
         val repository = repository()
         repository.refresh()
 
@@ -151,7 +190,7 @@ class DefaultSavedItemsRepositoryTest {
     /** The item is the only remaining way to reach that event, so it is kept. */
     @Test
     fun `a failed Android delete keeps the item and never calls the server`() = runTest {
-        api.calendarItemList = listOf(SavedItemFixtures.eventDto("e1"))
+        api.itemList = listOf(event("e1"))
         val repository = repository()
         repository.refresh()
         calendars.deleteResult = AppResult.Failure(DomainError.CalendarPermissionRequired)
@@ -159,16 +198,16 @@ class DefaultSavedItemsRepositoryTest {
         val result = repository.delete(repository.items.value.single())
 
         assertEquals(DomainError.CalendarPermissionRequired, (result as AppResult.Failure).error)
-        assertEquals(emptyList<String>(), api.deletedCalendarItemIds)
+        assertEquals(emptyList<String>(), api.deletedItemIds)
         assertEquals(listOf("e1"), repository.items.value.map { it.id })
     }
 
     @Test
     fun `a failed server delete keeps the row`() = runTest {
-        api.calendarItemList = listOf(SavedItemFixtures.eventDto("e1"))
+        api.itemList = listOf(event("e1"))
         val repository = repository()
         repository.refresh()
-        api.deleteCalendarItemFailure = FakeRemnaApi.httpError(500, """{"message":"boom"}""")
+        api.deleteItemFailure = FakeRemnaApi.httpError(500, """{"message":"boom"}""")
 
         val result = repository.delete(repository.items.value.single())
 
@@ -179,7 +218,7 @@ class DefaultSavedItemsRepositoryTest {
     /** No Android event behind a word, so nothing touches the calendar. */
     @Test
     fun `deleting a word is one call`() = runTest {
-        api.vocabularyItemList = listOf(SavedItemFixtures.wordDto("w1"))
+        api.itemList = listOf(word("w1"))
         val repository = repository()
         repository.refresh()
 
@@ -187,7 +226,7 @@ class DefaultSavedItemsRepositoryTest {
 
         assertTrue(result is AppResult.Success)
         assertEquals(emptyList<String>(), calendars.deletedEventIds)
-        assertEquals(listOf("w1"), api.deletedVocabularyItemIds)
+        assertEquals(listOf("w1"), api.deletedItemIds)
     }
 
     /**

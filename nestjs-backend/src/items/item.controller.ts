@@ -14,25 +14,25 @@ import { ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { ImageStorageService } from '../analysis/image-storage.service';
 import { LocalProductApiGuard } from '../analysis/local-product-api.guard';
-import { CalendarItemService } from './calendar-item.service';
+import { ItemService } from './item.service';
 
-@ApiTags('calendar-items')
-@Controller('calendar-items')
+@ApiTags('items')
+@Controller('items')
 @UseGuards(LocalProductApiGuard)
-export class CalendarItemController {
+export class ItemController {
   constructor(
-    private readonly service: CalendarItemService,
+    private readonly service: ItemService,
     private readonly storage: ImageStorageService,
   ) {}
 
   @Get()
   list(): Promise<unknown[]> {
-    return this.service.listItems();
+    return this.service.list();
   }
 
   @Get(':id')
   get(@Param('id') id: string): Promise<unknown> {
-    return this.service.getItem(id);
+    return this.service.get(id);
   }
 
   @Get(':id/screenshot')
@@ -49,7 +49,7 @@ export class CalendarItemController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   async delete(@Param('id') id: string): Promise<void> {
-    const storageKey = await this.service.deleteItem(id);
+    const storageKey = await this.service.delete(id);
     if (storageKey) await this.storage.delete(storageKey);
   }
 }

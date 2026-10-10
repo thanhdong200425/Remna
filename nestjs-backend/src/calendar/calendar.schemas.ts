@@ -71,6 +71,21 @@ export const finalizeCalendarItemSchema = z.object({
   androidEventId: z.string().min(1).max(500),
 });
 
+/**
+ * A confirmed calendar item as `Item.payload` stores it. `androidEventId` is
+ * not here: it lives in `Item.externalId`, where the database keeps it unique.
+ */
+export const calendarItemPayloadSchema = z.object({
+  title: z.string(),
+  startAt: z.iso.datetime(),
+  endAt: z.iso.datetime(),
+  timeZone: z.string(),
+  location: z.string().nullable(),
+  notes: z.string().nullable(),
+  reminderMinutesBeforeStart: z.number().int().nullable(),
+  androidCalendarId: z.string(),
+});
+
 export type CalendarExtraction = z.infer<typeof calendarExtractionSchema>;
 export type CalendarDraft = z.infer<typeof calendarDraftSchema>;
 export type ReservationDraft = z.infer<typeof reservationDraftSchema>;

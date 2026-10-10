@@ -20,73 +20,55 @@ enum AnalysisStatus {
 }
 
 model Screenshot {
-  id              String          @id @default(uuid()) @db.Uuid
-  sha256          String          @unique
+  id              String    @id @default(uuid()) @db.Uuid
+  sha256          String    @unique
   mimeType        String
   byteSize        Int
   width           Int
   height          Int
-  storageKey      String          @unique
-  accessTokenHash String          @unique
-  createdAt       DateTime        @default(now()) @db.Timestamptz(3)
-  purgeAt         DateTime?       @db.Timestamptz(3)
+  storageKey      String    @unique
+  accessTokenHash String    @unique
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  purgeAt         DateTime? @db.Timestamptz(3)
   analysis        Analysis?
-  calendarItem    CalendarItem?
-  vocabularyItem  VocabularyItem?
+  item            Item?
 }
 
 model Analysis {
-  id             String          @id @default(uuid()) @db.Uuid
-  screenshotId   String          @unique @db.Uuid
-  idempotencyKey String          @unique @db.Uuid
+  id             String         @id @default(uuid()) @db.Uuid
+  screenshotId   String         @unique @db.Uuid
+  idempotencyKey String         @unique @db.Uuid
   kind           AnalysisKind
-  status         AnalysisStatus  @default(DRAFT)
+  status         AnalysisStatus @default(DRAFT)
   model          String
   attemptCount   Int
   draft          Json
   reservedDraft  Json?
-  createdAt      DateTime        @default(now()) @db.Timestamptz(3)
-  updatedAt      DateTime        @updatedAt @db.Timestamptz(3)
-  expiresAt      DateTime        @db.Timestamptz(3)
-  screenshot     Screenshot      @relation(fields: [screenshotId], references: [id], onDelete: Cascade)
-  calendarItem   CalendarItem?
-  vocabularyItem VocabularyItem?
+  createdAt      DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime       @updatedAt @db.Timestamptz(3)
+  expiresAt      DateTime       @db.Timestamptz(3)
+  screenshot     Screenshot     @relation(fields: [screenshotId], references: [id], onDelete: Cascade)
+  item           Item?
 
   @@index([expiresAt, status])
 }
 
-model CalendarItem {
-  id                String     @id @default(uuid()) @db.Uuid
-  analysisId        String     @unique @db.Uuid
-  screenshotId      String     @unique @db.Uuid
-  title             String
-  startAt           DateTime   @db.Timestamptz(3)
-  endAt             DateTime   @db.Timestamptz(3)
-  timeZone          String
-  androidCalendarId String
-  androidEventId    String     @unique
-  optionalFields    Json
-  createdAt         DateTime   @default(now()) @db.Timestamptz(3)
-  analysis          Analysis   @relation(fields: [analysisId], references: [id], onDelete: Cascade)
-  screenshot        Screenshot @relation(fields: [screenshotId], references: [id], onDelete: Cascade)
+/// One confirmed item of any kind. The fields of the kind are in `payload`.
+model Item {
+  id             String       @id @default(uuid()) @db.Uuid
+  kind           AnalysisKind
+  analysisId     String       @unique @db.Uuid
+  screenshotId   String       @unique @db.Uuid
+  /// The fields of this kind. Validated with zod on every write and read.
+  payload        Json
+  payloadVersion Int          @default(1)
+  /// The id of this item in the other app. Calendar: the Android event id.
+  externalId     String?
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  analysis       Analysis     @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  screenshot     Screenshot   @relation(fields: [screenshotId], references: [id], onDelete: Cascade)
 
-  @@index([createdAt])
-}
-
-model VocabularyItem {
-  id             String     @id @default(uuid()) @db.Uuid
-  analysisId     String     @unique @db.Uuid
-  screenshotId   String     @unique @db.Uuid
-  term           String
-  definition     String
-  partOfSpeech   String?
-  example        String?
-  pronunciation  String?
-  sourceSentence String?
-  createdAt      DateTime   @default(now()) @db.Timestamptz(3)
-  analysis       Analysis   @relation(fields: [analysisId], references: [id], onDelete: Cascade)
-  screenshot     Screenshot @relation(fields: [screenshotId], references: [id], onDelete: Cascade)
-
+  @@unique([kind, externalId])
   @@index([createdAt])
 }
 

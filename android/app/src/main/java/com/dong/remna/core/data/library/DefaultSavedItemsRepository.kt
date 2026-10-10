@@ -4,17 +4,13 @@ import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.Dispatcher
 import com.dong.remna.core.common.RemnaDispatcher
 import com.dong.remna.core.common.map
-import com.dong.remna.core.common.mergeSavedItems
 import com.dong.remna.core.data.calendar.AndroidCalendars
 import com.dong.remna.core.data.network.ConnectivityChecker
 import com.dong.remna.core.data.network.RemnaApi
 import com.dong.remna.core.data.network.apiCall
-import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.domain.library.SavedItemsRepository
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,32 +40,18 @@ constructor(
     private val cache = MutableStateFlow<List<SavedItem>>(emptyList())
     override val items: StateFlow<List<SavedItem>> = cache.asStateFlow()
 
+    /**
+     * The mapping runs inside `apiCall` on purpose. A body the mapper cannot read then comes back
+     * as a failure and leaves the cache alone, the same as a request that never answered.
+     */
     override suspend fun refresh(): AppResult<Unit> = withContext(ioDispatcher) {
-        val (events, words) = coroutineScope {
-            val eventsCall = async { apiCall(connectivity) { api.calendarItems() } }
-            val wordsCall = async { apiCall(connectivity) { api.vocabularyItems() } }
-            eventsCall.await() to wordsCall.await()
-        }
-
-        // Either failure leaves the cache alone. Half a library reads as items having been deleted,
-        // which is a worse lie than a list that is a few seconds old.
-        if (events is AppResult.Failure) return@withContext events
-        if (words is AppResult.Failure) return@withContext words
-
-        cache.value = mergeSavedItems(
-            events = (events as AppResult.Success).data.map { mapper.toDomain(it.item) },
-            words = (words as AppResult.Success).data.map { mapper.toDomain(it.item) },
-        )
-        AppResult.Success(Unit)
+        apiCall(connectivity) { api.items().mapNotNull(mapper::toDomain) }
+            .map { cache.value = it }
     }
 
-    override suspend fun item(kind: AnalysisKind, id: String): AppResult<SavedItem> = withContext(ioDispatcher) {
-        when (kind) {
-            AnalysisKind.Calendar ->
-                apiCall(connectivity) { api.calendarItem(id) }.map { mapper.toDomain(it.item) }
-
-            AnalysisKind.Vocabulary ->
-                apiCall(connectivity) { api.vocabularyItem(id) }.map { mapper.toDomain(it.item) }
+    override suspend fun item(id: String): AppResult<SavedItem> = withContext(ioDispatcher) {
+        apiCall(connectivity) {
+            mapper.toDomain(api.item(id)) ?: error("The saved item $id is of a kind this app does not know.")
         }
     }
 
@@ -83,11 +65,7 @@ constructor(
             if (removed is AppResult.Failure) return@withContext removed
         }
 
-        val deleted = when (item) {
-            is SavedItem.Event -> apiCall(connectivity) { api.deleteCalendarItem(item.id) }
-            is SavedItem.Word -> apiCall(connectivity) { api.deleteVocabularyItem(item.id) }
-        }
-
-        deleted.map { cache.update { list -> list.filterNot { it.id == item.id } } }
+        apiCall(connectivity) { api.deleteItem(item.id) }
+            .map { cache.update { list -> list.filterNot { it.id == item.id } } }
     }
 }

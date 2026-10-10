@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
-import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.domain.library.SavedItemsRepository
 import dagger.assisted.Assisted
@@ -36,7 +35,7 @@ data object SavedItemDeleted
 
 /**
  * Both detail screens. They differ in what they draw, not in what they do, so one ViewModel serves
- * both and the kind it was opened with picks the routes.
+ * both. One route reads an item of any kind, so the ViewModel needs only the id.
  *
  * **The item is loaded once** and kept. It is tempting to reload whenever the screen resumes, the
  * way Home and Library do, but a saved item is not a list: every single-item read mints a new
@@ -52,13 +51,12 @@ class SavedItemDetailViewModel
 @AssistedInject
 constructor(
     private val repository: SavedItemsRepository,
-    @Assisted private val kind: AnalysisKind,
     @Assisted private val itemId: String,
 ) : ViewModel() {
 
     @AssistedFactory
     interface Factory {
-        fun create(kind: AnalysisKind, itemId: String): SavedItemDetailViewModel
+        fun create(itemId: String): SavedItemDetailViewModel
     }
 
     private val _uiState = MutableStateFlow(SavedItemDetailUiState())
@@ -74,7 +72,7 @@ constructor(
     fun reload() {
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true, error = null) }
-            when (val result = repository.item(kind, itemId)) {
+            when (val result = repository.item(itemId)) {
                 is AppResult.Success ->
                     _uiState.update { it.copy(item = result.data, loading = false) }
 

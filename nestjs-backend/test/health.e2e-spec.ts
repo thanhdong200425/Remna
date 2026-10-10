@@ -84,8 +84,7 @@ describe('Health API (e2e)', () => {
   });
 
   it('hides every local product route unless they are explicitly enabled', async () => {
-    await request(httpServer).get('/api/calendar-items').expect(404);
-    await request(httpServer).get('/api/vocabulary-items').expect(404);
+    await request(httpServer).get('/api/items').expect(404);
     await request(httpServer).post('/api/analyses').expect(404);
   });
 

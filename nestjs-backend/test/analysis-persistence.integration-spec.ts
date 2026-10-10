@@ -23,6 +23,15 @@ const draft = {
   selectedTerm: null,
 };
 
+const payload = {
+  term: 'skepticism',
+  definition: 'An attitude of doubting whether something is true.',
+  partOfSpeech: 'noun',
+  pronunciation: null,
+  example: null,
+  sourceSentence: draft.sourceSentence,
+};
+
 function image(sha256: string): ValidatedImage {
   return {
     bytes: Buffer.from('img'),
@@ -102,64 +111,126 @@ describe('Analysis persistence (integration)', () => {
     const analysis = await createVocabularyAnalysis({});
     expect(analysis.screenshot.purgeAt).not.toBeNull();
 
-    await repository.finalizeVocabulary({
+    await repository.finalizeItem({
       analysisId: analysis.id,
-      term: 'skepticism',
-      definition: 'An attitude of doubting whether something is true.',
-      partOfSpeech: 'noun',
-      pronunciation: null,
-      example: null,
-      sourceSentence: draft.sourceSentence,
+      kind: AnalysisKind.VOCABULARY,
+      payload,
+      externalId: null,
     });
 
     const confirmed = await repository.findAnalysis(analysis.id);
     expect(confirmed?.status).toBe(AnalysisStatus.CONFIRMED);
     expect(confirmed?.screenshot.purgeAt).toBeNull();
-    expect(confirmed?.vocabularyItem?.term).toBe('skepticism');
+    expect(confirmed?.item?.kind).toBe(AnalysisKind.VOCABULARY);
+    expect(confirmed?.item?.payload).toEqual(payload);
   });
 
   it('returns the existing item rather than inserting a second one', async () => {
     const analysis = await createVocabularyAnalysis({});
-    const first = await repository.finalizeVocabulary({
+    const first = await repository.finalizeItem({
       analysisId: analysis.id,
-      term: 'skepticism',
-      definition: 'First definition.',
-      partOfSpeech: null,
-      pronunciation: null,
-      example: null,
-      sourceSentence: null,
+      kind: AnalysisKind.VOCABULARY,
+      payload: { ...payload, definition: 'First definition.' },
+      externalId: null,
     });
-    const second = await repository.finalizeVocabulary({
+    const second = await repository.finalizeItem({
       analysisId: analysis.id,
-      term: 'something else',
-      definition: 'Second definition.',
-      partOfSpeech: null,
-      pronunciation: null,
-      example: null,
-      sourceSentence: null,
+      kind: AnalysisKind.VOCABULARY,
+      payload: { ...payload, definition: 'Second definition.' },
+      externalId: null,
     });
 
     expect(second.id).toBe(first.id);
-    expect(second.definition).toBe('First definition.');
+    expect(second.payload).toMatchObject({ definition: 'First definition.' });
+  });
+
+  // The rule `CalendarItem.androidEventId @unique` enforced before the generic
+  // table: one Android event belongs to one item.
+  it('refuses a second calendar item for the same Android event', async () => {
+    const externalId = randomUUID();
+    const first = await createVocabularyAnalysis({
+      kind: AnalysisKind.CALENDAR,
+    });
+    const second = await createVocabularyAnalysis({
+      kind: AnalysisKind.CALENDAR,
+    });
+    await repository.finalizeItem({
+      analysisId: first.id,
+      kind: AnalysisKind.CALENDAR,
+      payload,
+      externalId,
+    });
+
+    await expect(
+      repository.finalizeItem({
+        analysisId: second.id,
+        kind: AnalysisKind.CALENDAR,
+        payload,
+        externalId,
+      }),
+    ).rejects.toThrow();
+  });
+
+  // PostgreSQL treats every NULL as distinct in a unique index, which is what
+  // lets kinds with nothing in another app share the `externalId` column.
+  it('allows many items with no external id', async () => {
+    const first = await createVocabularyAnalysis({});
+    const second = await createVocabularyAnalysis({});
+
+    for (const analysis of [first, second]) {
+      await repository.finalizeItem({
+        analysisId: analysis.id,
+        kind: AnalysisKind.VOCABULARY,
+        payload,
+        externalId: null,
+      });
+    }
+
+    await expect(
+      prisma.item.count({
+        where: { analysisId: { in: [first.id, second.id] } },
+      }),
+    ).resolves.toBe(2);
+  });
+
+  it('lists items of every kind together, newest first', async () => {
+    const older = await createVocabularyAnalysis({});
+    const newer = await createVocabularyAnalysis({
+      kind: AnalysisKind.CALENDAR,
+    });
+    const word = await repository.finalizeItem({
+      analysisId: older.id,
+      kind: AnalysisKind.VOCABULARY,
+      payload,
+      externalId: null,
+    });
+    const event = await repository.finalizeItem({
+      analysisId: newer.id,
+      kind: AnalysisKind.CALENDAR,
+      payload,
+      externalId: randomUUID(),
+    });
+
+    const ids = (await repository.listItems()).map((item) => item.id);
+
+    expect(ids).toContain(word.id);
+    expect(ids.indexOf(event.id)).toBeLessThan(ids.indexOf(word.id));
   });
 
   it('cascades the analysis and item away with the screenshot row', async () => {
     const analysis = await createVocabularyAnalysis({});
-    await repository.finalizeVocabulary({
+    await repository.finalizeItem({
       analysisId: analysis.id,
-      term: 'skepticism',
-      definition: 'An attitude of doubting whether something is true.',
-      partOfSpeech: null,
-      pronunciation: null,
-      example: null,
-      sourceSentence: null,
+      kind: AnalysisKind.VOCABULARY,
+      payload,
+      externalId: null,
     });
 
     await prisma.screenshot.delete({ where: { id: analysis.screenshotId } });
 
     await expect(repository.findAnalysis(analysis.id)).resolves.toBeNull();
     await expect(
-      prisma.vocabularyItem.findUnique({ where: { analysisId: analysis.id } }),
+      prisma.item.findUnique({ where: { analysisId: analysis.id } }),
     ).resolves.toBeNull();
   });
 });

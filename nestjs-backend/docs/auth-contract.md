@@ -181,12 +181,12 @@ Android client rules:
 
 ## Ownership of product data (rollout step 3)
 
-- `AccessTokenGuard` replaces `LocalProductApiGuard` on `analyses`, `calendar-items` and
-  `vocabulary-items`. `ENABLE_UNAUTHENTICATED_PRODUCT_API` is deleted.
-- Add `userId` to `Analysis`, `Screenshot`, `CalendarItem` and `VocabularyItem`. Delete the existing
+- `AccessTokenGuard` replaces `LocalProductApiGuard` on `analyses` and `items`.
+  `ENABLE_UNAUTHENTICATED_PRODUCT_API` is deleted.
+- Add `userId` to `Analysis`, `Screenshot` and `Item`. Delete the existing
   development rows and screenshot files in the same migration.
 - Unique keys become per user: `(userId, sha256)`, `(userId, idempotencyKey)`,
-  `(userId, androidEventId)`.
+  `(userId, kind, externalId)`.
   - Why: `findDuplicate` in `analysis.repository.ts` searches all rows today, so user B could receive
     user A's item as `existing_item`.
 - Another user's item answers the same `404` as a missing one. A `403` would show that it exists.

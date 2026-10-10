@@ -1,31 +1,29 @@
 package com.dong.remna.core.domain.library
 
 import com.dong.remna.core.common.AppResult
-import com.dong.remna.core.domain.analysis.AnalysisKind
 import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Everything the user has saved, in one list.
  *
- * The backend has no combined route, so this merges `GET /calendar-items` and
- * `GET /vocabulary-items` and sorts them by `createdAt`. Expo refetches both on every screen focus
- * and keeps nothing (`expo/src/hooks/use-saved-items.ts`); here one `@Singleton` holds the list, so
- * Home and Library read the same data and a delete on a detail screen is visible on both the moment
- * the user lands back.
+ * `GET /items` answers every kind together, already sorted by `createdAt`. One `@Singleton` holds
+ * the list, so Home and Library read the same data and a delete on a detail screen is visible on
+ * both the moment the user lands back.
  *
  * Per `android/CLAUDE.md`: the repository *is* the cache. There is no Room table behind it, and
  * [items] starts empty, so every screen must tolerate an empty first frame.
  */
 interface SavedItemsRepository {
 
-    /** The merged list, newest first. Empty until the first [refresh] lands. */
+    /** The list, newest first. Empty until the first [refresh] answers. */
     val items: StateFlow<List<SavedItem>>
 
     /**
-     * Reloads both lists.
+     * Reloads the list.
      *
-     * A failure on either side leaves [items] exactly as it was: half a library reads as items
-     * having been deleted, which is worse than showing a list that is a few seconds old.
+     * A failure leaves [items] exactly as it was: an empty library reads as items having been
+     * deleted, which is worse than showing a list that is a few seconds old. An item of a kind
+     * this version of the app does not know is left out.
      */
     suspend fun refresh(): AppResult<Unit>
 
@@ -36,7 +34,7 @@ interface SavedItemsRepository {
      * Call it once when a detail screen opens; calling it again invalidates the token the screen is
      * already showing an image with.
      */
-    suspend fun item(kind: AnalysisKind, id: String): AppResult<SavedItem>
+    suspend fun item(id: String): AppResult<SavedItem>
 
     /**
      * Deletes an item, and for an event the Android calendar event with it.
