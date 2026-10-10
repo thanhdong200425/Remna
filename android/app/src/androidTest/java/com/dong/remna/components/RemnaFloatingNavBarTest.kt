@@ -26,7 +26,7 @@ class RemnaFloatingNavBarTest {
 
     @Test
     fun everyTargetKeepsItsSpokenName() {
-        compose.setRemnaContent { RemnaFloatingNavBar(RemnaNavTab.Home, {}, {}, {}, {}) }
+        compose.setRemnaContent { RemnaFloatingNavBar(RemnaNavTab.Home, {}, {}) }
 
         compose.onNodeWithContentDescription("Home").assertIsDisplayed()
         compose.onNodeWithContentDescription("Library").assertIsDisplayed()
@@ -36,30 +36,20 @@ class RemnaFloatingNavBarTest {
 
     @Test
     fun theActiveTabIsTheOneMarkedSelected() {
-        compose.setRemnaContent { RemnaFloatingNavBar(RemnaNavTab.Library, {}, {}, {}, {}) }
+        compose.setRemnaContent { RemnaFloatingNavBar(RemnaNavTab.Library, {}, {}) }
 
         compose.onNodeWithContentDescription("Library").assertIsSelected()
         compose.onNodeWithContentDescription("Home").assertIsNotSelected()
         compose.onNodeWithContentDescription("Profile").assertIsNotSelected()
     }
 
+    /** The active tab calls nothing: its screen is already showing. */
     @Test
-    fun theProfileTabIsMarkedSelectedOnTheProfileScreen() {
-        compose.setRemnaContent { RemnaFloatingNavBar(RemnaNavTab.Profile, {}, {}, {}, {}) }
-
-        compose.onNodeWithContentDescription("Profile").assertIsSelected()
-        compose.onNodeWithContentDescription("Home").assertIsNotSelected()
-        compose.onNodeWithContentDescription("Library").assertIsNotSelected()
-    }
-
-    @Test
-    fun eachTargetCallsItsOwnHandler() {
-        var home = 0
-        var library = 0
-        var profile = 0
+    fun everyTabButTheActiveOneCallsBackWithItself() {
+        val tabs = mutableListOf<RemnaNavTab>()
         var scan = 0
         compose.setRemnaContent {
-            RemnaFloatingNavBar(RemnaNavTab.Home, { home++ }, { library++ }, { profile++ }, { scan++ })
+            RemnaFloatingNavBar(RemnaNavTab.Home, { tabs += it }, { scan++ })
         }
 
         compose.onNodeWithContentDescription("Home").performClick()
@@ -67,16 +57,14 @@ class RemnaFloatingNavBarTest {
         compose.onNodeWithContentDescription("Profile").performClick()
         compose.onNodeWithContentDescription("Choose a screenshot").performClick()
 
-        assertEquals(1, home)
-        assertEquals(1, library)
-        assertEquals(1, profile)
+        assertEquals(listOf(RemnaNavTab.Library, RemnaNavTab.Profile), tabs)
         assertEquals(1, scan)
     }
 
     @Test
     fun theWholeBarFitsOnANarrowPhone() {
         compose.setRemnaContent(size = Screen.Compact) {
-            RemnaFloatingNavBar(RemnaNavTab.Home, {}, {}, {}, {})
+            RemnaFloatingNavBar(RemnaNavTab.Home, {}, {})
         }
 
         compose.onNodeWithContentDescription("Home").assertIsDisplayed()
@@ -88,7 +76,7 @@ class RemnaFloatingNavBarTest {
     @Test
     fun theWholeBarFitsAtTheLargeFontSize() {
         compose.setRemnaContent(size = Screen.Compact, fontScale = LARGE_FONT_SCALE) {
-            RemnaFloatingNavBar(RemnaNavTab.Home, {}, {}, {}, {})
+            RemnaFloatingNavBar(RemnaNavTab.Home, {}, {})
         }
 
         compose.onNodeWithContentDescription("Home").assertIsDisplayed()

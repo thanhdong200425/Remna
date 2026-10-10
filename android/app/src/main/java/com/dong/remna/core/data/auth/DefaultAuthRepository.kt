@@ -8,6 +8,7 @@ import com.dong.remna.core.common.flatMap
 import com.dong.remna.core.common.map
 import com.dong.remna.core.data.network.ConnectivityChecker
 import com.dong.remna.core.data.network.apiCall
+import com.dong.remna.core.data.network.bearer
 import com.dong.remna.core.domain.auth.AuthErrorCodes
 import com.dong.remna.core.domain.auth.AuthRepository
 import com.dong.remna.core.domain.auth.AuthSessionStore
@@ -142,16 +143,28 @@ constructor(
         authCall { api.signInWithGoogle(deviceIds.getOrCreate(), GoogleBody(idToken)) },
     )
 
-    override suspend fun logOut(): AppResult<Unit> = withContext(ioDispatcher) {
+    /**
+     * The local session is deleted first, and the server is told after.
+     *
+     * Why: the user asked to be signed out on this phone, and a slow or missing network must not
+     * delay that. It also means nothing is deleted after the wait for the server, when another
+     * user can already be signed in.
+     *
+     * The work runs on [appScope]. The Sign in screen replaces the caller as soon as the local
+     * session is gone, and the request must still be sent then.
+     */
+    override suspend fun logOut(): AppResult<Unit> = appScopeAsync {
+        // A refresh that answers after the local delete would save the session again. Waiting
+        // also gives the request below the newest refresh token.
+        awaitRefreshInFlight()
         val token = sessions.read()?.refreshToken
+        clearLocal()
         if (token != null) {
-            // Best effort. An unknown token is already 204, and a missing network must not keep
-            // the local session: the user asked to be signed out on this phone.
+            // Best effort. An unknown token is already 204.
             apiCall(connectivity) { api.logOut(deviceIds.getOrCreate(), RefreshBody(token)) }
         }
-        clearLocal()
         AppResult.Success(Unit)
-    }
+    }.await()
 
     override suspend fun me(): AppResult<AuthUser> = authorized { bearer ->
         api.me(bearer).toDomain()
@@ -163,25 +176,32 @@ constructor(
      * Why: the user has confirmed, and the delete cannot be undone. A request that stops in the
      * middle can leave an account that is deleted on the server with a session on this phone.
      */
-    override suspend fun deleteAccount(): AppResult<Unit> = appScope.async { deleteAccountAsValue() }.await()
+    override suspend fun deleteAccount(): AppResult<Unit> = appScopeAsync { deleteAccountNow() }.await()
 
-    /** An unexpected exception is returned as a value, for the same reason as in [refreshAsValue]. */
-    private suspend fun deleteAccountAsValue(): AppResult<Unit> = try {
-        val result = authorized { bearer -> api.deleteAccount(bearer) }
+    /**
+     * The request, its second try and the local delete are all for the user who confirmed.
+     *
+     * Why: the session can change while the request is on the way. User A signs out and user B
+     * signs in. Without the checks, the second try deletes B's account with B's token, or A's
+     * `204` signs B out.
+     */
+    private suspend fun deleteAccountNow(): AppResult<Unit> {
+        val owner = _user.value?.id ?: return failure("no session")
+        val result = authorized(onlyFor = owner) { bearer -> api.deleteAccount(bearer) }
         if (result is AppResult.Success) {
             // A refresh that started before the delete can still answer with a session. It would
             // save the deleted user again, so the local delete waits for it.
-            refreshMutex.withLock { refreshInFlight }?.join()
-            // Set before clearLocal(): the Sign in screen opens when the user becomes null, and
-            // it must already see this value.
-            _accountDeleted.value = true
-            clearLocal()
+            awaitRefreshInFlight()
+            val current = _user.value
+            // Skipped only when another user is signed in now. Their session stays.
+            if (current == null || current.id == owner) {
+                // Set before clearLocal(): the Sign in screen opens when the user becomes null,
+                // and it must already see this value.
+                _accountDeleted.value = true
+                clearLocal()
+            }
         }
-        result
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Throwable) {
-        AppResult.Failure(DomainError.Unknown(e))
+        return result
     }
 
     override fun current(): AccessToken? = accessToken
@@ -195,23 +215,28 @@ constructor(
      * No token yet, or `UNAUTHENTICATED`: refresh once, then try the call once. A second 401 is
      * returned as itself. Refresh failure is returned as itself, and only `INVALID_REFRESH_TOKEN`
      * has cleared the session by then.
+     *
+     * With [onlyFor], the call is sent only with a token of that user. `TokenAuthenticator` has
+     * the same rule for product routes.
      */
-    private suspend fun <T> authorized(block: suspend (bearer: String) -> T): AppResult<T> {
-        var alreadyRefreshed = false
-        var token = accessToken?.value
-        if (token == null) {
+    private suspend fun <T> authorized(onlyFor: String? = null, block: suspend (bearer: String) -> T): AppResult<T> {
+        // Both tries go through here, so the rule about the user cannot be skipped for one of them.
+        suspend fun send(token: AccessToken?): AppResult<T> = when {
+            token == null -> failure("no access token")
+            onlyFor != null && token.userId != onlyFor -> failure("the session changed")
+            else -> authCall { block(bearer(token.value)) }
+        }
+
+        val refreshedFirst = accessToken == null
+        if (refreshedFirst) {
             val refreshed = refreshSingleFlight()
             if (refreshed is AppResult.Failure) return refreshed
-            token = accessToken?.value
-            alreadyRefreshed = true
         }
-        val current = token ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("no access token")))
-        val first = authCall { block("Bearer $current") }
-        if (!first.isUnauthenticated() || alreadyRefreshed) return first
+        val first = send(accessToken)
+        if (refreshedFirst || !first.isUnauthenticated()) return first
         val refreshed = refreshSingleFlight()
         if (refreshed is AppResult.Failure) return refreshed
-        val next = accessToken?.value ?: return refreshed.map { error("missing access token after refresh") }
-        return authCall { block("Bearer $next") }
+        return send(accessToken)
     }
 
     /**
@@ -221,29 +246,36 @@ constructor(
     private suspend fun refreshSingleFlight(): AppResult<AuthUser> {
         val task = refreshMutex.withLock {
             refreshInFlight?.takeIf { it.isActive }
-                ?: appScope.async { refreshAsValue() }.also { refreshInFlight = it }
+                ?: appScopeAsync { performRefresh() }.also { refreshInFlight = it }
         }
         return task.await()
     }
 
+    /** Returns when no refresh is running. A refresh that starts later is not waited for. */
+    private suspend fun awaitRefreshInFlight() {
+        refreshMutex.withLock { refreshInFlight }?.join()
+    }
+
     /**
-     * [performRefresh], with an unexpected exception returned as a value.
+     * Starts [block] on [appScope], with an unexpected exception returned as a value.
      *
      * The session store can throw, for example when the Keystore fails. Without this, every caller
-     * waiting on the refresh would get that exception, and a repository must not throw across a
+     * waiting on the result would get that exception, and a repository must not throw across a
      * layer boundary.
      */
-    private suspend fun refreshAsValue(): AppResult<AuthUser> = try {
-        performRefresh()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Throwable) {
-        AppResult.Failure(DomainError.Unknown(e))
+    private fun <T> appScopeAsync(block: suspend () -> AppResult<T>): Deferred<AppResult<T>> = appScope.async {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            AppResult.Failure(DomainError.Unknown(e))
+        }
     }
 
     private suspend fun performRefresh(): AppResult<AuthUser> {
         val stored = sessions.read()
-            ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("no refresh token")))
+            ?: return failure("no refresh token")
         val result = authCall { api.refresh(deviceIds.getOrCreate(), RefreshBody(stored.refreshToken)) }
         if (result is AppResult.Failure && result.error.isInvalidRefreshToken()) {
             clearLocal()
@@ -277,6 +309,10 @@ constructor(
         }
     }
 }
+
+/** A failure that comes from the state of this class, not from the server. */
+private fun failure(reason: String): AppResult<Nothing> =
+    AppResult.Failure(DomainError.Unknown(IllegalStateException(reason)))
 
 private fun AppResult<*>.isUnauthenticated(): Boolean {
     val error = (this as? AppResult.Failure)?.error as? DomainError.Api ?: return false

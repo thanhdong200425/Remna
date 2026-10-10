@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.DpSize
+import com.dong.remna.core.designsystem.components.RemnaNavTab
 import com.dong.remna.feature.profile.ui.ProfileScreen
 import com.dong.remna.feature.profile.ui.ProfileUiState
 import com.dong.remna.support.LARGE_FONT_SCALE
@@ -57,24 +58,17 @@ class ProfileScreenTest {
 
     @Test
     fun theOtherTabsAndTheScreenshotActionCallBack() {
-        var homes = 0
-        var libraries = 0
+        val tabs = mutableListOf<RemnaNavTab>()
         var scans = 0
         compose.setRemnaContent {
-            ProfileScreen(
-                uiState = signedIn,
-                onHomeClick = { homes++ },
-                onLibraryClick = { libraries++ },
-                onChooseScreenshotClick = { scans++ },
-            )
+            ProfileScreen(uiState = signedIn, onTabClick = { tabs += it }, onChooseScreenshotClick = { scans++ })
         }
 
         compose.onNodeWithContentDescription("Home").performClick()
         compose.onNodeWithContentDescription("Library").performClick()
         compose.onNodeWithContentDescription("Choose a screenshot").performClick()
 
-        assertEquals(1, homes)
-        assertEquals(1, libraries)
+        assertEquals(listOf(RemnaNavTab.Home, RemnaNavTab.Library), tabs)
         assertEquals(1, scans)
     }
 

@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.DpSize
 import com.dong.remna.core.common.LibraryFilter
 import com.dong.remna.core.common.LibraryGroup
 import com.dong.remna.core.common.LibraryGroupLabel
+import com.dong.remna.core.designsystem.components.RemnaNavTab
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.feature.library.ui.SavedItemPreviews
 import com.dong.remna.feature.library.ui.list.LibraryScreen
@@ -117,17 +118,17 @@ class LibraryScreenTest {
 
     @Test
     fun theProfileTabCallsBack() {
-        var opened = 0
+        val tabs = mutableListOf<RemnaNavTab>()
         compose.setRemnaContent {
             LibraryScreen(
                 uiState = LibraryUiState(groups = groups, savedCount = 2, loading = false),
-                onProfileClick = { opened++ },
+                onTabClick = { tabs += it },
             )
         }
 
         compose.onNodeWithContentDescription("Profile").performClick()
 
-        assertEquals(1, opened)
+        assertEquals(listOf(RemnaNavTab.Profile), tabs)
     }
 
     @Test

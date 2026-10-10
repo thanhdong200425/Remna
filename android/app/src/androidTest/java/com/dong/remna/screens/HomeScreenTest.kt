@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.dong.remna.core.designsystem.components.RemnaNavTab
 import com.dong.remna.core.domain.analysis.ResumePoint
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.feature.library.ui.SavedItemPreviews
@@ -59,7 +60,7 @@ class HomeScreenTest {
             HomeScreen(
                 uiState = HomeUiState(resumePoint = ResumePoint.ReviewWord, loading = false),
                 onSearchClick = {},
-                onLibraryClick = {},
+                onTabClick = {},
                 onChooseScreenshotClick = {},
                 onResumeClick = { resumed++ },
                 onItemClick = {},
@@ -75,12 +76,12 @@ class HomeScreenTest {
     @Test
     fun theSearchButtonAndSeeAllBothOpenTheLibrary() {
         var searches = 0
-        var seeAll = 0
+        val tabs = mutableListOf<RemnaNavTab>()
         compose.setRemnaContent {
             HomeScreen(
                 uiState = HomeUiState(recent = SavedItemPreviews.items, loading = false),
                 onSearchClick = { searches++ },
-                onLibraryClick = { seeAll++ },
+                onTabClick = { tabs += it },
                 onChooseScreenshotClick = {},
                 onResumeClick = {},
                 onItemClick = {},
@@ -92,7 +93,7 @@ class HomeScreenTest {
         compose.onNodeWithText("See all").performClick()
 
         assertEquals(1, searches)
-        assertEquals(1, seeAll)
+        assertEquals(listOf(RemnaNavTab.Library), tabs)
     }
 
     @Test
@@ -102,7 +103,7 @@ class HomeScreenTest {
             HomeScreen(
                 uiState = HomeUiState(recent = SavedItemPreviews.items, loading = false),
                 onSearchClick = {},
-                onLibraryClick = {},
+                onTabClick = {},
                 onChooseScreenshotClick = {},
                 onResumeClick = {},
                 onItemClick = { clicked = it },
@@ -138,17 +139,16 @@ class HomeScreenTest {
     /** The account actions are on the Profile tab. Home only opens it, from the nav bar. */
     @Test
     fun theProfileTabCallsBackAndHomeHasNoAccountActions() {
-        var opened = 0
+        val tabs = mutableListOf<RemnaNavTab>()
         compose.setRemnaContent {
             HomeScreen(
                 uiState = HomeUiState(loading = false),
                 onSearchClick = {},
-                onLibraryClick = {},
+                onTabClick = { tabs += it },
                 onChooseScreenshotClick = {},
                 onResumeClick = {},
                 onItemClick = {},
                 onRefresh = {},
-                onProfileClick = { opened++ },
             )
         }
 
@@ -156,7 +156,7 @@ class HomeScreenTest {
         compose.onNodeWithText("Delete account").assertDoesNotExist()
         compose.onNodeWithContentDescription("Profile").performClick()
 
-        assertEquals(1, opened)
+        assertEquals(listOf(RemnaNavTab.Profile), tabs)
     }
 
     private fun setHome(
@@ -167,7 +167,7 @@ class HomeScreenTest {
         HomeScreen(
             uiState = uiState,
             onSearchClick = {},
-            onLibraryClick = {},
+            onTabClick = {},
             onChooseScreenshotClick = {},
             onResumeClick = {},
             onItemClick = {},

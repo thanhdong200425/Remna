@@ -101,7 +101,11 @@ object NetworkModule {
                 // because a release build would leak tokens; kept debug-only here because a
                 // multipart screenshot body is megabytes of base64 in the log.
                 addInterceptor(
-                    HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.HEADERS },
+                    HttpLoggingInterceptor().apply {
+                        level = HttpLoggingInterceptor.Level.HEADERS
+                        // `GET /me` and `DELETE /me` put the access token on this client by hand.
+                        redactHeader(AUTHORIZATION)
+                    },
                 )
             }
         }

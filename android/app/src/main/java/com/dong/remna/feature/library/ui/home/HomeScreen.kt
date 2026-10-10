@@ -60,8 +60,7 @@ import com.dong.remna.feature.library.ui.savedItemTitle
 @Composable
 fun HomeRoute(
     onSearchClick: () -> Unit,
-    onLibraryClick: () -> Unit,
-    onProfileClick: () -> Unit,
+    onTabClick: (RemnaNavTab) -> Unit,
     onChooseScreenshotClick: () -> Unit,
     onResumeClick: (ResumePoint) -> Unit,
     onItemClick: (SavedItem) -> Unit,
@@ -78,8 +77,7 @@ fun HomeRoute(
     HomeScreen(
         uiState = uiState,
         onSearchClick = onSearchClick,
-        onLibraryClick = onLibraryClick,
-        onProfileClick = onProfileClick,
+        onTabClick = onTabClick,
         onChooseScreenshotClick = onChooseScreenshotClick,
         onResumeClick = { onResumeClick(uiState.resumePoint) },
         onItemClick = onItemClick,
@@ -93,13 +91,12 @@ fun HomeRoute(
 internal fun HomeScreen(
     uiState: HomeUiState,
     onSearchClick: () -> Unit,
-    onLibraryClick: () -> Unit,
+    onTabClick: (RemnaNavTab) -> Unit,
     onChooseScreenshotClick: () -> Unit,
     onResumeClick: () -> Unit,
     onItemClick: (SavedItem) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
-    onProfileClick: () -> Unit = {},
 ) {
     Box(modifier = modifier.fillMaxSize().background(RemnaColors.Background)) {
         PullToRefreshBox(
@@ -167,7 +164,7 @@ internal fun HomeScreen(
                             style = RemnaTextStyles.SectionAction,
                             color = RemnaColors.Primary,
                             modifier = Modifier
-                                .clickable(onClick = onLibraryClick)
+                                .clickable { onTabClick(RemnaNavTab.Library) }
                                 .padding(vertical = 13.dp),
                         )
                     }
@@ -188,10 +185,7 @@ internal fun HomeScreen(
 
         RemnaFloatingNavBar(
             active = RemnaNavTab.Home,
-            // Home is already the destination showing, so its own tab does nothing.
-            onHomeClick = {},
-            onLibraryClick = onLibraryClick,
-            onProfileClick = onProfileClick,
+            onTabClick = onTabClick,
             onScanClick = onChooseScreenshotClick,
             modifier = Modifier.align(Alignment.BottomCenter),
         )
@@ -291,7 +285,7 @@ private fun HomeScreen(uiState: HomeUiState) {
     HomeScreen(
         uiState = uiState,
         onSearchClick = {},
-        onLibraryClick = {},
+        onTabClick = {},
         onChooseScreenshotClick = {},
         onResumeClick = {},
         onItemClick = {},

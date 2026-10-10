@@ -12,9 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,20 +29,19 @@ import com.dong.remna.R
 import com.dong.remna.core.designsystem.components.RemnaButton
 import com.dong.remna.core.designsystem.components.RemnaButtonVariant
 import com.dong.remna.core.designsystem.components.RemnaCard
+import com.dong.remna.core.designsystem.components.RemnaDeleteDialog
 import com.dong.remna.core.designsystem.components.RemnaFloatingNavBar
 import com.dong.remna.core.designsystem.components.RemnaNavBarClearance
 import com.dong.remna.core.designsystem.components.RemnaNavTab
 import com.dong.remna.core.designsystem.components.RemnaTextButton
 import com.dong.remna.core.designsystem.components.RemnaTextButtonTone
 import com.dong.remna.core.designsystem.theme.RemnaColors
-import com.dong.remna.core.designsystem.theme.RemnaRadii
 import com.dong.remna.core.designsystem.theme.RemnaTextStyles
 import com.dong.remna.core.designsystem.theme.RemnaTheme
 
 @Composable
 fun ProfileRoute(
-    onHomeClick: () -> Unit,
-    onLibraryClick: () -> Unit,
+    onTabClick: (RemnaNavTab) -> Unit,
     onChooseScreenshotClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel = hiltViewModel(),
@@ -53,8 +50,7 @@ fun ProfileRoute(
 
     ProfileScreen(
         uiState = uiState,
-        onHomeClick = onHomeClick,
-        onLibraryClick = onLibraryClick,
+        onTabClick = onTabClick,
         onChooseScreenshotClick = onChooseScreenshotClick,
         onSignOut = viewModel::signOut,
         onDeleteAccount = viewModel::deleteAccount,
@@ -74,8 +70,7 @@ fun ProfileRoute(
 internal fun ProfileScreen(
     uiState: ProfileUiState,
     modifier: Modifier = Modifier,
-    onHomeClick: () -> Unit = {},
-    onLibraryClick: () -> Unit = {},
+    onTabClick: (RemnaNavTab) -> Unit = {},
     onChooseScreenshotClick: () -> Unit = {},
     onSignOut: () -> Unit = {},
     onDeleteAccount: () -> Unit = {},
@@ -146,10 +141,7 @@ internal fun ProfileScreen(
 
         RemnaFloatingNavBar(
             active = RemnaNavTab.Profile,
-            onHomeClick = onHomeClick,
-            onLibraryClick = onLibraryClick,
-            // Profile is already the destination showing, so its own tab does nothing.
-            onProfileClick = {},
+            onTabClick = onTabClick,
             onScanClick = onChooseScreenshotClick,
             modifier = Modifier.align(Alignment.BottomCenter),
         )
@@ -177,42 +169,12 @@ internal fun ProfileScreen(
  */
 @Composable
 internal fun DeleteAccountDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = stringResource(R.string.profile_delete_account_title),
-                style = RemnaTextStyles.EmptyTitle,
-                color = RemnaColors.Heading,
-            )
-        },
-        text = {
-            Text(
-                text = stringResource(R.string.profile_delete_account_body),
-                style = RemnaTextStyles.Body,
-                color = RemnaColors.Body,
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(
-                    text = stringResource(R.string.profile_delete_account_confirm),
-                    style = RemnaTextStyles.TextButtonLabel,
-                    color = RemnaColors.Error,
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(
-                    text = stringResource(R.string.profile_delete_account_cancel),
-                    style = RemnaTextStyles.TextButtonLabel,
-                    color = RemnaColors.Primary,
-                )
-            }
-        },
-        containerColor = RemnaColors.Card,
-        shape = RemnaRadii.CardShape,
+    RemnaDeleteDialog(
+        title = stringResource(R.string.profile_delete_account_title),
+        body = stringResource(R.string.profile_delete_account_body),
+        confirmLabel = stringResource(R.string.profile_delete_account_confirm),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
     )
 }
 

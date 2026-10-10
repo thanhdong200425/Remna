@@ -2,6 +2,7 @@ package com.dong.remna.feature.library.ui.navigation
 
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import com.dong.remna.core.designsystem.components.RemnaNavTab
 import com.dong.remna.core.domain.analysis.ResumePoint
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.feature.library.ui.detail.CalendarItemDetailRoute
@@ -39,9 +40,7 @@ fun SavedItem.destination(): NavKey = when (this) {
 
 fun EntryProviderScope<NavKey>.libraryEntries(
     onSearchClick: () -> Unit,
-    onLibraryClick: () -> Unit,
-    onHomeClick: () -> Unit,
-    onProfileClick: () -> Unit,
+    onTabClick: (RemnaNavTab) -> Unit,
     onChooseScreenshotClick: () -> Unit,
     onResumeClick: (ResumePoint) -> Unit,
     onItemClick: (SavedItem) -> Unit,
@@ -51,8 +50,7 @@ fun EntryProviderScope<NavKey>.libraryEntries(
     entry<Home> {
         HomeRoute(
             onSearchClick = onSearchClick,
-            onLibraryClick = onLibraryClick,
-            onProfileClick = onProfileClick,
+            onTabClick = onTabClick,
             onChooseScreenshotClick = onChooseScreenshotClick,
             onResumeClick = onResumeClick,
             onItemClick = onItemClick,
@@ -61,8 +59,7 @@ fun EntryProviderScope<NavKey>.libraryEntries(
     entry<Library> { key ->
         LibraryRoute(
             focusSearch = key.focusSearch,
-            onHomeClick = onHomeClick,
-            onProfileClick = onProfileClick,
+            onTabClick = onTabClick,
             onChooseScreenshotClick = onChooseScreenshotClick,
             onItemClick = onItemClick,
         )
