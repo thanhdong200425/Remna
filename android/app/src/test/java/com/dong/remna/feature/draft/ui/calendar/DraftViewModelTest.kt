@@ -576,6 +576,33 @@ class DraftViewModelTest {
         assertFalse(viewModel.uiState.value.canConfirm)
     }
 
+    /**
+     * The switch screen replaces this one, and then the flow changes kind. Without the latch this
+     * screen would answer that change with a navigation of its own, on top of the switch screen's.
+     */
+    @Test
+    fun `nothing navigates from here once a kind switch has started`() = runTest {
+        val repository = FakeAnalysisFlowRepository(flowWithDraft())
+        val viewModel = viewModel(repository = repository)
+        advanceUntilIdle()
+
+        viewModel.events.test {
+            viewModel.onSwitchKindStarted()
+            repository.flow.value = PersistedFlow(
+                analysis = DraftAnalysis.Vocabulary(
+                    analysisId = "an_1",
+                    expiresAt = "2026-09-10T00:00:00.000Z",
+                    draft = VocabularyDraft(),
+                ),
+            )
+            advanceUntilIdle()
+            repository.flow.value = PersistedFlow()
+            advanceUntilIdle()
+
+            expectNoEvents()
+        }
+    }
+
     // --- helpers ----------------------------------------------------------------------------------
 
     private fun viewModel(

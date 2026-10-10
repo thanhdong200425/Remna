@@ -14,6 +14,7 @@ import com.dong.remna.core.data.network.apiCall
 import com.dong.remna.core.datastore.AnalysisFlowDataStore
 import com.dong.remna.core.datastore.emptyFlow
 import com.dong.remna.core.domain.analysis.AnalysisFlowRepository
+import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.analysis.AnalyzeOutcome
 import com.dong.remna.core.domain.analysis.DraftAnalysis
 import com.dong.remna.core.domain.analysis.PendingFinalization
@@ -22,6 +23,7 @@ import com.dong.remna.core.domain.analysis.PersistedFlow
 import com.dong.remna.core.domain.analysis.ScreenshotSource
 import com.dong.remna.core.domain.analysis.VocabularySelection
 import com.dong.remna.core.domain.analysis.isAnalysisGone
+import com.dong.remna.core.domain.analysis.isKindNotFound
 import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.domain.calendar.ConfirmOutcome
 import com.dong.remna.core.domain.calendar.NewCalendarEvent
@@ -124,7 +126,75 @@ constructor(
     override suspend fun updateCalendarDraft(draft: CalendarDraft): AppResult<Unit> = writeLock.withLock {
         val current = dataStore.read()
         val analysis = current.analysis as? DraftAnalysis.Calendar ?: return AppResult.Success(Unit)
-        dataStore.write(current.copy(analysis = analysis.copy(draft = draft)))
+        dataStore.write(
+            current.copy(
+                analysis = analysis.copy(draft = draft),
+                draftEdited = current.draftEdited || draft != analysis.draft,
+            ),
+        )
+    }
+
+    override suspend fun requestKindSwitch(kind: AnalysisKind): AppResult<Unit> = writeLock.withLock {
+        val current = dataStore.read()
+        val analysis = current.analysis
+            ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("No draft to switch.")))
+        // The Android event exists and only this flow knows its id. A switch would change the draft
+        // under it and leave the event in the calendar with no item to own it.
+        if (current.pendingFinalization != null) {
+            return AppResult.Failure(DomainError.Unknown(IllegalStateException("The draft already has an event.")))
+        }
+        if (kind == analysis.kind) return AppResult.Success(Unit)
+        dataStore.write(current.copy(pendingKindSwitch = kind))
+    }
+
+    /**
+     * The second half of a switch. [requestKindSwitch] already wrote the kind down, and that write is
+     * what makes a lost answer harmless: whatever happens to this call, the flow still says which
+     * kind was asked for, and the same request can go out again.
+     */
+    override suspend fun switchKind(): AppResult<DraftAnalysis> = writeLock.withLock {
+        val current = dataStore.read()
+        val analysis = current.analysis
+        val kind = current.pendingKindSwitch
+        if (analysis == null || kind == null) {
+            return AppResult.Failure(DomainError.Unknown(IllegalStateException("No kind switch is pending.")))
+        }
+
+        val answer = withContext(ioDispatcher) {
+            apiCall(connectivity) {
+                // The model may run, so this goes through the client with the long read timeout.
+                analyzeApi.switchKind(analysis.analysisId, SwitchKindDto(kind.wireName(), contextFactory.create()))
+            }
+        }.flatMap { response -> response.toDraftAnalysis(json) }
+
+        when (answer) {
+            // One write: a flow that held the new draft and the old word selection, even for a
+            // moment, would be one the screens cannot draw.
+            is AppResult.Success -> dataStore.write(
+                current.copy(
+                    analysis = answer.data,
+                    vocabularySelection = null,
+                    pendingKindSwitch = null,
+                    draftEdited = false,
+                ),
+            ).flatMap { answer }
+
+            is AppResult.Failure -> when {
+                // The server did not switch, so the old draft is still the right one on both sides.
+                answer.error.isKindNotFound ->
+                    dataStore.write(current.copy(pendingKindSwitch = null)).flatMap { answer }
+
+                // The draft no longer exists on the server. Nothing in this flow can be confirmed.
+                answer.error.isAnalysisGone -> {
+                    screenshots.delete(current.pendingScreenshot?.uri)
+                    dataStore.clear().flatMap { answer }
+                }
+
+                // No clear answer: the server may or may not have switched. The pending kind stays,
+                // so Retry and Resume send the same request.
+                else -> answer
+            }
+        }
     }
 
     /**
@@ -206,7 +276,12 @@ constructor(
     override suspend fun updateVocabularyCard(card: VocabularyCard): AppResult<Unit> = writeLock.withLock {
         val current = dataStore.read()
         val selection = current.vocabularySelection ?: return AppResult.Success(Unit)
-        dataStore.write(current.copy(vocabularySelection = selection.copy(card = card)))
+        dataStore.write(
+            current.copy(
+                vocabularySelection = selection.copy(card = card),
+                draftEdited = current.draftEdited || card != selection.card,
+            ),
+        )
     }
 
     override suspend fun submitTerm(term: String): AppResult<Boolean> = writeLock.withLock {
@@ -430,7 +505,10 @@ constructor(
 
     private suspend fun store(outcome: AnalyzeOutcome, current: PersistedFlow): AppResult<AnalyzeOutcome> {
         val written = when (outcome) {
-            is AnalyzeOutcome.Draft -> dataStore.write(current.copy(analysis = outcome.analysis))
+            // A new draft: nothing was edited yet and no switch is on the way.
+            is AnalyzeOutcome.Draft -> dataStore.write(
+                current.copy(analysis = outcome.analysis, pendingKindSwitch = null, draftEdited = false),
+            )
 
             // Identical bytes were analyzed and confirmed before, so there is nothing left to
             // review and the staged copy is dead weight.

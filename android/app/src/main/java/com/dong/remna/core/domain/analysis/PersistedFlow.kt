@@ -63,6 +63,13 @@ sealed interface DraftAnalysis {
     val analysisId: String
     val expiresAt: String
 
+    /**
+     * The other kinds this draft can switch to with one tap: the kinds the model saw in the
+     * screenshot, and the kinds the user extracted before. Empty in a flow stored by an app version
+     * from before the switch existed.
+     */
+    val alternativeKinds: List<AnalysisKind>
+
     val kind: AnalysisKind
 
     @Serializable
@@ -71,6 +78,7 @@ sealed interface DraftAnalysis {
         override val reused: Boolean = false,
         override val analysisId: String,
         override val expiresAt: String,
+        override val alternativeKinds: List<AnalysisKind> = emptyList(),
         val draft: CalendarDraft,
     ) : DraftAnalysis {
         override val kind: AnalysisKind get() = AnalysisKind.Calendar
@@ -82,6 +90,7 @@ sealed interface DraftAnalysis {
         override val reused: Boolean = false,
         override val analysisId: String,
         override val expiresAt: String,
+        override val alternativeKinds: List<AnalysisKind> = emptyList(),
         val draft: VocabularyDraft,
     ) : DraftAnalysis {
         override val kind: AnalysisKind get() = AnalysisKind.Vocabulary
@@ -113,6 +122,14 @@ data class PendingFinalization(val analysisId: String, val androidCalendarId: St
  * Two cross-field invariants hold on every value that comes out of the store, and
  * [com.dong.remna.core.datastore.normalizePersistedFlow] is what enforces them: a vocabulary flow
  * never carries [pendingFinalization], and a calendar flow never carries [vocabularySelection].
+ *
+ * [pendingKindSwitch] is the kind the user asked to switch the draft to. It is written before the
+ * request and removed after a clear answer, so a lost answer costs nothing: Resume sends the same
+ * request again, and the server answers it without a second model call. It is never set together
+ * with [pendingFinalization], because a draft with an Android event behind it cannot switch.
+ *
+ * [draftEdited] is true once the user changed the draft. A switch throws the edits away, so the
+ * screen asks first when it is true.
  */
 @Serializable
 data class PersistedFlow(
@@ -120,4 +137,6 @@ data class PersistedFlow(
     val analysis: DraftAnalysis? = null,
     val vocabularySelection: VocabularySelection? = null,
     val pendingFinalization: PendingFinalization? = null,
+    val pendingKindSwitch: AnalysisKind? = null,
+    val draftEdited: Boolean = false,
 )

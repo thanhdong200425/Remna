@@ -29,9 +29,16 @@ enum class ResumePoint {
 
     /** A vocabulary analysis whose card is waiting to be reviewed and saved. */
     ReviewWord,
+
+    /** A switch to another kind that has no clear answer yet. Resume sends the same request again. */
+    SwitchKind,
 }
 
 fun resumePointOf(flow: PersistedFlow): ResumePoint = when {
+    // Checked first: until the switch has an answer, the app does not know which kind the server
+    // holds, so no draft screen can be trusted.
+    flow.analysis != null && flow.pendingKindSwitch != null -> ResumePoint.SwitchKind
+
     flow.analysis is DraftAnalysis.Calendar -> ResumePoint.Draft
 
     flow.analysis is DraftAnalysis.Vocabulary ->

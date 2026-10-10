@@ -54,6 +54,11 @@ model Analysis {
   attemptCount   Int
   draft          Json
   reservedDraft  Json?
+  /// Every kind the AI saw in the screenshot. The first one is the kind it chose. Never changes.
+  detectedKinds  AnalysisKind[] @default([])
+  /// Drafts of the kinds the user switched away from. Key: the wire kind, for example "calendar".
+  /// `null` means the AI found nothing of that kind. Validated with zod on every read.
+  otherDrafts    Json           @default("{}")
   createdAt      DateTime       @default(now()) @db.Timestamptz(3)
   updatedAt      DateTime       @updatedAt @db.Timestamptz(3)
   expiresAt      DateTime       @db.Timestamptz(3)

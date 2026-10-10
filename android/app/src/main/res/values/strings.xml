@@ -159,6 +159,25 @@
     <string name="discard_keep">Keep my draft</string>
 
     <!--
+      Switching a draft to another kind. New in step 1b; there is no Expo counterpart.
+
+      The chips reuse kind_calendar and kind_vocabulary. The title of the question takes one of them
+      as its argument: "Switch to Word?".
+    -->
+    <string name="switch_kind_more">More</string>
+    <string name="switch_kind_more_title">Other kinds</string>
+    <string name="switch_kind_ask_title">Switch to %1$s?</string>
+    <string name="switch_kind_ask_body">Your changes to this draft will be lost.</string>
+    <string name="switch_kind_ask_confirm">Switch</string>
+    <string name="switch_kind_ask_keep">Keep editing</string>
+    <string name="switch_kind_title_calendar">Looking for an event</string>
+    <string name="switch_kind_title_vocabulary">Looking for a word</string>
+    <string name="switch_kind_retry">Retry</string>
+    <string name="switch_kind_not_found_calendar">Remnas found no event in this screenshot.</string>
+    <string name="switch_kind_not_found_vocabulary">Remnas found no word to learn in this screenshot.</string>
+    <string name="switch_kind_expired">This draft expired. Share the screenshot again.</string>
+
+    <!--
       Word choice — expo/src/components/word-choice-screen.tsx.
 
       A plural rather than two strings, because the Expo screen switches on `N === 1` in JSX.

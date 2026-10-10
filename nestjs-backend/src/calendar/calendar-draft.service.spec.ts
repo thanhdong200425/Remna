@@ -6,6 +6,7 @@ const completeExtraction = (
   overrides: Partial<AgentExtraction> = {},
 ): AgentExtraction => ({
   kind: 'calendar',
+  alternativeKinds: [],
   unsupportedReason: null,
   unsupportedMessage: null,
   title: 'Team planning',

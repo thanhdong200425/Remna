@@ -1,4 +1,4 @@
-package com.dong.remna.feature.intake.ui.preview
+package com.dong.remna.core.ui
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -32,10 +32,13 @@ import com.dong.remna.core.designsystem.theme.RemnaRadii
 // the animations in `expo/src/components/preview-screen.tsx`, at its durations, and they earn their
 // place: `POST /analyses` can block for about 125 seconds with no progress signal of any kind from
 // the backend, and a bare spinner over a still image for that long looks broken.
+//
+// They live in `core/ui` because two features show them: Preview during the first analysis, and the
+// kind switch while the model reads the same screenshot again.
 
 /** A dimming veil with a light line sweeping down it: "Remna is reading this". */
 @Composable
-internal fun ScanOverlay(imageHeight: Dp, modifier: Modifier = Modifier) {
+fun ScanOverlay(imageHeight: Dp, modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "scan")
     val progress by transition.animateFloat(
         initialValue = 0f,
@@ -65,7 +68,7 @@ internal fun ScanOverlay(imageHeight: Dp, modifier: Modifier = Modifier) {
  * model is still deciding what the answer is.
  */
 @Composable
-internal fun SkeletonCard(modifier: Modifier = Modifier) {
+fun SkeletonCard(modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "skeleton")
     val pulse by transition.animateFloat(
         initialValue = 0.45f,

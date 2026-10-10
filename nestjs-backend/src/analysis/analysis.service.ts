@@ -8,14 +8,19 @@ import { KindRegistry } from '../items/kind-registry';
 import { VocabularySelectionService } from '../vocabulary/vocabulary-selection.service';
 import { AnalysisApiException } from './analysis-api.exception';
 import {
-  ANALYSIS_MODEL,
   type AnalysisAgent,
   LangChainAnalysisAgent,
 } from './analysis-agent.service';
 import { type AnalysisRecord, AnalysisRepository } from './analysis.repository';
-import { analysisContextSchema } from './analysis.schemas';
+import {
+  type AnalysisContext,
+  analysisContextSchema,
+  detectedKindsOf,
+  switchKindSchema,
+} from './analysis.schemas';
 import { ImageStorageService } from './image-storage.service';
 import { ImageValidatorService } from './image-validator.service';
+import { KindSwitchService } from './kind-switch.service';
 
 const idempotencyKeySchema = z.uuid();
 const DRAFT_LIFETIME_MS = 24 * 60 * 60 * 1_000;
@@ -32,6 +37,7 @@ export class AnalysisService {
     private readonly items: ItemService,
     private readonly calendar: CalendarHandler,
     private readonly vocabularySelection: VocabularySelectionService,
+    private readonly kindSwitch: KindSwitchService,
     agent: LangChainAnalysisAgent,
   ) {
     this.agent = agent;
@@ -51,14 +57,7 @@ export class AnalysisService {
         'Idempotency-Key must be a UUID.',
       );
     }
-    const context = analysisContextSchema.safeParse(input.context);
-    if (!context.success || !IANAZone.isValidZone(context.data.timeZone)) {
-      throw new AnalysisApiException(
-        HttpStatus.BAD_REQUEST,
-        'INVALID_ANALYSIS_CONTEXT',
-        'Analysis context must include a valid local time, IANA timezone, and locale.',
-      );
-    }
+    const context = this.parseContext(input.context);
 
     const image = await this.imageValidator.validate(input.file);
     const duplicate = await this.repository.findDuplicate(
@@ -82,7 +81,7 @@ export class AnalysisService {
       const agentResult = await this.agent.analyze(
         image.bytes,
         image.mimeType,
-        context.data,
+        context,
         (extraction) =>
           this.kinds.forWire(extraction.kind)?.assertUsable?.(extraction),
       );
@@ -102,7 +101,7 @@ export class AnalysisService {
       if (!handler) {
         throw new Error(`No handler is registered for ${extraction.kind}`);
       }
-      const draft = handler.draftFromExtraction(extraction, context.data);
+      const draft = handler.draftFromExtraction(extraction, context);
 
       const expiresAt = new Date(Date.now() + DRAFT_LIFETIME_MS);
       try {
@@ -113,7 +112,8 @@ export class AnalysisService {
           accessTokenHash: stored.accessTokenHash,
           idempotencyKey: key.data,
           kind: handler.kind,
-          model: ANALYSIS_MODEL,
+          detectedKinds: this.storedKinds(detectedKindsOf(extraction)),
+          model: this.agent.model,
           attemptCount: agentResult.attemptCount,
           draft,
           expiresAt,
@@ -132,19 +132,7 @@ export class AnalysisService {
       }
     } catch (error) {
       await this.storage.delete(stored.storageKey);
-      if (error instanceof AnalysisApiException) throw error;
-      if (error instanceof Error && error.name === 'TimeoutError') {
-        throw new AnalysisApiException(
-          HttpStatus.GATEWAY_TIMEOUT,
-          'ANALYSIS_TIMEOUT',
-          'Screenshot analysis timed out. Try again.',
-        );
-      }
-      throw new AnalysisApiException(
-        HttpStatus.BAD_GATEWAY,
-        'ANALYSIS_UNAVAILABLE',
-        'Screenshot analysis is unavailable. Try again.',
-      );
+      throw this.agentFailure(error);
     }
 
     // The stored row owns the screenshot from here on, so a failure while
@@ -183,6 +171,45 @@ export class AnalysisService {
     });
     this.assertDraftActive(analysis);
     return this.vocabularySelection.selectTerm(analysis, input);
+  }
+
+  /**
+   * Moves the draft to the kind the user picked. The agent runs at most once
+   * per kind, so this can take as long as `analyze`.
+   */
+  async switchKind(
+    userId: string,
+    id: string,
+    input: unknown,
+  ): Promise<unknown> {
+    const body = switchKindSchema.safeParse(input);
+    const target = body.success ? this.kinds.forWire(body.data.kind) : null;
+    if (!body.success || !target) {
+      throw new AnalysisApiException(
+        HttpStatus.BAD_REQUEST,
+        'INVALID_KIND',
+        'Choose one of the kinds Remnas supports.',
+      );
+    }
+    const context = this.parseContext(body.data.context);
+
+    const analysis = await this.requireAnalysis(userId, id);
+    if (analysis.item) {
+      throw new AnalysisApiException(
+        HttpStatus.CONFLICT,
+        'ITEM_ALREADY_CONFIRMED',
+        'Delete the saved item instead.',
+      );
+    }
+    this.assertDraftActive(analysis);
+
+    let switched: AnalysisRecord;
+    try {
+      switched = await this.kindSwitch.switchTo(analysis, target, context);
+    } catch (error) {
+      throw this.agentFailure(error);
+    }
+    return this.mapAnalysis(switched, false);
   }
 
   async finalize(userId: string, id: string, input: unknown): Promise<unknown> {
@@ -239,7 +266,48 @@ export class AnalysisService {
       analysisId: analysis.id,
       expiresAt: analysis.expiresAt.toISOString(),
       draft: handler.parseDraft(analysis.draft),
+      alternativeKinds: this.kindSwitch.alternativesOf(analysis),
     };
+  }
+
+  private parseContext(input: unknown): AnalysisContext {
+    const context = analysisContextSchema.safeParse(input);
+    if (!context.success || !IANAZone.isValidZone(context.data.timeZone)) {
+      throw new AnalysisApiException(
+        HttpStatus.BAD_REQUEST,
+        'INVALID_ANALYSIS_CONTEXT',
+        'Analysis context must include a valid local time, IANA timezone, and locale.',
+      );
+    }
+    return context.data;
+  }
+
+  /** The kind names of the agent, as the database stores them. */
+  private storedKinds(wireKinds: string[]): AnalysisKind[] {
+    return wireKinds.flatMap((wireKind) => {
+      const handler = this.kinds.forWire(wireKind);
+      return handler ? [handler.kind] : [];
+    });
+  }
+
+  /**
+   * What a failed agent call answers. An error that already has a code for
+   * the client is kept as it is.
+   */
+  private agentFailure(error: unknown): AnalysisApiException {
+    if (error instanceof AnalysisApiException) return error;
+    if (error instanceof Error && error.name === 'TimeoutError') {
+      return new AnalysisApiException(
+        HttpStatus.GATEWAY_TIMEOUT,
+        'ANALYSIS_TIMEOUT',
+        'Screenshot analysis timed out. Try again.',
+      );
+    }
+    return new AnalysisApiException(
+      HttpStatus.BAD_GATEWAY,
+      'ANALYSIS_UNAVAILABLE',
+      'Screenshot analysis is unavailable. Try again.',
+    );
   }
 
   private assertKind(

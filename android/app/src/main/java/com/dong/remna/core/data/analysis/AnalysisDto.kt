@@ -26,6 +26,8 @@ data class AnalyzeResponseDto(
     val expiresAt: String? = null,
     val draft: JsonObject? = null,
     val item: SavedItemRefDto? = null,
+    /** Only on a draft. Kind names, as the server spells them. */
+    val alternativeKinds: List<String> = emptyList(),
 )
 
 /**
@@ -61,6 +63,15 @@ data class VocabularyCandidateDto(
     val example: String? = null,
     val origin: CandidateOrigin = CandidateOrigin.Detected,
 )
+
+/**
+ * The body of `POST /analyses/{id}/kind`.
+ *
+ * [context] travels again because a switch to the calendar kind reads the screenshot afresh, and
+ * "tomorrow at 9" only means something next to the device's time and zone.
+ */
+@Serializable
+data class SwitchKindDto(val kind: String, val context: AnalysisContextDto)
 
 /**
  * The `context` part every analyze request carries, as `analysis.schemas.ts` requires it:

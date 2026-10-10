@@ -21,6 +21,7 @@ import type {
 } from './analysis.repository';
 import { AnalysisService } from './analysis.service';
 import type { ImageStorageService } from './image-storage.service';
+import { KindSwitchService } from './kind-switch.service';
 
 const validDraft = {
   title: 'Team planning',
@@ -111,6 +112,7 @@ const vocabularyDraft = {
 
 const calendarExtraction = {
   kind: 'calendar',
+  alternativeKinds: [],
   unsupportedReason: null,
   unsupportedMessage: null,
   title: 'Team planning',
@@ -174,6 +176,8 @@ function analysisRecord(
     attemptCount: 1,
     draft: validDraft,
     reservedDraft: null,
+    detectedKinds: [AnalysisKind.CALENDAR],
+    otherDrafts: {},
     createdAt: new Date('2026-09-02T00:00:00.000Z'),
     updatedAt: new Date('2026-09-02T00:00:00.000Z'),
     expiresAt: new Date(Date.now() + 60_000),
@@ -190,15 +194,22 @@ describe(AnalysisService.name, () => {
     createAnalysis: jest.fn(),
     updateDraft: jest.fn(),
     reserve: jest.fn(),
+    switchKind: jest.fn(),
+    rememberMissingKind: jest.fn(),
     finalizeItem: jest.fn(),
     deleteDraft: jest.fn(),
     expiredDrafts: jest.fn(),
   };
-  const storage = { save: jest.fn(), delete: jest.fn() };
+  const storage = { save: jest.fn(), read: jest.fn(), delete: jest.fn() };
   const imageValidator = { validate: jest.fn() };
   const items = { envelopeWithFreshToken: jest.fn() };
   const vocabularySelection = { selectTerm: jest.fn() };
-  const agent = { analyze: jest.fn(), defineTerm: jest.fn() };
+  const agent = {
+    model: 'gemini-test-model',
+    analyze: jest.fn(),
+    analyzeAs: jest.fn(),
+    defineTerm: jest.fn(),
+  };
 
   // The handlers are real, so these tests also cover the wiring between the
   // service, the registry, and each kind.
@@ -206,19 +217,33 @@ describe(AnalysisService.name, () => {
     repository as unknown as AnalysisRepository,
     new CalendarDraftService(),
   );
+  const kinds = new KindRegistry([
+    calendar,
+    new VocabularyHandler(new VocabularyDraftService()),
+  ]);
   const service = new AnalysisService(
     repository as unknown as AnalysisRepository,
     storage as unknown as ImageStorageService,
     imageValidator,
-    new KindRegistry([
-      calendar,
-      new VocabularyHandler(new VocabularyDraftService()),
-    ]),
+    kinds,
     items as unknown as ItemService,
     calendar,
     vocabularySelection as unknown as VocabularySelectionService,
+    new KindSwitchService(
+      repository as unknown as AnalysisRepository,
+      storage as unknown as ImageStorageService,
+      kinds,
+      agent as unknown as LangChainAnalysisAgent,
+    ),
     agent as unknown as LangChainAnalysisAgent,
   );
+
+  function switchTo(kind: unknown): Promise<unknown> {
+    return service.switchKind(userId, 'analysis-1', {
+      kind,
+      context: analysisContext,
+    });
+  }
 
   function analyze(): Promise<unknown> {
     return service.analyze({
@@ -291,10 +316,33 @@ describe(AnalysisService.name, () => {
     );
   });
 
+  // The model id is a setting now, so the row must say which model answered.
+  it('stores the model the agent uses with a new analysis', async () => {
+    agent.analyze.mockResolvedValue({
+      extraction: calendarExtraction,
+      attemptCount: 1,
+    });
+    repository.createAnalysis.mockResolvedValue(analysisRecord());
+
+    await analyze();
+
+    expect(repository.createAnalysis).toHaveBeenCalledWith(
+      expect.objectContaining({ model: 'gemini-test-model' }),
+    );
+  });
+
   it.each([
     ['reserve', () => service.reserve(otherUserId, 'analysis-1', {})],
     ['selectTerm', () => service.selectTerm(otherUserId, 'analysis-1', {})],
     ['finalize', () => service.finalize(otherUserId, 'analysis-1', {})],
+    [
+      'switchKind',
+      () =>
+        service.switchKind(otherUserId, 'analysis-1', {
+          kind: 'vocabulary',
+          context: analysisContext,
+        }),
+    ],
   ])(
     'answers ANALYSIS_NOT_FOUND when %s is called for a draft of another user',
     async (_name, call) => {
@@ -535,6 +583,146 @@ describe(AnalysisService.name, () => {
       },
     });
     expect(items.envelopeWithFreshToken).toHaveBeenCalledWith(item);
+  });
+
+  it('stores the kinds the agent detected, its own choice first', async () => {
+    agent.analyze.mockResolvedValue({
+      extraction: {
+        ...calendarExtraction,
+        alternativeKinds: ['vocabulary', 'calendar'],
+      },
+      attemptCount: 1,
+    });
+    repository.createAnalysis.mockResolvedValue(analysisRecord());
+
+    await analyze();
+
+    expect(repository.createAnalysis).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: AnalysisKind.CALENDAR,
+        detectedKinds: [AnalysisKind.CALENDAR, AnalysisKind.VOCABULARY],
+      }),
+    );
+  });
+
+  it('adds the kinds the user can switch to, to a draft answer', async () => {
+    repository.findDuplicate.mockResolvedValue(
+      analysisRecord({
+        detectedKinds: [AnalysisKind.CALENDAR, AnalysisKind.VOCABULARY],
+      }),
+    );
+
+    await expect(analyze()).resolves.toMatchObject({
+      kind: 'calendar',
+      alternativeKinds: ['vocabulary'],
+    });
+
+    repository.findDuplicate.mockResolvedValue(analysisRecord());
+
+    await expect(analyze()).resolves.toMatchObject({ alternativeKinds: [] });
+  });
+
+  it('switches a draft through the switch service and answers the new draft', async () => {
+    repository.findAnalysis.mockResolvedValue(analysisRecord());
+    storage.read.mockResolvedValue(Buffer.from('img'));
+    agent.analyzeAs.mockResolvedValue({
+      extraction: vocabularyExtraction,
+      attemptCount: 1,
+    });
+    repository.switchKind.mockImplementation(
+      (input: { kind: AnalysisKind; draft: object; otherDrafts: object }) =>
+        Promise.resolve(
+          analysisRecord({
+            kind: input.kind,
+            draft: input.draft,
+            otherDrafts: input.otherDrafts,
+          }),
+        ),
+    );
+
+    await expect(switchTo('vocabulary')).resolves.toMatchObject({
+      outcome: 'draft',
+      kind: 'vocabulary',
+      reused: false,
+      analysisId: 'analysis-1',
+      draft: { candidates: [{ term: 'proposal' }, { term: 'skepticism' }] },
+      alternativeKinds: ['calendar'],
+    });
+  });
+
+  it('rejects a switch to a kind Remnas does not have', async () => {
+    for (const body of [
+      { kind: 'places', context: analysisContext },
+      { context: analysisContext },
+      null,
+    ]) {
+      await expect(
+        service.switchKind(userId, 'analysis-1', body),
+      ).rejects.toMatchObject({
+        status: HttpStatus.BAD_REQUEST,
+        response: { code: 'INVALID_KIND' },
+      });
+    }
+    expect(repository.findAnalysis).not.toHaveBeenCalled();
+  });
+
+  it('rejects a switch with no usable context', async () => {
+    await expect(
+      service.switchKind(userId, 'analysis-1', {
+        kind: 'vocabulary',
+        context: { ...analysisContext, timeZone: 'Mars/Olympus' },
+      }),
+    ).rejects.toMatchObject({
+      status: HttpStatus.BAD_REQUEST,
+      response: { code: 'INVALID_ANALYSIS_CONTEXT' },
+    });
+  });
+
+  it('refuses a switch on a confirmed analysis', async () => {
+    repository.findAnalysis.mockResolvedValue(
+      analysisRecord({ status: AnalysisStatus.CONFIRMED, item }),
+    );
+
+    await expect(switchTo('vocabulary')).rejects.toMatchObject({
+      status: HttpStatus.CONFLICT,
+      response: { code: 'ITEM_ALREADY_CONFIRMED' },
+    });
+    expect(agent.analyzeAs).not.toHaveBeenCalled();
+  });
+
+  it('refuses a switch on an expired draft', async () => {
+    repository.findAnalysis.mockResolvedValue(
+      analysisRecord({ expiresAt: new Date(Date.now() - 1_000) }),
+    );
+
+    await expect(switchTo('vocabulary')).rejects.toMatchObject({
+      status: HttpStatus.NOT_FOUND,
+      response: { code: 'ANALYSIS_NOT_FOUND' },
+    });
+    expect(agent.analyzeAs).not.toHaveBeenCalled();
+  });
+
+  // The stored screenshot stays: the draft is still valid, only the switch failed.
+  it('maps a failed agent call on a switch like on an analysis', async () => {
+    repository.findAnalysis.mockResolvedValue(analysisRecord());
+    storage.read.mockResolvedValue(Buffer.from('img'));
+
+    const timeout = new Error('timed out');
+    timeout.name = 'TimeoutError';
+    agent.analyzeAs.mockRejectedValueOnce(timeout);
+    await expect(switchTo('vocabulary')).rejects.toMatchObject({
+      status: HttpStatus.GATEWAY_TIMEOUT,
+      response: { code: 'ANALYSIS_TIMEOUT' },
+    });
+
+    agent.analyzeAs.mockRejectedValueOnce(new Error('boom'));
+    await expect(switchTo('vocabulary')).rejects.toMatchObject({
+      status: HttpStatus.BAD_GATEWAY,
+      response: { code: 'ANALYSIS_UNAVAILABLE' },
+    });
+
+    expect(storage.delete).not.toHaveBeenCalled();
+    expect(repository.switchKind).not.toHaveBeenCalled();
   });
 
   it('refuses to cancel a confirmed analysis', async () => {

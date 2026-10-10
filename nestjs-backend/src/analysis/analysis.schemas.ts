@@ -24,6 +24,13 @@ export const analysisContextSchema = z.object({
  */
 export const agentExtractionSchema = z.object({
   kind: z.enum(['calendar', 'vocabulary', 'unsupported']),
+  /**
+   * Other supported kinds in the same screenshot. The agent can repeat the
+   * chosen kind here, so read this through `detectedKindsOf`.
+   */
+  alternativeKinds: z
+    .array(analysisKindSchema)
+    .max(analysisKindSchema.options.length),
   unsupportedReason: z.enum(['not_supported', 'unreadable']).nullable(),
   unsupportedMessage: z.string().max(300).nullable(),
 
@@ -33,6 +40,21 @@ export const agentExtractionSchema = z.object({
   candidates: z.array(vocabularyCandidateSchema).max(MAX_DETECTED_CANDIDATES),
 });
 
+/** The body of `POST /analyses/:id/kind`. `context` is checked like in `POST /analyses`. */
+export const switchKindSchema = z.object({
+  kind: analysisKindSchema,
+  context: z.unknown(),
+});
+
 export type AnalysisKind = z.infer<typeof analysisKindSchema>;
 export type AnalysisContext = z.infer<typeof analysisContextSchema>;
 export type AgentExtraction = z.infer<typeof agentExtractionSchema>;
+
+/**
+ * Every kind the agent saw: the chosen kind first, then the alternatives, and
+ * no kind twice. Empty for an unsupported screenshot.
+ */
+export function detectedKindsOf(extraction: AgentExtraction): AnalysisKind[] {
+  if (extraction.kind === 'unsupported') return [];
+  return [...new Set([extraction.kind, ...extraction.alternativeKinds])];
+}

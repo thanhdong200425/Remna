@@ -31,6 +31,7 @@ import com.dong.remna.feature.draft.ui.FlowMaintenanceViewModel
 import com.dong.remna.feature.draft.ui.navigation.ChooseWord
 import com.dong.remna.feature.draft.ui.navigation.Draft
 import com.dong.remna.feature.draft.ui.navigation.ReviewWord
+import com.dong.remna.feature.draft.ui.navigation.SwitchKind
 import com.dong.remna.feature.draft.ui.navigation.draftEntries
 import com.dong.remna.feature.intake.ui.IntakeDialogs
 import com.dong.remna.feature.intake.ui.IntakeEvent
@@ -90,6 +91,9 @@ fun RemnaNavDisplay(
     val expiredWithEvent = stringResource(R.string.error_draft_expired_with_event)
     val expiredEventLeft = stringResource(R.string.error_draft_expired_event_left)
     val pendingEventSaved = stringResource(R.string.snackbar_pending_event_saved)
+    val noEventFound = stringResource(R.string.switch_kind_not_found_calendar)
+    val noWordFound = stringResource(R.string.switch_kind_not_found_vocabulary)
+    val draftExpired = stringResource(R.string.switch_kind_expired)
 
     LaunchedEffect(maintenanceViewModel) {
         maintenanceViewModel.messages.collect { message ->
@@ -176,6 +180,23 @@ fun RemnaNavDisplay(
                     onOpenReview = { backStack.add(ReviewWord) },
                     // No snackbar, as in Expo: the word's own screen opening is the confirmation.
                     onWordSaved = { itemId -> backStack.openSavedItem(VocabularyItemDetail(itemId)) },
+                    // Every step of a switch replaces the screen showing. The old draft is not
+                    // something to go back to while the server may hold another kind, and Back
+                    // from the new draft belongs at Home, as after a first analysis.
+                    onOpenSwitchKind = { backStack.replaceTop(SwitchKind) },
+                    onKindSwitched = { kind -> backStack.replaceTop(kind.draftDestination()) },
+                    onKindNotFound = { asked, backTo ->
+                        backStack.replaceTop(backTo.draftDestination())
+                        val message = when (asked) {
+                            AnalysisKind.Calendar -> noEventFound
+                            AnalysisKind.Vocabulary -> noWordFound
+                        }
+                        scope.launch { snackbarHostState.showSnackbar(message) }
+                    },
+                    onDraftExpired = {
+                        backStack.popToHome()
+                        scope.launch { snackbarHostState.showSnackbar(draftExpired) }
+                    },
                     onBack = { backStack.removeLastOrNull() },
                 )
             },
@@ -204,7 +225,14 @@ private fun ResumePoint.destination(): NavKey = when (this) {
     ResumePoint.Draft -> Draft
     ResumePoint.ChooseWord -> ChooseWord
     ResumePoint.ReviewWord -> ReviewWord
+    ResumePoint.SwitchKind -> SwitchKind
     ResumePoint.Preview, ResumePoint.None -> Preview
+}
+
+/** The first screen of a draft of this kind: the form for an event, word choice for a word. */
+private fun AnalysisKind.draftDestination(): NavKey = when (this) {
+    AnalysisKind.Calendar -> Draft
+    AnalysisKind.Vocabulary -> ChooseWord
 }
 
 private fun PreviewEvent.OpenSavedItem.destination(): NavKey = when (kind) {

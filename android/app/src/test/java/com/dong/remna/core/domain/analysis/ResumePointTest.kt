@@ -62,4 +62,35 @@ class ResumePointTest {
         )
         assertEquals(ResumePoint.ReviewWord, resumePointOf(flow))
     }
+
+    /**
+     * Until the switch has an answer, the app does not know which kind the server holds. Opening
+     * either draft screen would let the user confirm a draft the server may have replaced.
+     */
+    @Test
+    fun `a pending kind switch resumes at the switch screen, whatever the draft is`() {
+        val event = PersistedFlow(
+            pendingScreenshot = screenshot,
+            analysis = calendar,
+            pendingKindSwitch = AnalysisKind.Vocabulary,
+        )
+        assertEquals(ResumePoint.SwitchKind, resumePointOf(event))
+
+        val word = PersistedFlow(
+            pendingScreenshot = screenshot,
+            analysis = vocabulary,
+            vocabularySelection = VocabularySelection(
+                selectedTerm = "fall through",
+                card = VocabularyCard(term = "fall through", definition = "to fail to happen"),
+            ),
+            pendingKindSwitch = AnalysisKind.Calendar,
+        )
+        assertEquals(ResumePoint.SwitchKind, resumePointOf(word))
+    }
+
+    @Test
+    fun `a pending kind with no draft is not a switch`() {
+        val flow = PersistedFlow(pendingScreenshot = screenshot, pendingKindSwitch = AnalysisKind.Vocabulary)
+        assertEquals(ResumePoint.Preview, resumePointOf(flow))
+    }
 }

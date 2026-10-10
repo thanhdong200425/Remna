@@ -7,6 +7,7 @@ import com.dong.remna.core.data.analysis.FinalizeEnvelopeDto
 import com.dong.remna.core.data.analysis.ReservationDraftDto
 import com.dong.remna.core.data.analysis.SelectTermDto
 import com.dong.remna.core.data.analysis.SelectionResponseDto
+import com.dong.remna.core.data.analysis.SwitchKindDto
 import com.dong.remna.core.data.analysis.VocabularyCardDto
 import com.dong.remna.core.data.library.SavedItemEnvelopeDto
 import okhttp3.MultipartBody
@@ -114,6 +115,20 @@ interface RemnaApi {
      */
     @POST("analyses/{id}/selection")
     suspend fun selectTerm(@Path("id") analysisId: String, @Body body: SelectTermDto): SelectionResponseDto
+
+    /**
+     * `POST /analyses/{id}/kind` — move the draft to another kind.
+     *
+     * The answer is the analyze envelope with `outcome: "draft"`, now of the kind that was asked for.
+     * The server runs the model at most once per kind for one screenshot, so this can block as long
+     * as [analyze] does: **call it through the [AnalyzeClient] API**, never the shared one.
+     *
+     * Asking for the kind the draft is already on changes nothing and answers that draft, which is
+     * what makes it safe to send again after a lost response. A screenshot with nothing of the kind
+     * is 422 `KIND_NOT_FOUND`, and the draft on the server stays as it was.
+     */
+    @POST("analyses/{id}/kind")
+    suspend fun switchKind(@Path("id") analysisId: String, @Body body: SwitchKindDto): AnalyzeResponseDto
 
     /**
      * `POST /analyses/{id}/finalize` — the vocabulary half. Same path as [finalizeCalendar], a

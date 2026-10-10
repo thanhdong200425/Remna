@@ -67,6 +67,8 @@ export class AnalysisRepository {
     accessTokenHash: string;
     idempotencyKey: string;
     kind: AnalysisKind;
+    /** Every kind the agent saw, `kind` first. */
+    detectedKinds: AnalysisKind[];
     model: string;
     attemptCount: number;
     draft: Prisma.InputJsonObject;
@@ -93,6 +95,7 @@ export class AnalysisRepository {
           screenshotId: screenshot.id,
           idempotencyKey: input.idempotencyKey,
           kind: input.kind,
+          detectedKinds: input.detectedKinds,
           model: input.model,
           attemptCount: input.attemptCount,
           draft: input.draft,
@@ -120,6 +123,53 @@ export class AnalysisRepository {
         reservedDraft: draft,
       },
       include: analysisInclude,
+    });
+  }
+
+  /**
+   * Moves a draft to another kind and removes a reservation. Returns null when
+   * the draft was confirmed or switched by another request in the meantime:
+   * the agent call before this write takes seconds, so the row is checked
+   * again in the `where` and nothing is written when it changed.
+   */
+  async switchKind(input: {
+    userId: string;
+    id: string;
+    fromKind: AnalysisKind;
+    kind: AnalysisKind;
+    draft: Prisma.InputJsonObject;
+    otherDrafts: Prisma.InputJsonObject;
+  }): Promise<AnalysisRecord | null> {
+    const { count } = await this.prisma.analysis.updateMany({
+      where: {
+        id: input.id,
+        userId: input.userId,
+        kind: input.fromKind,
+        status: { not: AnalysisStatus.CONFIRMED },
+      },
+      data: {
+        kind: input.kind,
+        draft: input.draft,
+        otherDrafts: input.otherDrafts,
+        status: AnalysisStatus.DRAFT,
+        reservedDraft: Prisma.DbNull,
+      },
+    });
+    return count === 0 ? null : this.findAnalysis(input.userId, input.id);
+  }
+
+  /**
+   * Stores that the agent found nothing of one kind. The next request for
+   * that kind then needs no agent call.
+   */
+  async rememberMissingKind(
+    userId: string,
+    id: string,
+    otherDrafts: Prisma.InputJsonObject,
+  ): Promise<void> {
+    await this.prisma.analysis.updateMany({
+      where: { id, userId, status: { not: AnalysisStatus.CONFIRMED } },
+      data: { otherDrafts },
     });
   }
 

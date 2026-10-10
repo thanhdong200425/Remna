@@ -26,6 +26,9 @@ const redisUrl = z.string().refine(
 
 const secret = z.string().min(32);
 
+/** The Gemini model that reads screenshots when `GOOGLE_AI_MODEL` is not set. */
+export const DEFAULT_GOOGLE_AI_MODEL = 'gemini-3.5-flash-lite';
+
 export const environmentSchema = z
   .object({
     NODE_ENV: z
@@ -35,6 +38,7 @@ export const environmentSchema = z
     DATABASE_URL: postgresUrl,
     SCREENSHOT_STORAGE_PATH: z.string().min(1).default('.runtime/screenshots'),
     GOOGLE_API_KEY: z.string().min(1).optional(),
+    GOOGLE_AI_MODEL: z.string().min(1).default(DEFAULT_GOOGLE_AI_MODEL),
     REDIS_URL: redisUrl,
     JWT_ACCESS_SECRET: secret,
     AUTH_HMAC_SECRET: secret,

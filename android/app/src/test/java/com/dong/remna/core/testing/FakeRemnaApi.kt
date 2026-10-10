@@ -8,6 +8,7 @@ import com.dong.remna.core.data.analysis.ReservationDraftDto
 import com.dong.remna.core.data.analysis.SavedItemRefDto
 import com.dong.remna.core.data.analysis.SelectTermDto
 import com.dong.remna.core.data.analysis.SelectionResponseDto
+import com.dong.remna.core.data.analysis.SwitchKindDto
 import com.dong.remna.core.data.analysis.VocabularyCardDto
 import com.dong.remna.core.data.analysis.VocabularyDraftDto
 import com.dong.remna.core.data.library.SavedItemEnvelopeDto
@@ -87,6 +88,21 @@ class FakeRemnaApi(private val journal: TestJournal? = null) : RemnaApi {
         finalizedBodies += body
         finalizeFailure?.let { throw it }
         return finalizeResponse
+    }
+
+    // The kind switch.
+
+    var switchKindResponse: AnalyzeResponseDto? = null
+    var switchKindFailure: Throwable? = null
+
+    /** Every switch that reached the wire, so a test can assert the kind and that one was sent at all. */
+    val switchedKinds = mutableListOf<SwitchKindDto>()
+
+    override suspend fun switchKind(analysisId: String, body: SwitchKindDto): AnalyzeResponseDto {
+        journal?.record("switchKind")
+        switchedKinds += body
+        switchKindFailure?.let { throw it }
+        return requireNotNull(switchKindResponse) { "No switch response was scripted." }
     }
 
     // Vocabulary.

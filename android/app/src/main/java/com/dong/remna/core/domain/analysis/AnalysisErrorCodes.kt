@@ -29,4 +29,14 @@ val DomainError.isNothingToExtract: Boolean
 val DomainError.isAnalysisGone: Boolean
     get() = this is DomainError.Api && code == ANALYSIS_NOT_FOUND
 
+/**
+ * The backend saying the screenshot holds nothing of the kind the user switched to.
+ *
+ * A normal answer, not a failure to retry: the server did not switch, the draft the user had is
+ * still valid, and the server remembers the answer, so asking again can only say the same.
+ */
+val DomainError.isKindNotFound: Boolean
+    get() = this is DomainError.Api && code == KIND_NOT_FOUND
+
 private const val ANALYSIS_NOT_FOUND = "ANALYSIS_NOT_FOUND"
+private const val KIND_NOT_FOUND = "KIND_NOT_FOUND"

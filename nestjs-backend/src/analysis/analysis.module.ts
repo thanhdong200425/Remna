@@ -7,6 +7,7 @@ import { AnalysisCoreModule } from './analysis-core.module';
 import { AnalysisCleanupService } from './analysis-cleanup.service';
 import { AnalysisController } from './analysis.controller';
 import { AnalysisService } from './analysis.service';
+import { KindSwitchService } from './kind-switch.service';
 
 @Module({
   // AuthModule: the controller uses AccessTokenGuard.
@@ -18,6 +19,6 @@ import { AnalysisService } from './analysis.service';
     ItemsModule,
   ],
   controllers: [AnalysisController],
-  providers: [AnalysisService, AnalysisCleanupService],
+  providers: [AnalysisService, AnalysisCleanupService, KindSwitchService],
 })
 export class AnalysisModule {}

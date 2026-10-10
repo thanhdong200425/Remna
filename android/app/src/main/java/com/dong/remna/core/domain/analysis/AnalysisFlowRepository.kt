@@ -88,6 +88,36 @@ interface AnalysisFlowRepository {
     suspend fun updateCalendarDraft(draft: CalendarDraft): AppResult<Unit>
 
     /**
+     * Writes down that the user wants this draft as [kind]. Makes no request.
+     *
+     * The first half of a switch, kept apart from [switchKind] on purpose: the kind is on disk
+     * before any screen changes, so the switch screen does the same thing for a switch the user
+     * just asked for and for one that is resumed after the app was closed.
+     *
+     * Fails when the flow holds no draft, or when the draft already has an Android event behind it
+     * — switching then would leave that event in the calendar with no item for it.
+     */
+    suspend fun requestKindSwitch(kind: AnalysisKind): AppResult<Unit>
+
+    /**
+     * Sends the switch [requestKindSwitch] wrote down, and stores the draft that comes back.
+     *
+     * The server runs the model at most once per kind for one screenshot, so this can take as long
+     * as [analyze] or answer at once. Asking for the kind the server is already on changes nothing
+     * and answers that draft, which is why this is safe to call again after any failure.
+     *
+     * How it can end:
+     * - A draft of the new kind. The word selection, the pending kind and the edited flag are
+     *   cleared with the same write.
+     * - `KIND_NOT_FOUND`: the screenshot holds nothing of that kind. The pending kind is cleared
+     *   and the old draft stays exactly as it was.
+     * - `ANALYSIS_NOT_FOUND`: the draft is gone on the server. The flow is cleared.
+     * - Any other failure: nothing is known about the server, so the pending kind **stays** and
+     *   the next call sends the same request.
+     */
+    suspend fun switchKind(): AppResult<DraftAnalysis>
+
+    /**
      * Turns the reviewed draft into a real calendar event and a saved item.
      *
      * The sequence is fixed and the reason is crash safety, not tidiness:

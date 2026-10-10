@@ -72,6 +72,7 @@ import com.dong.remna.core.domain.calendar.CalendarWarning
 import com.dong.remna.core.domain.calendar.WritableCalendar
 import com.dong.remna.core.ui.domainErrorMessage
 import com.dong.remna.feature.draft.ui.DiscardDialog
+import com.dong.remna.feature.draft.ui.switchkind.KindSwitcher
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -93,6 +94,7 @@ fun DraftRoute(
     onExpiredWithEvent: (eventRemoved: Boolean) -> Unit,
     onLeft: () -> Unit,
     onOpenChooseWord: () -> Unit,
+    onOpenSwitchKind: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DraftViewModel = hiltViewModel(),
 ) {
@@ -136,6 +138,14 @@ fun DraftRoute(
         onDiscardConfirm = viewModel::onDiscardConfirm,
         onPermissionRetry = requestCalendarPermission,
         modifier = modifier,
+        kindSwitcher = {
+            KindSwitcher(
+                onOpenSwitch = {
+                    viewModel.onSwitchKindStarted()
+                    onOpenSwitchKind()
+                },
+            )
+        },
     )
 }
 
@@ -188,6 +198,9 @@ internal fun DraftScreen(
     onPermissionRetry: () -> Unit,
     modifier: Modifier = Modifier,
     now: LocalDateTime = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()),
+    // The kind chips. A slot, so this screen can be drawn in a test or a preview without the
+    // ViewModel the real chips bring with them.
+    kindSwitcher: @Composable () -> Unit = {},
 ) {
     val draft = uiState.draft
     var openPicker by remember { mutableStateOf<DraftPicker?>(null) }
@@ -225,6 +238,8 @@ internal fun DraftScreen(
                 .padding(horizontal = 16.dp)
                 .padding(top = 2.dp, bottom = 16.dp),
         ) {
+            kindSwitcher()
+
             if (uiState.showScreenshot && uiState.screenshotUri != null) {
                 AsyncImage(
                     model = uiState.screenshotUri,

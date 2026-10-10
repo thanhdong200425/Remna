@@ -4,6 +4,7 @@ import { HumanMessage } from '@langchain/core/messages';
 import { ChatGoogle } from '@langchain/google';
 import { createAgent, providerStrategy } from 'langchain';
 import type { ZodType } from 'zod';
+import { DEFAULT_GOOGLE_AI_MODEL } from '../config/environment';
 import {
   type TermDefinition,
   termDefinitionSchema,
@@ -14,8 +15,8 @@ import {
   agentExtractionSchema,
 } from './analysis.schemas';
 import type { SupportedImageMimeType } from './image-storage.service';
+import type { WireKind } from './kind-handler';
 
-export const ANALYSIS_MODEL = 'gemini-3.5-flash-lite';
 const ATTEMPT_TIMEOUT_MS = 60_000;
 const MAX_ATTEMPTS = 2;
 
@@ -24,6 +25,8 @@ const EXTRACTION_PROMPT = [
   'Never return both kinds. Leave the fields of the kind you did not choose null or empty.',
   'Never invent missing information. Use null and needsReviewFields.',
   'Set kind to unsupported when the screenshot is neither a calendar event nor a vocabulary entry, or is unreadable.',
+  'Set alternativeKinds to the other supported kinds that the screenshot also clearly contains, and leave it empty when there is none.',
+  'List vocabulary as an alternative only when the screenshot shows language-learning content or a sentence with an uncommon word.',
   'Calendar rules.',
   'If several events exist, choose the most prominent or actionable one and set multipleEventsDetected.',
   'Preserve title, location, and notes in their source language.',
@@ -34,12 +37,30 @@ const EXTRACTION_PROMPT = [
   'Return up to four candidates from that sentence, in the order the words appear in it.',
   'Choose only single content words: nouns, verbs, adjectives, and adverbs. Never return articles, prepositions, conjunctions, auxiliaries, or multi-word phrases.',
   'Copy each surfaceForm exactly as it appears in sourceSentence, and set term to its dictionary headword.',
+  'When the screenshot presents one word as the word to learn, such as a dictionary entry, a flashcard, or a word of the day, return that word as the first candidate, also when no sentence contains it. Its surfaceForm is the word as the screenshot shows it.',
+  'For such a word, set sourceSentence to a sentence from the screenshot that uses the word, and to null when there is none. A line that only explains the meaning of the word is not a source sentence, and its words are not candidates.',
   'Write definition, example, and partOfSpeech in English regardless of the screenshot language, but keep term and surfaceForm in their original language and script.',
   'Set pronunciation to the International Phonetic Alphabet form only when you are confident, otherwise null.',
   'Use an example sentence taken from the screenshot when one exists, otherwise null.',
   'Every candidate must carry a term, a surfaceForm, and a definition.',
   'Do not include analysis, reasoning, or extra prose.',
 ].join(' ');
+
+/** How the forced-kind prompt names each kind. */
+const KIND_LABEL: Record<WireKind, string> = {
+  calendar: 'a calendar event',
+  vocabulary: 'a vocabulary entry',
+};
+
+/** The prompt for a kind the user picked. The rules of that kind stay the same. */
+function forcedKindPrompt(kind: WireKind): string {
+  return [
+    EXTRACTION_PROMPT,
+    `The user asked for ${KIND_LABEL[kind]}. Extract that kind only.`,
+    `Set kind to unsupported when the screenshot holds no ${KIND_LABEL[kind]}.`,
+    'Leave alternativeKinds empty.',
+  ].join(' ');
+}
 
 const DEFINITION_PROMPT = [
   'You define one word for Remnas.',
@@ -76,7 +97,20 @@ export type AnalysisAgentResult = {
 export type ExtractionValidator = (extraction: AgentExtraction) => void;
 
 export interface AnalysisAgent {
+  /** The id of the model that answers. Stored with every analysis. */
+  readonly model: string;
   analyze(
+    bytes: Buffer,
+    mimeType: SupportedImageMimeType,
+    context: AnalysisContext,
+    validate?: ExtractionValidator,
+  ): Promise<AnalysisAgentResult>;
+  /**
+   * The same extraction, for a kind the user picked. The answer has that kind,
+   * or `unsupported` when the screenshot holds nothing of it.
+   */
+  analyzeAs(
+    kind: WireKind,
     bytes: Buffer,
     mimeType: SupportedImageMimeType,
     context: AnalysisContext,
@@ -90,13 +124,42 @@ export interface AnalysisAgent {
 
 @Injectable()
 export class LangChainAnalysisAgent implements AnalysisAgent {
+  readonly model: string;
   private readonly apiKey?: string;
 
   constructor(config: ConfigService) {
     this.apiKey = config.get<string>('GOOGLE_API_KEY');
+    this.model =
+      config.get<string>('GOOGLE_AI_MODEL') ?? DEFAULT_GOOGLE_AI_MODEL;
   }
 
-  async analyze(
+  analyze(
+    bytes: Buffer,
+    mimeType: SupportedImageMimeType,
+    context: AnalysisContext,
+    validate?: ExtractionValidator,
+  ): Promise<AnalysisAgentResult> {
+    return this.extract(EXTRACTION_PROMPT, bytes, mimeType, context, validate);
+  }
+
+  analyzeAs(
+    kind: WireKind,
+    bytes: Buffer,
+    mimeType: SupportedImageMimeType,
+    context: AnalysisContext,
+    validate?: ExtractionValidator,
+  ): Promise<AnalysisAgentResult> {
+    return this.extract(
+      forcedKindPrompt(kind),
+      bytes,
+      mimeType,
+      context,
+      validate,
+    );
+  }
+
+  private async extract(
+    systemPrompt: string,
     bytes: Buffer,
     mimeType: SupportedImageMimeType,
     context: AnalysisContext,
@@ -109,7 +172,7 @@ export class LangChainAnalysisAgent implements AnalysisAgent {
       attemptCount = attempt;
       const parsed = await this.invoke(
         agentExtractionSchema,
-        EXTRACTION_PROMPT,
+        systemPrompt,
         [
           {
             type: 'image',
@@ -194,7 +257,7 @@ export class LangChainAnalysisAgent implements AnalysisAgent {
     invalidOutputMessage: string,
   ): Promise<T> {
     try {
-      const model = new ChatGoogle(ANALYSIS_MODEL, {
+      const model = new ChatGoogle(this.model, {
         apiKey: this.apiKey,
         temperature: 0,
         maxOutputTokens: 2_048,

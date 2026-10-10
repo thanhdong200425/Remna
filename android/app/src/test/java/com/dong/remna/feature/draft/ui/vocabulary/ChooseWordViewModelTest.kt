@@ -204,6 +204,28 @@ class ChooseWordViewModelTest {
         }
     }
 
+    /** The same latch as on the calendar draft: the switch screen owns the navigation from here. */
+    @Test
+    fun `nothing navigates from here once a kind switch has started`() = runTest {
+        val repository = FakeAnalysisFlowRepository(flowWith())
+        val viewModel = viewModel(repository = repository)
+        advanceUntilIdle()
+
+        viewModel.events.test {
+            viewModel.onSwitchKindStarted()
+            repository.flow.value = PersistedFlow(
+                analysis = DraftAnalysis.Calendar(
+                    analysisId = "an_1",
+                    expiresAt = EXPIRES_AT,
+                    draft = CalendarDraft(title = "Team planning", timeZone = "UTC"),
+                ),
+            )
+            advanceUntilIdle()
+
+            expectNoEvents()
+        }
+    }
+
     // --- helpers --------------------------------------------------------------------------------
 
     private fun viewModel(

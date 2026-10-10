@@ -19,13 +19,13 @@ const extraction = { kind: 'vocabulary' } as unknown as AgentExtraction;
  */
 function stubbedAgent(): {
   agent: LangChainAnalysisAgent;
-  invoke: jest.Mock<Promise<AgentExtraction>, []>;
+  invoke: jest.Mock<Promise<AgentExtraction>, unknown[]>;
 } {
   const agent = new LangChainAnalysisAgent({
     get: () => 'test-key',
   } as unknown as ConfigService);
   const invoke = jest
-    .fn<Promise<AgentExtraction>, []>()
+    .fn<Promise<AgentExtraction>, unknown[]>()
     .mockResolvedValue(extraction);
   Object.assign(agent, { invoke });
   return { agent, invoke };
@@ -39,6 +39,19 @@ function analyze(
 }
 
 describe(LangChainAnalysisAgent.name, () => {
+  it('takes the model from GOOGLE_AI_MODEL, and has a default without it', () => {
+    const configured = new LangChainAnalysisAgent({
+      get: (key: string) =>
+        key === 'GOOGLE_AI_MODEL' ? 'gemini-3.5-pro' : 'test-key',
+    } as unknown as ConfigService);
+    const bare = new LangChainAnalysisAgent({
+      get: () => undefined,
+    } as unknown as ConfigService);
+
+    expect(configured.model).toBe('gemini-3.5-pro');
+    expect(bare.model).toBe('gemini-3.5-flash-lite');
+  });
+
   // Output that parses can still be unusable, and the caller is the only one
   // who knows that. Rejecting it has to buy an attempt, not fail the request.
   it('spends another attempt when the caller rejects an extraction', async () => {
@@ -75,5 +88,43 @@ describe(LangChainAnalysisAgent.name, () => {
       attemptCount: 1,
     });
     expect(invoke).toHaveBeenCalledTimes(1);
+  });
+
+  // `invoke(schema, systemPrompt, content, message)`: the prompt is the second
+  // argument.
+  it('names the asked kind in the prompt of a forced extraction', async () => {
+    const { agent, invoke } = stubbedAgent();
+
+    await agent.analyzeAs(
+      'vocabulary',
+      Buffer.from('img'),
+      'image/png',
+      context,
+    );
+    await agent.analyze(Buffer.from('img'), 'image/png', context);
+
+    const forced = String(invoke.mock.calls[0][1]);
+    const open = String(invoke.mock.calls[1][1]);
+    expect(forced).toContain('The user asked for a vocabulary entry.');
+    expect(forced).toContain(open);
+    expect(open).not.toContain('The user asked for');
+  });
+
+  it('gives a forced extraction the same retry loop', async () => {
+    const { agent, invoke } = stubbedAgent();
+    const validate = jest.fn().mockImplementationOnce(() => {
+      throw new InvalidAgentOutputError('nothing usable');
+    });
+
+    await expect(
+      agent.analyzeAs(
+        'vocabulary',
+        Buffer.from('img'),
+        'image/png',
+        context,
+        validate,
+      ),
+    ).resolves.toEqual({ extraction, attemptCount: 2 });
+    expect(invoke).toHaveBeenCalledTimes(2);
   });
 });

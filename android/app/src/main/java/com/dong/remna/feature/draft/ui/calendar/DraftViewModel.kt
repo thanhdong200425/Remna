@@ -163,6 +163,17 @@ constructor(
         viewModelScope.launch { loadCalendars() }
     }
 
+    /**
+     * The user asked for another kind, and the switch screen is opening in place of this one.
+     *
+     * From here the flow changes kind under this screen. The watcher would read that as "this is
+     * the wrong screen" and answer with a navigation of its own, on top of the one the switch
+     * screen makes. Called before the navigation, so the latch is set before any such write.
+     */
+    fun onSwitchKindStarted() {
+        finished = true
+    }
+
     // --- editing ---------------------------------------------------------------------------------
 
     /**

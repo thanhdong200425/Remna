@@ -48,6 +48,8 @@ function analysisRecord(
     attemptCount: 1,
     draft: { ...reservation, needsReviewFields: [], warnings: [] },
     reservedDraft: reservation,
+    detectedKinds: [AnalysisKind.CALENDAR],
+    otherDrafts: {},
     createdAt: new Date('2026-09-02T00:00:00.000Z'),
     updatedAt: new Date('2026-09-02T00:00:00.000Z'),
     expiresAt: new Date(Date.now() + 60_000),

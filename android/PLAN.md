@@ -60,6 +60,7 @@ com.dong.remna
 | `app/preview.tsx` | `Preview` | intake | Confirm before anything is uploaded |
 | `app/draft.tsx` | `Draft` | draft | Calendar card or vocabulary card by `analysis.kind` |
 | `app/choose-word.tsx` | `ChooseWord` | draft | Vocabulary only |
+| — | `SwitchKind` | draft | **No Expo route.** The wait while a draft moves to another kind. Added in step 1b. |
 | `app/calendar-item/[id].tsx` | `CalendarItemDetail(id)` | library | |
 | `app/vocabulary-item/[id].tsx` | `VocabularyItemDetail(id)` | library | |
 | `app/handle-share.tsx` | — | — | **No destination.** Intent handling in `MainActivity` resolves straight to `Preview`; `+native-intent.ts` and the redirect screen disappear. |
@@ -111,6 +112,7 @@ Base URL ends `/api`. One `RemnaApi` Retrofit interface, one file.
 | Finalize (calendar) | `POST("analyses/{id}/finalize")` with `{androidCalendarId, androidEventId}` |
 | Finalize (vocabulary) | same path, body is the reviewed card |
 | Typed term | `POST("analyses/{id}/selection")` with `{term}` → draft with `selectedTerm` set |
+| Switch kind | `POST("analyses/{id}/kind")` with `{kind, context}` → the analyze draft envelope, on the new kind. Through the analyze client: the model can run. |
 | Cancel | `DELETE("analyses/{id}")` — treat 404 as success |
 | Items | `GET`/`DELETE` on `items[/{id}]` — every kind in one list; the envelope's `kind` picks the DTO |
 
@@ -153,11 +155,31 @@ item's detail screen — identical bytes reuse the saved item.
 **Confirm vocabulary** — finalize with the reviewed card, clear, delete cached file. No device state,
 so no `pendingFinalization`.
 
+**Switch kind** — added in step 1b. The draft screens show kind chips (`KindSwitcher`): the kinds in
+`alternativeKinds` are chips, every other kind is behind "More". The chips are hidden once
+`pendingFinalization` exists. A tap asks first when `draftEdited` is true, because a switch throws
+the edits away. Then:
+
+1. `requestKindSwitch(kind)` **writes `pendingKindSwitch` and awaits the write.** No request yet.
+2. The `SwitchKind` screen replaces the draft screen and calls `switchKind()`.
+3. A draft comes back → store it, clear `vocabularySelection`, `pendingKindSwitch` and `draftEdited`
+   in the same write → route to `Draft` or `ChooseWord`.
+4. `KIND_NOT_FOUND` → clear `pendingKindSwitch` only. The server did not switch, so the old draft is
+   still valid. Back to that draft's screen, with a message.
+5. `ANALYSIS_NOT_FOUND` → clear the flow, delete the cached file, Home with a message.
+6. Any other failure → **keep `pendingKindSwitch`.** The server may or may not have switched. Try
+   again and Resume send the same request, and the server answers a repeated switch with no second
+   model call.
+
+Step 1 is the same idea as step 4 of the calendar confirm: write down what is about to happen, so
+a lost answer cannot leave the app and the server on different kinds.
+
 **Reject** — delete the pending Android event if any → cancel the draft → delete the cached file →
 reset.
 
 **Restore on launch** — read the flow from DataStore and resume: no analysis → `Preview`; calendar
-analysis → `Draft`; vocabulary analysis with a selection → `Draft`; without one → `ChooseWord`.
+analysis → `Draft`; vocabulary analysis with a selection → `Draft`; without one → `ChooseWord`. An
+analysis with a `pendingKindSwitch` → `SwitchKind`, checked before the others.
 
 ## Pure logic to port
 

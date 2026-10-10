@@ -22,6 +22,7 @@ const productRoutes: [Method, string][] = [
   ['post', '/api/analyses'],
   ['post', `/api/analyses/${id}/reservation`],
   ['post', `/api/analyses/${id}/selection`],
+  ['post', `/api/analyses/${id}/kind`],
   ['post', `/api/analyses/${id}/finalize`],
   ['delete', `/api/analyses/${id}`],
   ['get', '/api/items'],
@@ -43,6 +44,7 @@ describe('Product API ownership (e2e)', () => {
     analyze: jest.fn(),
     reserve: jest.fn(),
     selectTerm: jest.fn(),
+    switchKind: jest.fn(),
     finalize: jest.fn(),
     cancel: jest.fn(),
     // The cleanup job calls this when the application starts.
@@ -147,6 +149,7 @@ describe('Product API ownership (e2e)', () => {
     it.each([
       ['reservation', analyses.reserve],
       ['selection', analyses.selectTerm],
+      ['kind', analyses.switchKind],
       ['finalize', analyses.finalize],
     ])('sends %s for the user of the token', async (action, mock) => {
       mock.mockResolvedValue({});

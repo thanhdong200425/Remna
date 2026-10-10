@@ -77,6 +77,7 @@ describe('Analysis persistence (integration)', () => {
       accessTokenHash: randomUUID(),
       idempotencyKey: overrides.idempotencyKey ?? randomUUID(),
       kind: overrides.kind ?? AnalysisKind.VOCABULARY,
+      detectedKinds: [overrides.kind ?? AnalysisKind.VOCABULARY],
       model: 'gemini-3.5-flash-lite',
       attemptCount: 1,
       draft,
@@ -240,6 +241,117 @@ describe('Analysis persistence (integration)', () => {
 
     expect(ids).toContain(word.id);
     expect(ids.indexOf(event.id)).toBeLessThan(ids.indexOf(word.id));
+  });
+
+  describe('kind switch', () => {
+    const eventDraft = { title: 'Team planning' };
+
+    function switchToEvent(analysisId: string, userId = owner) {
+      return repository.switchKind({
+        userId,
+        id: analysisId,
+        fromKind: AnalysisKind.VOCABULARY,
+        kind: AnalysisKind.CALENDAR,
+        draft: eventDraft,
+        otherDrafts: { vocabulary: draft },
+      });
+    }
+
+    it('stores the kinds the agent saw with a new analysis', async () => {
+      const analysis = await repository.createAnalysis({
+        userId: owner,
+        image: image(randomUUID()),
+        storageKey: `${randomUUID()}.png`,
+        accessTokenHash: randomUUID(),
+        idempotencyKey: randomUUID(),
+        kind: AnalysisKind.VOCABULARY,
+        detectedKinds: [AnalysisKind.VOCABULARY, AnalysisKind.CALENDAR],
+        model: 'gemini-3.5-flash-lite',
+        attemptCount: 1,
+        draft,
+        expiresAt: new Date(Date.now() + 60_000),
+      });
+
+      expect(analysis).toMatchObject({
+        detectedKinds: [AnalysisKind.VOCABULARY, AnalysisKind.CALENDAR],
+        otherDrafts: {},
+      });
+    });
+
+    it('changes the kind and the draft, and keeps the old draft', async () => {
+      const analysis = await createVocabularyAnalysis({});
+
+      await expect(switchToEvent(analysis.id)).resolves.toMatchObject({
+        id: analysis.id,
+        kind: AnalysisKind.CALENDAR,
+        draft: eventDraft,
+        otherDrafts: { vocabulary: draft },
+        // The first choice of the agent stays in the list.
+        detectedKinds: [AnalysisKind.VOCABULARY],
+      });
+    });
+
+    it('removes a reservation, so the draft can be reserved again', async () => {
+      const analysis = await createVocabularyAnalysis({});
+      await prisma.analysis.update({
+        where: { id: analysis.id },
+        data: { status: AnalysisStatus.RESERVED, reservedDraft: eventDraft },
+      });
+
+      await expect(switchToEvent(analysis.id)).resolves.toMatchObject({
+        status: AnalysisStatus.DRAFT,
+        reservedDraft: null,
+      });
+    });
+
+    it('writes nothing when the draft is on another kind already', async () => {
+      const analysis = await createVocabularyAnalysis({});
+      await switchToEvent(analysis.id);
+
+      // The same request again: the row is no longer on `fromKind`.
+      await expect(switchToEvent(analysis.id)).resolves.toBeNull();
+    });
+
+    it('writes nothing for a confirmed analysis', async () => {
+      const analysis = await createVocabularyAnalysis({});
+      await finalizeWord(analysis.id);
+
+      await expect(switchToEvent(analysis.id)).resolves.toBeNull();
+      await expect(
+        repository.findAnalysis(owner, analysis.id),
+      ).resolves.toMatchObject({ kind: AnalysisKind.VOCABULARY, draft });
+    });
+
+    it('writes nothing for a draft of another user', async () => {
+      const analysis = await createVocabularyAnalysis({});
+
+      await expect(switchToEvent(analysis.id, other)).resolves.toBeNull();
+      await repository.rememberMissingKind(other, analysis.id, {
+        calendar: null,
+      });
+
+      await expect(
+        repository.findAnalysis(owner, analysis.id),
+      ).resolves.toMatchObject({
+        kind: AnalysisKind.VOCABULARY,
+        otherDrafts: {},
+      });
+    });
+
+    it('remembers a kind with no result', async () => {
+      const analysis = await createVocabularyAnalysis({});
+
+      await repository.rememberMissingKind(owner, analysis.id, {
+        calendar: null,
+      });
+
+      await expect(
+        repository.findAnalysis(owner, analysis.id),
+      ).resolves.toMatchObject({
+        kind: AnalysisKind.VOCABULARY,
+        otherDrafts: { calendar: null },
+      });
+    });
   });
 
   it('cascades the analysis and item away with the screenshot row', async () => {
