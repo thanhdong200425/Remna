@@ -23,26 +23,28 @@ export class ItemService {
   ) {}
 
   /** Lists never issue a screenshot token, so a list row has no `screenshot`. */
-  async list(): Promise<unknown[]> {
-    const items = await this.repository.listItems();
+  async list(userId: string): Promise<unknown[]> {
+    const items = await this.repository.listItems(userId);
     return items.map((item) => this.envelope(item));
   }
 
-  async get(id: string): Promise<unknown> {
-    return this.envelopeWithFreshToken(await this.requireItem(id));
+  async get(userId: string, id: string): Promise<unknown> {
+    return this.envelopeWithFreshToken(await this.requireItem(userId, id));
   }
 
+  /** Needs the owner and the screenshot token. Either one alone is not enough. */
   async getScreenshot(
+    userId: string,
     id: string,
     token: string | undefined,
   ): Promise<{ bytes: Buffer; mimeType: string }> {
-    const item = await this.requireItem(id);
+    const item = await this.requireItem(userId, id);
     return this.screenshots.read(item.screenshot, token);
   }
 
   /** Returns the storage key of the screenshot to remove, or null when the item is gone. */
-  delete(id: string): Promise<string | null> {
-    return this.repository.deleteItem(id);
+  delete(userId: string, id: string): Promise<string | null> {
+    return this.repository.deleteItem(userId, id);
   }
 
   async envelopeWithFreshToken(item: ItemRecord): Promise<unknown> {
@@ -72,8 +74,9 @@ export class ItemService {
     };
   }
 
-  private async requireItem(id: string): Promise<ItemRecord> {
-    const item = await this.repository.findItem(id);
+  /** An item of another user answers the same 404 as an item that is gone. */
+  private async requireItem(userId: string, id: string): Promise<ItemRecord> {
+    const item = await this.repository.findItem(userId, id);
     if (!item) {
       throw new AnalysisApiException(
         HttpStatus.NOT_FOUND,

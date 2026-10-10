@@ -22,6 +22,7 @@ const reservation = {
 
 const screenshot = {
   id: 'shot-1',
+  userId: '7f1c2c1e-2f0b-4c59-9a55-0f6f5f3f6a01',
   sha256: 'abc',
   mimeType: 'image/jpeg',
   byteSize: 12,
@@ -38,6 +39,7 @@ function analysisRecord(
 ): AnalysisRecord {
   return {
     id: 'analysis-1',
+    userId: '7f1c2c1e-2f0b-4c59-9a55-0f6f5f3f6a01',
     screenshotId: 'shot-1',
     idempotencyKey: '550e8400-e29b-41d4-a716-446655440000',
     kind: AnalysisKind.CALENDAR,

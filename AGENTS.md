@@ -28,6 +28,6 @@
 
 ## Scope exclusions
 
-- The current calendar screenshot slice does not include authentication UX, analytics, CI, backend deployment, or iOS support.
+- The current calendar screenshot slice does not include analytics, CI, backend deployment, or iOS support.
 - The Compose migration additionally excludes Play release infrastructure, dark mode, and offline support.
 - Preserve these exclusions unless the user explicitly expands the scope.

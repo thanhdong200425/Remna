@@ -13,7 +13,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -25,7 +25,7 @@ import com.dong.remna.core.domain.analysis.ScreenshotSource
 import com.dong.remna.feature.intake.sharedScreenshot
 import com.dong.remna.feature.splash.showsSplashOnStart
 import com.dong.remna.feature.splash.ui.SplashScreen
-import com.dong.remna.navigation.RemnaNavDisplay
+import com.dong.remna.navigation.RemnaSessionGate
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -72,15 +72,23 @@ class MainActivity : ComponentActivity() {
             // Saveable, so a rotation during the splash does not lose it and a rotation after it
             // does not bring it back.
             var showSplash by rememberSaveable { mutableStateOf(splashOnStart) }
-            LaunchedEffect(showSplash) { styleSystemBars(overSplash = showSplash) }
+            // An effect that runs in the same pass as the composition, not a coroutine. The Sign in
+            // screen sets white status bar icons when it appears, in an effect of its own. Effects
+            // run in the order of the composition, so this one is always first and cannot undo it.
+            DisposableEffect(showSplash) {
+                styleSystemBars(overSplash = showSplash)
+                onDispose {}
+            }
             RemnaTheme {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    RemnaNavDisplay(
+                    RemnaSessionGate(
+                        splashShowing = showSplash,
                         sharedScreenshot = shares.firstOrNull(),
                         onSharedScreenshotHandled = ::consumeShare,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    // On top of the app, so Home loads while the splash plays. No enter
+                    // On top of the app, so Home loads while the splash plays. The Sign in screen
+                    // does not: see SessionGate. No enter
                     // transition: the splash must be there on the first frame.
                     AnimatedVisibility(
                         visible = showSplash,

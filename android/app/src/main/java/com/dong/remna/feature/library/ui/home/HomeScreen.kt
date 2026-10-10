@@ -65,7 +65,6 @@ fun HomeRoute(
     onChooseScreenshotClick: () -> Unit,
     onResumeClick: (ResumePoint) -> Unit,
     onItemClick: (SavedItem) -> Unit,
-    onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -84,7 +83,6 @@ fun HomeRoute(
         onResumeClick = { onResumeClick(uiState.resumePoint) },
         onItemClick = onItemClick,
         onRefresh = viewModel::refresh,
-        onSignIn = onSignIn,
         onSignOut = viewModel::signOut,
         modifier = modifier,
     )
@@ -100,7 +98,6 @@ internal fun HomeScreen(
     onResumeClick: () -> Unit,
     onItemClick: (SavedItem) -> Unit,
     onRefresh: () -> Unit,
-    onSignIn: () -> Unit = {},
     onSignOut: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -135,13 +132,7 @@ internal fun HomeScreen(
                     )
                 }
 
-                if (uiState.authReady) {
-                    AccountRow(
-                        email = uiState.signedInEmail,
-                        onSignIn = onSignIn,
-                        onSignOut = onSignOut,
-                    )
-                }
+                uiState.signedInEmail?.let { email -> AccountRow(email = email, onSignOut = onSignOut) }
 
                 HeroCard(
                     canResumeDraft = uiState.canResumeDraft,
@@ -208,37 +199,33 @@ internal fun HomeScreen(
     }
 }
 
-/** Signed out: a Sign in action. Signed in: the email and Sign out. Hidden until [HomeUiState.authReady]. */
+/**
+ * The email of the account and Sign out.
+ *
+ * Home has no Sign in action. A signed-out user never sees Home: the session gate shows the
+ * Sign in screen instead.
+ */
 @Composable
-private fun AccountRow(email: String?, onSignIn: () -> Unit, onSignOut: () -> Unit) {
-    if (email == null) {
+private fun AccountRow(email: String, onSignOut: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Text(
-            text = stringResource(R.string.home_sign_in),
+            text = email,
+            style = RemnaTextStyles.DetailSecondary,
+            color = RemnaColors.Muted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = stringResource(R.string.home_sign_out),
             style = RemnaTextStyles.SectionAction,
             color = RemnaColors.Primary,
-            modifier = Modifier.clickable(onClick = onSignIn).padding(vertical = 4.dp),
+            modifier = Modifier.clickable(onClick = onSignOut).padding(vertical = 4.dp),
         )
-    } else {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                text = email,
-                style = RemnaTextStyles.DetailSecondary,
-                color = RemnaColors.Muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = stringResource(R.string.home_sign_out),
-                style = RemnaTextStyles.SectionAction,
-                color = RemnaColors.Primary,
-                modifier = Modifier.clickable(onClick = onSignOut).padding(vertical = 4.dp),
-            )
-        }
     }
 }
 
@@ -340,7 +327,6 @@ private fun HomeScreen(uiState: HomeUiState) {
         onResumeClick = {},
         onItemClick = {},
         onRefresh = {},
-        onSignIn = {},
         onSignOut = {},
     )
 }

@@ -19,9 +19,14 @@ enum AnalysisStatus {
   CONFIRMED
 }
 
+/// Product data belongs to one user. `userId` is on `Screenshot`, `Analysis`
+/// and `Item`, because each of them has its own unique key per user. Deleting
+/// the user deletes all three.
 model Screenshot {
   id              String    @id @default(uuid()) @db.Uuid
-  sha256          String    @unique
+  userId          String    @db.Uuid
+  /// Unique per user: two users can upload the same image.
+  sha256          String
   mimeType        String
   byteSize        Int
   width           Int
@@ -30,14 +35,19 @@ model Screenshot {
   accessTokenHash String    @unique
   createdAt       DateTime  @default(now()) @db.Timestamptz(3)
   purgeAt         DateTime? @db.Timestamptz(3)
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   analysis        Analysis?
   item            Item?
+
+  @@unique([userId, sha256])
 }
 
 model Analysis {
   id             String         @id @default(uuid()) @db.Uuid
+  userId         String         @db.Uuid
   screenshotId   String         @unique @db.Uuid
-  idempotencyKey String         @unique @db.Uuid
+  /// Unique per user: the app creates the key, so two users can send the same one.
+  idempotencyKey String         @db.Uuid
   kind           AnalysisKind
   status         AnalysisStatus @default(DRAFT)
   model          String
@@ -47,15 +57,18 @@ model Analysis {
   createdAt      DateTime       @default(now()) @db.Timestamptz(3)
   updatedAt      DateTime       @updatedAt @db.Timestamptz(3)
   expiresAt      DateTime       @db.Timestamptz(3)
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   screenshot     Screenshot     @relation(fields: [screenshotId], references: [id], onDelete: Cascade)
   item           Item?
 
+  @@unique([userId, idempotencyKey])
   @@index([expiresAt, status])
 }
 
 /// One confirmed item of any kind. The fields of the kind are in `payload`.
 model Item {
   id             String       @id @default(uuid()) @db.Uuid
+  userId         String       @db.Uuid
   kind           AnalysisKind
   analysisId     String       @unique @db.Uuid
   screenshotId   String       @unique @db.Uuid
@@ -65,27 +78,31 @@ model Item {
   /// The id of this item in the other app. Calendar: the Android event id.
   externalId     String?
   createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   analysis       Analysis     @relation(fields: [analysisId], references: [id], onDelete: Cascade)
   screenshot     Screenshot   @relation(fields: [screenshotId], references: [id], onDelete: Cascade)
 
-  @@unique([kind, externalId])
-  @@index([createdAt])
+  @@unique([userId, kind, externalId])
+  @@index([userId, createdAt])
 }
 
 /// An account. Every create path verifies the email, so `emailVerifiedAt` is
 /// never empty: sign-up checks an email code, and Google sign-in requires
 /// `email_verified`.
 model User {
-  id              String    @id @default(uuid()) @db.Uuid
+  id              String       @id @default(uuid()) @db.Uuid
   /// Trimmed and lowercase.
-  email           String    @unique
-  emailVerifiedAt DateTime  @db.Timestamptz(3)
+  email           String       @unique
+  emailVerifiedAt DateTime     @db.Timestamptz(3)
   /// argon2id PHC string. Null means the account has no password (Google only).
   passwordHash    String?
-  googleSub       String?   @unique
-  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
+  googleSub       String?      @unique
+  createdAt       DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime     @updatedAt @db.Timestamptz(3)
   sessions        Session[]
+  screenshots     Screenshot[]
+  analyses        Analysis[]
+  items           Item[]
 }
 
 /// One row per refresh token. Rows of one login share `familyId`, which is the

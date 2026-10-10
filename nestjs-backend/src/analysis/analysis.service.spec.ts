@@ -54,8 +54,12 @@ const analysisContext = {
   locale: 'en-VN',
 };
 
+const userId = '7f1c2c1e-2f0b-4c59-9a55-0f6f5f3f6a01';
+const otherUserId = '7f1c2c1e-2f0b-4c59-9a55-0f6f5f3f6a02';
+
 const screenshot = {
   id: 'shot-1',
+  userId,
   sha256: 'abc',
   mimeType: 'image/jpeg',
   byteSize: 12,
@@ -69,6 +73,7 @@ const screenshot = {
 
 const item: ItemRecord = {
   id: 'item-1',
+  userId,
   kind: AnalysisKind.CALENDAR,
   analysisId: 'analysis-1',
   screenshotId: 'shot-1',
@@ -160,6 +165,7 @@ function analysisRecord(
 ): AnalysisRecord {
   return {
     id: 'analysis-1',
+    userId,
     screenshotId: 'shot-1',
     idempotencyKey: '550e8400-e29b-41d4-a716-446655440000',
     kind: AnalysisKind.CALENDAR,
@@ -216,6 +222,7 @@ describe(AnalysisService.name, () => {
 
   function analyze(): Promise<unknown> {
     return service.analyze({
+      userId,
       file: { buffer: Buffer.from('img'), mimetype: 'image/jpeg' },
       idempotencyKey: '550e8400-e29b-41d4-a716-446655440001',
       context: analysisContext,
@@ -256,6 +263,70 @@ describe(AnalysisService.name, () => {
     expect(agent.analyze).not.toHaveBeenCalled();
   });
 
+  // The repository filters by owner. These tests check that the service gives
+  // it the user of the request and never a row's own user.
+  it("looks for a duplicate only among the caller's analyses", async () => {
+    repository.findDuplicate.mockResolvedValue(analysisRecord());
+
+    await analyze();
+
+    expect(repository.findDuplicate).toHaveBeenCalledWith(
+      userId,
+      '550e8400-e29b-41d4-a716-446655440001',
+      'abc',
+    );
+  });
+
+  it('stores a new analysis for the caller', async () => {
+    agent.analyze.mockResolvedValue({
+      extraction: calendarExtraction,
+      attemptCount: 1,
+    });
+    repository.createAnalysis.mockResolvedValue(analysisRecord());
+
+    await analyze();
+
+    expect(repository.createAnalysis).toHaveBeenCalledWith(
+      expect.objectContaining({ userId }),
+    );
+  });
+
+  it.each([
+    ['reserve', () => service.reserve(otherUserId, 'analysis-1', {})],
+    ['selectTerm', () => service.selectTerm(otherUserId, 'analysis-1', {})],
+    ['finalize', () => service.finalize(otherUserId, 'analysis-1', {})],
+  ])(
+    'answers ANALYSIS_NOT_FOUND when %s is called for a draft of another user',
+    async (_name, call) => {
+      // What the repository answers for an id that belongs to someone else.
+      repository.findAnalysis.mockResolvedValue(null);
+
+      await expect(call()).rejects.toMatchObject({
+        status: HttpStatus.NOT_FOUND,
+        response: { code: 'ANALYSIS_NOT_FOUND' },
+      });
+      expect(repository.findAnalysis).toHaveBeenCalledWith(
+        otherUserId,
+        'analysis-1',
+      );
+    },
+  );
+
+  it('cancel does nothing for a draft of another user', async () => {
+    repository.findAnalysis.mockResolvedValue(null);
+
+    await expect(
+      service.cancel(otherUserId, 'analysis-1'),
+    ).resolves.toBeUndefined();
+
+    expect(repository.findAnalysis).toHaveBeenCalledWith(
+      otherUserId,
+      'analysis-1',
+    );
+    expect(repository.deleteDraft).not.toHaveBeenCalled();
+    expect(storage.delete).not.toHaveBeenCalled();
+  });
+
   it('deletes an expired unconfirmed duplicate so the same image can be analyzed again', async () => {
     repository.findDuplicate.mockResolvedValue(
       analysisRecord({ expiresAt: new Date(Date.now() - 1_000) }),
@@ -269,7 +340,7 @@ describe(AnalysisService.name, () => {
 
     await analyze();
 
-    expect(repository.deleteDraft).toHaveBeenCalledWith('analysis-1');
+    expect(repository.deleteDraft).toHaveBeenCalledWith(userId, 'analysis-1');
     expect(agent.analyze).toHaveBeenCalled();
   });
 
@@ -386,10 +457,10 @@ describe(AnalysisService.name, () => {
     );
 
     await expect(
-      service.reserve('analysis-1', reservation),
+      service.reserve(userId, 'analysis-1', reservation),
     ).rejects.toMatchObject({ status: HttpStatus.NOT_FOUND });
     await expect(
-      service.finalize('analysis-1', {
+      service.finalize(userId, 'analysis-1', {
         androidCalendarId: 'cal-1',
         androidEventId: 'event-1',
       }),
@@ -403,7 +474,7 @@ describe(AnalysisService.name, () => {
       analysisRecord({ kind: AnalysisKind.VOCABULARY }),
     );
     await expect(
-      service.reserve('analysis-1', reservation),
+      service.reserve(userId, 'analysis-1', reservation),
     ).rejects.toMatchObject({
       status: HttpStatus.CONFLICT,
       response: { code: 'RESERVATION_NOT_SUPPORTED' },
@@ -411,7 +482,7 @@ describe(AnalysisService.name, () => {
 
     repository.findAnalysis.mockResolvedValue(analysisRecord());
     await expect(
-      service.selectTerm('analysis-1', { term: 'skepticism' }),
+      service.selectTerm(userId, 'analysis-1', { term: 'skepticism' }),
     ).rejects.toMatchObject({
       status: HttpStatus.CONFLICT,
       response: { code: 'SELECTION_NOT_SUPPORTED' },
@@ -426,7 +497,7 @@ describe(AnalysisService.name, () => {
     );
 
     await expect(
-      service.finalize('analysis-1', {
+      service.finalize(userId, 'analysis-1', {
         androidCalendarId: 'cal-1',
         androidEventId: 'event-1',
       }),
@@ -442,7 +513,7 @@ describe(AnalysisService.name, () => {
     );
     repository.finalizeItem.mockResolvedValue(item);
 
-    await service.finalize('analysis-1', {
+    await service.finalize(userId, 'analysis-1', {
       term: ' skepticism ',
       definition: 'Doubt.',
       partOfSpeech: null,
@@ -471,7 +542,7 @@ describe(AnalysisService.name, () => {
       analysisRecord({ status: AnalysisStatus.CONFIRMED, item }),
     );
 
-    await expect(service.cancel('analysis-1')).rejects.toMatchObject({
+    await expect(service.cancel(userId, 'analysis-1')).rejects.toMatchObject({
       status: HttpStatus.CONFLICT,
     });
     expect(repository.deleteDraft).not.toHaveBeenCalled();
@@ -480,13 +551,23 @@ describe(AnalysisService.name, () => {
   it('purges expired drafts of either kind with their screenshots', async () => {
     repository.expiredDrafts.mockResolvedValue([
       analysisRecord({ id: 'analysis-1' }),
-      analysisRecord({ id: 'analysis-2', kind: AnalysisKind.VOCABULARY }),
+      analysisRecord({
+        id: 'analysis-2',
+        userId: otherUserId,
+        kind: AnalysisKind.VOCABULARY,
+      }),
     ]);
     repository.deleteDraft.mockResolvedValueOnce('one.jpg');
     repository.deleteDraft.mockResolvedValueOnce('two.jpg');
 
     await expect(service.purgeExpiredDrafts()).resolves.toBe(2);
 
+    // The cleanup job has no request user. Each draft is deleted as its owner.
+    expect(repository.deleteDraft).toHaveBeenCalledWith(userId, 'analysis-1');
+    expect(repository.deleteDraft).toHaveBeenCalledWith(
+      otherUserId,
+      'analysis-2',
+    );
     expect(storage.delete).toHaveBeenCalledWith('one.jpg');
     expect(storage.delete).toHaveBeenCalledWith('two.jpg');
   });

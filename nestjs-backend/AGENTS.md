@@ -8,12 +8,14 @@ without approval.
 
 - Global prefix: `/api` (`app.setGlobalPrefix('api')`).
 - Liveness and readiness routes are public.
-- The calendar product API may be unauthenticated only behind
-  `ENABLE_UNAUTHENTICATED_PRODUCT_API=true` (local development). No tokens, no auth headers on those
-  routes. That flag cannot be true in production.
-- Future hosted user-data routes require an approved authentication and authorization contract.
+- Every product route (`/analyses`, `/items`) needs `Authorization: Bearer <access token>` and
+  works only on the rows of that user. Without a valid token it answers `401 UNAUTHENTICATED`.
+  There is no setting that opens these routes.
+- A new product route gets `AccessTokenGuard`, and every query for it has `userId` in its `where`.
+  A row of another user answers the same `404` as a missing row.
 - Auth follows `docs/auth-contract.md`: `/api/auth/*` and `/api/me` (`src/auth/`), sessions in
-  PostgreSQL, rate limits and email codes in Redis. Product data has no owner yet (rollout step 3).
+  PostgreSQL, rate limits and email codes in Redis. Product data belongs to one user (rollout
+  step 3, done).
   Read the contract before any change to auth, sessions, rate limits, or data ownership.
 
 ## Product API

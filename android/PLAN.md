@@ -300,9 +300,10 @@ that shape, which is survivable while the backend is a local single-user one.
 
 ## Auth
 
-Android client for `nestjs-backend/docs/auth-contract.md`, rollout step 2. Auth is not a launch
-gate: Home still opens first, and the rest of the app works signed out exactly as before. Home
-shows **Sign in** while signed out, and the email plus **Sign out** while signed in.
+Android client for `nestjs-backend/docs/auth-contract.md`, rollout steps 2 and 3. Sign in is a
+launch gate (decided 2026-10-10): every product route needs an access token, so a signed-out user
+sees the Sign in screen first and Home opens only when a session exists. Home shows the email
+and **Sign out**.
 
 Built:
 
@@ -318,17 +319,36 @@ Built:
   `CreatePasswordRequest`. Google uses `GetSignInWithGoogleOption`, then `GetGoogleIdOption`, with
   `serverClientId` from `local.properties` key `remna.googleWebClientId` (BuildConfig, empty
   default). An empty id shows that Google sign-in isn't configured.
-- Auth error codes are mapped once in `core/data/network`. Product routes (analyses, calendar
-  items, vocabulary items) still send no access token.
+- Auth error codes are mapped once in `core/data/network`.
+- Ownership (rollout step 3). The product OkHttp client sends the access token:
+  `BearerInterceptor` adds it, and `TokenAuthenticator` refreshes once and retries once on a
+  `401`. Both read the token through `AccessTokenProvider`, which the auth repository implements,
+  so product routes and `GET /me` share one single-flight refresh. Coil uses the same client, so
+  the screenshot route sends the token too. The auth routes use the `@PlainClient` client, which
+  sends no token.
+- Sign-in gate. `RemnaSessionGate` shows `AuthNavDisplay` (its own back stack, starts at Welcome)
+  while signed out and `RemnaNavDisplay` while signed in. A screenshot shared while signed out
+  waits in the Activity and intake runs after sign-in.
+- When a session ends, `SessionViewModel` deletes that user's local data: the library list in
+  memory, and the draft in DataStore with its cached screenshot and its pending Android event
+  (`AnalysisFlowRepository.discardLocal()`). The draft on the server is not cancelled, because
+  there is no token any more; the server deletes it within 24 hours.
+- Three rules keep one user's data away from the next user of the same phone:
+  - A list request that answers after `SavedItemsRepository.clear()` is not published.
+  - `TokenAuthenticator` sends a request again only with a token of the user who sent it first.
+    The access token carries its `userId` for this (`AccessToken`).
+  - `RemnaSessionGate` clears Coil's memory cache when the session ends. Screenshots are never on
+    disk.
+- Known limit: a screenshot shared while signed out waits in the Activity, in memory. It is lost
+  if Android destroys the Activity or the process before sign-in ends.
 
 Still open:
 
-- **Ownership (rollout step 3).** Sending the access token on product routes, and `userId` on the
-  server, are a later change that has to ship with the backend together.
 - **Google client id setup.** Create the OAuth web client and the Android client (package + SHA-1)
   and put the web client id in `android/local.properties` as `remna.googleWebClientId`. Nothing in
   the repo hardcodes it.
-- **Sign-in gate.** Undecided. Today the app is usable while signed out.
+- **Delete account.** The backend has `DELETE /me`. The app has no action for it yet. Google
+  Play requires one before release.
 - **Onboarding.** Undecided how this flow relates to a future onboarding Welcome. They are not the
   same screen.
 

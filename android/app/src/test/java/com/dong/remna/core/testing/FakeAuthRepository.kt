@@ -43,6 +43,10 @@ class FakeAuthRepository : AuthRepository {
         users.value = user
     }
 
+    fun setRestored(restored: Boolean) {
+        restoredFlag.value = restored
+    }
+
     override fun restoreSession() {
         restoreCalls++
     }

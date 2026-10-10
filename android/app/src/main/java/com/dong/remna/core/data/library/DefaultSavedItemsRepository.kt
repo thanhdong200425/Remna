@@ -41,12 +41,26 @@ constructor(
     override val items: StateFlow<List<SavedItem>> = cache.asStateFlow()
 
     /**
+     * The number of [clear] calls. Guarded by [sessionLock], together with every write of a
+     * loaded list to [cache].
+     *
+     * A [refresh] can still be waiting for its answer when the session ends. Its list belongs to
+     * the user who has just left, so it must not be published after [clear]. The next user would
+     * see it.
+     */
+    private var session = 0
+    private val sessionLock = Any()
+
+    /**
      * The mapping runs inside `apiCall` on purpose. A body the mapper cannot read then comes back
      * as a failure and leaves the cache alone, the same as a request that never answered.
      */
     override suspend fun refresh(): AppResult<Unit> = withContext(ioDispatcher) {
+        val startedIn = synchronized(sessionLock) { session }
         apiCall(connectivity) { api.items().mapNotNull(mapper::toDomain) }
-            .map { cache.value = it }
+            .map { loaded ->
+                synchronized(sessionLock) { if (session == startedIn) cache.value = loaded }
+            }
     }
 
     override suspend fun item(id: String): AppResult<SavedItem> = withContext(ioDispatcher) {
@@ -67,5 +81,12 @@ constructor(
 
         apiCall(connectivity) { api.deleteItem(item.id) }
             .map { cache.update { list -> list.filterNot { it.id == item.id } } }
+    }
+
+    override fun clear() {
+        synchronized(sessionLock) {
+            session++
+            cache.value = emptyList()
+        }
     }
 }

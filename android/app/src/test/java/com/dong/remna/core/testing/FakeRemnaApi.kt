@@ -123,6 +123,9 @@ class FakeRemnaApi(private val journal: TestJournal? = null) : RemnaApi {
     var itemList: List<SavedItemEnvelopeDto> = emptyList()
     var listFailure: Throwable? = null
 
+    /** When set, [items] waits for it. For a list request that is still on the way. */
+    var listGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+
     /** What a single-item read answers. A missing entry is a 404, as the backend gives. */
     var itemsById: Map<String, SavedItemEnvelopeDto> = emptyMap()
 
@@ -134,8 +137,10 @@ class FakeRemnaApi(private val journal: TestJournal? = null) : RemnaApi {
 
     override suspend fun items(): List<SavedItemEnvelopeDto> {
         listCalls++
+        val answer = itemList
+        listGate?.await()
         listFailure?.let { throw it }
-        return itemList
+        return answer
     }
 
     override suspend fun item(id: String): SavedItemEnvelopeDto {

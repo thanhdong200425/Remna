@@ -12,8 +12,12 @@ import { VocabularyHandler } from '../vocabulary/vocabulary.handler';
 import { ItemService } from './item.service';
 import { KindRegistry } from './kind-registry';
 
+const userId = '7f1c2c1e-2f0b-4c59-9a55-0f6f5f3f6a01';
+const otherUserId = '7f1c2c1e-2f0b-4c59-9a55-0f6f5f3f6a02';
+
 const screenshot = {
   id: 'shot-1',
+  userId,
   sha256: 'abc',
   mimeType: 'image/jpeg',
   byteSize: 12,
@@ -27,6 +31,7 @@ const screenshot = {
 
 const event: ItemRecord = {
   id: 'item-1',
+  userId,
   kind: AnalysisKind.CALENDAR,
   analysisId: 'analysis-1',
   screenshotId: 'shot-1',
@@ -48,6 +53,7 @@ const event: ItemRecord = {
 
 const word: ItemRecord = {
   id: 'item-2',
+  userId,
   kind: AnalysisKind.VOCABULARY,
   analysisId: 'analysis-2',
   screenshotId: 'shot-2',
@@ -94,7 +100,7 @@ describe(ItemService.name, () => {
   it('lists saved items of every kind without issuing screenshot tokens', async () => {
     repository.listItems.mockResolvedValue([word, event]);
 
-    await expect(service.list()).resolves.toEqual([
+    await expect(service.list(userId)).resolves.toEqual([
       {
         outcome: 'existing_item',
         kind: 'vocabulary',
@@ -142,7 +148,7 @@ describe(ItemService.name, () => {
       accessToken: 'fresh-token',
     });
 
-    await expect(service.get('item-1')).resolves.toMatchObject({
+    await expect(service.get(userId, 'item-1')).resolves.toMatchObject({
       kind: 'calendar',
       item: {
         id: 'item-1',
@@ -162,13 +168,51 @@ describe(ItemService.name, () => {
   it('reports a missing item as not found', async () => {
     repository.findItem.mockResolvedValue(null);
 
-    await expect(service.get('missing')).rejects.toMatchObject({
+    await expect(service.get(userId, 'missing')).rejects.toMatchObject({
       status: HttpStatus.NOT_FOUND,
       response: { code: 'ITEM_NOT_FOUND' },
     });
     await expect(
-      service.getScreenshot('missing', 'token'),
+      service.getScreenshot(userId, 'missing', 'token'),
     ).rejects.toMatchObject({ status: HttpStatus.NOT_FOUND });
+  });
+
+  // The repository filters by owner. These tests check that the service gives
+  // it the user of the request.
+  it("lists only the caller's items", async () => {
+    repository.listItems.mockResolvedValue([]);
+
+    await service.list(otherUserId);
+
+    expect(repository.listItems).toHaveBeenCalledWith(otherUserId);
+  });
+
+  it('answers ITEM_NOT_FOUND for an item of another user', async () => {
+    // What the repository answers for an id that belongs to someone else.
+    repository.findItem.mockResolvedValue(null);
+
+    await expect(service.get(otherUserId, 'item-1')).rejects.toMatchObject({
+      status: HttpStatus.NOT_FOUND,
+      response: { code: 'ITEM_NOT_FOUND' },
+    });
+    await expect(
+      service.getScreenshot(otherUserId, 'item-1', 'a-valid-token'),
+    ).rejects.toMatchObject({
+      status: HttpStatus.NOT_FOUND,
+      response: { code: 'ITEM_NOT_FOUND' },
+    });
+
+    expect(repository.findItem).toHaveBeenCalledWith(otherUserId, 'item-1');
+    expect(screenshots.issue).not.toHaveBeenCalled();
+    expect(screenshots.read).not.toHaveBeenCalled();
+  });
+
+  it('deletes an item only for its owner', async () => {
+    repository.deleteItem.mockResolvedValue(null);
+
+    await expect(service.delete(otherUserId, 'item-1')).resolves.toBeNull();
+
+    expect(repository.deleteItem).toHaveBeenCalledWith(otherUserId, 'item-1');
   });
 
   // Leaving the row out would look like a deleted item, so the whole list fails.
@@ -178,12 +222,12 @@ describe(ItemService.name, () => {
       { ...word, payload: { term: 'skepticism' } },
     ]);
 
-    await expect(service.list()).rejects.toThrow();
+    await expect(service.list(userId)).rejects.toThrow();
   });
 
   it('fails on a calendar item that lost its Android event id', async () => {
     repository.listItems.mockResolvedValue([{ ...event, externalId: null }]);
 
-    await expect(service.list()).rejects.toThrow();
+    await expect(service.list(userId)).rejects.toThrow();
   });
 });

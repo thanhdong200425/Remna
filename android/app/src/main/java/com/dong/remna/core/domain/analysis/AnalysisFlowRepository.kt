@@ -66,6 +66,16 @@ interface AnalysisFlowRepository {
     suspend fun reject(): AppResult<Unit>
 
     /**
+     * [reject] without the server call, for a session that has ended.
+     *
+     * The flow belongs to the user who made it. After sign-out there is no access token, so the
+     * draft cannot be cancelled on the server; the server deletes an unconfirmed draft within 24
+     * hours on its own. The pending Android event and the cached file are still deleted here, in
+     * the same order as [reject].
+     */
+    suspend fun discardLocal(): AppResult<Unit>
+
+    /**
      * Stores the draft as the user has edited it, leaving the rest of the flow alone.
      *
      * Called on every change the draft screen makes, which is what `updateDraft` does in the Expo

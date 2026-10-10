@@ -51,4 +51,11 @@ class FakeSavedItemsRepository : SavedItemsRepository {
         cache.update { list -> list.filterNot { it.id == item.id } }
         return AppResult.Success(Unit)
     }
+
+    var clearCalls = 0
+
+    override fun clear() {
+        clearCalls++
+        cache.value = emptyList()
+    }
 }

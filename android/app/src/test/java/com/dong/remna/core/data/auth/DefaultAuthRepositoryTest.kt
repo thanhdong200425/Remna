@@ -201,4 +201,56 @@ class DefaultAuthRepositoryTest {
         assertEquals(1, api.refreshCalls)
         assertEquals(2, api.meCalls)
     }
+
+    @Test
+    fun `the token provider has no token before a session and the token of the session after login`() = runTest {
+        val repository = repository()
+        assertNull(repository.current())
+
+        repository.logIn("an@example.com", "secret")
+
+        assertEquals(api.session.accessToken, repository.current()?.value)
+        assertEquals(api.session.user.id, repository.current()?.userId)
+    }
+
+    @Test
+    fun `the token provider joins a refresh that is already running`() = runTest {
+        sessions.session = StoredAuthSession(refreshToken = "refresh-token", user = api.session.user.toDomain())
+        api.refreshGate = CompletableDeferred()
+        val repository = repository()
+
+        val tokens = listOf(async { repository.refresh() }, async { repository.refresh() })
+        runCurrent()
+        api.refreshGate?.complete(Unit)
+
+        assertEquals(listOf("access-1", "access-1"), tokens.awaitAll().map { it?.value })
+        assertEquals("access-1", repository.current()?.value)
+        assertEquals(1, api.refreshCalls)
+    }
+
+    @Test
+    fun `the token provider has no token after sign-out`() = runTest {
+        val repository = repository()
+        repository.logIn("an@example.com", "secret")
+
+        repository.logOut()
+
+        assertNull(repository.current())
+    }
+
+    /** A token must not reach a log through string formatting. */
+    @Test
+    fun `an access token does not print its value`() {
+        val token = AccessToken(value = "secret-token-value", userId = "user_1")
+
+        assertFalse(token.toString().contains("secret-token-value"))
+    }
+
+    @Test
+    fun `the token provider returns null when no session is stored`() = runTest {
+        val repository = repository()
+
+        assertNull(repository.refresh())
+        assertEquals(0, api.refreshCalls)
+    }
 }

@@ -6,8 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * Email, email-code, and Google sign-in, plus the session those create.
  *
- * Product routes (analyses, calendar items, vocabulary items) are not called from here and must
- * not receive an access token. Ownership of that data is a later step.
+ * Product routes are not called from here. The network layer adds the access token to them.
  */
 interface AuthRepository {
     /** Null until a session exists. Home reads [AuthUser.email] from this. */

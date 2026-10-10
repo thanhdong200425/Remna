@@ -136,25 +136,23 @@ class HomeScreenTest {
     }
 
     @Test
-    fun signInShowsWhileSignedOut() {
-        var signs = 0
+    fun noAccountRowBeforeTheEmailIsKnown() {
         compose.setRemnaContent(size = Screen.Compact, fontScale = LARGE_FONT_SCALE) {
             HomeScreen(
-                uiState = HomeUiState(loading = false, authReady = true),
+                uiState = HomeUiState(loading = false),
                 onSearchClick = {},
                 onLibraryClick = {},
                 onChooseScreenshotClick = {},
                 onResumeClick = {},
                 onItemClick = {},
                 onRefresh = {},
-                onSignIn = { signs++ },
                 onSignOut = {},
             )
         }
 
-        compose.onNodeWithText("Sign in").performClick()
+        // Home has no Sign in action. A signed-out user is on the Sign in screen, not here.
+        compose.onNodeWithText("Sign in").assertDoesNotExist()
         compose.onNodeWithText("Sign out").assertDoesNotExist()
-        assertEquals(1, signs)
     }
 
     @Test
@@ -162,14 +160,13 @@ class HomeScreenTest {
         var outs = 0
         compose.setRemnaContent {
             HomeScreen(
-                uiState = HomeUiState(loading = false, authReady = true, signedInEmail = "an@example.com"),
+                uiState = HomeUiState(loading = false, signedInEmail = "an@example.com"),
                 onSearchClick = {},
                 onLibraryClick = {},
                 onChooseScreenshotClick = {},
                 onResumeClick = {},
                 onItemClick = {},
                 onRefresh = {},
-                onSignIn = {},
                 onSignOut = { outs++ },
             )
         }

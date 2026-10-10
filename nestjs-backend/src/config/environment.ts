@@ -26,11 +26,6 @@ const redisUrl = z.string().refine(
 
 const secret = z.string().min(32);
 
-const booleanFromEnvironment = z
-  .enum(['true', 'false'])
-  .default('false')
-  .transform((value) => value === 'true');
-
 export const environmentSchema = z
   .object({
     NODE_ENV: z
@@ -38,7 +33,6 @@ export const environmentSchema = z
       .default('development'),
     PORT: z.coerce.number().int().min(1).max(65_535).default(3001),
     DATABASE_URL: postgresUrl,
-    ENABLE_UNAUTHENTICATED_PRODUCT_API: booleanFromEnvironment,
     SCREENSHOT_STORAGE_PATH: z.string().min(1).default('.runtime/screenshots'),
     GOOGLE_API_KEY: z.string().min(1).optional(),
     REDIS_URL: redisUrl,
@@ -71,14 +65,6 @@ export const environmentSchema = z
         code: 'custom',
         message: 'EMAIL_TRANSPORT=console prints codes to the log',
         path: ['EMAIL_TRANSPORT'],
-      });
-    }
-    if (environment.ENABLE_UNAUTHENTICATED_PRODUCT_API) {
-      context.addIssue({
-        code: 'custom',
-        message:
-          'ENABLE_UNAUTHENTICATED_PRODUCT_API cannot be true in production',
-        path: ['ENABLE_UNAUTHENTICATED_PRODUCT_API'],
       });
     }
   });

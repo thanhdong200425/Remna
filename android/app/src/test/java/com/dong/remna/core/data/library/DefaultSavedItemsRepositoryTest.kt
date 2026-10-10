@@ -8,8 +8,11 @@ import com.dong.remna.core.testing.FakeConnectivityChecker
 import com.dong.remna.core.testing.FakeRemnaApi
 import com.dong.remna.core.testing.SavedItemFixtures
 import com.dong.remna.core.testing.TestJournal
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -55,6 +58,49 @@ class DefaultSavedItemsRepositoryTest {
         assertTrue(repository.refresh() is AppResult.Success)
 
         assertEquals(listOf("w1", "e1"), repository.items.value.map { it.id })
+        assertEquals(1, api.listCalls)
+    }
+
+    /**
+     * The request of user A is still on the way when A signs out. Its answer is A's list, and the
+     * next user must never see it.
+     */
+    @Test
+    fun `a refresh that answers after clear does not publish its list`() = runTest {
+        api.itemList = listOf(word("w1"), event("e1"))
+        api.listGate = CompletableDeferred()
+        val repository = repository()
+        val refresh = async { repository.refresh() }
+        runCurrent()
+
+        repository.clear()
+        api.listGate?.complete(Unit)
+
+        assertTrue(refresh.await() is AppResult.Success)
+        assertEquals(emptyList<String>(), repository.items.value.map { it.id })
+    }
+
+    @Test
+    fun `a refresh that starts after clear publishes its list`() = runTest {
+        api.itemList = listOf(word("w1"))
+        val repository = repository()
+        repository.clear()
+
+        repository.refresh()
+
+        assertEquals(listOf("w1"), repository.items.value.map { it.id })
+    }
+
+    /** For the end of a session: the next user must not see this list. */
+    @Test
+    fun `clear empties the list without a request`() = runTest {
+        api.itemList = listOf(word("w1"), event("e1"))
+        val repository = repository()
+        repository.refresh()
+
+        repository.clear()
+
+        assertEquals(emptyList<String>(), repository.items.value.map { it.id })
         assertEquals(1, api.listCalls)
     }
 

@@ -49,6 +49,9 @@ import javax.inject.Singleton
  *   sign the user out.
  *
  * The access token is the [accessToken] field. It is not written by [AuthSessionStore].
+ *
+ * Product routes do not call this class. They get the token through [AccessTokenProvider], which
+ * the OkHttp client reads.
  */
 @Singleton
 class DefaultAuthRepository
@@ -61,7 +64,8 @@ constructor(
     private val passwordSaver: PasswordSaver,
     private val connectivity: ConnectivityChecker,
     @param:Dispatcher(RemnaDispatcher.IO) private val ioDispatcher: CoroutineDispatcher,
-) : AuthRepository {
+) : AuthRepository,
+    AccessTokenProvider {
 
     private val appScope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val refreshMutex = Mutex()
@@ -69,7 +73,7 @@ constructor(
     private val restoreStarted = AtomicBoolean(false)
 
     @Volatile
-    private var accessToken: String? = null
+    private var accessToken: AccessToken? = null
 
     private val _user = MutableStateFlow<AuthUser?>(null)
     override val user: StateFlow<AuthUser?> = _user.asStateFlow()
@@ -150,6 +154,11 @@ constructor(
         api.me(bearer).toDomain()
     }
 
+    override fun current(): AccessToken? = accessToken
+
+    /** Joins a refresh that is already running, so product routes never start a second one. */
+    override suspend fun refresh(): AccessToken? = if (refreshSingleFlight() is AppResult.Success) accessToken else null
+
     /**
      * Calls that send a bearer token.
      *
@@ -159,11 +168,11 @@ constructor(
      */
     private suspend fun <T> authorized(block: suspend (bearer: String) -> T): AppResult<T> {
         var alreadyRefreshed = false
-        var token = accessToken
+        var token = accessToken?.value
         if (token == null) {
             val refreshed = refreshSingleFlight()
             if (refreshed is AppResult.Failure) return refreshed
-            token = accessToken
+            token = accessToken?.value
             alreadyRefreshed = true
         }
         val current = token ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("no access token")))
@@ -171,7 +180,7 @@ constructor(
         if (!first.isUnauthenticated() || alreadyRefreshed) return first
         val refreshed = refreshSingleFlight()
         if (refreshed is AppResult.Failure) return refreshed
-        val next = accessToken ?: return refreshed.map { error("missing access token after refresh") }
+        val next = accessToken?.value ?: return refreshed.map { error("missing access token after refresh") }
         return authCall { block("Bearer $next") }
     }
 
@@ -216,7 +225,7 @@ constructor(
     private suspend fun acceptSession(result: AppResult<SessionDto>, password: String? = null): AppResult<AuthUser> =
         result.map { dto ->
             val user = dto.user.toDomain()
-            accessToken = dto.accessToken
+            accessToken = AccessToken(value = dto.accessToken, userId = user.id)
             _user.value = user
             sessions.write(StoredAuthSession(refreshToken = dto.refreshToken, user = user))
             passwords.clear()

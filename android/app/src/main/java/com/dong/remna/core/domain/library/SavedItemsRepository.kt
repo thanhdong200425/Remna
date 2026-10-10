@@ -47,4 +47,12 @@ interface SavedItemsRepository {
      * The server answers 204 whether or not the item was there, so this is idempotent.
      */
     suspend fun delete(item: SavedItem): AppResult<Unit>
+
+    /**
+     * Empties [items] without a request, for a session that has ended.
+     *
+     * The list belongs to the user who loaded it. The next user must not see it for a moment
+     * before their own [refresh] answers.
+     */
+    fun clear()
 }

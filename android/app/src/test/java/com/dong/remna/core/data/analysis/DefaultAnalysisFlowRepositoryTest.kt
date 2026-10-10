@@ -650,6 +650,47 @@ class DefaultAnalysisFlowRepositoryTest {
         assertEquals(emptyFlow, store.read())
     }
 
+    // --- discardLocal ---------------------------------------------------------------------------
+
+    /** After sign-out there is no access token, so the server draft is left to expire on its own. */
+    @Test
+    fun `discardLocal deletes the file and empties the flow without a request`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(pendingScreenshot = staged, analysis = existingAnalysis))
+        val repository = repository(store)
+
+        assertEquals(AppResult.Success(Unit), repository.discardLocal())
+
+        assertEquals(emptyList<String>(), api.cancelledAnalysisIds)
+        assertEquals(listOf(staged.uri), cache.deleted)
+        assertEquals(emptyFlow, store.read())
+    }
+
+    /** Same rule as reject: the id of the event is only in the flow that is deleted here. */
+    @Test
+    fun `discardLocal deletes the Android event the draft had already created`() = runTest {
+        val store = store()
+        store.write(resumedFlow)
+        val repository = repository(store)
+
+        assertEquals(AppResult.Success(Unit), repository.discardLocal())
+
+        assertEquals(listOf("event-77"), calendars.deletedEventIds)
+        assertEquals(emptyList<String>(), api.cancelledAnalysisIds)
+        assertEquals(emptyFlow, store.read())
+    }
+
+    @Test
+    fun `discardLocal on an empty flow does nothing`() = runTest {
+        val store = store()
+        val repository = repository(store)
+
+        assertEquals(AppResult.Success(Unit), repository.discardLocal())
+
+        assertEquals(emptyList<String>(), calendars.deletedEventIds)
+        assertEquals(emptyFlow, store.read())
+    }
+
     // --- pruneExpiredFlow -----------------------------------------------------------------------
 
     @Test

@@ -3,7 +3,6 @@ import { LangChainAnalysisAgent } from './analysis-agent.service';
 import { AnalysisRepository } from './analysis.repository';
 import { ImageStorageService } from './image-storage.service';
 import { ImageValidatorService } from './image-validator.service';
-import { LocalProductApiGuard } from './local-product-api.guard';
 import { ScreenshotAccessService } from './screenshot-access.service';
 
 const shared = [
@@ -11,7 +10,6 @@ const shared = [
   ImageStorageService,
   ImageValidatorService,
   LangChainAnalysisAgent,
-  LocalProductApiGuard,
   ScreenshotAccessService,
 ];
 

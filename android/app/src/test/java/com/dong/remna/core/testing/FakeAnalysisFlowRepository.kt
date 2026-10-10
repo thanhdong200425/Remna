@@ -70,6 +70,14 @@ class FakeAnalysisFlowRepository(initial: PersistedFlow = PersistedFlow()) : Ana
         return rejectResult
     }
 
+    var discardLocalCalls = 0
+
+    override suspend fun discardLocal(): AppResult<Unit> {
+        discardLocalCalls++
+        flow.value = PersistedFlow()
+        return AppResult.Success(Unit)
+    }
+
     override suspend fun updateCalendarDraft(draft: CalendarDraft): AppResult<Unit> {
         persistedDrafts += draft
         return AppResult.Success(Unit)

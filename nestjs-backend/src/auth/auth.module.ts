@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
+import { AnalysisCoreModule } from '../analysis/analysis-core.module';
 import { AccessTokenGuard } from './access-token.guard';
 import { AuthCleanupService } from './auth-cleanup.service';
 import { AuthCodeService } from './auth-code.service';
@@ -27,6 +28,9 @@ import { PasswordService } from './password.service';
 
 @Module({
   imports: [
+    // Account deletion also deletes the user's screenshot files. This is one
+    // direction only: AnalysisCoreModule imports nothing from here.
+    AnalysisCoreModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
@@ -62,7 +66,7 @@ import { PasswordService } from './password.service';
     { provide: EmailSender, useClass: ConsoleEmailSender },
     { provide: RateLimiterFactory, useClass: RedisRateLimiterFactory },
   ],
-  // For the product routes in the ownership step of the rollout.
+  // For the product routes: AnalysisModule and ItemsModule import this module.
   exports: [AccessTokenGuard, AuthTokensService],
 })
 export class AuthModule {}

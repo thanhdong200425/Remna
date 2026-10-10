@@ -35,5 +35,8 @@ kotlinx.serialization, OkHttp 5, DataStore Preferences, Coil 3, Spotless/ktlint,
 
 In: Calendar and Vocabulary flows on Android, and authentication UX (email, email code, Google).
 Out, unless the user expands it: analytics, crash reporting, CI for this app, backend deployment,
-iOS, Play release infrastructure, dark mode, offline support. Product API calls still do not send
-an access token; data ownership is a later step.
+iOS, Play release infrastructure, dark mode, offline support.
+
+The app needs a session. Sign in is the first screen, and every product API call sends the access
+token (`BearerInterceptor` and `TokenAuthenticator` in `core/data/network`). Do not add the token
+to a call by hand.

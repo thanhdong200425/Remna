@@ -31,7 +31,6 @@ data class HomeUiState(
     val loading: Boolean = false,
     val error: DomainError? = null,
     val signedInEmail: String? = null,
-    val authReady: Boolean = false,
 ) {
     val canResumeDraft: Boolean get() = resumePoint != ResumePoint.None
 
@@ -56,7 +55,6 @@ constructor(
     val uiState: StateFlow<HomeUiState> = combine(
         combine(flowRepository.flow, savedItems.items, loading, error, ::librarySlice),
         auth.user,
-        auth.restored,
         ::withSession,
     ).stateIn(
         scope = viewModelScope,
@@ -101,13 +99,12 @@ constructor(
         private fun librarySlice(flow: PersistedFlow, items: List<SavedItem>, loading: Boolean, error: DomainError?) =
             LibrarySlice(flow, items, loading, error)
 
-        private fun withSession(slice: LibrarySlice, user: AuthUser?, restored: Boolean) = HomeUiState(
+        private fun withSession(slice: LibrarySlice, user: AuthUser?) = HomeUiState(
             resumePoint = resumePointOf(slice.flow),
             recent = slice.items.take(RECENT_COUNT),
             loading = slice.loading,
             error = slice.error,
             signedInEmail = user?.email,
-            authReady = restored,
         )
     }
 }

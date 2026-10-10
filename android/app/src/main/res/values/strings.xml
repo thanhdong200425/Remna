@@ -295,7 +295,6 @@
       Auth. Copy is the approved mockup in remna-auth-flow-reference, plus the contract's
       weak-password sentences which arrive in fieldErrors and are not duplicated here.
     -->
-    <string name="home_sign_in">Sign in</string>
     <string name="home_sign_out">Sign out</string>
 
     <string name="auth_welcome_title">Sign in</string>

@@ -38,6 +38,7 @@ export class AnalysisService {
   }
 
   async analyze(input: {
+    userId: string;
     file: { buffer?: Buffer; mimetype?: string; size?: number };
     idempotencyKey: string | undefined;
     context: unknown;
@@ -61,11 +62,15 @@ export class AnalysisService {
 
     const image = await this.imageValidator.validate(input.file);
     const duplicate = await this.repository.findDuplicate(
+      input.userId,
       key.data,
       image.sha256,
     );
     if (duplicate && this.isExpiredUnconfirmed(duplicate)) {
-      const storageKey = await this.repository.deleteDraft(duplicate.id);
+      const storageKey = await this.repository.deleteDraft(
+        input.userId,
+        duplicate.id,
+      );
       if (storageKey) await this.storage.delete(storageKey);
     } else if (duplicate) {
       return this.mapDuplicate(duplicate);
@@ -102,6 +107,7 @@ export class AnalysisService {
       const expiresAt = new Date(Date.now() + DRAFT_LIFETIME_MS);
       try {
         created = await this.repository.createAnalysis({
+          userId: input.userId,
           image,
           storageKey: stored.storageKey,
           accessTokenHash: stored.accessTokenHash,
@@ -116,6 +122,7 @@ export class AnalysisService {
         // Only the write itself can have raced: a lookup after it succeeded
         // would match the row we just inserted and delete its screenshot.
         const racedDuplicate = await this.repository.findDuplicate(
+          input.userId,
           key.data,
           image.sha256,
         );
@@ -146,8 +153,8 @@ export class AnalysisService {
     return this.mapAnalysis(created, false);
   }
 
-  async reserve(id: string, input: unknown): Promise<unknown> {
-    const analysis = await this.requireAnalysis(id);
+  async reserve(userId: string, id: string, input: unknown): Promise<unknown> {
+    const analysis = await this.requireAnalysis(userId, id);
     if (analysis.item) return this.items.envelopeWithFreshToken(analysis.item);
     this.assertKind(analysis, AnalysisKind.CALENDAR, {
       code: 'RESERVATION_NOT_SUPPORTED',
@@ -157,8 +164,12 @@ export class AnalysisService {
     return this.calendar.reserve(analysis, input);
   }
 
-  async selectTerm(id: string, input: unknown): Promise<unknown> {
-    const analysis = await this.requireAnalysis(id);
+  async selectTerm(
+    userId: string,
+    id: string,
+    input: unknown,
+  ): Promise<unknown> {
+    const analysis = await this.requireAnalysis(userId, id);
     if (analysis.item) {
       throw new AnalysisApiException(
         HttpStatus.CONFLICT,
@@ -174,8 +185,8 @@ export class AnalysisService {
     return this.vocabularySelection.selectTerm(analysis, input);
   }
 
-  async finalize(id: string, input: unknown): Promise<unknown> {
-    const analysis = await this.requireAnalysis(id);
+  async finalize(userId: string, id: string, input: unknown): Promise<unknown> {
+    const analysis = await this.requireAnalysis(userId, id);
     if (analysis.item) return this.items.envelopeWithFreshToken(analysis.item);
     this.assertDraftActive(analysis);
 
@@ -188,8 +199,8 @@ export class AnalysisService {
     return this.items.envelopeWithFreshToken(item);
   }
 
-  async cancel(id: string): Promise<void> {
-    const analysis = await this.repository.findAnalysis(id);
+  async cancel(userId: string, id: string): Promise<void> {
+    const analysis = await this.repository.findAnalysis(userId, id);
     if (!analysis) return;
     if (analysis.status === AnalysisStatus.CONFIRMED) {
       throw new AnalysisApiException(
@@ -198,14 +209,17 @@ export class AnalysisService {
         'Delete the saved item instead.',
       );
     }
-    const storageKey = await this.repository.deleteDraft(id);
+    const storageKey = await this.repository.deleteDraft(userId, id);
     if (storageKey) await this.storage.delete(storageKey);
   }
 
   async purgeExpiredDrafts(now = new Date()): Promise<number> {
     const expired = await this.repository.expiredDrafts(now);
     for (const analysis of expired) {
-      const storageKey = await this.repository.deleteDraft(analysis.id);
+      const storageKey = await this.repository.deleteDraft(
+        analysis.userId,
+        analysis.id,
+      );
       if (storageKey) await this.storage.delete(storageKey);
     }
     return expired.length;
@@ -259,8 +273,12 @@ export class AnalysisService {
     );
   }
 
-  private async requireAnalysis(id: string): Promise<AnalysisRecord> {
-    const analysis = await this.repository.findAnalysis(id);
+  /** A draft of another user answers the same 404 as a draft that is gone. */
+  private async requireAnalysis(
+    userId: string,
+    id: string,
+  ): Promise<AnalysisRecord> {
+    const analysis = await this.repository.findAnalysis(userId, id);
     if (!analysis) {
       throw new AnalysisApiException(
         HttpStatus.NOT_FOUND,

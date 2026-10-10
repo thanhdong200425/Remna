@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AnalysisCoreModule } from '../analysis/analysis-core.module';
 import { KIND_HANDLERS, type KindHandler } from '../analysis/kind-handler';
+import { AuthModule } from '../auth/auth.module';
 import { CalendarHandler } from '../calendar/calendar.handler';
 import { CalendarModule } from '../calendar/calendar.module';
 import { VocabularyHandler } from '../vocabulary/vocabulary.handler';
@@ -15,7 +16,8 @@ import { KindRegistry } from './kind-registry';
  * this module, so nothing cycles.
  */
 @Module({
-  imports: [AnalysisCoreModule, CalendarModule, VocabularyModule],
+  // AuthModule: the controller uses AccessTokenGuard.
+  imports: [AuthModule, AnalysisCoreModule, CalendarModule, VocabularyModule],
   controllers: [ItemController],
   providers: [
     {

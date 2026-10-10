@@ -8,17 +8,23 @@ import {
   HttpStatus,
   Param,
   Res,
+  UseFilters,
   UseGuards,
 } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { ImageStorageService } from '../analysis/image-storage.service';
-import { LocalProductApiGuard } from '../analysis/local-product-api.guard';
+import { AccessTokenGuard, CurrentAuth } from '../auth/access-token.guard';
+import { AuthExceptionFilter } from '../auth/auth-api.exception';
+import type { AccessTokenClaims } from '../auth/auth-tokens.service';
 import { ItemService } from './item.service';
 
+/** Every route reads and deletes only the items of the user in the access token. */
 @ApiTags('items')
+@ApiBearerAuth()
 @Controller('items')
-@UseGuards(LocalProductApiGuard)
+@UseGuards(AccessTokenGuard)
+@UseFilters(AuthExceptionFilter)
 export class ItemController {
   constructor(
     private readonly service: ItemService,
@@ -26,30 +32,37 @@ export class ItemController {
   ) {}
 
   @Get()
-  list(): Promise<unknown[]> {
-    return this.service.list();
+  list(@CurrentAuth() auth: AccessTokenClaims): Promise<unknown[]> {
+    return this.service.list(auth.userId);
   }
 
   @Get(':id')
-  get(@Param('id') id: string): Promise<unknown> {
-    return this.service.get(id);
+  get(
+    @CurrentAuth() auth: AccessTokenClaims,
+    @Param('id') id: string,
+  ): Promise<unknown> {
+    return this.service.get(auth.userId, id);
   }
 
   @Get(':id/screenshot')
   @Header('Cache-Control', 'private, no-store')
   async screenshot(
+    @CurrentAuth() auth: AccessTokenClaims,
     @Param('id') id: string,
     @Headers('x-remna-screenshot-token') token: string | undefined,
     @Res() response: Response,
   ): Promise<void> {
-    const screenshot = await this.service.getScreenshot(id, token);
+    const screenshot = await this.service.getScreenshot(auth.userId, id, token);
     response.type(screenshot.mimeType).send(screenshot.bytes);
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async delete(@Param('id') id: string): Promise<void> {
-    const storageKey = await this.service.delete(id);
+  async delete(
+    @CurrentAuth() auth: AccessTokenClaims,
+    @Param('id') id: string,
+  ): Promise<void> {
+    const storageKey = await this.service.delete(auth.userId, id);
     if (storageKey) await this.storage.delete(storageKey);
   }
 }

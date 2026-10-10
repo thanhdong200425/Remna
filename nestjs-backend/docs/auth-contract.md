@@ -1,8 +1,10 @@
 # Auth contract
 
-- Status: approved 2026-09-23. Rollout step 1 (backend auth) is implemented in `src/auth/`.
+- Status: approved 2026-09-23. Rollout steps 1 to 3 are implemented: backend auth in `src/auth/`,
+  the Android client, and ownership of product data.
 - Covers the API and the rules the Android client must follow. Screen design is not part of it.
-- The database shape lives in `prisma/schema.prisma` (`User`, `Session`).
+- The database shape lives in `prisma/schema.prisma` (`User`, `Session`, and `userId` on
+  `Screenshot`, `Analysis` and `Item`).
 
 ## Decisions
 
@@ -181,17 +183,28 @@ Android client rules:
 
 ## Ownership of product data (rollout step 3)
 
-- `AccessTokenGuard` replaces `LocalProductApiGuard` on `analyses` and `items`.
-  `ENABLE_UNAUTHENTICATED_PRODUCT_API` is deleted.
-- Add `userId` to `Analysis`, `Screenshot` and `Item`. Delete the existing
-  development rows and screenshot files in the same migration.
-- Unique keys become per user: `(userId, sha256)`, `(userId, idempotencyKey)`,
+Implemented. Migration `20261010170000_product_data_owner`.
+
+- `AccessTokenGuard` is on every `analyses` and `items` route. Without a valid access token they
+  answer `401 UNAUTHENTICATED`. `LocalProductApiGuard` and `ENABLE_UNAUTHENTICATED_PRODUCT_API` are
+  deleted. No setting opens these routes.
+- `Analysis`, `Screenshot` and `Item` have a required `userId`. Deleting the user deletes the rows
+  (`ON DELETE CASCADE`).
+- The migration deletes every product row from before it. Those rows had no owner. It cannot delete
+  files: delete the old files in `SCREENSHOT_STORAGE_PATH` by hand.
+- Unique keys are per user: `(userId, sha256)`, `(userId, idempotencyKey)`,
   `(userId, kind, externalId)`.
-  - Why: `findDuplicate` in `analysis.repository.ts` searches all rows today, so user B could receive
-    user A's item as `existing_item`.
-- Another user's item answers the same `404` as a missing one. A `403` would show that it exists.
+  - Why: before this, `findDuplicate` searched all rows, so user B could receive user A's item as
+    `existing_item`.
+- Every read and delete for a request has `userId` in its `where` (`analysis.repository.ts`). Do not
+  load a row by `id` alone and check the owner after.
+- Another user's draft or item answers the same `404` as a missing one. A `403` would show that it
+  exists.
 - The screenshot route needs both the owner's access token and `x-remna-screenshot-token`.
-- `DELETE /me` then also deletes the user's product rows and screenshot files.
+- `DELETE /me` also deletes the user's product rows and screenshot files. Rows first, files second.
+  If the process stops between the two, files with no row stay on disk; nothing can read them
+  through the API. A cleanup job for such files does not exist yet.
+- The draft cleanup job runs for all users. It has no request and no user.
 
 ## Environment
 
@@ -214,17 +227,17 @@ Android client rules:
 ## Rollout
 
 1. **Backend auth** — done: `User`, `Session`, Redis, `/auth/*`, `/me`.
-2. **Android auth** — screens, token storage, refresh.
-3. **Ownership** — the section above. Merge it together with the Android change that sends the access
-   token, so the app on `main` keeps working.
-4. Remove "authentication" from the out-of-scope lines in `CLAUDE.md`, `android/CLAUDE.md` and
-   `android/PLAN.md`.
+2. **Android auth** — done: screens, token storage, refresh.
+3. **Ownership** — done: the section above, together with the Android change that sends the access
+   token and shows Sign in as the first screen.
+4. Done: "authentication" is removed from the out-of-scope lines in `CLAUDE.md`.
 
 ## Open questions
 
 - A Google ID token `nonce` against replay.
 - Should `DELETE /me` require a recent login?
-- `androidEventId` comes from one device. Should its unique key also include the device?
+- `externalId` (the Android event id) comes from one device. Should its unique key also include
+  the device? Today it is unique per user and kind.
 - Email provider: Resend or Amazon SES.
 - The web page for account deletion requests (Google Play requires it before release).
 

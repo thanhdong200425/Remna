@@ -1,5 +1,7 @@
 import type { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import type { AnalysisRepository } from '../analysis/analysis.repository';
+import type { ImageStorageService } from '../analysis/image-storage.service';
 import { AuthApiException, authErrors } from './auth-api.exception';
 import type { AuthCodeService } from './auth-code.service';
 import { AuthHasher } from './auth-hasher';
@@ -90,6 +92,8 @@ describe(AuthService.name, () => {
   };
   const emails = { sendCode: jest.fn() };
   const google = { verify: jest.fn() };
+  const productData = { screenshotKeysOf: jest.fn() };
+  const screenshots = { delete: jest.fn() };
 
   const config = {
     getOrThrow: () => 'hmac-secret-for-tests-0123456789abcdef',
@@ -111,6 +115,8 @@ describe(AuthService.name, () => {
     limits as unknown as AuthRateLimiter,
     emails,
     google as unknown as GoogleIdTokenVerifier,
+    productData as unknown as AnalysisRepository,
+    screenshots as unknown as ImageStorageService,
   );
 
   beforeEach(() => {
@@ -548,6 +554,11 @@ describe(AuthService.name, () => {
   });
 
   describe('deleteAccount', () => {
+    beforeEach(() => {
+      productData.screenshotKeysOf.mockResolvedValue([]);
+      screenshots.delete.mockResolvedValue(undefined);
+    });
+
     it('deletes the user and the Redis keys of the email', async () => {
       repository.findUserById.mockResolvedValue(user());
 
@@ -555,6 +566,54 @@ describe(AuthService.name, () => {
 
       expect(repository.deleteUser).toHaveBeenCalledWith(user().id);
       expect(codes.deleteEverythingFor).toHaveBeenCalledWith(email);
+    });
+
+    // The rows go with the user in PostgreSQL. The files are only on disk.
+    it('deletes the screenshot files of the user after the rows', async () => {
+      repository.findUserById.mockResolvedValue(user());
+      const order: string[] = [];
+      productData.screenshotKeysOf.mockImplementation(() => {
+        order.push('read keys');
+        return Promise.resolve(['one.png', 'two.jpg']);
+      });
+      repository.deleteUser.mockImplementation(() => {
+        order.push('delete user');
+        return Promise.resolve();
+      });
+      screenshots.delete.mockImplementation((key: string) => {
+        order.push(`delete ${key}`);
+        return Promise.resolve();
+      });
+
+      await service.deleteAccount(user().id);
+
+      expect(productData.screenshotKeysOf).toHaveBeenCalledWith(user().id);
+      expect(order).toEqual([
+        'read keys',
+        'delete user',
+        'delete one.png',
+        'delete two.jpg',
+      ]);
+    });
+
+    it('still deletes the other files when one file cannot be deleted', async () => {
+      repository.findUserById.mockResolvedValue(user());
+      productData.screenshotKeysOf.mockResolvedValue(['one.png', 'two.jpg']);
+      screenshots.delete.mockRejectedValueOnce(new Error('disk'));
+
+      await expect(service.deleteAccount(user().id)).resolves.toBeUndefined();
+
+      expect(screenshots.delete).toHaveBeenCalledWith('two.jpg');
+      expect(repository.deleteUser).toHaveBeenCalled();
+    });
+
+    it('deletes no file when the user is already gone', async () => {
+      repository.findUserById.mockResolvedValue(null);
+
+      await service.deleteAccount(user().id).catch(() => undefined);
+
+      expect(productData.screenshotKeysOf).not.toHaveBeenCalled();
+      expect(screenshots.delete).not.toHaveBeenCalled();
     });
 
     it('still deletes the user when Redis is down', async () => {

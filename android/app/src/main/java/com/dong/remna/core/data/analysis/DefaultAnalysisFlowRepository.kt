@@ -105,6 +105,13 @@ constructor(
         dataStore.clear()
     }
 
+    override suspend fun discardLocal(): AppResult<Unit> = writeLock.withLock {
+        val current = dataStore.read()
+        current.pendingFinalization?.let { pending -> calendars.deleteEvent(pending.androidEventId) }
+        screenshots.delete(current.pendingScreenshot?.uri)
+        dataStore.clear()
+    }
+
     /**
      * Written straight through rather than debounced, deliberately.
      *
