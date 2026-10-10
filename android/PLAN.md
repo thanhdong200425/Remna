@@ -361,14 +361,17 @@ Built:
   - The Sign in screen says "Your account was deleted." until the next sign-in
     (`AuthRepository.accountDeleted`, in memory only).
   - A failure keeps the session and shows one sentence. The user can tap Delete account again.
-  - Before the local delete, the repository waits for a refresh that is still running. Without
-    this, a refresh that answers late saves the session of the deleted user again.
+  - A refresh keeps its answer only when the session is still the one it was sent for
+    (2026-10-11). Every change of the session is under one lock and raises a counter, and the
+    refresh compares the counter before and after its request. Without this, a late answer saves
+    a session again after Sign out or Delete account, or a rejected token of the last user signs
+    the next user out.
   - The request, its second try and the local delete are only for the user who confirmed
     (2026-10-11). The session can change while the request is on the way: user A signs out and
     user B signs in. Without the check, the second try deletes B's account with B's token.
   - `AuthRepository.logOut()` runs in the repository's own scope too (2026-10-11). Sign out is on
-    a tab now, and leaving the tab must not cancel it. It also waits for a refresh that is still
-    running, for the same reason as the delete.
+    a tab now, and leaving the tab must not cancel it. It first waits for a refresh that is still
+    running, so the server gets the newest refresh token to end.
   - Sign out deletes the local session first and tells the server after (2026-10-11). A slow
     network does not delay it, and nothing is deleted after the wait for the server.
   - The nav bar has one callback, `onTabClick(RemnaNavTab)`, and the active tab calls nothing.

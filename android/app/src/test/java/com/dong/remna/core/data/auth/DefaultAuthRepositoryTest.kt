@@ -386,7 +386,7 @@ class DefaultAuthRepositoryTest {
 
     /**
      * A refresh starts before the delete and answers after it. Its session belongs to a deleted
-     * user, so it must not be on the phone when the delete returns.
+     * user, so the answer is dropped.
      */
     @Test
     fun `a refresh that answers after the delete does not bring the session back`() = runTest {
@@ -485,6 +485,31 @@ class DefaultAuthRepositoryTest {
         assertTrue(delete.await() is AppResult.Success)
         assertNull(repository.user.value)
         assertTrue(repository.accountDeleted.value)
+    }
+
+    /**
+     * A refresh for user A is on the way. A's account is deleted and user B signs in. Then the
+     * server rejects A's refresh token. That answer is about A's session, so B stays signed in.
+     */
+    @Test
+    fun `a rejected refresh of an old session keeps the session of the next user`() = runTest {
+        val repository = signedInRepository()
+        api.refreshGate = CompletableDeferred()
+        val refresh = async { repository.refresh() }
+        runCurrent()
+        assertEquals(1, api.refreshCalls)
+
+        repository.deleteAccount()
+        signInAsAnotherUser(repository)
+        api.refreshFailure =
+            authHttp(401, AuthErrorCodes.INVALID_REFRESH_TOKEN, "Your session has ended. Log in again.")
+        api.refreshGate?.complete(Unit)
+        advanceUntilIdle()
+
+        assertNull(refresh.await())
+        assertEquals(OTHER_USER_ID, repository.user.value?.id)
+        assertEquals(OTHER_USER_ID, sessions.session?.user?.id)
+        assertEquals(OTHER_USER_ID, repository.current()?.userId)
     }
 
     @Test

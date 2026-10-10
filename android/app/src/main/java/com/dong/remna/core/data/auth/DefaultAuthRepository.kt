@@ -71,6 +71,18 @@ constructor(
     private val appScope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val refreshMutex = Mutex()
     private var refreshInFlight: Deferred<AppResult<AuthUser>>? = null
+
+    /**
+     * Held for every change of the session, so a check and the change after it are one step.
+     * It is never held during a network call.
+     */
+    private val sessionMutex = Mutex()
+
+    /**
+     * Goes up each time a session starts or ends. A refresh keeps its answer only when this has
+     * the same value before and after the request. Read and written only under [sessionMutex].
+     */
+    private var sessionEpoch = 0
     private val restoreStarted = AtomicBoolean(false)
 
     @Volatile
@@ -154,11 +166,10 @@ constructor(
      * session is gone, and the request must still be sent then.
      */
     override suspend fun logOut(): AppResult<Unit> = appScopeAsync {
-        // A refresh that answers after the local delete would save the session again. Waiting
-        // also gives the request below the newest refresh token.
+        // The answer of a running refresh has a new refresh token. Waiting gives that token to
+        // the request below, so the server ends the newest session.
         awaitRefreshInFlight()
-        val token = sessions.read()?.refreshToken
-        clearLocal()
+        val token = sessionMutex.withLock { sessions.read()?.refreshToken.also { endSession() } }
         if (token != null) {
             // Best effort. An unknown token is already 204.
             apiCall(connectivity) { api.logOut(deviceIds.getOrCreate(), RefreshBody(token)) }
@@ -189,16 +200,15 @@ constructor(
         val owner = _user.value?.id ?: return failure("no session")
         val result = authorized(onlyFor = owner) { bearer -> api.deleteAccount(bearer) }
         if (result is AppResult.Success) {
-            // A refresh that started before the delete can still answer with a session. It would
-            // save the deleted user again, so the local delete waits for it.
-            awaitRefreshInFlight()
-            val current = _user.value
-            // Skipped only when another user is signed in now. Their session stays.
-            if (current == null || current.id == owner) {
-                // Set before clearLocal(): the Sign in screen opens when the user becomes null,
-                // and it must already see this value.
-                _accountDeleted.value = true
-                clearLocal()
+            sessionMutex.withLock {
+                val current = _user.value
+                // Skipped only when another user is signed in now. Their session stays.
+                if (current == null || current.id == owner) {
+                    // Set before endSession(): the Sign in screen opens when the user becomes
+                    // null, and it must already see this value.
+                    _accountDeleted.value = true
+                    endSession()
+                }
             }
         }
         return result
@@ -251,7 +261,12 @@ constructor(
         return task.await()
     }
 
-    /** Returns when no refresh is running. A refresh that starts later is not waited for. */
+    /**
+     * Returns when no refresh is running. A refresh that starts later is not waited for, and it
+     * does not have to be: [performRefresh] drops an answer for a session that has ended.
+     *
+     * Do not call it under [sessionMutex]. The refresh needs that lock to finish.
+     */
     private suspend fun awaitRefreshInFlight() {
         refreshMutex.withLock { refreshInFlight }?.join()
     }
@@ -273,30 +288,54 @@ constructor(
         }
     }
 
+    /**
+     * The answer is used only when the session is still the one that the request was sent for.
+     *
+     * Why: the session can end, or the next user can sign in, while the request is on the way.
+     * Without the check, a late answer saves a session again after Sign out or Delete account,
+     * or a rejected token of the last user signs the next user out.
+     */
     private suspend fun performRefresh(): AppResult<AuthUser> {
-        val stored = sessions.read()
-            ?: return failure("no refresh token")
+        val (stored, epoch) = sessionMutex.withLock { sessions.read() to sessionEpoch }
+        if (stored == null) return failure("no refresh token")
         val result = authCall { api.refresh(deviceIds.getOrCreate(), RefreshBody(stored.refreshToken)) }
-        if (result is AppResult.Failure && result.error.isInvalidRefreshToken()) {
-            clearLocal()
-            return result
+        return sessionMutex.withLock {
+            when {
+                epoch != sessionEpoch -> failure("the session changed")
+
+                result is AppResult.Failure && result.error.isInvalidRefreshToken() -> {
+                    endSession()
+                    result
+                }
+
+                else -> result.map { startSession(it) }
+            }
         }
-        return acceptSession(result)
     }
 
     private suspend fun acceptSession(result: AppResult<SessionDto>, password: String? = null): AppResult<AuthUser> =
         result.map { dto ->
-            val user = dto.user.toDomain()
-            accessToken = AccessToken(value = dto.accessToken, userId = user.id)
-            _accountDeleted.value = false
-            _user.value = user
-            sessions.write(StoredAuthSession(refreshToken = dto.refreshToken, user = user))
-            passwords.clear()
+            val user = sessionMutex.withLock { startSession(dto) }
+            // Not under the lock: Credential Manager can wait for the user here.
             if (!password.isNullOrEmpty()) passwordSaver.save(user.email, password)
             user
         }
 
-    private suspend fun clearLocal() {
+    /** Call only under [sessionMutex]. */
+    private suspend fun startSession(dto: SessionDto): AuthUser {
+        val user = dto.user.toDomain()
+        sessionEpoch++
+        accessToken = AccessToken(value = dto.accessToken, userId = user.id)
+        _accountDeleted.value = false
+        _user.value = user
+        sessions.write(StoredAuthSession(refreshToken = dto.refreshToken, user = user))
+        passwords.clear()
+        return user
+    }
+
+    /** Call only under [sessionMutex]. */
+    private suspend fun endSession() {
+        sessionEpoch++
         accessToken = null
         _user.value = null
         sessions.clear()
