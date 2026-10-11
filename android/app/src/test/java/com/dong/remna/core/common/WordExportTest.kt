@@ -106,8 +106,9 @@ class WordExportTest {
             definition = "$byteOrderMark\u0000@SUM(A1)",
         )
 
-        // The value itself is not cut. The quote goes in front of everything.
-        assertEquals("'$zeroWidthSpace=1+1\t'$byteOrderMark @SUM(A1)", wordsAsTabSeparatedText(listOf(word)))
+        // The value itself is not cut. The quote goes right in front of the sign: a reader that
+        // drops the invisible character then starts the cell with the quote.
+        assertEquals("$zeroWidthSpace'=1+1\t$byteOrderMark '@SUM(A1)", wordsAsTabSeparatedText(listOf(word)))
     }
 
     /** A spreadsheet removes the quotes of a quoted field first, and then sees the sign. */
@@ -138,7 +139,38 @@ class WordExportTest {
         }
     }
 
-    /** Only the first character decides. A normal word or sentence is never changed. */
+    /**
+     * The user can save the text as a `.csv` file. A spreadsheet then splits a line at commas or
+     * semicolons, not at the tab, and the text after one of them is the start of a cell.
+     */
+    @Test
+    fun `a sign right after a comma or a semicolon is caught`() {
+        val words = listOf(
+            SavedItemFixtures.word("w1", term = "nice,=1+1", definition = "good; @SUM(A1), \"=2\""),
+            SavedItemFixtures.word("w2", term = "a\uFF0C\uFF1D1", definition = "from -5 to +5, -ing form"),
+        )
+
+        assertEquals(
+            "nice,'=1+1\tgood; '@SUM(A1), '\"=2\"\na\uFF0C'\uFF1D1\tfrom -5 to +5, '-ing form",
+            wordsAsTabSeparatedText(words),
+        )
+    }
+
+    /** Anki reads a line that starts with "#" as a note about the file, for example "#html:true". */
+    @Test
+    fun `a word that starts with a hash gets a quote, and a hash elsewhere changes nothing`() {
+        val words = listOf(
+            SavedItemFixtures.word("w1", term = "#html:true", definition = "#1 in the list"),
+            SavedItemFixtures.word("w2", term = "C#", definition = "a language, #2"),
+        )
+
+        assertEquals(
+            "'#html:true\t#1 in the list\nC#\ta language, #2",
+            wordsAsTabSeparatedText(words),
+        )
+    }
+
+    /** Only the start of a cell decides. A normal word or sentence is never changed. */
     @Test
     fun `a sign inside a value changes nothing`() {
         val word = SavedItemFixtures.word("w1", term = "well-known", definition = "a = b, e-mail @ work, 1 + 1")

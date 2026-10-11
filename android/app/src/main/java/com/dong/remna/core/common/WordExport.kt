@@ -20,39 +20,64 @@ const val MAX_EXPORT_CHARS = 100_000
  * cards). Anki's text import and every spreadsheet read it too. A tab or a line break inside a
  * value would split a card in two, so each one becomes a space.
  *
- * **A value never starts a formula.** A spreadsheet runs a pasted cell that starts with `=`, `+`,
- * `-` or `@` as a formula, and a formula can send the sheet's data to another server. The text of a
- * word comes from a screenshot, which can show text another person wrote. So such a value gets a
- * `'` in front, the sign spreadsheets read as "this is text". The cost: a word like "-ness" shows
- * as "'-ness" in Quizlet. See [couldStartAFormula] for what counts as "starts with".
+ * **No cell starts a formula.** A spreadsheet runs a cell that starts with `=`, `+`, `-` or `@` as
+ * a formula, and a formula can send the sheet's data to another server. The text of a word comes
+ * from a screenshot, which can show text another person wrote. So a `'` goes in front of such a
+ * character, the sign spreadsheets read as "this is text". The cost: a word like "-ness" shows as
+ * "'-ness" in Quizlet. See [withNoFormulaStart] for where a cell can start.
+ *
+ * **No line starts with `#`.** Anki reads such a line as a note about the file. `#html:true` in the
+ * first line would make Anki read every field as HTML. So a word that starts with `#` gets the `'`
+ * too.
  *
  * The order is the order of [words]. The library gives them newest first.
  */
-fun wordsAsTabSeparatedText(words: List<SavedItem.Word>): String =
-    words.joinToString(separator = "\n") { word -> "${word.term.asCell()}\t${word.definition.asCell()}" }
+fun wordsAsTabSeparatedText(words: List<SavedItem.Word>): String = words.joinToString(separator = "\n") { word ->
+    "${word.term.asCell(startsTheLine = true)}\t${word.definition.asCell()}"
+}
 
-private fun String.asCell(): String {
-    val oneLine = replace(BREAKS, " ").trim()
-    return if (oneLine.couldStartAFormula()) "'$oneLine" else oneLine
+private fun String.asCell(startsTheLine: Boolean = false): String {
+    val safe = replace(BREAKS, " ").trim().withNoFormulaStart()
+    return if (startsTheLine && safe.startsWith('#')) "'$safe" else safe
 }
 
 /**
- * True when some spreadsheet could read this value as a formula.
+ * Puts a `'` in front of every character that could start a formula.
  *
- * The check must read a value the way the most forgiving spreadsheet does. If it is stricter, a
- * value passes here and still runs there. So three things are counted in:
- * - Characters a program can drop before it reads a cell: spaces, control characters, and invisible
- *   ones such as the zero-width space. The first character after them decides.
- * - The full-width signs of East Asian keyboards. A spreadsheet in those languages reads `＝` as
- *   `=`, so the character is compared in its plain form.
- * - A quote at the start. `"=1+1"` is a quoted field, and the program removes the quotes first. A
- *   value that starts with a quote always gets the `'`, so a cell never opens a quoted field that
- *   could take in the cells after it.
+ * Where a cell starts is decided by the program that reads the text, not by this file. The check
+ * must read the text the way the most forgiving reader does, or a value passes here and still runs
+ * there. So four things are counted in:
+ * - **A cell can start after a comma or a semicolon.** A user can save the text as a `.csv` file.
+ *   A spreadsheet then splits each line at commas or semicolons and not at the tab, and
+ *   `nice,=1+1` gives a cell that holds `=1+1`.
+ * - **Characters a reader can drop before a cell**: spaces, control characters, invisible ones such
+ *   as the zero-width space, and a `'`. The first character after them decides.
+ * - **The full-width signs** of East Asian keyboards. A spreadsheet in those languages reads `＝` as
+ *   `=`, so each character is compared in its plain form.
+ * - **A quote at the start of a cell.** `"=1+1"` is a quoted field, and the reader removes the
+ *   quotes first. A quoted field can also take in the cells after it. So no cell starts with a
+ *   quote.
  */
-private fun String.couldStartAFormula(): Boolean {
-    val first = firstOrNull { !it.canBeDroppedBeforeACell() } ?: return false
-    if (first == '"') return true
-    return Normalizer.normalize(first.toString(), Normalizer.Form.NFKC).firstOrNull() in FORMULA_STARTS
+private fun String.withNoFormulaStart(): String {
+    val safe = StringBuilder(length + 2)
+    var atCellStart = true
+    for (char in this) {
+        val plain = Normalizer.normalize(char.toString(), Normalizer.Form.NFKC).singleOrNull() ?: char
+        when {
+            plain in CELL_SEPARATORS -> atCellStart = true
+
+            atCellStart && char.canBeDroppedBeforeACell() -> Unit
+
+            atCellStart && (char == '"' || plain in FORMULA_STARTS) -> {
+                safe.append('\'')
+                atCellStart = false
+            }
+
+            else -> atCellStart = false
+        }
+        safe.append(char)
+    }
+    return safe.toString()
 }
 
 private fun Char.canBeDroppedBeforeACell(): Boolean =
@@ -65,3 +90,6 @@ private fun Char.canBeDroppedBeforeACell(): Boolean =
 private val BREAKS = Regex("[\\p{Cc}\\u2028\\u2029]+")
 
 private val FORMULA_STARTS = setOf('=', '+', '-', '@')
+
+/** The signs a `.csv` file uses between cells, next to the tab this export writes itself. */
+private val CELL_SEPARATORS = setOf(',', ';')
