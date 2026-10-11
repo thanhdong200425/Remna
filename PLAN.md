@@ -114,7 +114,7 @@ flowchart TD
 
 ## Planned for v2: more categories
 
-**Status:** Planned. Decided on 2026-10-10. Steps 1a and 1b are built.
+**Status:** Planned. Decided on 2026-10-10. Steps 1a, 1b and 2 are built.
 
 Everything above this section describes what the user sees in v1, and that has not changed. This section records product decisions for the next version.
 
@@ -131,6 +131,14 @@ Step 1b (built on 2026-10-10) is the first change the user sees:
 - `POST /analyses/:id/kind` moves a draft to another kind.
 - `yarn eval:kinds` in `nestjs-backend/` measures the AI on 20 synthetic screenshots: the kinds it finds, and the title, date, times, place, word, definition and sentence of the drafts.
 - A word that stands alone on the screen, for example on a flashcard, is the first candidate. Its draft has no sentence, because a line that explains the word is not a sentence that uses it.
+
+Step 2 (built on 2026-10-11) sends saved words to other apps:
+
+- The word review screen has a switch "Also save to Anki". The screen of a saved word has "Send to Anki".
+- Remnas talks to AnkiDroid through its content provider. A card uses a note type named "Remnas" with six fields: Word, Definition, Pronunciation, Part of speech, Example, Sentence.
+- `PUT /items/:id/anki-note` stores the Anki note id of a word in `Item.externalId`. The item answer returns it as `ankiNoteId`.
+- The library has "Export". It gives every saved word as text, one line per word: the word, a tab, the definition. The user copies or shares it.
+- Checked on 2026-10-11 against AnkiDroid 2.25.1 on Android 17: the permission dialog (Remnas was installed before AnkiDroid), the deck list, the note type, a send, a second send of the same word, a deleted note, the API switch of AnkiDroid, and a filtered deck. `ContentProviderAnkiDroidTest` in `android/` repeats the provider part. It skips itself until AnkiDroid is installed on the test device and Remnas has the permission.
 
 ### Direction
 
@@ -156,8 +164,27 @@ Step 1b (built on 2026-10-10) is the first change the user sees:
 | `Item` columns | `kind`, `analysisId`, `screenshotId`, `payload`, `payloadVersion`, `externalId`, `createdAt`. `externalId` holds the id in the other app, for example the Android event id. There is no `title` column: the same text is in `payload`. |
 | Payload checks | Each kind validates `payload` with zod on every write and every read, because PostgreSQL does not check JSON fields. A payload that does not match makes the request fail. |
 | Unknown kind in the app | The library list skips an item of a kind that the installed app version does not know. A single read of it returns an error. |
-| Vocabulary to Anki | A "Save to Anki" switch at confirm time, and a "Send to Anki" action in the library for words saved before. Remnas keeps the word in its library after it sends it. |
-| Quizlet and other apps | A general text export from the library: tab-separated text that the user copies or shares. Quizlet has no public API and imports only by paste on its website. |
+| Vocabulary to Anki | A "Save to Anki" switch at confirm time, and a "Send to Anki" action in the library for words saved before. Remnas keeps the word in its library after it sends it. Built in step 2. |
+| Quizlet and other apps | A general text export from the library: tab-separated text that the user copies or shares. Quizlet has no public API and imports only by paste on its website. Built in step 2. |
+| AnkiDroid is not installed | The review screen hides the switch. The screen of a saved word always shows "Send to Anki", and a tap explains it with an install button. |
+| AnkiDroid API is off | AnkiDroid has a setting that turns its API off. Remnas then sees no AnkiDroid provider. The word screen shows its own text for this state, with no install button. |
+| Anki card layout | A note type named "Remnas" with six fields, one per value. The user can change the card design in Anki. Remnas never changes a note type that exists. |
+| Anki deck | The user picks a deck from the AnkiDroid list, and Remnas remembers it. "Change" next to the deck name opens the list again. Filtered decks are not listed, and Remnas creates no deck. |
+| Send from the library | One word at a time, on the screen of the word. |
+| Order at confirm time | Remnas saves the word first. Then the word screen that opens sends it to Anki. A failure in Anki cannot lose the word. |
+| Anki permission | Remnas asks when the user turns the switch on or taps "Send to Anki", and only when AnkiDroid is installed. |
+| Where the Anki note id is stored | `Item.externalId` of the vocabulary item. The app sets it with `PUT /items/:id/anki-note` after the item exists. |
+| Anki already has the word | Remnas adds no second note. It links the item to the note that exists. This also repairs a send that stopped between Anki and the backend. |
+| Two saved words with the same text | One Anki card. The second word gets the message "Anki already has this word from another saved word." Limit: two meanings of one word give one card. |
+| Note deleted in Anki | The word screen checks that the note still exists, when it opens and every time the user comes back to it. If not, "Send to Anki" comes back. |
+| Server not reached during a send | The card is in Anki by then. The word screen says "The card is in Anki, but Remnas could not save that. Check your connection, then send the word again." The second send links the card and adds nothing. |
+| Word deleted in Remnas | The Anki note stays. The card and its study history belong to the user in Anki. |
+| Anki tag | Every note Remnas adds has the tag `remnas`. |
+| Anki values after sign-out | The deck and the switch value stay. They belong to the phone, like the chosen calendar. |
+| Export content | All saved words, newest first. The filter and the search of the library do not change it. |
+| Export format | One line per word: word, tab, definition. A tab or a line break inside a value becomes a space. |
+| Export size | At most 100,000 characters, about 1,000 words. Over that, Copy and Share are off and the sheet says why. Android limits the clipboard and a share to about 1 MB. |
+| AnkiDroid library | Not used. Remnas calls the AnkiDroid content provider from its own code (`ContentProviderAnkiDroid.kt`). The library needs a second repository host, and its package file says GPL-3.0. |
 
 ### Categories
 
@@ -166,7 +193,7 @@ The "Goes to" column is decided. The "Hand-off" column is a proposal and is not 
 | Category | Example screenshot | Goes to | Hand-off (proposed) |
 | --- | --- | --- | --- |
 | Calendar (shipped) | Event invite, class schedule | Android calendar | Direct write, as in v1 |
-| Vocabulary (shipped) | Sentence with a new word | Anki, and a text export for Quizlet and other apps | AnkiDroid API, text export |
+| Vocabulary (shipped) | Sentence with a new word | Anki, and a text export for Quizlet and other apps | AnkiDroid content provider, text export. Built in step 2. |
 | Places | Cafe from a social media post, address in a chat | Google Maps or any map app | `geo:` intent |
 | Contacts | Business card, email signature | Android Contacts | `ContactsContract.Intents.Insert` intent |
 | Tasks and reminders | "Send the report before Friday" | A to-do app or the calendar | Share text first, Google Tasks API later |
@@ -179,18 +206,15 @@ These points come from the same discussion. They need approval before anyone bui
 - Build order:
   - 1a: the `Item` table, the `/items` API, and one handler per kind. Built.
   - 1b: `alternativeKinds` in the AI output, the switch endpoint, and the chips. Built.
-  - 2: vocabulary to Anki, and the text export. Also the `HandOff` interface in the Android `domain` layer. It moved here from 1b on 2026-10-10: Anki is the second hand-off, so its correct form is clear only then.
-  - 3: places and contacts.
+  - 2: vocabulary to Anki, and the text export. Built.
+  - 3: places and contacts. Also the `HandOff` interface in the Android `domain` layer. It moved here from step 2 on 2026-10-11: the calendar write and the Anki write have different inputs, and no screen uses both through one interface. Step 3 adds the first hand-offs that open another app with an intent.
   - 4: tasks and reminders.
   - 5: notes and links. It is last because it is the fallback kind.
-- The Anki note id goes into `Item.externalId` for vocabulary items.
-- Anki: use the AnkiDroid API and not the share intent. The API writes the card while the user stays in Remnas, and it can add many cards in one call. It needs one runtime permission.
 - AI calls: keep one call that classifies and extracts. Split it into two calls (classify, then extract) only if the test set shows lower accuracy.
 - Test set: 10–15 synthetic screenshots per category, to measure classification accuracy before and after each new kind. Step 1b built a first, smaller set: 20 screenshots for the two kinds that exist.
 
 ### Open questions
 
-- AnkiDroid is not installed: hide the Anki option, or show a message?
-- The card layout in Anki: a Remnas note type with all fields, or the basic front and back type?
 - Tasks: which to-do apps accept shared text? This needs a test on a device.
-- How does Remnas remember that a word was already sent to Anki, so the same word is not added twice?
+- A limit of AI calls per user. Today a signed-in user can start an AI call with every new screenshot, with no limit. The kind switch is limited to one AI call per kind.
+- "Send all to Anki" for many saved words at one time, and a file export for a library with more than about 1,000 words.

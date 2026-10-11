@@ -66,17 +66,31 @@ describe(VocabularyHandler.name, () => {
     }
   });
 
-  it('returns the same item fields as v1', () => {
+  it('returns the item fields of v1, and no Anki note before a link', () => {
     const built = handler.buildItem(analysis, card);
-    const stored = { payload: built.payload } as unknown as ItemRecord;
+    const stored = { ...built } as unknown as ItemRecord;
 
-    expect(handler.itemFields(stored)).toEqual({
+    expect(handler.itemFields(stored)).toStrictEqual({
       term: 'skepticism',
       definition: 'Doubt about whether something is true.',
       partOfSpeech: 'noun',
       pronunciation: null,
       example: null,
       sourceSentence: 'The proposal was met with considerable skepticism.',
+      ankiNoteId: null,
+    });
+  });
+
+  it('returns ankiNoteId from externalId', () => {
+    const built = handler.buildItem(analysis, card);
+    const stored = {
+      payload: built.payload,
+      externalId: '1728610000000',
+    } as unknown as ItemRecord;
+
+    expect(handler.itemFields(stored)).toMatchObject({
+      term: 'skepticism',
+      ankiNoteId: '1728610000000',
     });
   });
 });

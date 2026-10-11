@@ -359,6 +359,101 @@ describe('Analysis persistence (integration)', () => {
     });
   });
 
+  describe('external id link', () => {
+    function link(id: string, externalId: string, userId = owner) {
+      return repository.linkExternalId({
+        userId,
+        id,
+        kind: AnalysisKind.VOCABULARY,
+        externalId,
+      });
+    }
+
+    async function savedWord(userId = owner) {
+      const analysis = await createVocabularyAnalysis({ userId });
+      return finalizeWord(analysis.id);
+    }
+
+    it('links an external id to an item of its owner', async () => {
+      const item = await savedWord();
+      const noteId = randomUUID();
+
+      await expect(link(item.id, noteId)).resolves.toBe('linked');
+
+      await expect(repository.findItem(owner, item.id)).resolves.toMatchObject({
+        externalId: noteId,
+      });
+    });
+
+    // The app sends the link again after a lost answer.
+    it('links the same id twice', async () => {
+      const item = await savedWord();
+      const noteId = randomUUID();
+      await link(item.id, noteId);
+
+      await expect(link(item.id, noteId)).resolves.toBe('linked');
+    });
+
+    it('replaces an old id', async () => {
+      const item = await savedWord();
+      await link(item.id, randomUUID());
+      const newer = randomUUID();
+
+      await expect(link(item.id, newer)).resolves.toBe('linked');
+
+      await expect(repository.findItem(owner, item.id)).resolves.toMatchObject({
+        externalId: newer,
+      });
+    });
+
+    it('does not link an item of another user', async () => {
+      const item = await savedWord();
+
+      await expect(link(item.id, randomUUID(), other)).resolves.toBe('missing');
+
+      await expect(repository.findItem(owner, item.id)).resolves.toMatchObject({
+        externalId: null,
+      });
+    });
+
+    // The route of one kind must never change the id of another kind.
+    it('does not link an item of another kind', async () => {
+      const item = await savedWord();
+
+      await expect(
+        repository.linkExternalId({
+          userId: owner,
+          id: item.id,
+          kind: AnalysisKind.CALENDAR,
+          externalId: randomUUID(),
+        }),
+      ).resolves.toBe('missing');
+    });
+
+    it('reports taken when another item of the user has the id', async () => {
+      const first = await savedWord();
+      const second = await savedWord();
+      const noteId = randomUUID();
+      await link(first.id, noteId);
+
+      await expect(link(second.id, noteId)).resolves.toBe('taken');
+
+      await expect(
+        repository.findItem(owner, second.id),
+      ).resolves.toMatchObject({ externalId: null });
+    });
+
+    // An Anki note id comes from one phone. Two users can have the same number.
+    it('lets two users link the same id', async () => {
+      const mine = await savedWord();
+      const theirs = await savedWord(other);
+      const noteId = randomUUID();
+      await link(mine.id, noteId);
+
+      await expect(link(theirs.id, noteId, other)).resolves.toBe('linked');
+    });
+  });
+
   // Each kind costs at most one agent call per screenshot, also when requests
   // arrive at the same moment. The lock is one conditional UPDATE, so only a
   // real database can show that it lets exactly one request pass.

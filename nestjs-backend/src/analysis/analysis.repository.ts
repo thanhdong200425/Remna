@@ -268,6 +268,36 @@ export class AnalysisRepository {
     });
   }
 
+  /**
+   * Sets the id an item has in the other app. A new id replaces the old one.
+   *
+   * `kind` is in the `where`, so the route of one kind can never change an
+   * item of another kind, for example the Android event id of an event.
+   * `'taken'`: another item of this user and kind has that id already.
+   */
+  async linkExternalId(input: {
+    userId: string;
+    id: string;
+    kind: AnalysisKind;
+    externalId: string;
+  }): Promise<'linked' | 'missing' | 'taken'> {
+    try {
+      const { count } = await this.prisma.item.updateMany({
+        where: { id: input.id, userId: input.userId, kind: input.kind },
+        data: { externalId: input.externalId },
+      });
+      return count === 0 ? 'missing' : 'linked';
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        return 'taken';
+      }
+      throw error;
+    }
+  }
+
   /** Every screenshot file of one user, for account deletion. */
   async screenshotKeysOf(userId: string): Promise<string[]> {
     const screenshots = await this.prisma.screenshot.findMany({

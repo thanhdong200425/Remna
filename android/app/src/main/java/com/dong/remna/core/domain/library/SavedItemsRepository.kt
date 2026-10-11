@@ -49,6 +49,18 @@ interface SavedItemsRepository {
     suspend fun delete(item: SavedItem): AppResult<Unit>
 
     /**
+     * Sends a word to AnkiDroid, then tells the backend which note holds it. Returns the word with
+     * its note id.
+     *
+     * **Safe to call again after a failure.** If the backend call fails, the note is in Anki and
+     * the word has no note id. The next call finds that note and links it, so there is no second
+     * card. A word whose note still exists comes back as it is, with nothing sent.
+     *
+     * A failure in AnkiDroid sends no request: Remnas never claims a note that does not exist.
+     */
+    suspend fun sendToAnki(word: SavedItem.Word, deckId: Long): AppResult<SavedItem.Word>
+
+    /**
      * Empties [items] without a request, for a session that has ended.
      *
      * The list belongs to the user who loaded it. The next user must not see it for a moment

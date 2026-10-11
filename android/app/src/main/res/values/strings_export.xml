@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Step 2: export the saved words as text for Quizlet, Anki or a spreadsheet. New texts,
+      approved with the step 2 plan on 2026-10-11. They are in their own file because other work
+      edits strings.xml at the same time.
+    -->
+    <string name="export_open">Export</string>
+    <plurals name="export_title">
+        <item quantity="one">Export %d word</item>
+        <item quantity="other">Export %d words</item>
+    </plurals>
+    <string name="export_body">One word per line: the word, a tab, then the definition. Paste it into Quizlet, Anki or a spreadsheet.</string>
+    <string name="export_copy">Copy</string>
+    <string name="export_share">Share</string>
+    <!-- Shown by Remnas on Android 12 and older. Android 13 and later show their own notice. -->
+    <plurals name="export_copied">
+        <item quantity="one">Copied %d word.</item>
+        <item quantity="other">Copied %d words.</item>
+    </plurals>
+    <string name="export_too_long">Too many words to export at once.</string>
+    <!-- The name Android shows for the copied text, for example in a clipboard manager. -->
+    <string name="export_clip_label">Remnas words</string>
+</resources>

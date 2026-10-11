@@ -22,10 +22,10 @@ kotlinx.serialization, OkHttp 5, DataStore Preferences, Coil 3, Spotless/ktlint,
 - **No Room, no local database.** Repositories are the cache: a `@Singleton` holding a
   `MutableStateFlow`, serving reads from it and refreshing from the network on demand. Screens must
   tolerate an empty first frame.
-- **DataStore holds the in-flight analysis flow, the selected Android calendar id, a device id,
-  and the encrypted auth session.** The refresh token is encrypted with an Android Keystore key
-  before it is written; the access token stays in memory. This replaces
-  `expo/src/lib/flow-storage.ts` (`localStorage` over SQLite).
+- **DataStore holds the in-flight analysis flow, the selected Android calendar id, the Anki
+  preferences (deck, switch value, note type id), a device id, and the encrypted auth session.**
+  The refresh token is encrypted with an Android Keystore key before it is written; the access
+  token stays in memory. This replaces `expo/src/lib/flow-storage.ts` (`localStorage` over SQLite).
 - **Errors are values.** Repositories return `AppResult<T>` and never throw across a layer boundary.
   Map HTTP failures to `DomainError` **once**, in the network layer.
 - **UI state**: one flat state class per screen plus a channel for one-shot events. Flat rather than

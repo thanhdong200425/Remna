@@ -35,6 +35,8 @@ import com.dong.remna.core.designsystem.theme.RemnaTextStyles
 import com.dong.remna.core.designsystem.theme.RemnaTheme
 import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.library.SavedItem
+import com.dong.remna.core.ui.anki.AnkiViewModel
+import com.dong.remna.core.ui.anki.SendToAnki
 import com.dong.remna.feature.library.ui.SavedItemPreviews
 import kotlinx.datetime.TimeZone
 import kotlin.time.ExperimentalTime
@@ -52,8 +54,13 @@ fun VocabularyItemDetailRoute(
             creationCallback = { factory -> factory.create(itemId) },
         )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // A second ViewModel, so the item ViewModel stays the same for both kinds. It gets the word
+    // once the word is loaded, and it sends a word that was saved a moment ago with the switch on.
+    val ankiViewModel: AnkiViewModel = hiltViewModel()
+    val word = uiState.item as? SavedItem.Word
 
     LaunchedEffect(viewModel) { viewModel.events.collect { onDeleted() } }
+    LaunchedEffect(word?.id) { word?.let(ankiViewModel::onWordLoaded) }
 
     VocabularyItemDetailScreen(
         uiState = uiState,
@@ -62,6 +69,7 @@ fun VocabularyItemDetailRoute(
         onToggleScreenshot = viewModel::toggleScreenshot,
         onDelete = viewModel::delete,
         modifier = modifier,
+        ankiAction = { SendToAnki(viewModel = ankiViewModel) },
     )
 }
 
@@ -73,6 +81,7 @@ internal fun VocabularyItemDetailScreen(
     onToggleScreenshot: () -> Unit = {},
     onDelete: () -> Unit = {},
     modifier: Modifier = Modifier,
+    ankiAction: @Composable () -> Unit = {},
 ) {
     var confirming by remember { mutableStateOf(false) }
     val word = uiState.item as? SavedItem.Word
@@ -88,6 +97,8 @@ internal fun VocabularyItemDetailScreen(
         onToggleScreenshot = onToggleScreenshot,
         onDeleteClick = { confirming = true },
         modifier = modifier,
+        // The same slot the event screen uses for "Open in Android Calendar".
+        secondaryAction = ankiAction,
     ) {
         word ?: return@SavedItemDetailScaffold
 

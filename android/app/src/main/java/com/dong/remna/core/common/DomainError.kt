@@ -115,6 +115,26 @@ sealed interface DomainError {
     data object DraftExpiredEventLeft : DomainError
 
     /**
+     * AnkiDroid cannot take a card now: it is not installed, its API is off, or Remnas has no
+     * permission.
+     *
+     * Local. The Anki screens read the exact state before they call, so this reaches the user only
+     * when that state changed in the moment between the read and the call.
+     */
+    data object AnkiUnavailable : DomainError
+
+    /** The deck Remnas remembers is no longer in AnkiDroid. The user must pick one again. */
+    data object AnkiDeckMissing : DomainError
+
+    /**
+     * AnkiDroid answered, but it added no note.
+     *
+     * The provider answers with null or throws, and neither says why. The usual cause is an
+     * AnkiDroid that was never opened, so it has no collection yet.
+     */
+    data object AnkiWriteFailed : DomainError
+
+    /**
      * Google sign-in was tapped and `BuildConfig.GOOGLE_WEB_CLIENT_ID` is empty.
      *
      * Local, never from HTTP. The button stays on screen and says so, rather than calling

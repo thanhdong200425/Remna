@@ -58,7 +58,13 @@ sealed interface SavedItem {
         override val kind: AnalysisKind get() = AnalysisKind.Calendar
     }
 
-    /** A confirmed vocabulary item. Nothing of it lives on the device, so deleting it is one call. */
+    /**
+     * A confirmed vocabulary item.
+     *
+     * [ankiNoteId] is the note that holds this word in AnkiDroid, or null for a word Remnas never
+     * sent. Deleting the word in Remnas is still one call: the Anki note stays, because the card
+     * and its study history belong to the user in Anki.
+     */
     data class Word(
         override val id: String,
         val term: String,
@@ -69,6 +75,7 @@ sealed interface SavedItem {
         val sourceSentence: String?,
         override val createdAt: Instant,
         override val screenshot: ScreenshotAccess? = null,
+        val ankiNoteId: String? = null,
     ) : SavedItem {
         override val kind: AnalysisKind get() = AnalysisKind.Vocabulary
     }

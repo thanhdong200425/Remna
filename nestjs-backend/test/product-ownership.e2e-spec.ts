@@ -16,7 +16,7 @@ const userId = '0b8c6f0e-2c1d-4b8e-9d5e-1f2a3b4c5d6e';
 const familyId = 'a3f1c2d4-2222-4a2b-8c3d-000000000002';
 const id = '5d2f6a1c-7b3e-4c8d-9e0f-1a2b3c4d5e6f';
 
-type Method = 'get' | 'post' | 'delete';
+type Method = 'get' | 'post' | 'put' | 'delete';
 
 const productRoutes: [Method, string][] = [
   ['post', '/api/analyses'],
@@ -28,6 +28,7 @@ const productRoutes: [Method, string][] = [
   ['get', '/api/items'],
   ['get', `/api/items/${id}`],
   ['get', `/api/items/${id}/screenshot`],
+  ['put', `/api/items/${id}/anki-note`],
   ['delete', `/api/items/${id}`],
 ];
 
@@ -54,6 +55,7 @@ describe('Product API ownership (e2e)', () => {
     list: jest.fn(),
     get: jest.fn(),
     getScreenshot: jest.fn(),
+    linkAnkiNote: jest.fn(),
     delete: jest.fn(),
   };
   const storage = { delete: jest.fn() };
@@ -209,6 +211,19 @@ describe('Product API ownership (e2e)', () => {
         id,
         'screenshot-token',
       );
+    });
+
+    it('links an Anki note for the user of the token, and answers no body', async () => {
+      const response = await request(httpServer)
+        .put(`/api/items/${id}/anki-note`)
+        .set('Authorization', bearer)
+        .send({ noteId: '1728610000000' })
+        .expect(204);
+
+      expect(response.body).toEqual({});
+      expect(items.linkAnkiNote).toHaveBeenCalledWith(userId, id, {
+        noteId: '1728610000000',
+      });
     });
 
     it('deletes an item for the user of the token, then its file', async () => {

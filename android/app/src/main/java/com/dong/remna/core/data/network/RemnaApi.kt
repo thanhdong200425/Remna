@@ -9,6 +9,7 @@ import com.dong.remna.core.data.analysis.SelectTermDto
 import com.dong.remna.core.data.analysis.SelectionResponseDto
 import com.dong.remna.core.data.analysis.SwitchKindDto
 import com.dong.remna.core.data.analysis.VocabularyCardDto
+import com.dong.remna.core.data.library.AnkiNoteLinkDto
 import com.dong.remna.core.data.library.SavedItemEnvelopeDto
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
@@ -18,6 +19,7 @@ import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.Multipart
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Part
 import retrofit2.http.Path
 
@@ -177,4 +179,18 @@ interface RemnaApi {
      */
     @DELETE("items/{id}")
     suspend fun deleteItem(@Path("id") id: String)
+
+    /**
+     * `PUT /items/{id}/anki-note` — vocabulary only. Tells the backend which Anki note holds a
+     * saved word. Answers 204 with no body.
+     *
+     * No body on purpose: an item answer would rotate the screenshot token, and the word screen
+     * that sends this still shows a picture with the old one. The caller already has the item and
+     * copies the note id into it.
+     *
+     * Idempotent, so it is safe to send again after a lost answer. 409 `ANKI_NOTE_ALREADY_LINKED`
+     * when another saved word of this user has that note.
+     */
+    @PUT("items/{id}/anki-note")
+    suspend fun linkAnkiNote(@Path("id") id: String, @Body body: AnkiNoteLinkDto)
 }

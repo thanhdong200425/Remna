@@ -83,7 +83,8 @@ model Item {
   /// The fields of this kind. Validated with zod on every write and read.
   payload        Json
   payloadVersion Int          @default(1)
-  /// The id of this item in the other app. Calendar: the Android event id.
+  /// The id of this item in the other app. Calendar: the Android event id. Vocabulary: the Anki
+  /// note id, set after the item exists, and null for a word that is not in Anki.
   externalId     String?
   createdAt      DateTime     @default(now()) @db.Timestamptz(3)
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)

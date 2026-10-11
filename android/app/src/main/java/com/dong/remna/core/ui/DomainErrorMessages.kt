@@ -41,6 +41,12 @@ fun domainErrorMessage(error: DomainError): String = when (error) {
 
     DomainError.GoogleSignInNotConfigured -> stringResource(R.string.auth_google_not_configured)
 
+    DomainError.AnkiUnavailable -> stringResource(R.string.error_anki_unavailable)
+
+    DomainError.AnkiDeckMissing -> stringResource(R.string.error_anki_deck_missing)
+
+    DomainError.AnkiWriteFailed -> stringResource(R.string.error_anki_write_failed)
+
     is DomainError.Api -> when (error.code) {
         AuthErrorCodes.RATE_LIMITED -> rateLimitedMessage(error.retryAfterSeconds)
         AuthErrorCodes.INVALID_CREDENTIALS -> stringResource(R.string.auth_error_invalid_credentials)

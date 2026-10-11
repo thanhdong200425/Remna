@@ -1,13 +1,17 @@
+@file:OptIn(ExperimentalTime::class)
+
 package com.dong.remna.core.testing
 
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.domain.library.SavedItemsRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlin.time.ExperimentalTime
 
 /**
  * The library, scripted.
@@ -50,6 +54,20 @@ class FakeSavedItemsRepository : SavedItemsRepository {
         deleteFailure?.let { return AppResult.Failure(it) }
         cache.update { list -> list.filterNot { it.id == item.id } }
         return AppResult.Success(Unit)
+    }
+
+    /**
+     * Null: the word comes back with [FakeAnkiDroid.NOTE_ID], as after a send that worked. The
+     * gate holds the answer back, for the state between the tap and the answer.
+     */
+    var sendResult: AppResult<SavedItem.Word>? = null
+    var sendGate: CompletableDeferred<Unit>? = null
+    val sentWords = mutableListOf<Pair<SavedItem.Word, Long>>()
+
+    override suspend fun sendToAnki(word: SavedItem.Word, deckId: Long): AppResult<SavedItem.Word> {
+        sentWords += word to deckId
+        sendGate?.await()
+        return sendResult ?: AppResult.Success(word.copy(ankiNoteId = FakeAnkiDroid.NOTE_ID))
     }
 
     var clearCalls = 0

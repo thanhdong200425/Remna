@@ -8,11 +8,16 @@ import {
   type ScreenshotAccess,
   ScreenshotAccessService,
 } from '../analysis/screenshot-access.service';
+import { AnalysisKind } from '../generated/prisma/client';
+import { ankiNoteLinkSchema } from '../vocabulary/vocabulary.schemas';
 import { KindRegistry } from './kind-registry';
 
 /**
  * Confirmed items of every kind: list, read, screenshot, delete. What differs
  * between kinds is only `KindHandler.itemFields`.
+ *
+ * `linkAnkiNote` is a step only vocabulary has, so it is here and not in
+ * `KindHandler`, like the calendar reservation.
  */
 @Injectable()
 export class ItemService {
@@ -47,6 +52,53 @@ export class ItemService {
     return this.repository.deleteItem(userId, id);
   }
 
+  /**
+   * Remembers which Anki note holds a saved word. Idempotent: the same note id
+   * again changes nothing. Another note id replaces the old one, for a note
+   * the user deleted in Anki and then sent again.
+   *
+   * It answers nothing, and that is on purpose: an item answer would issue a
+   * new screenshot token and end the one the open screen still uses.
+   */
+  async linkAnkiNote(
+    userId: string,
+    id: string,
+    input: unknown,
+  ): Promise<void> {
+    const body = ankiNoteLinkSchema.safeParse(input);
+    if (!body.success) {
+      throw new AnalysisApiException(
+        HttpStatus.BAD_REQUEST,
+        'INVALID_ANKI_NOTE',
+        'noteId must be the id of an Anki note.',
+      );
+    }
+    const item = await this.requireItem(userId, id);
+    if (item.kind !== AnalysisKind.VOCABULARY) {
+      throw new AnalysisApiException(
+        HttpStatus.CONFLICT,
+        'ANKI_LINK_NOT_SUPPORTED',
+        'Only a saved word can go to Anki.',
+      );
+    }
+    if (item.externalId === body.data.noteId) return;
+
+    const result = await this.repository.linkExternalId({
+      userId,
+      id,
+      kind: AnalysisKind.VOCABULARY,
+      externalId: body.data.noteId,
+    });
+    if (result === 'missing') throw this.notFound();
+    if (result === 'taken') {
+      throw new AnalysisApiException(
+        HttpStatus.CONFLICT,
+        'ANKI_NOTE_ALREADY_LINKED',
+        'Anki already has this word from another saved word.',
+      );
+    }
+  }
+
   async envelopeWithFreshToken(item: ItemRecord): Promise<unknown> {
     const access = await this.screenshots.issue(
       item.screenshotId,
@@ -77,13 +129,15 @@ export class ItemService {
   /** An item of another user answers the same 404 as an item that is gone. */
   private async requireItem(userId: string, id: string): Promise<ItemRecord> {
     const item = await this.repository.findItem(userId, id);
-    if (!item) {
-      throw new AnalysisApiException(
-        HttpStatus.NOT_FOUND,
-        'ITEM_NOT_FOUND',
-        'Saved item was not found.',
-      );
-    }
+    if (!item) throw this.notFound();
     return item;
+  }
+
+  private notFound(): AnalysisApiException {
+    return new AnalysisApiException(
+      HttpStatus.NOT_FOUND,
+      'ITEM_NOT_FOUND',
+      'Saved item was not found.',
+    );
   }
 }

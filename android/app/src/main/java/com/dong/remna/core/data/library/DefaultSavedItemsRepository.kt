@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTime::class)
+
 package com.dong.remna.core.data.library
 
 import com.dong.remna.core.common.AppResult
@@ -8,16 +10,21 @@ import com.dong.remna.core.data.calendar.AndroidCalendars
 import com.dong.remna.core.data.network.ConnectivityChecker
 import com.dong.remna.core.data.network.RemnaApi
 import com.dong.remna.core.data.network.apiCall
+import com.dong.remna.core.domain.anki.AnkiDroid
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.domain.library.SavedItemsRepository
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.ExperimentalTime
 
 /**
  * The library, cached in memory. See [SavedItemsRepository] for the contract.
@@ -32,6 +39,7 @@ class DefaultSavedItemsRepository
 constructor(
     private val api: RemnaApi,
     private val calendars: AndroidCalendars,
+    private val anki: AnkiDroid,
     private val mapper: SavedItemMapper,
     private val connectivity: ConnectivityChecker,
     @param:Dispatcher(RemnaDispatcher.IO) private val ioDispatcher: CoroutineDispatcher,
@@ -50,6 +58,9 @@ constructor(
      */
     private var session = 0
     private val sessionLock = Any()
+
+    /** One send at a time, so two taps on one word can never both add a note. */
+    private val ankiLock = Mutex()
 
     /**
      * The mapping runs inside `apiCall` on purpose. A body the mapper cannot read then comes back
@@ -82,6 +93,38 @@ constructor(
         apiCall(connectivity) { api.deleteItem(item.id) }
             .map { cache.update { list -> list.filterNot { it.id == item.id } } }
     }
+
+    /**
+     * `NonCancellable`, because the user can press Back while a word is on its way. The note and
+     * its link then still finish together, and the word does not stay half sent.
+     */
+    override suspend fun sendToAnki(word: SavedItem.Word, deckId: Long): AppResult<SavedItem.Word> =
+        withContext(ioDispatcher + NonCancellable) {
+            ankiLock.withLock {
+                // Only a clear "the note is gone" sends a linked word again. When AnkiDroid cannot
+                // say, the link stays: a second card would be worse than a missing one.
+                val linked = word.ankiNoteId
+                if (linked != null && anki.hasNote(linked) != AppResult.Success(false)) {
+                    return@withLock AppResult.Success(word)
+                }
+
+                val noteId = when (val added = anki.addWord(deckId, word)) {
+                    is AppResult.Success -> added.data
+
+                    // Nothing is in Anki, so the backend hears nothing.
+                    is AppResult.Failure -> return@withLock added
+                }
+
+                // If this call fails, the note exists and the word has no note id. The next send
+                // finds that note in `addWord` and links it, so there is still one card.
+                apiCall(connectivity) { api.linkAnkiNote(word.id, AnkiNoteLinkDto(noteId)) }.map {
+                    cache.update { list ->
+                        list.map { if (it is SavedItem.Word && it.id == word.id) it.copy(ankiNoteId = noteId) else it }
+                    }
+                    word.copy(ankiNoteId = noteId)
+                }
+            }
+        }
 
     override fun clear() {
         synchronized(sessionLock) {

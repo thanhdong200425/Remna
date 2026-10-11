@@ -21,7 +21,9 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,6 +55,7 @@ import com.dong.remna.core.designsystem.components.RemnaListRow
 import com.dong.remna.core.designsystem.components.RemnaNavBarClearance
 import com.dong.remna.core.designsystem.components.RemnaNavTab
 import com.dong.remna.core.designsystem.components.RemnaSectionLabel
+import com.dong.remna.core.designsystem.components.RemnaTextButton
 import com.dong.remna.core.designsystem.theme.RemnaColors
 import com.dong.remna.core.designsystem.theme.RemnaRadii
 import com.dong.remna.core.designsystem.theme.RemnaTextStyles
@@ -88,6 +91,8 @@ fun LibraryRoute(
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // Not null while the export sheet is open. The text is built once, when the user asks for it.
+    var exportText by remember { mutableStateOf<String?>(null) }
 
     LifecycleResumeEffect(viewModel) {
         viewModel.refresh()
@@ -104,7 +109,12 @@ fun LibraryRoute(
         onChooseScreenshotClick = onChooseScreenshotClick,
         onItemClick = onItemClick,
         modifier = modifier,
+        onExportClick = { exportText = viewModel.exportText() },
     )
+
+    exportText?.let { text ->
+        ExportWordsSheet(wordCount = uiState.wordCount, text = text, onDismiss = { exportText = null })
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -119,6 +129,7 @@ internal fun LibraryScreen(
     onChooseScreenshotClick: () -> Unit = {},
     onItemClick: (SavedItem) -> Unit = {},
     modifier: Modifier = Modifier,
+    onExportClick: () -> Unit = {},
 ) {
     Box(modifier = modifier.fillMaxSize().background(RemnaColors.Background)) {
         PullToRefreshBox(
@@ -134,12 +145,18 @@ internal fun LibraryScreen(
                     .statusBarsPadding()
                     .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = RemnaNavBarClearance),
             ) {
-                Text(
-                    text = stringResource(R.string.library_title),
-                    style = RemnaTextStyles.AppTitle,
-                    color = RemnaColors.Heading,
-                    modifier = Modifier.height(52.dp),
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(52.dp)) {
+                    Text(
+                        text = stringResource(R.string.library_title),
+                        style = RemnaTextStyles.AppTitle,
+                        color = RemnaColors.Heading,
+                        modifier = Modifier.weight(1f),
+                    )
+                    // Only with a word to export: an event has no place in a word list.
+                    if (uiState.wordCount > 0) {
+                        RemnaTextButton(label = stringResource(R.string.export_open), onClick = onExportClick)
+                    }
+                }
 
                 SearchField(
                     query = uiState.query,

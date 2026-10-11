@@ -49,7 +49,11 @@ export class VocabularyHandler implements KindHandler {
     };
   }
 
+  /** `ankiNoteId` is `Item.externalId`: null until the app sent the word to Anki. */
   itemFields(item: ItemRecord): Record<string, unknown> {
-    return vocabularyItemPayloadSchema.parse(item.payload);
+    return {
+      ...vocabularyItemPayloadSchema.parse(item.payload),
+      ankiNoteId: item.externalId,
+    };
   }
 }

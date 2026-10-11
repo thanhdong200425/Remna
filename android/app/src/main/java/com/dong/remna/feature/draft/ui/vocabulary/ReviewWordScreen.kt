@@ -41,6 +41,8 @@ import com.dong.remna.core.designsystem.theme.RemnaTextStyles
 import com.dong.remna.core.designsystem.theme.RemnaTheme
 import com.dong.remna.core.domain.vocabulary.VocabularyCard
 import com.dong.remna.core.domain.vocabulary.VocabularyField
+import com.dong.remna.core.ui.anki.AnkiOption
+import com.dong.remna.core.ui.anki.AnkiViewModel
 import com.dong.remna.core.ui.domainErrorMessage
 import com.dong.remna.feature.draft.ui.DiscardDialog
 
@@ -53,14 +55,21 @@ fun ReviewWordRoute(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ReviewWordViewModel = hiltViewModel(),
+    ankiViewModel: AnkiViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
-                is ReviewWordEvent.Saved -> onSaved(event.itemId)
+                is ReviewWordEvent.Saved -> {
+                    // Before the screen changes: the word screen that opens next reads this mark.
+                    ankiViewModel.onWordSaved(event.itemId)
+                    onSaved(event.itemId)
+                }
+
                 ReviewWordEvent.Left -> onLeft()
+
                 ReviewWordEvent.OpenChooseWord -> onOpenChooseWord()
             }
         }
@@ -77,6 +86,7 @@ fun ReviewWordRoute(
         onDiscardDismiss = viewModel::onDiscardDismiss,
         onDiscardConfirm = viewModel::onDiscardConfirm,
         modifier = modifier,
+        ankiOption = { AnkiOption(viewModel = ankiViewModel) },
     )
 }
 
@@ -92,6 +102,7 @@ internal fun ReviewWordScreen(
     onDiscardDismiss: () -> Unit = {},
     onDiscardConfirm: () -> Unit = {},
     modifier: Modifier = Modifier,
+    ankiOption: @Composable () -> Unit = {},
 ) {
     Column(modifier = modifier.fillMaxSize().background(RemnaColors.Background)) {
         RemnaScreenHeader(title = stringResource(R.string.word_title), onLeadingClick = onBack)
@@ -161,6 +172,10 @@ internal fun ReviewWordScreen(
                         multiline = true,
                     )
                 }
+
+                // In the scroll area and not next to the buttons: the three actions below must
+                // stay on screen on a narrow phone with large text.
+                ankiOption()
 
                 if (uiState.showInvalidNotice) {
                     Text(

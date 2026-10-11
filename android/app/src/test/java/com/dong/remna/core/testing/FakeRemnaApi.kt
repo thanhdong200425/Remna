@@ -11,6 +11,7 @@ import com.dong.remna.core.data.analysis.SelectionResponseDto
 import com.dong.remna.core.data.analysis.SwitchKindDto
 import com.dong.remna.core.data.analysis.VocabularyCardDto
 import com.dong.remna.core.data.analysis.VocabularyDraftDto
+import com.dong.remna.core.data.library.AnkiNoteLinkDto
 import com.dong.remna.core.data.library.SavedItemEnvelopeDto
 import com.dong.remna.core.data.network.RemnaApi
 import okhttp3.MediaType.Companion.toMediaType
@@ -168,6 +169,17 @@ class FakeRemnaApi(private val journal: TestJournal? = null) : RemnaApi {
         journal?.record("deleteItem")
         deletedItemIds += id
         deleteItemFailure?.let { throw it }
+    }
+
+    var linkAnkiNoteFailure: Throwable? = null
+
+    /** Item id to note id, one entry per call. */
+    val linkedAnkiNotes = mutableListOf<Pair<String, String>>()
+
+    override suspend fun linkAnkiNote(id: String, body: AnkiNoteLinkDto) {
+        journal?.record("linkAnkiNote")
+        linkedAnkiNotes += id to body.noteId
+        linkAnkiNoteFailure?.let { throw it }
     }
 
     private fun notFound(code: String): HttpException =

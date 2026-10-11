@@ -30,6 +30,7 @@ without approval.
 | `DELETE /analyses/:id`           | Reject / discard                                                                                                                                                                                                                                                                                  |
 | `GET`, `DELETE /items[/:id]`     | Every kind in one list, newest first. A missing item is `ITEM_NOT_FOUND`.                                                                                                                                                                                                                         |
 | `GET /items/:id/screenshot`      | See below                                                                                                                                                                                                                                                                                         |
+| `PUT /items/:id/anki-note`       | Vocabulary only. Body `{ noteId }`, answer `204`. Remembers the Anki note of a saved word in `Item.externalId`; the item answer returns it as `ankiNoteId`. A new `noteId` replaces the old one. `ANKI_NOTE_ALREADY_LINKED` (409) when another word of the user has that note.                    |
 
 Error envelope on non-2xx: `{ code, message, fieldErrors? }`. Map `code` to typed client errors.
 
@@ -42,6 +43,8 @@ by design. List reads issue no token, so the library list cannot show thumbnails
 `Item.payload` (JSON). PostgreSQL does not check them, so each kind validates the payload with zod
 on every write and every read. A new kind implements `KindHandler`
 (`src/analysis/kind-handler.ts`) and adds one entry to the handler list in `ItemsModule`.
+`Item.externalId` is the id of the item in the other app: the Android event id of an event, set at
+finalize, and the Anki note id of a word, set later by the app, or null.
 
 **A draft can switch to another kind.** `Analysis.kind` is the kind of `Analysis.draft`, and
 `POST /analyses/:id/kind` can change it. The agent runs at most once per kind for one screenshot:
