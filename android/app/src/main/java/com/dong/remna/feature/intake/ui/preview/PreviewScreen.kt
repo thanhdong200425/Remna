@@ -45,6 +45,9 @@ import com.dong.remna.core.designsystem.theme.RemnaColors
 import com.dong.remna.core.designsystem.theme.RemnaRadii
 import com.dong.remna.core.designsystem.theme.RemnaTextStyles
 import com.dong.remna.core.designsystem.theme.RemnaTheme
+import com.dong.remna.core.domain.analysis.SampleKind
+import com.dong.remna.core.ui.DemoHeader
+import com.dong.remna.core.ui.DemoStep
 import com.dong.remna.core.ui.domainErrorMessage
 
 /** `expo/src/components/preview-screen.tsx`'s `IMAGE_HEIGHT`. */
@@ -69,6 +72,7 @@ fun PreviewRoute(
     onOpenSavedItem: (PreviewEvent.OpenSavedItem) -> Unit,
     onGoHome: () -> Unit,
     onChooseAnotherScreenshot: () -> Unit,
+    onSampleFinished: (saved: Boolean, demoSteps: Int) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PreviewViewModel = hiltViewModel(),
 ) {
@@ -81,6 +85,7 @@ fun PreviewRoute(
                 PreviewEvent.OpenChooseWord -> onOpenChooseWord()
                 is PreviewEvent.OpenSavedItem -> onOpenSavedItem(event)
                 PreviewEvent.GoHome -> onGoHome()
+                is PreviewEvent.SampleAlreadySaved -> onSampleFinished(true, DemoStep.totalFor(event.kind))
             }
         }
     }
@@ -112,13 +117,26 @@ internal fun PreviewScreen(
             return@Column
         }
 
-        RemnaScreenHeader(
-            title = stringResource(
-                if (uiState.analyzing) R.string.preview_title_analyzing else R.string.preview_title_review,
-            ),
-            leading = RemnaHeaderLeading.Close,
-            onLeadingClick = onCancel,
+        val title = stringResource(
+            if (uiState.analyzing) R.string.preview_title_analyzing else R.string.preview_title_review,
         )
+        val sample = uiState.sample
+        if (sample != null) {
+            DemoHeader(
+                step = DemoStep.preview(sample),
+                title = title,
+                help = stringResource(
+                    if (uiState.analyzing) R.string.preview_intro_analyzing else R.string.demo_preview_help,
+                ),
+                leading = RemnaHeaderLeading.Close,
+                onLeadingClick = onCancel,
+                // Skip, Cancel and the close button do the same thing here: they discard the
+                // sample and open Home.
+                onSkip = onCancel,
+            )
+        } else {
+            RemnaScreenHeader(title = title, leading = RemnaHeaderLeading.Close, onLeadingClick = onCancel)
+        }
 
         Column(
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -128,13 +146,16 @@ internal fun PreviewScreen(
                 .padding(horizontal = 20.dp)
                 .padding(top = 2.dp),
         ) {
-            Text(
-                text = stringResource(
-                    if (uiState.analyzing) R.string.preview_intro_analyzing else R.string.preview_intro,
-                ),
-                style = RemnaTextStyles.Body,
-                color = RemnaColors.OnPrimarySoftMuted,
-            )
+            // In the demo, the sentence in the header takes the place of this one.
+            if (sample == null) {
+                Text(
+                    text = stringResource(
+                        if (uiState.analyzing) R.string.preview_intro_analyzing else R.string.preview_intro,
+                    ),
+                    style = RemnaTextStyles.Body,
+                    color = RemnaColors.OnPrimarySoftMuted,
+                )
+            }
 
             Box(
                 modifier = Modifier
@@ -293,6 +314,19 @@ private fun PreviewScreenNothingFoundPreview() {
                     message = "Remnas can only create calendar events and vocabulary items in this first version.",
                 ),
             ),
+            onAnalyze = {},
+            onCancel = {},
+            onChooseAnotherScreenshot = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 760)
+@Composable
+private fun PreviewScreenDemoPreview() {
+    RemnaTheme {
+        PreviewScreen(
+            uiState = PreviewUiState(screenshotUri = null, sample = SampleKind.Event),
             onAnalyze = {},
             onCancel = {},
             onChooseAnotherScreenshot = {},

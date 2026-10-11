@@ -14,12 +14,22 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.SingletonImageLoader
 import com.dong.remna.core.designsystem.theme.RemnaColors
 import com.dong.remna.core.domain.analysis.ScreenshotSource
+import com.dong.remna.core.domain.onboarding.OnboardingMilestone
+import com.dong.remna.core.domain.onboarding.OnboardingProgress
+import com.dong.remna.feature.onboarding.ui.OnboardingViewModel
+import com.dong.remna.feature.onboarding.ui.intro.IntroScreen
 
 /**
  * The sign-in gate: the app needs a session.
  *
  * Every product route needs an access token, so a signed-out user sees the Sign in screen and
  * nothing else. Home opens when a session exists.
+ *
+ * A new install shows the three intro pages before Sign in (onboarding, 2026-10-11). The intro
+ * shows once per install. It is skipped in two cases:
+ *
+ * - The app was opened from the Share Sheet. That user already found the main way into Remnas.
+ * - A session existed on this phone before. Sign out must not show the intro again.
  *
  * A screenshot shared while signed out is not lost. [RemnaNavDisplay] is the only reader of
  * [sharedScreenshot], and it is not composed yet. The Activity keeps the share until sign-in.
@@ -33,8 +43,15 @@ fun RemnaSessionGate(
     sharedScreenshot: ScreenshotSource? = null,
     onSharedScreenshotHandled: () -> Unit = {},
     viewModel: SessionViewModel = hiltViewModel(),
+    onboardingViewModel: OnboardingViewModel = hiltViewModel(),
 ) {
     val session by viewModel.state.collectAsStateWithLifecycle()
+    val progress by onboardingViewModel.progress.collectAsStateWithLifecycle()
+
+    val signedIn = session is SessionState.SignedIn
+    LaunchedEffect(signedIn) {
+        if (signedIn) onboardingViewModel.mark(OnboardingMilestone.IntroSeen)
+    }
 
     // Screenshots are private. Coil keeps the ones it has shown in memory, so they are removed
     // when the session ends. Nothing is on disk: ScreenshotImage turns the disk cache off.
@@ -46,7 +63,12 @@ fun RemnaSessionGate(
     SessionGate(
         session = session,
         splashShowing = splashShowing,
-        signedOut = { AuthNavDisplay(modifier = Modifier.fillMaxSize()) },
+        signedOut = {
+            SignedOutContent(
+                showIntro = showsIntro(progress, hasSharedScreenshot = sharedScreenshot != null),
+                onIntroDone = { onboardingViewModel.mark(OnboardingMilestone.IntroSeen) },
+            )
+        },
         signedIn = {
             RemnaNavDisplay(
                 sharedScreenshot = sharedScreenshot,
@@ -59,12 +81,39 @@ fun RemnaSessionGate(
 }
 
 /**
+ * What a signed-out user sees: the intro on a new install, and Sign in after it.
+ *
+ * @param showIntro null while the onboarding progress is not read yet. Nothing is drawn then, so
+ *   Sign in does not show for a moment before the intro.
+ */
+@Composable
+internal fun SignedOutContent(showIntro: Boolean?, onIntroDone: () -> Unit) {
+    when (showIntro) {
+        null -> Unit
+        true -> IntroScreen(onDone = onIntroDone, modifier = Modifier.fillMaxSize())
+        false -> AuthNavDisplay(modifier = Modifier.fillMaxSize())
+    }
+}
+
+/**
+ * Whether a signed-out user sees the intro. Null means "not known yet".
+ *
+ * A shared screenshot answers the question without the progress, so a start from the Share Sheet
+ * never waits for the read from disk.
+ */
+internal fun showsIntro(progress: OnboardingProgress?, hasSharedScreenshot: Boolean): Boolean? = when {
+    hasSharedScreenshot -> false
+    progress == null -> null
+    else -> !progress.introSeen
+}
+
+/**
  * [RemnaSessionGate] without Hilt, so a test can give it a state.
  *
- * @param splashShowing true while the splash covers the app. The Sign in screen waits for the
- *   splash to end, and Home does not. The Sign in screen sets white status bar icons for its
- *   picture. The Activity resets the system bars when the splash ends, and that reset would
- *   undo the white icons of a screen that is already there.
+ * @param splashShowing true while the splash covers the app. The intro and the Sign in screen
+ *   wait for the splash to end, and Home does not. Both set white system bar icons for their
+ *   cobalt picture. The Activity resets the system bars when the splash ends, and that reset
+ *   would undo the white icons of a screen that is already there.
  */
 @Composable
 internal fun SessionGate(

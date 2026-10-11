@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.List
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.Icon
@@ -71,6 +73,11 @@ enum class RemnaIconName {
     Lock,
     Visibility,
     VisibilityOff,
+
+    // Added for onboarding: the share guide's drawn share menu, and the arrow on the intro's
+    // list of apps. Not in the Expo icon set.
+    Share,
+    Forward,
 }
 
 /**
@@ -128,6 +135,8 @@ private fun glyphOf(name: RemnaIconName): Painter = when (name) {
     RemnaIconName.Lock -> rememberVectorPainter(Icons.Outlined.Lock)
     RemnaIconName.Visibility -> painterResource(R.drawable.ic_visibility)
     RemnaIconName.VisibilityOff -> painterResource(R.drawable.ic_visibility_off)
+    RemnaIconName.Share -> rememberVectorPainter(Icons.Outlined.Share)
+    RemnaIconName.Forward -> rememberVectorPainter(Icons.AutoMirrored.Outlined.ArrowForward)
 }
 
 @Preview(showBackground = true, backgroundColor = 0xFFF3F5F8, widthDp = 360)

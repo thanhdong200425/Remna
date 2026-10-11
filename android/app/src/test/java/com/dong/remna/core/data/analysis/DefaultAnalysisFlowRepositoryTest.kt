@@ -11,6 +11,7 @@ import com.dong.remna.core.domain.analysis.DraftAnalysis
 import com.dong.remna.core.domain.analysis.PendingFinalization
 import com.dong.remna.core.domain.analysis.PendingScreenshot
 import com.dong.remna.core.domain.analysis.PersistedFlow
+import com.dong.remna.core.domain.analysis.SampleKind
 import com.dong.remna.core.domain.analysis.ScreenshotMimeType
 import com.dong.remna.core.domain.analysis.ScreenshotSource
 import com.dong.remna.core.domain.analysis.VocabularySelection
@@ -188,6 +189,48 @@ class DefaultAnalysisFlowRepositoryTest {
         assertEquals(before, store.read())
         assertTrue(api.cancelledAnalysisIds.isEmpty())
         assertTrue(cache.deleted.isEmpty())
+    }
+
+    // --- onboarding samples ---------------------------------------------------------------------
+
+    @Test
+    fun `a sample screenshot marks the flow as a sample`() = runTest {
+        val store = store()
+        val repository = repository(store)
+
+        repository.setPendingScreenshot(
+            ScreenshotSource("file:///cache/samples/event.png", "image/png", sample = SampleKind.Event),
+        )
+
+        assertEquals(PersistedFlow(pendingScreenshot = staged, sample = SampleKind.Event), store.read())
+    }
+
+    /** The sample kind belongs to the flow, so replacing a sample with a real screenshot drops it. */
+    @Test
+    fun `a real screenshot after a sample is not a sample`() = runTest {
+        val store = store()
+        store.write(
+            PersistedFlow(pendingScreenshot = oldScreenshot(), analysis = existingAnalysis, sample = SampleKind.Event),
+        )
+        val repository = repository(store)
+
+        repository.setPendingScreenshot(ScreenshotSource("content://media/2"))
+
+        assertEquals(PersistedFlow(pendingScreenshot = staged), store.read())
+    }
+
+    @Test
+    fun `the sample kind survives the analyze`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(pendingScreenshot = staged, sample = SampleKind.Event))
+        val repository = repository(store)
+        api.analyzeResponse = calendarDraftResponse
+
+        repository.analyze()
+
+        val stored = store.read()
+        assertEquals("an_new", stored.analysis?.analysisId)
+        assertEquals(SampleKind.Event, stored.sample)
     }
 
     // --- analyze --------------------------------------------------------------------------------

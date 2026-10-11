@@ -4,6 +4,7 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.dong.remna.core.domain.analysis.ResumePoint
 import com.dong.remna.core.domain.library.SavedItem
+import com.dong.remna.core.domain.onboarding.ChecklistStep
 import com.dong.remna.feature.library.ui.detail.CalendarItemDetailRoute
 import com.dong.remna.feature.library.ui.detail.VocabularyItemDetailRoute
 import com.dong.remna.feature.library.ui.home.HomeRoute
@@ -47,6 +48,7 @@ fun EntryProviderScope<NavKey>.libraryEntries(
     onItemClick: (SavedItem) -> Unit,
     onBack: () -> Unit,
     onItemDeleted: () -> Unit,
+    onChecklistStepClick: (ChecklistStep) -> Unit,
 ) {
     entry<Home> {
         HomeRoute(
@@ -56,6 +58,7 @@ fun EntryProviderScope<NavKey>.libraryEntries(
             onChooseScreenshotClick = onChooseScreenshotClick,
             onResumeClick = onResumeClick,
             onItemClick = onItemClick,
+            onChecklistStepClick = onChecklistStepClick,
         )
     }
     entry<Library> { key ->

@@ -1,4 +1,4 @@
-package com.dong.remna.feature.splash.ui
+package com.dong.remna.core.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.aspectRatio
@@ -17,7 +17,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.dong.remna.R
 
 /**
- * Peek, the app mascot, drawn for the splash screen.
+ * Peek, the app mascot. The splash screen and the onboarding intro draw it.
  *
  * The shapes and their coordinates are the ones in `res/drawable/ic_launcher_foreground.xml`, on
  * the same 108-unit canvas. Keep the two files the same. It is drawn here instead of loaded from
@@ -29,7 +29,7 @@ import com.dong.remna.R
  * @param eyeOpen 1 is a fully open eye, 0 is a closed one.
  */
 @Composable
-internal fun PeekMascot(eyeOpen: () -> Float, modifier: Modifier = Modifier) {
+fun PeekMascot(eyeOpen: () -> Float, modifier: Modifier = Modifier) {
     val ink = colorResource(R.color.brand_ink)
     val lime = colorResource(R.color.brand_lime)
     val body = remember { bodyPath() }

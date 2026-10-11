@@ -1,0 +1,238 @@
+package com.dong.remna.feature.onboarding.ui.intro
+
+import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.dong.remna.R
+import com.dong.remna.core.designsystem.theme.RemnaControlHeight
+import com.dong.remna.core.designsystem.theme.RemnaRadii
+import com.dong.remna.core.designsystem.theme.RemnaTextStyles
+import com.dong.remna.core.designsystem.theme.RemnaTheme
+import com.dong.remna.core.ui.DarkSystemBars
+import com.dong.remna.core.ui.KindSticker
+import kotlinx.coroutines.launch
+
+/**
+ * The six kinds the intro shows, in the order of the drawing, each with the app its result goes to.
+ *
+ * The intro shows all six, also the ones this build cannot make yet (user decision, 2026-10-11).
+ * The sample picker is different: it lists only the kinds that work.
+ */
+internal enum class IntroKind(val sticker: KindSticker, @StringRes val label: Int, @StringRes val goesTo: Int) {
+    Event(KindSticker.Event, R.string.intro_kind_event, R.string.intro_to_calendar),
+    Word(KindSticker.Word, R.string.intro_kind_word, R.string.intro_to_anki),
+    Place(KindSticker.Place, R.string.intro_kind_place, R.string.intro_to_maps),
+    Contact(KindSticker.Contact, R.string.intro_kind_contact, R.string.intro_to_contacts),
+    Task(KindSticker.Task, R.string.intro_kind_task, R.string.intro_to_todo),
+    Note(KindSticker.Note, R.string.intro_kind_note, R.string.intro_to_notes),
+}
+
+/** The three intro pages: what goes in, what Remnas finds, and where the result goes. */
+private enum class IntroPage(@StringRes val title: Int, @StringRes val body: Int) {
+    ScreenshotToResult(R.string.intro_title_1, R.string.intro_body_1),
+    SixKinds(R.string.intro_title_2, R.string.intro_body_2),
+    KindToApp(R.string.intro_title_3, R.string.intro_body_3),
+}
+
+/**
+ * The intro: three pages on brand cobalt, before Sign in. The user chose this look on 2026-10-11.
+ *
+ * Each page is one full cobalt screen, like the splash. The picture takes the free space, and the
+ * white title and text are at the bottom, above the lime button. It does not use the two-part
+ * layout of the Sign in screen.
+ *
+ * The user moves with the button or with a swipe. System Back opens the page before, and leaves
+ * the app on the first page.
+ *
+ * @param onDone Get started on the last page, or Skip on any page. The caller records that the
+ *   intro was seen, and Sign in opens.
+ */
+@Composable
+fun IntroScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
+    val pages = IntroPage.entries
+    val pagerState = rememberPagerState { pages.size }
+    val scope = rememberCoroutineScope()
+    val isLastPage = pagerState.currentPage == pages.lastIndex
+
+    DarkSystemBars()
+    BackHandler(enabled = pagerState.currentPage > 0) {
+        scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
+    }
+
+    Box(modifier = modifier.fillMaxSize().background(colorResource(R.color.brand_cobalt))) {
+        Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { index ->
+                IntroPageContent(page = pages[index])
+            }
+            Column(
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 24.dp),
+            ) {
+                PageDots(count = pages.size, current = pagerState.currentPage)
+                IntroButton(
+                    label = stringResource(if (isLastPage) R.string.intro_start else R.string.intro_next),
+                    onClick = {
+                        if (isLastPage) {
+                            onDone()
+                        } else {
+                            scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                        }
+                    },
+                )
+            }
+        }
+
+        // Over the pages, so it stays in place while they move.
+        Text(
+            text = stringResource(R.string.onboarding_skip),
+            style = RemnaTextStyles.TextButtonLabel,
+            color = Color.White,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .statusBarsPadding()
+                .padding(end = 8.dp)
+                .clickable(role = Role.Button, onClick = onDone)
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+        )
+    }
+}
+
+@Composable
+private fun IntroPageContent(page: IntroPage) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Below Skip, so the picture is never under it.
+        val art = Modifier.weight(1f).fillMaxWidth().padding(top = 44.dp, bottom = 12.dp)
+        when (page) {
+            IntroPage.ScreenshotToResult -> ScreenshotToResultArt(art)
+            IntroPage.SixKinds -> SixKindsArt(art)
+            IntroPage.KindToApp -> KindToAppArt(art)
+        }
+        Column(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+        ) {
+            Text(
+                text = stringResource(page.title),
+                style = IntroTitleStyle,
+                color = Color.White,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(text = stringResource(page.body), style = RemnaTextStyles.ItemBody, color = IntroBodyColor)
+        }
+    }
+}
+
+/** One dot for each page. The dot of the current page is a short bar. */
+@Composable
+private fun PageDots(count: Int, current: Int) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+    ) {
+        repeat(count) { index ->
+            val selected = index == current
+            val width by animateDpAsState(if (selected) 20.dp else 7.dp, label = "dotWidth")
+            Box(
+                Modifier
+                    .width(width)
+                    .height(7.dp)
+                    .clip(RemnaRadii.Pill)
+                    .background(if (selected) Color.White else Color.White.copy(alpha = 0.38f)),
+            )
+        }
+    }
+}
+
+/**
+ * The lime button of the intro. `RemnaButton` has no lime variant: its Harbor Blue fill is hard to
+ * see on cobalt, and this is the only screen with a cobalt background and a button.
+ */
+@Composable
+private fun IntroButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(RemnaControlHeight.Primary)
+            .alpha(if (pressed) PRESSED_ALPHA else 1f)
+            .clip(RemnaRadii.Pill)
+            .background(colorResource(R.color.brand_lime))
+            .clickable(interactionSource = interactionSource, indication = null, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 22.dp),
+    ) {
+        Text(
+            text = label,
+            style = RemnaTextStyles.ButtonLabel,
+            color = colorResource(R.color.brand_ink),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+private val IntroTitleStyle = TextStyle(
+    fontFamily = FontFamily.Default,
+    fontWeight = FontWeight.ExtraBold,
+    fontSize = 29.sp,
+    lineHeight = 33.sp,
+    letterSpacing = (-0.5).sp,
+)
+
+// The text colour on cobalt in the approved drawing: white with a little of the cobalt in it.
+private val IntroBodyColor = Color(0xFFDCE2FF)
+
+private const val PRESSED_ALPHA = 0.85f
+
+@Preview(widthDp = 360, heightDp = 780)
+@Composable
+private fun IntroScreenPreview() {
+    RemnaTheme { IntroScreen(onDone = {}) }
+}
+
+@Preview(widthDp = 320, heightDp = 568, fontScale = 1.3f)
+@Composable
+private fun IntroScreenCompactPreview() {
+    RemnaTheme { IntroScreen(onDone = {}) }
+}

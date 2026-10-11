@@ -17,6 +17,7 @@ import com.dong.remna.feature.draft.ui.calendar.CalendarPermissionState
 import com.dong.remna.feature.draft.ui.calendar.DraftScreen
 import com.dong.remna.support.LARGE_FONT_SCALE
 import com.dong.remna.support.Screen
+import com.dong.remna.support.assertTextNotCut
 import com.dong.remna.support.setRemnaContent
 import kotlinx.datetime.LocalDateTime
 import org.junit.Assert.assertEquals
@@ -172,6 +173,47 @@ class DraftScreenTest {
         compose.onNodeWithText("Create event").assertIsDisplayed()
     }
 
+    // --- onboarding sample ------------------------------------------------------------------------
+
+    @Test
+    fun aSampleShowsTheDemoHeaderAndOffersSaveToLibrary() {
+        setDraft(ready.copy(isSample = true))
+
+        compose.onNodeWithText("Demo · step 2 of 3").assertIsDisplayed()
+        compose.onNodeWithText("Skip").assertIsDisplayed()
+        compose.onNodeWithText("Save to library").assertIsDisplayed()
+        compose.onNodeWithText("Create event").assertDoesNotExist()
+    }
+
+    /** The demo header is for the demo only. A real draft keeps the header it has today. */
+    @Test
+    fun aRealDraftShowsNoDemoHeader() {
+        setDraft(ready)
+
+        compose.onNodeWithText("Demo · step 2 of 3").assertDoesNotExist()
+        compose.onNodeWithText("Skip").assertDoesNotExist()
+        compose.onNodeWithText("Create event").assertIsDisplayed()
+    }
+
+    @Test
+    fun skipInTheDemoHeaderCallsBack() {
+        var skipped = 0
+        compose.setRemnaContent { draftScreen(ready.copy(isSample = true), onSkipDemo = { skipped++ }) }
+
+        compose.onNodeWithText("Skip").performClick()
+
+        assertEquals(1, skipped)
+    }
+
+    /** The two choices are side by side when both labels fit, and stacked when they do not. */
+    @Test
+    fun theSampleLabelsFitOnANarrowPhoneAtTheLargeFontSize() {
+        setDraft(ready.copy(isSample = true), size = Screen.Compact, fontScale = LARGE_FONT_SCALE)
+
+        compose.onNodeWithText("Discard", useUnmergedTree = true).assertIsDisplayed().assertTextNotCut()
+        compose.onNodeWithText("Save to library", useUnmergedTree = true).assertIsDisplayed().assertTextNotCut()
+    }
+
     private fun setDraft(uiState: CalendarDraftUiState, size: DpSize = Screen.Default, fontScale: Float = 1f) =
         compose.setRemnaContent(size = size, fontScale = fontScale) { draftScreen(uiState) }
 
@@ -180,6 +222,7 @@ class DraftScreenTest {
         uiState: CalendarDraftUiState,
         onDraftChange: (CalendarDraft) -> Unit = {},
         onDiscardConfirm: () -> Unit = {},
+        onSkipDemo: () -> Unit = {},
     ) = DraftScreen(
         uiState = uiState,
         onBack = {},
@@ -196,6 +239,7 @@ class DraftScreenTest {
         onDiscardDismiss = {},
         onDiscardConfirm = onDiscardConfirm,
         onPermissionRetry = {},
+        onSkipDemo = onSkipDemo,
         now = now,
     )
 }

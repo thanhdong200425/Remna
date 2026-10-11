@@ -8,6 +8,7 @@ import com.dong.remna.core.domain.analysis.AnalysisFlowRepository
 import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.analysis.AnalyzeOutcome
 import com.dong.remna.core.domain.analysis.DraftAnalysis
+import com.dong.remna.core.domain.analysis.SampleKind
 import com.dong.remna.core.domain.analysis.isNothingToExtract
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
@@ -34,6 +35,8 @@ data class PreviewUiState(
     val analyzing: Boolean = false,
     val error: DomainError? = null,
     val nothingFound: DomainError? = null,
+    /** Set for an onboarding sample: the screen then shows the demo header. */
+    val sample: SampleKind? = null,
 )
 
 /** Where Preview can send the user next. Every one of these replaces Preview rather than stacking. */
@@ -45,6 +48,12 @@ sealed interface PreviewEvent {
     data class OpenSavedItem(val kind: AnalysisKind, val itemId: String) : PreviewEvent
 
     data object GoHome : PreviewEvent
+
+    /**
+     * An onboarding sample that this account saved before, for example before a reinstall. There
+     * is no draft to review, so the demo goes on to the share guide.
+     */
+    data class SampleAlreadySaved(val kind: AnalysisKind) : PreviewEvent
 }
 
 @HiltViewModel
@@ -64,7 +73,7 @@ constructor(private val repository: AnalysisFlowRepository) : ViewModel() {
         // whether or not anyone is currently collecting.
         viewModelScope.launch {
             repository.flow.collect { flow ->
-                _uiState.update { it.copy(screenshotUri = flow.pendingScreenshot?.uri) }
+                _uiState.update { it.copy(screenshotUri = flow.pendingScreenshot?.uri, sample = flow.sample) }
             }
         }
     }
@@ -74,12 +83,14 @@ constructor(private val repository: AnalysisFlowRepository) : ViewModel() {
 
     fun analyze() {
         if (_uiState.value.analyzing) return
+        // Read before the request. An existing item empties the flow, and the sample goes with it.
+        val isSample = _uiState.value.sample != null
         _uiState.update { it.copy(analyzing = true, error = null, nothingFound = null) }
         viewModelScope.launch {
             when (val result = repository.analyze()) {
                 is AppResult.Success -> {
                     _uiState.update { it.copy(analyzing = false) }
-                    _events.send(result.data.toEvent())
+                    _events.send(result.data.toEvent(isSample))
                 }
 
                 is AppResult.Failure -> _uiState.update {
@@ -101,7 +112,7 @@ constructor(private val repository: AnalysisFlowRepository) : ViewModel() {
         }
     }
 
-    private fun AnalyzeOutcome.toEvent(): PreviewEvent = when (this) {
+    private fun AnalyzeOutcome.toEvent(isSample: Boolean): PreviewEvent = when (this) {
         // A vocabulary screenshot has no card until a word is picked, so it stops at word choice
         // first; a calendar one goes straight to the form.
         is AnalyzeOutcome.Draft -> when (analysis) {
@@ -109,6 +120,10 @@ constructor(private val repository: AnalysisFlowRepository) : ViewModel() {
             is DraftAnalysis.Vocabulary -> PreviewEvent.OpenChooseWord
         }
 
-        is AnalyzeOutcome.ExistingItem -> PreviewEvent.OpenSavedItem(kind = kind, itemId = itemId)
+        is AnalyzeOutcome.ExistingItem -> if (isSample) {
+            PreviewEvent.SampleAlreadySaved(kind)
+        } else {
+            PreviewEvent.OpenSavedItem(kind = kind, itemId = itemId)
+        }
     }
 }
