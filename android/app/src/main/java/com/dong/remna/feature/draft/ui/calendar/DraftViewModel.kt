@@ -61,6 +61,8 @@ data class CalendarDraftUiState(
     val error: DomainError? = null,
     /** Set when the user confirmed with errors showing, cleared on the next edit. */
     val showInvalidNotice: Boolean = false,
+    /** An onboarding sample: the screen shows the demo header, and Save and Discard end the demo. */
+    val isSample: Boolean = false,
 ) {
     val needsReviewFields: Set<CalendarField> get() = draft?.needsReviewFields?.toSet().orEmpty()
 
@@ -101,6 +103,13 @@ sealed interface DraftEvent {
 
     /** A vocabulary analysis reached this destination; word choice comes first. */
     data object OpenChooseWord : DraftEvent
+
+    /**
+     * An onboarding sample was saved or discarded. Replaces [Saved] and [Left] for a sample, because
+     * the onboarding path goes on to the share guide instead of the item or Home. Skip in the demo
+     * header is not this event: it sends [Left].
+     */
+    data class SampleFinished(val saved: Boolean) : DraftEvent
 }
 
 /**
@@ -135,6 +144,9 @@ constructor(
      */
     private var finished = false
 
+    /** True when the discard in progress came from Skip in the demo header. */
+    private var discardSkipsDemo = false
+
     init {
         viewModelScope.launch {
             repository.flow.collect { flow ->
@@ -155,6 +167,7 @@ constructor(
                             errors = validateCalendarDraft(draft),
                             screenshotUri = flow.pendingScreenshot?.uri,
                             hasPendingFinalization = flow.pendingFinalization != null,
+                            isSample = flow.isSample,
                         )
                     }
                 }
@@ -334,10 +347,19 @@ constructor(
             if (!state.isLocked) selectedCalendar.write(calendarId)
             when (val result = repository.confirmCalendar(calendarId, draft)) {
                 is AppResult.Success -> when (val outcome = result.data) {
-                    is ConfirmOutcome.Saved ->
-                        finish(DraftEvent.Saved(outcome.itemId, calendarTitleOf(calendarId)))
+                    is ConfirmOutcome.Saved -> finish(
+                        if (state.isSample) {
+                            DraftEvent.SampleFinished(saved = true)
+                        } else {
+                            DraftEvent.Saved(outcome.itemId, calendarTitleOf(calendarId))
+                        },
+                    )
 
-                    is ConfirmOutcome.AlreadySaved -> finish(DraftEvent.AlreadySaved)
+                    // An earlier attempt saved the sample and only its answer was lost. The demo
+                    // goes on, as it does after a normal save.
+                    is ConfirmOutcome.AlreadySaved -> finish(
+                        if (state.isSample) DraftEvent.SampleFinished(saved = true) else DraftEvent.AlreadySaved,
+                    )
                 }
 
                 is AppResult.Failure -> {
@@ -353,17 +375,39 @@ constructor(
         }
     }
 
-    fun onDiscardRequest() = _uiState.update { it.copy(showDiscardDialog = true) }
+    /**
+     * A sample is discarded without asking: it is made-up content, so nothing of the user's is lost.
+     * The one exception is a sample that already created its Android event. Then the dialog must say
+     * that discarding deletes the event, exactly as it does for a real draft.
+     */
+    fun onDiscardRequest() = requestDiscard(skipsDemo = false)
+
+    /**
+     * Skip in the demo header: discard the sample and open Home, without the share guide. It asks
+     * first in the same one case as [onDiscardRequest].
+     */
+    fun onSkipDemo() = requestDiscard(skipsDemo = true)
+
+    private fun requestDiscard(skipsDemo: Boolean) {
+        discardSkipsDemo = skipsDemo
+        val state = _uiState.value
+        if (state.isSample && !state.hasPendingFinalization) {
+            onDiscardConfirm()
+        } else {
+            _uiState.update { it.copy(showDiscardDialog = true) }
+        }
+    }
 
     fun onDiscardDismiss() = _uiState.update { it.copy(showDiscardDialog = false) }
 
     fun onDiscardConfirm() {
+        val endsDemo = _uiState.value.isSample && !discardSkipsDemo
         _uiState.update { it.copy(showDiscardDialog = false, saving = true) }
         viewModelScope.launch {
             repository.reject()
             // The reject itself is not allowed to fail the user out of leaving: it clears the flow
             // even when the cancel or the event delete did not go through.
-            finish(DraftEvent.Left)
+            finish(if (endsDemo) DraftEvent.SampleFinished(saved = false) else DraftEvent.Left)
         }
     }
 

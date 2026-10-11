@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.List
@@ -19,8 +20,10 @@ import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.Icon
@@ -44,6 +47,7 @@ import com.dong.remna.core.designsystem.theme.RemnaTheme
 enum class RemnaIconName {
     Home,
     Library,
+    Profile,
     Add,
     Image,
     Calendar,
@@ -69,6 +73,11 @@ enum class RemnaIconName {
     Lock,
     Visibility,
     VisibilityOff,
+
+    // Added for onboarding: the share guide's drawn share menu, and the arrow on the intro's
+    // list of apps. Not in the Expo icon set.
+    Share,
+    Forward,
 }
 
 /**
@@ -79,7 +88,7 @@ enum class RemnaIconName {
  * sits inside a labelled parent — a button, a row, a badge — and announcing it separately would
  * read the meaning twice.
  *
- * The Expo app draws these from `MaterialCommunityIcons`. Here, nineteen of the twenty-seven resolve
+ * The Expo app draws these from `MaterialCommunityIcons`. Here, twenty of the twenty-eight resolve
  * to a Material icon in `material-icons-core`; the rest are vector drawables in `res/drawable`,
  * because `material-icons-extended` is not on the dependency allowlist. **Six glyphs are therefore
  * near-equivalents rather than the same drawing** — Sparkle is a five-pointed star where the Expo
@@ -100,6 +109,7 @@ fun RemnaIcon(name: RemnaIconName, modifier: Modifier = Modifier, size: Dp = 24.
 private fun glyphOf(name: RemnaIconName): Painter = when (name) {
     RemnaIconName.Home -> rememberVectorPainter(Icons.Outlined.Home)
     RemnaIconName.Library -> rememberVectorPainter(Icons.AutoMirrored.Outlined.List)
+    RemnaIconName.Profile -> rememberVectorPainter(Icons.Outlined.Person)
     RemnaIconName.Add -> rememberVectorPainter(Icons.Outlined.Add)
     RemnaIconName.Image -> painterResource(R.drawable.ic_image)
     RemnaIconName.Calendar -> rememberVectorPainter(Icons.Outlined.DateRange)
@@ -125,6 +135,8 @@ private fun glyphOf(name: RemnaIconName): Painter = when (name) {
     RemnaIconName.Lock -> rememberVectorPainter(Icons.Outlined.Lock)
     RemnaIconName.Visibility -> painterResource(R.drawable.ic_visibility)
     RemnaIconName.VisibilityOff -> painterResource(R.drawable.ic_visibility_off)
+    RemnaIconName.Share -> rememberVectorPainter(Icons.Outlined.Share)
+    RemnaIconName.Forward -> rememberVectorPainter(Icons.AutoMirrored.Outlined.ArrowForward)
 }
 
 @Preview(showBackground = true, backgroundColor = 0xFFF3F5F8, widthDp = 360)

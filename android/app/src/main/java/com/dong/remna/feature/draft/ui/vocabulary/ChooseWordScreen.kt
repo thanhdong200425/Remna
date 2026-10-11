@@ -43,6 +43,7 @@ import com.dong.remna.core.designsystem.components.RemnaButtonVariant
 import com.dong.remna.core.designsystem.components.RemnaCard
 import com.dong.remna.core.designsystem.components.RemnaChip
 import com.dong.remna.core.designsystem.components.RemnaChipTone
+import com.dong.remna.core.designsystem.components.RemnaHeaderLeading
 import com.dong.remna.core.designsystem.components.RemnaScreenHeader
 import com.dong.remna.core.designsystem.components.RemnaSectionLabel
 import com.dong.remna.core.designsystem.components.fieldTone
@@ -55,6 +56,8 @@ import com.dong.remna.core.designsystem.theme.RemnaTheme
 import com.dong.remna.core.domain.vocabulary.CandidateOrigin
 import com.dong.remna.core.domain.vocabulary.VocabularyCandidate
 import com.dong.remna.core.domain.vocabulary.VocabularyCard
+import com.dong.remna.core.ui.DemoHeader
+import com.dong.remna.core.ui.DemoStep
 import com.dong.remna.core.ui.domainErrorMessage
 import com.dong.remna.feature.draft.ui.DiscardDialog
 import com.dong.remna.feature.draft.ui.switchkind.KindSwitcher
@@ -73,6 +76,7 @@ fun ChooseWordRoute(
     onLeft: () -> Unit,
     onBack: () -> Unit,
     onOpenSwitchKind: () -> Unit,
+    onSampleFinished: (saved: Boolean, demoSteps: Int) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ChooseWordViewModel = hiltViewModel(),
 ) {
@@ -83,6 +87,7 @@ fun ChooseWordRoute(
             when (event) {
                 ChooseWordEvent.OpenReview -> onOpenReview()
                 ChooseWordEvent.Left -> onLeft()
+                ChooseWordEvent.SampleDiscarded -> onSampleFinished(false, DemoStep.WORD_TOTAL)
             }
         }
     }
@@ -97,6 +102,7 @@ fun ChooseWordRoute(
         onDiscardRequest = viewModel::onDiscardRequest,
         onDiscardDismiss = viewModel::onDiscardDismiss,
         onDiscardConfirm = viewModel::onDiscardConfirm,
+        onSkipDemo = viewModel::onSkipDemo,
         modifier = modifier,
         kindSwitcher = {
             KindSwitcher(
@@ -120,12 +126,26 @@ internal fun ChooseWordScreen(
     onDiscardRequest: () -> Unit = {},
     onDiscardDismiss: () -> Unit = {},
     onDiscardConfirm: () -> Unit = {},
+    onSkipDemo: () -> Unit = {},
     modifier: Modifier = Modifier,
     // The kind chips. A slot, for the same reason as on the calendar draft.
     kindSwitcher: @Composable () -> Unit = {},
 ) {
+    val lead = pluralStringResource(R.plurals.choose_word_lead, uiState.candidateCount, uiState.candidateCount)
     Column(modifier = modifier.fillMaxSize().background(RemnaColors.Background)) {
-        RemnaScreenHeader(title = stringResource(R.string.choose_word_title), onLeadingClick = onBack)
+        if (uiState.isSample) {
+            // The sentence that is under the header in normal use is the demo header's sentence.
+            DemoHeader(
+                step = DemoStep.ChooseWord,
+                title = stringResource(R.string.choose_word_title),
+                help = lead,
+                leading = RemnaHeaderLeading.Back,
+                onLeadingClick = onBack,
+                onSkip = onSkipDemo,
+            )
+        } else {
+            RemnaScreenHeader(title = stringResource(R.string.choose_word_title), onLeadingClick = onBack)
+        }
 
         Column(
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -137,15 +157,9 @@ internal fun ChooseWordScreen(
         ) {
             kindSwitcher()
 
-            Text(
-                text = pluralStringResource(
-                    R.plurals.choose_word_lead,
-                    uiState.candidateCount,
-                    uiState.candidateCount,
-                ),
-                style = RemnaTextStyles.Body,
-                color = RemnaColors.OnPrimarySoftMuted,
-            )
+            if (!uiState.isSample) {
+                Text(text = lead, style = RemnaTextStyles.Body, color = RemnaColors.OnPrimarySoftMuted)
+            }
 
             if (uiState.segments.isNotEmpty()) {
                 RemnaCard {

@@ -12,6 +12,7 @@ import com.dong.remna.core.data.auth.PasswordBody
 import com.dong.remna.core.data.auth.PasswordResetBody
 import com.dong.remna.core.data.auth.RefreshBody
 import com.dong.remna.core.data.auth.SessionDto
+import com.dong.remna.core.domain.auth.AuthErrorCodes
 import kotlinx.coroutines.CompletableDeferred
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -32,10 +33,26 @@ class FakeAuthApi : AuthApi {
     var meFailure: HttpException? = null
     var meFailuresLeft = 0
 
+    /** Holds `POST /auth/logout` open, so a test can do something while the request runs. */
+    var logOutGate: CompletableDeferred<Unit>? = null
+
+    /** Holds `DELETE /me` open, so a test can do something while the request runs. */
+    var deleteGate: CompletableDeferred<Unit>? = null
+
+    /** Thrown by every `DELETE /me`, after [deleteUnauthenticatedLeft] has run out. */
+    var deleteFailure: Throwable? = null
+
+    /** This many `DELETE /me` calls answer `401 UNAUTHENTICATED` first. */
+    var deleteUnauthenticatedLeft = 0
+
     var refreshCalls = 0
     var meCalls = 0
+    var deleteCalls = 0
     val deviceIds = mutableListOf<String>()
     val authorizationHeaders = mutableListOf<String>()
+
+    /** The refresh token of every `POST /auth/logout`. */
+    val loggedOutTokens = mutableListOf<String>()
 
     override suspend fun checkEmail(deviceId: String, body: EmailBody): EmailCheckDto {
         deviceIds += deviceId
@@ -72,6 +89,8 @@ class FakeAuthApi : AuthApi {
 
     override suspend fun logOut(deviceId: String, body: RefreshBody): Response<Unit> {
         deviceIds += deviceId
+        loggedOutTokens += body.refreshToken
+        logOutGate?.await()
         return Response.success(Unit)
     }
 
@@ -80,9 +99,20 @@ class FakeAuthApi : AuthApi {
         meCalls++
         if (meFailuresLeft > 0) {
             meFailuresLeft -= 1
-            throw meFailure ?: http(401, "UNAUTHENTICATED", "Log in to continue.")
+            throw meFailure ?: unauthenticated()
         }
         return session.user
+    }
+
+    override suspend fun deleteAccount(authorization: String) {
+        authorizationHeaders += authorization
+        deleteCalls++
+        deleteGate?.await()
+        if (deleteUnauthenticatedLeft > 0) {
+            deleteUnauthenticatedLeft -= 1
+            throw unauthenticated()
+        }
+        deleteFailure?.let { throw it }
     }
 
     private fun session(deviceId: String): SessionDto {
@@ -104,7 +134,7 @@ fun authHttp(status: Int, code: String, message: String, retryAfter: String? = n
     return HttpException(Response.error<Any>(body, builder.build()))
 }
 
-private fun http(status: Int, code: String, message: String) = authHttp(status, code, message)
+private fun unauthenticated() = authHttp(401, AuthErrorCodes.UNAUTHENTICATED, "Log in to continue.")
 
 object AuthApiFixtures {
     val user = AuthUserDto(

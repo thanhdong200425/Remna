@@ -16,8 +16,11 @@ import kotlinx.coroutines.flow.Flow
  * cannot be stored — [AnalysisFlowRepository.setPendingScreenshot] copies the bytes into Remna's
  * own cache first. [declaredMimeType] is what the sender claimed, and may be null or wrong; the
  * data layer resolves the real type before trusting it.
+ *
+ * [sample] is set only for the onboarding sample screenshots Remna draws itself. The flow keeps
+ * it, so the screens can show the demo header and end the flow on the onboarding path.
  */
-data class ScreenshotSource(val uri: String, val declaredMimeType: String? = null)
+data class ScreenshotSource(val uri: String, val declaredMimeType: String? = null, val sample: SampleKind? = null)
 
 /**
  * The in-flight analysis flow: one screenshot on its way to becoming an event or a word.

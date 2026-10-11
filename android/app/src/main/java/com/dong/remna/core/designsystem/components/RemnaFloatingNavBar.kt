@@ -1,5 +1,6 @@
 package com.dong.remna.core.designsystem.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -35,10 +36,15 @@ import com.dong.remna.core.designsystem.theme.RemnaRadii
 import com.dong.remna.core.designsystem.theme.RemnaShadows
 import com.dong.remna.core.designsystem.theme.RemnaTheme
 
-/** Which of the two tabs is showing. Port of `floating-nav-bar.tsx`'s `active`. */
-enum class RemnaNavTab {
-    Home,
-    Library,
+/**
+ * The three tabs, in the order the bar shows them. Port of `floating-nav-bar.tsx`'s `active`.
+ *
+ * Profile is not in the Expo app. It was added on 2026-10-11.
+ */
+enum class RemnaNavTab(val icon: RemnaIconName, @param:StringRes val label: Int) {
+    Home(RemnaIconName.Home, R.string.nav_home),
+    Library(RemnaIconName.Library, R.string.nav_library),
+    Profile(RemnaIconName.Profile, R.string.nav_profile),
 }
 
 /**
@@ -48,14 +54,17 @@ enum class RemnaNavTab {
 val RemnaNavBarClearance: Dp = 92.dp
 
 /**
- * The bar that floats over Home and Library: a small capsule holding the two tabs, and the
- * screenshot action as its own round button beside it.
+ * The bar that floats over Home, Library and Profile: a small capsule holding the three tabs, and
+ * the screenshot action as its own round button beside it.
  *
  * **This is the one design-system primitive that is not a 1:1 port of Expo** (approved 2026-09-16,
  * recorded in `android/PLAN.md`). Expo draws a single 68dp pill across the full width with a label
- * next to each icon and the action in the middle. Two destinations do not need that much chrome,
+ * next to each icon and the action in the middle. Two destinations did not need that much chrome,
  * and the action repeated the button already sitting in Home's hero card. Splitting the two says
  * what each one is: the capsule moves you, the disc does something.
+ *
+ * The third tab, Profile, was added on 2026-10-11. The capsule stays icon-only: three 48dp tabs
+ * and the disc are 224dp wide, which fits the narrowest phone Remna supports (320dp).
  *
  * The labels are still here, as `contentDescription` — TalkBack reads them, the screen does not
  * show them.
@@ -64,14 +73,14 @@ val RemnaNavBarClearance: Dp = 92.dp
  * scroll content by [RemnaNavBarClearance] instead of shrinking. The caller places it — typically
  * `Modifier.align(Alignment.BottomCenter)` inside the screen's root `Box`.
  *
- * The Expo version navigates itself through `expo-router`. Here both tabs are callbacks, for the
- * same reason [RemnaScreenHeader] does not know the back stack.
+ * The Expo version navigates itself through `expo-router`. Here a tap is a callback, for the same
+ * reason [RemnaScreenHeader] does not know the back stack. [onTabClick] gets the tab. The [active]
+ * tab calls nothing, because its screen is already showing.
  */
 @Composable
 fun RemnaFloatingNavBar(
     active: RemnaNavTab,
-    onHomeClick: () -> Unit,
-    onLibraryClick: () -> Unit,
+    onTabClick: (RemnaNavTab) -> Unit,
     onScanClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -85,7 +94,7 @@ fun RemnaFloatingNavBar(
             .padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
     ) {
         // The group centres as a whole. The reference spreads the capsule and the button to the two
-        // edges, but it has four tabs; two would leave a wide hole in the middle.
+        // edges, but it has four tabs; three would still leave a hole in the middle.
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -99,18 +108,14 @@ fun RemnaFloatingNavBar(
                     .background(RemnaColors.Card)
                     .padding(horizontal = CAPSULE_PADDING),
             ) {
-                NavTab(
-                    icon = RemnaIconName.Home,
-                    label = stringResource(R.string.nav_home),
-                    active = active == RemnaNavTab.Home,
-                    onClick = onHomeClick,
-                )
-                NavTab(
-                    icon = RemnaIconName.Library,
-                    label = stringResource(R.string.nav_library),
-                    active = active == RemnaNavTab.Library,
-                    onClick = onLibraryClick,
-                )
+                RemnaNavTab.entries.forEach { tab ->
+                    NavTab(
+                        icon = tab.icon,
+                        label = stringResource(tab.label),
+                        active = tab == active,
+                        onClick = { if (tab != active) onTabClick(tab) },
+                    )
+                }
             }
             ScanButton(onClick = onScanClick)
         }
@@ -195,25 +200,17 @@ private const val SCAN_PRESSED_ALPHA = 0.85f
 @Preview(showBackground = true, backgroundColor = 0xFFF3F5F8, widthDp = 360, heightDp = 110)
 @Composable
 private fun RemnaFloatingNavBarHomePreview() {
-    RemnaTheme {
-        RemnaFloatingNavBar(
-            active = RemnaNavTab.Home,
-            onHomeClick = {},
-            onLibraryClick = {},
-            onScanClick = {},
-        )
-    }
+    RemnaTheme { RemnaFloatingNavBar(active = RemnaNavTab.Home, onTabClick = {}, onScanClick = {}) }
 }
 
 @Preview(showBackground = true, backgroundColor = 0xFFF3F5F8, widthDp = 360, heightDp = 110)
 @Composable
 private fun RemnaFloatingNavBarLibraryPreview() {
-    RemnaTheme {
-        RemnaFloatingNavBar(
-            active = RemnaNavTab.Library,
-            onHomeClick = {},
-            onLibraryClick = {},
-            onScanClick = {},
-        )
-    }
+    RemnaTheme { RemnaFloatingNavBar(active = RemnaNavTab.Library, onTabClick = {}, onScanClick = {}) }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFFF3F5F8, widthDp = 360, heightDp = 110)
+@Composable
+private fun RemnaFloatingNavBarProfilePreview() {
+    RemnaTheme { RemnaFloatingNavBar(active = RemnaNavTab.Profile, onTabClick = {}, onScanClick = {}) }
 }

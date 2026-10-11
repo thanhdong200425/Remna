@@ -7,6 +7,7 @@ import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.analysis.DraftAnalysis
 import com.dong.remna.core.domain.analysis.PendingFinalization
 import com.dong.remna.core.domain.analysis.PersistedFlow
+import com.dong.remna.core.domain.analysis.SampleKind
 import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.testing.FakeAnalysisFlowRepository
 import kotlinx.coroutines.Dispatchers
@@ -75,6 +76,16 @@ class KindSwitcherViewModelTest {
             ),
         )
         val viewModel = KindSwitcherViewModel(FakeAnalysisFlowRepository(locked))
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.visible)
+    }
+
+    /** The demo has fixed steps. A switch would leave them for a screen with no demo header. */
+    @Test
+    fun `the chips are hidden for an onboarding sample`() = runTest {
+        val sample = flowWith(alternatives = listOf(AnalysisKind.Vocabulary)).copy(sample = SampleKind.Event)
+        val viewModel = KindSwitcherViewModel(FakeAnalysisFlowRepository(sample))
         advanceUntilIdle()
 
         assertFalse(viewModel.uiState.value.visible)

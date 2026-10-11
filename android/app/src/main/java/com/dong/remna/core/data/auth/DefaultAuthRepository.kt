@@ -8,6 +8,7 @@ import com.dong.remna.core.common.flatMap
 import com.dong.remna.core.common.map
 import com.dong.remna.core.data.network.ConnectivityChecker
 import com.dong.remna.core.data.network.apiCall
+import com.dong.remna.core.data.network.bearer
 import com.dong.remna.core.domain.auth.AuthErrorCodes
 import com.dong.remna.core.domain.auth.AuthRepository
 import com.dong.remna.core.domain.auth.AuthSessionStore
@@ -70,6 +71,19 @@ constructor(
     private val appScope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val refreshMutex = Mutex()
     private var refreshInFlight: Deferred<AppResult<AuthUser>>? = null
+
+    /**
+     * Held for every change of the session, so a check and the change after it are one step.
+     * It is never held during a network call.
+     */
+    private val sessionMutex = Mutex()
+
+    /**
+     * Goes up each time a session starts or ends. A refresh does not change it, because the
+     * session stays the same one. A request compares the value before and after to learn if its
+     * session is still there. Read and written only under [sessionMutex].
+     */
+    private var sessionEpoch = 0
     private val restoreStarted = AtomicBoolean(false)
 
     @Volatile
@@ -80,6 +94,12 @@ constructor(
 
     private val _restored = MutableStateFlow(false)
     override val restored: StateFlow<Boolean> = _restored.asStateFlow()
+
+    private val _accountDeleted = MutableStateFlow(false)
+    override val accountDeleted: StateFlow<Boolean> = _accountDeleted.asStateFlow()
+
+    private val _deletingAccount = MutableStateFlow(false)
+    override val deletingAccount: StateFlow<Boolean> = _deletingAccount.asStateFlow()
 
     override fun restoreSession() {
         if (!restoreStarted.compareAndSet(false, true)) return
@@ -139,19 +159,80 @@ constructor(
         authCall { api.signInWithGoogle(deviceIds.getOrCreate(), GoogleBody(idToken)) },
     )
 
-    override suspend fun logOut(): AppResult<Unit> = withContext(ioDispatcher) {
-        val token = sessions.read()?.refreshToken
+    /**
+     * The local session is deleted first, and the server is told after.
+     *
+     * Why: the user asked to be signed out on this phone, and a slow or missing network must not
+     * delay that. It also means nothing is deleted after the wait for the server, when another
+     * user can already be signed in.
+     *
+     * The work runs on [appScope]. The Sign in screen replaces the caller as soon as the local
+     * session is gone, and the request must still be sent then.
+     */
+    override suspend fun logOut(): AppResult<Unit> = appScopeAsync {
+        // The answer of a running refresh has a new refresh token. Waiting gives that token to
+        // the request below, so the server ends the newest session.
+        awaitRefreshInFlight()
+        val token = sessionMutex.withLock { sessions.read()?.refreshToken.also { endSession() } }
         if (token != null) {
-            // Best effort. An unknown token is already 204, and a missing network must not keep
-            // the local session: the user asked to be signed out on this phone.
+            // Best effort. An unknown token is already 204.
             apiCall(connectivity) { api.logOut(deviceIds.getOrCreate(), RefreshBody(token)) }
         }
-        clearLocal()
         AppResult.Success(Unit)
-    }
+    }.await()
 
     override suspend fun me(): AppResult<AuthUser> = authorized { bearer ->
         api.me(bearer).toDomain()
+    }
+
+    /**
+     * The work runs on [appScope], so a caller that leaves cancels only its own wait.
+     *
+     * Why: the user has confirmed, and the delete cannot be undone. A request that stops in the
+     * middle can leave an account that is deleted on the server with a session on this phone.
+     */
+    override suspend fun deleteAccount(): AppResult<Unit> {
+        // Set here and not in the work below, so a second call right after this one sees it.
+        if (!_deletingAccount.compareAndSet(expect = false, update = true)) {
+            return failure("a delete is already running")
+        }
+        return appScopeAsync { deleteAccountNow() }.await()
+    }
+
+    /**
+     * The request, its second try and the local delete are all for the user who confirmed.
+     *
+     * Why: the session can change while the request is on the way. User A signs out and user B
+     * signs in. Without the checks, the second try deletes B's account with B's token, or A's
+     * `204` signs B out.
+     */
+    private suspend fun deleteAccountNow(): AppResult<Unit> {
+        val (owner, epoch) = sessionMutex.withLock { _user.value?.id to sessionEpoch }
+        val result = if (owner == null) {
+            failure("no session")
+        } else {
+            authorized(onlyFor = owner) { bearer -> api.deleteAccount(bearer) }
+        }
+        sessionMutex.withLock {
+            val current = _user.value
+            when {
+                // The user can try again, so the flag goes off. Not when the session changed:
+                // the flag then belongs to the next session, which has already reset it.
+                result is AppResult.Failure -> if (epoch == sessionEpoch) _deletingAccount.value = false
+
+                // Skipped only when another user is signed in now. Their session stays.
+                current == null || current.id == owner -> {
+                    // Set before endSession(): the Sign in screen opens when the user becomes
+                    // null, and it must already see this value.
+                    _accountDeleted.value = true
+                    // Stays on until the next sign-in. The Profile screen is still showing for a
+                    // moment, and its actions must not come back.
+                    _deletingAccount.value = true
+                    endSession()
+                }
+            }
+        }
+        return result
     }
 
     override fun current(): AccessToken? = accessToken
@@ -165,23 +246,28 @@ constructor(
      * No token yet, or `UNAUTHENTICATED`: refresh once, then try the call once. A second 401 is
      * returned as itself. Refresh failure is returned as itself, and only `INVALID_REFRESH_TOKEN`
      * has cleared the session by then.
+     *
+     * With [onlyFor], the call is sent only with a token of that user. `TokenAuthenticator` has
+     * the same rule for product routes.
      */
-    private suspend fun <T> authorized(block: suspend (bearer: String) -> T): AppResult<T> {
-        var alreadyRefreshed = false
-        var token = accessToken?.value
-        if (token == null) {
+    private suspend fun <T> authorized(onlyFor: String? = null, block: suspend (bearer: String) -> T): AppResult<T> {
+        // Both tries go through here, so the rule about the user cannot be skipped for one of them.
+        suspend fun send(token: AccessToken?): AppResult<T> = when {
+            token == null -> failure("no access token")
+            onlyFor != null && token.userId != onlyFor -> failure("the session changed")
+            else -> authCall { block(bearer(token.value)) }
+        }
+
+        val refreshedFirst = accessToken == null
+        if (refreshedFirst) {
             val refreshed = refreshSingleFlight()
             if (refreshed is AppResult.Failure) return refreshed
-            token = accessToken?.value
-            alreadyRefreshed = true
         }
-        val current = token ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("no access token")))
-        val first = authCall { block("Bearer $current") }
-        if (!first.isUnauthenticated() || alreadyRefreshed) return first
+        val first = send(accessToken)
+        if (refreshedFirst || !first.isUnauthenticated()) return first
         val refreshed = refreshSingleFlight()
         if (refreshed is AppResult.Failure) return refreshed
-        val next = accessToken?.value ?: return refreshed.map { error("missing access token after refresh") }
-        return authCall { block("Bearer $next") }
+        return send(accessToken)
     }
 
     /**
@@ -191,49 +277,106 @@ constructor(
     private suspend fun refreshSingleFlight(): AppResult<AuthUser> {
         val task = refreshMutex.withLock {
             refreshInFlight?.takeIf { it.isActive }
-                ?: appScope.async { refreshAsValue() }.also { refreshInFlight = it }
+                ?: appScopeAsync { performRefresh() }.also { refreshInFlight = it }
         }
         return task.await()
     }
 
     /**
-     * [performRefresh], with an unexpected exception returned as a value.
+     * Returns when no refresh is running. A refresh that starts later is not waited for, and it
+     * does not have to be: [performRefresh] drops an answer for a session that has ended.
+     *
+     * Do not call it under [sessionMutex]. The refresh needs that lock to finish.
+     */
+    private suspend fun awaitRefreshInFlight() {
+        refreshMutex.withLock { refreshInFlight }?.join()
+    }
+
+    /**
+     * Starts [block] on [appScope], with an unexpected exception returned as a value.
      *
      * The session store can throw, for example when the Keystore fails. Without this, every caller
-     * waiting on the refresh would get that exception, and a repository must not throw across a
+     * waiting on the result would get that exception, and a repository must not throw across a
      * layer boundary.
      */
-    private suspend fun refreshAsValue(): AppResult<AuthUser> = try {
-        performRefresh()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Throwable) {
-        AppResult.Failure(DomainError.Unknown(e))
+    private fun <T> appScopeAsync(block: suspend () -> AppResult<T>): Deferred<AppResult<T>> = appScope.async {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            AppResult.Failure(DomainError.Unknown(e))
+        }
     }
 
+    /**
+     * The answer is used only when the session is still the one that the request was sent for.
+     *
+     * Why: the session can end, or the next user can sign in, while the request is on the way.
+     * Without the check, a late answer saves a session again after Sign out or Delete account,
+     * or a rejected token of the last user signs the next user out.
+     */
     private suspend fun performRefresh(): AppResult<AuthUser> {
-        val stored = sessions.read()
-            ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("no refresh token")))
+        val (stored, epoch) = sessionMutex.withLock { sessions.read() to sessionEpoch }
+        if (stored == null) return failure("no refresh token")
         val result = authCall { api.refresh(deviceIds.getOrCreate(), RefreshBody(stored.refreshToken)) }
-        if (result is AppResult.Failure && result.error.isInvalidRefreshToken()) {
-            clearLocal()
-            return result
+        return sessionMutex.withLock {
+            when {
+                epoch != sessionEpoch -> failure("the session changed")
+
+                result is AppResult.Failure && result.error.isInvalidRefreshToken() -> {
+                    endSession()
+                    result
+                }
+
+                else -> result.map { saveSession(it) }
+            }
         }
-        return acceptSession(result)
     }
 
+    /**
+     * The session of a sign-in is saved on [appScope], so a caller that leaves does not stop it.
+     *
+     * Why: the Sign in screens are removed as soon as a user exists, and that cancels the
+     * ViewModel that called. A save in the caller's scope can be cut off before the session
+     * reaches the store. The app then looks signed in, but the next refresh and the next app
+     * start find no session.
+     */
     private suspend fun acceptSession(result: AppResult<SessionDto>, password: String? = null): AppResult<AuthUser> =
-        result.map { dto ->
-            val user = dto.user.toDomain()
-            accessToken = AccessToken(value = dto.accessToken, userId = user.id)
-            _user.value = user
-            sessions.write(StoredAuthSession(refreshToken = dto.refreshToken, user = user))
-            passwords.clear()
-            if (!password.isNullOrEmpty()) passwordSaver.save(user.email, password)
-            user
-        }
+        result
+            .flatMap { dto -> appScopeAsync { AppResult.Success(sessionMutex.withLock { startSession(dto) }) }.await() }
+            .map { user ->
+                // Not under the lock: Credential Manager can wait for the user here.
+                if (!password.isNullOrEmpty()) passwordSaver.save(user.email, password)
+                user
+            }
 
-    private suspend fun clearLocal() {
+    /** A sign-in: a new session starts. Call only under [sessionMutex]. */
+    private suspend fun startSession(dto: SessionDto): AuthUser {
+        sessionEpoch++
+        _accountDeleted.value = false
+        _deletingAccount.value = false
+        return saveSession(dto)
+    }
+
+    /**
+     * Saves the tokens and the user of [dto]. A refresh calls it directly, because the session
+     * stays the same one. Call only under [sessionMutex].
+     */
+    private suspend fun saveSession(dto: SessionDto): AuthUser {
+        val user = dto.user.toDomain()
+        // The store first, the user last. Screens open when the user is set, and the session
+        // must be on disk by then.
+        sessions.write(StoredAuthSession(refreshToken = dto.refreshToken, user = user))
+        passwords.clear()
+        accessToken = AccessToken(value = dto.accessToken, userId = user.id)
+        _user.value = user
+        return user
+    }
+
+    /** Call only under [sessionMutex]. */
+    private suspend fun endSession() {
+        sessionEpoch++
         accessToken = null
         _user.value = null
         sessions.clear()
@@ -246,6 +389,10 @@ constructor(
         }
     }
 }
+
+/** A failure that comes from the state of this class, not from the server. */
+private fun failure(reason: String): AppResult<Nothing> =
+    AppResult.Failure(DomainError.Unknown(IllegalStateException(reason)))
 
 private fun AppResult<*>.isUnauthenticated(): Boolean {
     val error = (this as? AppResult.Failure)?.error as? DomainError.Api ?: return false

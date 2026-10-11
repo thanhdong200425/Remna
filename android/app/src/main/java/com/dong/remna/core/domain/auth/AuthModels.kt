@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
  * The signed-in person, as `GET /me` and every session body describe them.
  *
  * No tokens live here. The access token stays in memory inside the repository, and the refresh
- * token is encrypted before it is written. Home only needs [email].
+ * token is encrypted before it is written. The Profile tab only needs [email].
  */
 data class AuthUser(val id: String, val email: String, val hasPassword: Boolean, val hasGoogle: Boolean)
 

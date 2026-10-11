@@ -4,8 +4,10 @@ import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.domain.analysis.PendingScreenshot
 import com.dong.remna.core.domain.analysis.PersistedFlow
 import com.dong.remna.core.domain.analysis.ScreenshotMimeType
+import com.dong.remna.core.domain.onboarding.ChecklistStep
+import com.dong.remna.core.domain.onboarding.OnboardingMilestone
 import com.dong.remna.core.testing.FakeAnalysisFlowRepository
-import com.dong.remna.core.testing.FakeAuthRepository
+import com.dong.remna.core.testing.FakeOnboardingRepository
 import com.dong.remna.core.testing.FakeSavedItemsRepository
 import com.dong.remna.core.testing.SavedItemFixtures
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +31,7 @@ class HomeViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val flow = FakeAnalysisFlowRepository()
     private val savedItems = FakeSavedItemsRepository()
-    private val auth = FakeAuthRepository()
+    private var onboarding = FakeOnboardingRepository()
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -41,7 +43,7 @@ class HomeViewModelTest {
      * `stateIn(WhileSubscribed)` produces nothing while nothing collects, so every test subscribes.
      * The collector lives in `backgroundScope`, which `runTest` cancels for us at the end.
      */
-    private fun TestScope.viewModel(): HomeViewModel = HomeViewModel(flow, savedItems, auth).also {
+    private fun TestScope.viewModel(): HomeViewModel = HomeViewModel(flow, savedItems, onboarding).also {
         backgroundScope.launch(dispatcher) { it.uiState.collect { } }
     }
 
@@ -137,5 +139,49 @@ class HomeViewModelTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value.canResumeDraft)
+    }
+
+    @Test
+    fun `a new install shows the checklist with nothing done`() = runTest {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        assertEquals(emptySet<ChecklistStep>(), viewModel.uiState.value.checklist)
+    }
+
+    @Test
+    fun `a reached milestone shows its step as done`() = runTest {
+        onboarding = FakeOnboardingRepository(setOf(OnboardingMilestone.SampleTried))
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        assertEquals(setOf(ChecklistStep.TrySample), viewModel.uiState.value.checklist)
+    }
+
+    @Test
+    fun `hide removes the checklist and records it`() = runTest {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.hideChecklist()
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.checklist)
+        assertEquals(listOf(OnboardingMilestone.ChecklistHidden), onboarding.marked)
+    }
+
+    @Test
+    fun `the checklist goes away once every step is done`() = runTest {
+        onboarding = FakeOnboardingRepository(
+            setOf(
+                OnboardingMilestone.SampleTried,
+                OnboardingMilestone.SharedFromAnotherApp,
+                OnboardingMilestone.SavedOwnItem,
+            ),
+        )
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.checklist)
     }
 }

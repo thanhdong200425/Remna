@@ -44,6 +44,8 @@ data class ChooseWordUiState(
     val termProblem: TermProblem? = null,
     val error: DomainError? = null,
     val showDiscardDialog: Boolean = false,
+    /** An onboarding sample: the screen shows the demo header, and Discard ends the demo. */
+    val isSample: Boolean = false,
 ) {
     val canContinue: Boolean get() = selected != null && !looking
 }
@@ -54,6 +56,12 @@ sealed interface ChooseWordEvent {
 
     /** Discarded, or there was nothing here to show. Home, quietly. */
     data object Left : ChooseWordEvent
+
+    /**
+     * An onboarding sample was discarded with the Discard button. Replaces [Left] for a sample.
+     * Skip in the demo header sends [Left].
+     */
+    data object SampleDiscarded : ChooseWordEvent
 }
 
 /**
@@ -75,6 +83,9 @@ constructor(private val repository: AnalysisFlowRepository) : ViewModel() {
 
     /** Same latch as `DraftViewModel`: the watcher must not navigate after the screen is leaving. */
     private var finished = false
+
+    /** True when the discard in progress came from Skip in the demo header. */
+    private var discardSkipsDemo = false
 
     init {
         viewModelScope.launch {
@@ -98,6 +109,7 @@ constructor(private val repository: AnalysisFlowRepository) : ViewModel() {
                         unmatched = segmentation.unmatched,
                         candidateCount = draft.candidates.size,
                         selected = draft.candidates.firstOrNull { it.card.term == selectedTerm },
+                        isSample = flow.isSample,
                     )
                 }
             }
@@ -158,17 +170,30 @@ constructor(private val repository: AnalysisFlowRepository) : ViewModel() {
         }
     }
 
-    fun onDiscardRequest() = _uiState.update { it.copy(showDiscardDialog = true) }
+    /** A sample is discarded without asking: it is made-up content, so nothing of the user's is lost. */
+    fun onDiscardRequest() = requestDiscard(skipsDemo = false)
+
+    /** Skip in the demo header: discard the sample and open Home, without the share guide. */
+    fun onSkipDemo() = requestDiscard(skipsDemo = true)
+
+    private fun requestDiscard(skipsDemo: Boolean) {
+        discardSkipsDemo = skipsDemo
+        if (_uiState.value.isSample) onDiscardConfirm() else _uiState.update { it.copy(showDiscardDialog = true) }
+    }
 
     fun onDiscardDismiss() = _uiState.update { it.copy(showDiscardDialog = false) }
 
     fun onDiscardConfirm() {
+        val endsDemo = _uiState.value.isSample && !discardSkipsDemo
+        // Latched before the reject, not after. The reject empties the flow, and the watcher would
+        // read that as "nothing here" and send Left before this sends its own event.
+        finished = true
         _uiState.update { it.copy(showDiscardDialog = false, looking = true) }
         viewModelScope.launch {
             repository.reject()
             // Leaving is not allowed to fail: reject clears the flow even when the cancel did not go
             // through, so there is nothing left here to stay for.
-            finish(ChooseWordEvent.Left)
+            finish(if (endsDemo) ChooseWordEvent.SampleDiscarded else ChooseWordEvent.Left)
         }
     }
 

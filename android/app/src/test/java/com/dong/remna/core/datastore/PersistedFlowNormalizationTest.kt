@@ -5,6 +5,7 @@ import com.dong.remna.core.domain.analysis.DraftAnalysis
 import com.dong.remna.core.domain.analysis.PendingFinalization
 import com.dong.remna.core.domain.analysis.PendingScreenshot
 import com.dong.remna.core.domain.analysis.PersistedFlow
+import com.dong.remna.core.domain.analysis.SampleKind
 import com.dong.remna.core.domain.analysis.ScreenshotMimeType
 import com.dong.remna.core.domain.analysis.VocabularySelection
 import com.dong.remna.core.domain.calendar.CalendarDraft
@@ -13,6 +14,7 @@ import com.dong.remna.core.domain.vocabulary.VocabularyDraft
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -365,5 +367,50 @@ class PersistedFlowNormalizationTest {
 
         assertEquals(listOf(AnalysisKind.Vocabulary), flow.analysis?.alternativeKinds)
         assertEquals(screenshot, flow.pendingScreenshot)
+    }
+
+    // --- the onboarding sample ------------------------------------------------------------------
+
+    @Test
+    fun `keeps the sample kind of a flow with a screenshot`() {
+        val event = normalizePersistedFlow("""{ "pendingScreenshot": $screenshotJson, "sample": "event" }""")
+        val word = normalizePersistedFlow("""{ "pendingScreenshot": $screenshotJson, "sample": "word" }""")
+
+        assertEquals(PersistedFlow(pendingScreenshot = screenshot, sample = SampleKind.Event), event)
+        assertEquals(PersistedFlow(pendingScreenshot = screenshot, sample = SampleKind.Word), word)
+        assertTrue(event.isSample)
+    }
+
+    /** The sample describes a screenshot. With the screenshot slot dropped, there is nothing to describe. */
+    @Test
+    fun `drops the sample kind when there is no screenshot`() {
+        assertEquals(emptyFlow, normalizePersistedFlow("""{ "sample": "event" }"""))
+    }
+
+    @Test
+    fun `a flow without the sample kind, or with a value it does not know, is not a sample`() {
+        assertEquals(
+            PersistedFlow(pendingScreenshot = screenshot),
+            normalizePersistedFlow("""{ "pendingScreenshot": $screenshotJson }"""),
+        )
+        assertEquals(
+            PersistedFlow(pendingScreenshot = screenshot),
+            normalizePersistedFlow("""{ "pendingScreenshot": $screenshotJson, "sample": "place" }"""),
+        )
+        assertEquals(
+            PersistedFlow(pendingScreenshot = screenshot),
+            normalizePersistedFlow("""{ "pendingScreenshot": $screenshotJson, "sample": true }"""),
+        )
+    }
+
+    /** `isSample` is computed from the kind. It must not be written as a field of its own. */
+    @Test
+    fun `the sample kind survives an encode and decode round trip`() {
+        val original = PersistedFlow(pendingScreenshot = screenshot, sample = SampleKind.Word)
+
+        val encoded = FlowJson.encodeToString(PersistedFlow.serializer(), original)
+
+        assertFalse(encoded.contains("isSample"))
+        assertEquals(original, normalizePersistedFlow(encoded))
     }
 }

@@ -22,7 +22,8 @@ import javax.inject.Inject
  * The kind chips at the top of a draft.
  *
  * [visible] is false once the draft has an Android event behind it: from then on the draft is
- * locked, and a switch would leave that event in the calendar with nothing to own it.
+ * locked, and a switch would leave that event in the calendar with nothing to own it. It is also
+ * false for an onboarding sample.
  *
  * [askFor] is the kind the "you will lose your changes" question is open for, or null.
  */
@@ -69,7 +70,9 @@ constructor(private val repository: AnalysisFlowRepository) : ViewModel() {
                 _uiState.update { state ->
                     state.copy(
                         choices = flow.analysis?.let(::kindChoicesOf),
-                        visible = flow.analysis != null && flow.pendingFinalization == null,
+                        // Not in the onboarding demo: its steps are fixed, and a switch would
+                        // leave them for a screen the demo header does not know.
+                        visible = flow.analysis != null && flow.pendingFinalization == null && !flow.isSample,
                     )
                 }
             }

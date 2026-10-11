@@ -27,6 +27,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 
 class DefaultAuthRepositoryTest {
     private val api = FakeAuthApi()
@@ -43,6 +44,14 @@ class DefaultAuthRepositoryTest {
         connectivity = FakeConnectivityChecker(),
         ioDispatcher = StandardTestDispatcher(testScheduler),
     )
+
+    private suspend fun TestScope.signedInRepository() = repository().also { it.logIn("an@example.com", "secret") }
+
+    private fun assertSignedOut(repository: DefaultAuthRepository) {
+        assertNull(repository.user.value)
+        assertNull(sessions.session)
+        assertNull(repository.current())
+    }
 
     @Test
     fun `a session body keeps every field and the store never sees the access token`() = runTest {
@@ -83,6 +92,44 @@ class DefaultAuthRepositoryTest {
         )
         assertEquals(deviceId, api.deviceIds.first())
         assertEquals("an@example.com" to "secret", passwords.saved.single())
+    }
+
+    /**
+     * The Sign in screens leave as soon as a user exists, and that cancels the ViewModel that
+     * called. The session must still reach the store. Without it, the next refresh and the next
+     * app start find no session.
+     */
+    @Test
+    fun `the session is saved when the caller is cancelled during a slow write`() = runTest {
+        val repository = repository()
+        sessions.writeGate = CompletableDeferred()
+        val caller = launch { repository.logIn("an@example.com", "secret") }
+        runCurrent()
+
+        caller.cancelAndJoin()
+        sessions.writeGate?.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals("refresh-token", sessions.session?.refreshToken)
+        assertEquals("an@example.com", repository.user.value?.email)
+        assertEquals("access-token", repository.current()?.value)
+    }
+
+    /** A screen that opens for the new user can need the stored session at once. */
+    @Test
+    fun `the user is published only after the session is in the store`() = runTest {
+        val repository = repository()
+        sessions.writeGate = CompletableDeferred()
+        val signIn = async { repository.logIn("an@example.com", "secret") }
+        runCurrent()
+
+        assertNull(repository.user.value)
+        assertNull(repository.current())
+
+        sessions.writeGate?.complete(Unit)
+        assertTrue(signIn.await() is AppResult.Success)
+        assertEquals("an@example.com", repository.user.value?.email)
+        assertEquals("refresh-token", sessions.session?.refreshToken)
     }
 
     @Test
@@ -191,8 +238,7 @@ class DefaultAuthRepositoryTest {
         api.meFailuresLeft = 1
         api.meFailure = authHttp(401, AuthErrorCodes.UNAUTHENTICATED, "Log in to continue.")
         // A token is already in memory only after login. Seed one by logging in, then expire the next me().
-        val repository = repository()
-        repository.logIn("an@example.com", "secret")
+        val repository = signedInRepository()
         api.authorizationHeaders.clear()
 
         val result = repository.me()
@@ -230,12 +276,72 @@ class DefaultAuthRepositoryTest {
 
     @Test
     fun `the token provider has no token after sign-out`() = runTest {
-        val repository = repository()
-        repository.logIn("an@example.com", "secret")
+        val repository = signedInRepository()
 
         repository.logOut()
 
         assertNull(repository.current())
+    }
+
+    /** The answer of the server is not needed, so a slow network does not delay Sign out. */
+    @Test
+    fun `sign out deletes the local session before the server answers`() = runTest {
+        val repository = signedInRepository()
+        api.logOutGate = CompletableDeferred()
+        val signOut = async { repository.logOut() }
+        runCurrent()
+
+        assertEquals(listOf("refresh-token"), api.loggedOutTokens)
+        assertSignedOut(repository)
+
+        api.logOutGate?.complete(Unit)
+        assertTrue(signOut.await() is AppResult.Success)
+    }
+
+    /**
+     * Sign out is on a tab, and the Sign in screen replaces the caller as soon as the local
+     * session is gone. The work must not stop with the caller. Here the caller leaves while Sign
+     * out waits for a refresh.
+     */
+    @Test
+    fun `sign out finishes when the caller leaves the screen`() = runTest {
+        val repository = signedInRepository()
+        api.refreshGate = CompletableDeferred()
+        val refresh = async { repository.refresh() }
+        val caller = launch { repository.logOut() }
+        runCurrent()
+        assertTrue(api.loggedOutTokens.isEmpty())
+
+        caller.cancelAndJoin()
+        api.refreshGate?.complete(Unit)
+        advanceUntilIdle()
+
+        refresh.await()
+        assertSignedOut(repository)
+        assertEquals(listOf("refresh-1"), api.loggedOutTokens)
+    }
+
+    /**
+     * A refresh starts before Sign out and answers after it. Sign out waits for it, so the
+     * session is not saved again, and the server gets the newest refresh token.
+     */
+    @Test
+    fun `a refresh that answers after sign out does not bring the session back`() = runTest {
+        val repository = signedInRepository()
+        api.refreshGate = CompletableDeferred()
+        val refresh = async { repository.refresh() }
+        runCurrent()
+        assertEquals(1, api.refreshCalls)
+
+        val signOut = async { repository.logOut() }
+        runCurrent()
+        api.refreshGate?.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(signOut.await() is AppResult.Success)
+        refresh.await()
+        assertSignedOut(repository)
+        assertEquals(listOf("refresh-1"), api.loggedOutTokens)
     }
 
     /** A token must not reach a log through string formatting. */
@@ -253,4 +359,296 @@ class DefaultAuthRepositoryTest {
         assertNull(repository.refresh())
         assertEquals(0, api.refreshCalls)
     }
+
+    @Test
+    fun `delete account sends the token of the session and deletes the local session`() = runTest {
+        val repository = signedInRepository()
+
+        val result = repository.deleteAccount()
+
+        assertTrue(result is AppResult.Success)
+        assertEquals(listOf("Bearer access-token"), api.authorizationHeaders)
+        assertSignedOut(repository)
+        assertTrue(repository.accountDeleted.value)
+    }
+
+    @Test
+    fun `a delete with no answer keeps the session`() = runTest {
+        val repository = signedInRepository()
+        api.deleteFailure = IOException("connection reset")
+
+        val result = repository.deleteAccount()
+
+        assertEquals(DomainError.Unreachable, (result as AppResult.Failure).error)
+        assertEquals("an@example.com", repository.user.value?.email)
+        assertEquals("refresh-token", sessions.session?.refreshToken)
+        assertFalse(repository.accountDeleted.value)
+    }
+
+    @Test
+    fun `delete account refreshes once when the access token is rejected`() = runTest {
+        val repository = signedInRepository()
+        api.deleteUnauthenticatedLeft = 1
+
+        val result = repository.deleteAccount()
+
+        assertTrue(result is AppResult.Success)
+        assertEquals(1, api.refreshCalls)
+        // The second try uses the token of the refresh, not the rejected one.
+        assertEquals(listOf("Bearer access-token", "Bearer access-1"), api.authorizationHeaders)
+        assertNull(repository.user.value)
+    }
+
+    /**
+     * The first delete worked on the server, but its answer was lost. The server rejects the
+     * second call, because the user and the sessions are gone. The user must end signed out.
+     */
+    @Test
+    fun `a second delete after a lost answer signs the user out`() = runTest {
+        val repository = signedInRepository()
+        api.deleteFailure = IOException("connection reset")
+        assertTrue(repository.deleteAccount() is AppResult.Failure)
+
+        api.deleteFailure = null
+        api.deleteUnauthenticatedLeft = 1
+        api.refreshFailure =
+            authHttp(401, AuthErrorCodes.INVALID_REFRESH_TOKEN, "Your session has ended. Log in again.")
+        val second = repository.deleteAccount()
+
+        assertTrue(second is AppResult.Failure)
+        assertNull(repository.user.value)
+        assertNull(sessions.session)
+        // No 204 arrived, so the app does not say that the account was deleted.
+        assertFalse(repository.accountDeleted.value)
+    }
+
+    /**
+     * A refresh starts before the delete and answers after it. Its session belongs to a deleted
+     * user, so the answer is dropped.
+     */
+    @Test
+    fun `a refresh that answers after the delete does not bring the session back`() = runTest {
+        val repository = signedInRepository()
+        api.refreshGate = CompletableDeferred()
+        val refresh = async { repository.refresh() }
+        runCurrent()
+        assertEquals(1, api.refreshCalls)
+
+        val delete = async { repository.deleteAccount() }
+        runCurrent()
+        assertEquals(1, api.deleteCalls)
+        api.refreshGate?.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(delete.await() is AppResult.Success)
+        refresh.await()
+        assertSignedOut(repository)
+        assertTrue(repository.accountDeleted.value)
+    }
+
+    @Test
+    fun `the delete finishes when the caller leaves the screen`() = runTest {
+        val repository = signedInRepository()
+        api.deleteGate = CompletableDeferred()
+        val caller = launch { repository.deleteAccount() }
+        runCurrent()
+        assertEquals(1, api.deleteCalls)
+
+        caller.cancelAndJoin()
+        api.deleteGate?.complete(Unit)
+        advanceUntilIdle()
+
+        assertNull(repository.user.value)
+        assertNull(sessions.session)
+        assertTrue(repository.accountDeleted.value)
+    }
+
+    /**
+     * User A confirms the delete with an old token. Before the 401 arrives, A signs out and user
+     * B signs in. The refresh then returns B's token. A second try would delete B's account.
+     */
+    @Test
+    fun `a rejected delete is not sent again with the token of another user`() = runTest {
+        val repository = signedInRepository()
+        api.deleteGate = CompletableDeferred()
+        api.deleteUnauthenticatedLeft = 1
+        val delete = async { repository.deleteAccount() }
+        runCurrent()
+        assertEquals(1, api.deleteCalls)
+
+        repository.logOut()
+        signInAsAnotherUser(repository)
+        api.deleteGate?.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(delete.await() is AppResult.Failure)
+        assertEquals(1, api.deleteCalls)
+        assertEquals(OTHER_USER_ID, repository.user.value?.id)
+        assertEquals(OTHER_USER_ID, sessions.session?.user?.id)
+        assertFalse(repository.accountDeleted.value)
+        assertFalse(repository.deletingAccount.value)
+    }
+
+    /** The same change of user, but the server answers 204 to A's request. B must stay signed in. */
+    @Test
+    fun `a delete that answers after another user signed in keeps their session`() = runTest {
+        val repository = signedInRepository()
+        api.deleteGate = CompletableDeferred()
+        val delete = async { repository.deleteAccount() }
+        runCurrent()
+
+        repository.logOut()
+        signInAsAnotherUser(repository)
+        api.deleteGate?.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(delete.await() is AppResult.Success)
+        assertEquals(OTHER_USER_ID, repository.user.value?.id)
+        assertEquals(OTHER_USER_ID, sessions.session?.user?.id)
+        assertEquals(OTHER_USER_ID, repository.current()?.userId)
+        assertFalse(repository.accountDeleted.value)
+    }
+
+    /** Nobody is signed in when the 204 arrives, so the Sign in screen can say what happened. */
+    @Test
+    fun `a delete that answers after sign out still says that the account was deleted`() = runTest {
+        val repository = signedInRepository()
+        api.deleteGate = CompletableDeferred()
+        val delete = async { repository.deleteAccount() }
+        runCurrent()
+
+        repository.logOut()
+        api.deleteGate?.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(delete.await() is AppResult.Success)
+        assertNull(repository.user.value)
+        assertTrue(repository.accountDeleted.value)
+    }
+
+    /**
+     * A refresh for user A is on the way. A's account is deleted and user B signs in. Then the
+     * server rejects A's refresh token. That answer is about A's session, so B stays signed in.
+     */
+    @Test
+    fun `a rejected refresh of an old session keeps the session of the next user`() = runTest {
+        val repository = signedInRepository()
+        api.refreshGate = CompletableDeferred()
+        val refresh = async { repository.refresh() }
+        runCurrent()
+        assertEquals(1, api.refreshCalls)
+
+        repository.deleteAccount()
+        signInAsAnotherUser(repository)
+        api.refreshFailure =
+            authHttp(401, AuthErrorCodes.INVALID_REFRESH_TOKEN, "Your session has ended. Log in again.")
+        api.refreshGate?.complete(Unit)
+        advanceUntilIdle()
+
+        assertNull(refresh.await())
+        assertEquals(OTHER_USER_ID, repository.user.value?.id)
+        assertEquals(OTHER_USER_ID, sessions.session?.user?.id)
+        assertEquals(OTHER_USER_ID, repository.current()?.userId)
+    }
+
+    /** A Profile screen that opens during the request reads this flag to disable its actions. */
+    @Test
+    fun `the delete flag is on while the request runs and off after a failure`() = runTest {
+        val repository = signedInRepository()
+        api.deleteGate = CompletableDeferred()
+        api.deleteFailure = IOException("connection reset")
+        assertFalse(repository.deletingAccount.value)
+
+        val delete = async { repository.deleteAccount() }
+        runCurrent()
+        assertTrue(repository.deletingAccount.value)
+
+        api.deleteGate?.complete(Unit)
+        assertTrue(delete.await() is AppResult.Failure)
+        assertFalse(repository.deletingAccount.value)
+    }
+
+    /** The Profile screen is still showing for a moment after a success. Its actions stay off. */
+    @Test
+    fun `the delete flag stays on after a success until the next sign-in`() = runTest {
+        val repository = signedInRepository()
+
+        repository.deleteAccount()
+        assertTrue(repository.deletingAccount.value)
+
+        repository.logIn("an@example.com", "secret")
+        assertFalse(repository.deletingAccount.value)
+    }
+
+    @Test
+    fun `a second delete while one runs sends no request`() = runTest {
+        val repository = signedInRepository()
+        api.deleteGate = CompletableDeferred()
+        val first = async { repository.deleteAccount() }
+        runCurrent()
+
+        val second = repository.deleteAccount()
+
+        assertTrue(second is AppResult.Failure)
+        assertEquals(1, api.deleteCalls)
+        assertTrue(repository.deletingAccount.value)
+
+        api.deleteGate?.complete(Unit)
+        assertTrue(first.await() is AppResult.Success)
+    }
+
+    /** The refresh inside the delete saves a session. That is not a sign-in, so the flag stays on. */
+    @Test
+    fun `a refresh during the delete keeps the delete flag on`() = runTest {
+        val repository = signedInRepository()
+        api.deleteUnauthenticatedLeft = 1
+        api.refreshGate = CompletableDeferred()
+        val delete = async { repository.deleteAccount() }
+        runCurrent()
+        assertEquals(1, api.refreshCalls)
+
+        // The second try waits here, after the refresh has saved its session.
+        api.deleteGate = CompletableDeferred()
+        api.refreshGate?.complete(Unit)
+        runCurrent()
+        assertEquals(2, api.deleteCalls)
+        assertTrue(repository.deletingAccount.value)
+
+        api.deleteGate?.complete(Unit)
+        assertTrue(delete.await() is AppResult.Success)
+    }
+
+    @Test
+    fun `a delete with no session sends nothing`() = runTest {
+        val repository = repository()
+
+        val result = repository.deleteAccount()
+
+        assertTrue(result is AppResult.Failure)
+        assertEquals(0, api.deleteCalls)
+        assertEquals(0, api.refreshCalls)
+        assertFalse(repository.deletingAccount.value)
+    }
+
+    @Test
+    fun `the next sign-in clears the deleted account flag`() = runTest {
+        val repository = signedInRepository()
+        repository.deleteAccount()
+        assertTrue(repository.accountDeleted.value)
+
+        repository.logIn("an@example.com", "secret")
+
+        assertFalse(repository.accountDeleted.value)
+    }
+
+    private suspend fun signInAsAnotherUser(repository: DefaultAuthRepository) {
+        api.session = api.session.copy(
+            accessToken = "access-token-b",
+            refreshToken = "refresh-token-b",
+            user = api.session.user.copy(id = OTHER_USER_ID, email = "binh@example.com"),
+        )
+        repository.logIn("binh@example.com", "secret")
+    }
 }
+
+private const val OTHER_USER_ID = "user_2"

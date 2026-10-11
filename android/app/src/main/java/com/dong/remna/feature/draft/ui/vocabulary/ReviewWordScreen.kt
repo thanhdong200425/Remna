@@ -33,6 +33,7 @@ import com.dong.remna.core.designsystem.components.RemnaCard
 import com.dong.remna.core.designsystem.components.RemnaChip
 import com.dong.remna.core.designsystem.components.RemnaChipTone
 import com.dong.remna.core.designsystem.components.RemnaFormField
+import com.dong.remna.core.designsystem.components.RemnaHeaderLeading
 import com.dong.remna.core.designsystem.components.RemnaScreenHeader
 import com.dong.remna.core.designsystem.components.RemnaSectionLabel
 import com.dong.remna.core.designsystem.components.RemnaTextButton
@@ -41,6 +42,9 @@ import com.dong.remna.core.designsystem.theme.RemnaTextStyles
 import com.dong.remna.core.designsystem.theme.RemnaTheme
 import com.dong.remna.core.domain.vocabulary.VocabularyCard
 import com.dong.remna.core.domain.vocabulary.VocabularyField
+import com.dong.remna.core.ui.DemoHeader
+import com.dong.remna.core.ui.DemoStep
+import com.dong.remna.core.ui.SampleActions
 import com.dong.remna.core.ui.anki.AnkiOption
 import com.dong.remna.core.ui.anki.AnkiViewModel
 import com.dong.remna.core.ui.domainErrorMessage
@@ -53,6 +57,7 @@ fun ReviewWordRoute(
     onOpenChooseWord: () -> Unit,
     onLeft: () -> Unit,
     onBack: () -> Unit,
+    onSampleFinished: (saved: Boolean, demoSteps: Int) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ReviewWordViewModel = hiltViewModel(),
     ankiViewModel: AnkiViewModel = hiltViewModel(),
@@ -71,6 +76,8 @@ fun ReviewWordRoute(
                 ReviewWordEvent.Left -> onLeft()
 
                 ReviewWordEvent.OpenChooseWord -> onOpenChooseWord()
+
+                is ReviewWordEvent.SampleFinished -> onSampleFinished(event.saved, DemoStep.WORD_TOTAL)
             }
         }
     }
@@ -85,6 +92,7 @@ fun ReviewWordRoute(
         onDiscardRequest = viewModel::onDiscardRequest,
         onDiscardDismiss = viewModel::onDiscardDismiss,
         onDiscardConfirm = viewModel::onDiscardConfirm,
+        onSkipDemo = viewModel::onSkipDemo,
         modifier = modifier,
         ankiOption = { AnkiOption(viewModel = ankiViewModel) },
     )
@@ -101,11 +109,23 @@ internal fun ReviewWordScreen(
     onDiscardRequest: () -> Unit = {},
     onDiscardDismiss: () -> Unit = {},
     onDiscardConfirm: () -> Unit = {},
+    onSkipDemo: () -> Unit = {},
     modifier: Modifier = Modifier,
     ankiOption: @Composable () -> Unit = {},
 ) {
     Column(modifier = modifier.fillMaxSize().background(RemnaColors.Background)) {
-        RemnaScreenHeader(title = stringResource(R.string.word_title), onLeadingClick = onBack)
+        if (uiState.isSample) {
+            DemoHeader(
+                step = DemoStep.ReviewWord,
+                title = stringResource(R.string.word_title),
+                help = stringResource(R.string.demo_word_help),
+                leading = RemnaHeaderLeading.Back,
+                onLeadingClick = onBack,
+                onSkip = onSkipDemo,
+            )
+        } else {
+            RemnaScreenHeader(title = stringResource(R.string.word_title), onLeadingClick = onBack)
+        }
 
         val card = uiState.card
         if (card == null) {
@@ -174,8 +194,9 @@ internal fun ReviewWordScreen(
                 }
 
                 // In the scroll area and not next to the buttons: the three actions below must
-                // stay on screen on a narrow phone with large text.
-                ankiOption()
+                // stay on screen on a narrow phone with large text. Not in the onboarding demo: a
+                // sample word is made-up content, and the demo must not ask for the Anki permission.
+                if (!uiState.isSample) ankiOption()
 
                 if (uiState.showInvalidNotice) {
                     Text(
@@ -204,20 +225,29 @@ internal fun ReviewWordScreen(
                 enabled = !uiState.saving,
                 modifier = Modifier.fillMaxWidth(),
             )
-            RemnaActionRow {
-                RemnaButton(
-                    label = stringResource(R.string.draft_discard),
-                    onClick = onDiscardRequest,
-                    variant = RemnaButtonVariant.Danger,
-                    enabled = !uiState.saving,
-                    modifier = Modifier.weight(1f),
+            if (uiState.isSample) {
+                SampleActions(
+                    saveLabel = stringResource(R.string.sample_save),
+                    onSave = onSave,
+                    onDiscard = onDiscardRequest,
+                    saving = uiState.saving,
                 )
-                RemnaButton(
-                    label = stringResource(R.string.word_save),
-                    onClick = onSave,
-                    loading = uiState.saving,
-                    modifier = Modifier.weight(1.8f),
-                )
+            } else {
+                RemnaActionRow {
+                    RemnaButton(
+                        label = stringResource(R.string.draft_discard),
+                        onClick = onDiscardRequest,
+                        variant = RemnaButtonVariant.Danger,
+                        enabled = !uiState.saving,
+                        modifier = Modifier.weight(1f),
+                    )
+                    RemnaButton(
+                        label = stringResource(R.string.word_save),
+                        onClick = onSave,
+                        loading = uiState.saving,
+                        modifier = Modifier.weight(1.8f),
+                    )
+                }
             }
         }
     }

@@ -6,6 +6,7 @@ import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.common.SentenceSegment
 import com.dong.remna.core.domain.analysis.DraftAnalysis
 import com.dong.remna.core.domain.analysis.PersistedFlow
+import com.dong.remna.core.domain.analysis.SampleKind
 import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.domain.vocabulary.CandidateOrigin
 import com.dong.remna.core.domain.vocabulary.VocabularyCandidate
@@ -222,6 +223,53 @@ class ChooseWordViewModelTest {
             )
             advanceUntilIdle()
 
+            expectNoEvents()
+        }
+    }
+
+    // --- onboarding sample ----------------------------------------------------------------------
+
+    @Test
+    fun `a sample is discarded without the dialog`() = runTest {
+        val repository = FakeAnalysisFlowRepository(flowWith().copy(sample = SampleKind.Word))
+        val viewModel = viewModel(repository = repository)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isSample)
+
+        viewModel.events.test {
+            viewModel.onDiscardRequest()
+            advanceUntilIdle()
+            assertEquals(ChooseWordEvent.SampleDiscarded, awaitItem())
+        }
+        assertEquals(1, repository.rejectCalls)
+    }
+
+    @Test
+    fun `skipping the demo discards the sample and leaves, without the share guide`() = runTest {
+        val repository = FakeAnalysisFlowRepository(flowWith().copy(sample = SampleKind.Word))
+        val viewModel = viewModel(repository = repository)
+        advanceUntilIdle()
+
+        viewModel.events.test {
+            viewModel.onSkipDemo()
+            advanceUntilIdle()
+            assertEquals(ChooseWordEvent.Left, awaitItem())
+        }
+        assertEquals(1, repository.rejectCalls)
+    }
+
+    /** The real reject empties the flow. The watcher must not answer that with a second event. */
+    @Test
+    fun `discarding sends one event even when the flow empties first`() = runTest {
+        val repository = FakeAnalysisFlowRepository(flowWith())
+        val viewModel = viewModel(repository = repository)
+        advanceUntilIdle()
+
+        viewModel.events.test {
+            viewModel.onDiscardConfirm()
+            repository.flow.value = PersistedFlow()
+            advanceUntilIdle()
+            assertEquals(ChooseWordEvent.Left, awaitItem())
             expectNoEvents()
         }
     }

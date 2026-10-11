@@ -2,13 +2,16 @@ package com.dong.remna.core.data.auth
 
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
 
 /**
- * Auth routes and `GET /me`. Not part of [com.dong.remna.core.data.network.RemnaApi]: that interface is
- * the product API, which must not send an access token until data ownership lands.
+ * Auth routes, `GET /me` and `DELETE /me`. Not part of [com.dong.remna.core.data.network.RemnaApi]: that interface
+ * uses the client that adds the access token, and that client reads the token from the auth
+ * repository. The auth repository cannot depend on its own reader, so the two `/me` routes are
+ * here and get the token as a parameter.
  *
  * Every auth method takes [deviceId] explicitly. There is no interceptor adding it, so a
  * product call cannot pick the header up by sharing the client.
@@ -47,4 +50,8 @@ interface AuthApi {
 
     @GET("me")
     suspend fun me(@Header("Authorization") authorization: String): AuthUserDto
+
+    /** 204 with no body. The server deletes the user, the sessions, the saved items and the screenshots. */
+    @DELETE("me")
+    suspend fun deleteAccount(@Header("Authorization") authorization: String)
 }

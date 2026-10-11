@@ -17,6 +17,22 @@ enum class AnalysisKind {
 }
 
 /**
+ * The onboarding samples. Remna draws one synthetic screenshot for each.
+ *
+ * It is declared here, not in the onboarding package, because the flow stores it
+ * ([PersistedFlow.sample]). The names on disk are written by hand, so renaming a value does not
+ * change a stored flow.
+ */
+@Serializable
+enum class SampleKind {
+    @SerialName("event")
+    Event,
+
+    @SerialName("word")
+    Word,
+}
+
+/**
  * The image formats the backend accepts. A closed set rather than a free string, exactly as
  * `expo/src/types/analysis.ts` declares it — `persisted-flow.ts` drops a stored screenshot whose
  * type is not one of these, and so does this enum, by failing to decode.
@@ -130,6 +146,11 @@ data class PendingFinalization(val analysisId: String, val androidCalendarId: St
  *
  * [draftEdited] is true once the user changed the draft. A switch throws the edits away, so the
  * screen asks first when it is true.
+ *
+ * [sample] is set for a flow that started from an onboarding sample screenshot. It is part of the
+ * flow, not a separate setting, so it goes away when the flow is saved, discarded or replaced. A
+ * flow with no screenshot is never a sample. The kind is stored, not only a flag, because the demo
+ * header on Preview shows how many steps that sample has.
  */
 @Serializable
 data class PersistedFlow(
@@ -139,4 +160,8 @@ data class PersistedFlow(
     val pendingFinalization: PendingFinalization? = null,
     val pendingKindSwitch: AnalysisKind? = null,
     val draftEdited: Boolean = false,
-)
+    val sample: SampleKind? = null,
+) {
+    /** Not stored: it has no backing field, so the serializer does not write it. */
+    val isSample: Boolean get() = sample != null
+}

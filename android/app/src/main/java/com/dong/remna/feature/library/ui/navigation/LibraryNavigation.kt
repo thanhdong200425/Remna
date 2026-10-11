@@ -2,8 +2,10 @@ package com.dong.remna.feature.library.ui.navigation
 
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import com.dong.remna.core.designsystem.components.RemnaNavTab
 import com.dong.remna.core.domain.analysis.ResumePoint
 import com.dong.remna.core.domain.library.SavedItem
+import com.dong.remna.core.domain.onboarding.ChecklistStep
 import com.dong.remna.feature.library.ui.detail.CalendarItemDetailRoute
 import com.dong.remna.feature.library.ui.detail.VocabularyItemDetailRoute
 import com.dong.remna.feature.library.ui.home.HomeRoute
@@ -39,27 +41,28 @@ fun SavedItem.destination(): NavKey = when (this) {
 
 fun EntryProviderScope<NavKey>.libraryEntries(
     onSearchClick: () -> Unit,
-    onLibraryClick: () -> Unit,
-    onHomeClick: () -> Unit,
+    onTabClick: (RemnaNavTab) -> Unit,
     onChooseScreenshotClick: () -> Unit,
     onResumeClick: (ResumePoint) -> Unit,
     onItemClick: (SavedItem) -> Unit,
     onBack: () -> Unit,
     onItemDeleted: () -> Unit,
+    onChecklistStepClick: (ChecklistStep) -> Unit,
 ) {
     entry<Home> {
         HomeRoute(
             onSearchClick = onSearchClick,
-            onLibraryClick = onLibraryClick,
+            onTabClick = onTabClick,
             onChooseScreenshotClick = onChooseScreenshotClick,
             onResumeClick = onResumeClick,
             onItemClick = onItemClick,
+            onChecklistStepClick = onChecklistStepClick,
         )
     }
     entry<Library> { key ->
         LibraryRoute(
             focusSearch = key.focusSearch,
-            onHomeClick = onHomeClick,
+            onTabClick = onTabClick,
             onChooseScreenshotClick = onChooseScreenshotClick,
             onItemClick = onItemClick,
         )

@@ -89,6 +89,17 @@ class ReviewWordAnkiSlotTest {
         compose.onNodeWithText("Also save to Anki").performScrollTo().assertIsDisplayed()
     }
 
+    /** A sample word is made-up content. The demo must not offer Anki or ask for its permission. */
+    @Test
+    fun theOnboardingDemoHasNoAnkiOption() {
+        compose.setRemnaContent {
+            ReviewWordScreen(uiState = loaded.copy(isSample = true), ankiOption = { AnkiOptionContent(uiState = anki) })
+        }
+
+        compose.onNodeWithText("Also save to Anki").assertDoesNotExist()
+        compose.onNodeWithText("Deck: English").assertDoesNotExist()
+    }
+
     /** With no slot the screen is the same as before step 2. */
     @Test
     fun withoutTheSlotThereIsNoAnkiText() {

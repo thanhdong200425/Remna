@@ -7,7 +7,10 @@ import javax.inject.Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class AnalysisFlowStore
 
-/** Device-local preferences: the selected calendar, the device id, and the encrypted auth session. */
+/**
+ * Device-local preferences: the selected calendar, the device id, the encrypted auth session, and
+ * the onboarding progress.
+ */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class RemnaPreferencesStore

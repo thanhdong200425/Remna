@@ -1,5 +1,6 @@
 package com.dong.remna.navigation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -23,9 +24,13 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.dong.remna.R
+import com.dong.remna.core.designsystem.components.RemnaNavTab
+import com.dong.remna.core.designsystem.theme.RemnaColors
 import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.analysis.ResumePoint
 import com.dong.remna.core.domain.analysis.ScreenshotSource
+import com.dong.remna.core.domain.onboarding.ChecklistStep
+import com.dong.remna.core.domain.onboarding.OnboardingMilestone
 import com.dong.remna.feature.draft.ui.FlowMaintenanceMessage
 import com.dong.remna.feature.draft.ui.FlowMaintenanceViewModel
 import com.dong.remna.feature.draft.ui.navigation.ChooseWord
@@ -46,6 +51,13 @@ import com.dong.remna.feature.library.ui.navigation.Library
 import com.dong.remna.feature.library.ui.navigation.VocabularyItemDetail
 import com.dong.remna.feature.library.ui.navigation.destination
 import com.dong.remna.feature.library.ui.navigation.libraryEntries
+import com.dong.remna.feature.onboarding.ui.OnboardingViewModel
+import com.dong.remna.feature.onboarding.ui.navigation.DemoResult
+import com.dong.remna.feature.onboarding.ui.navigation.SamplePicker
+import com.dong.remna.feature.onboarding.ui.navigation.ShareGuide
+import com.dong.remna.feature.onboarding.ui.navigation.onboardingEntries
+import com.dong.remna.feature.profile.ui.navigation.Profile
+import com.dong.remna.feature.profile.ui.navigation.profileEntries
 import kotlinx.coroutines.launch
 
 /**
@@ -56,8 +68,12 @@ import kotlinx.coroutines.launch
  * at run time, because `entryProvider` fails on an unhandled key.
  *
  * This is the back stack of a signed-in user. [RemnaSessionGate] shows it only when a session
- * exists, and shows [AuthNavDisplay] when there is none. A share intent pushes [Preview] on top of
- * Home.
+ * exists, and shows the intro or [AuthNavDisplay] when there is none.
+ *
+ * [Home] is always the root of the back stack. After the first sign-in on this install,
+ * [SamplePicker] is on top of it, until the user picks a sample or skips. A share intent pushes
+ * [Preview] on top of Home, and a start from the Share Sheet skips the sample picker: that user has
+ * already found the main way into Remnas.
  *
  * Intake is hosted here rather than on a screen because a screenshot can arrive with no screen of
  * Remna's own on display — a cold start from the Share Sheet — and the question it may have to ask
@@ -77,7 +93,45 @@ fun RemnaNavDisplay(
     sharedScreenshot: ScreenshotSource? = null,
     onSharedScreenshotHandled: () -> Unit = {},
 ) {
-    val backStack = rememberNavBackStack(Home)
+    val onboardingViewModel: OnboardingViewModel = hiltViewModel()
+    val progress by onboardingViewModel.progress.collectAsStateWithLifecycle()
+
+    // Nothing but the page colour until the progress is read from disk, which takes a few
+    // milliseconds. Starting on Home and pushing the sample picker later would flash Home at a
+    // new user.
+    val loaded = progress
+    if (loaded == null) {
+        Box(modifier = modifier.fillMaxSize().background(RemnaColors.Background))
+        return
+    }
+
+    RemnaNavHost(
+        startOnSamplePicker = !loaded.samplePickerDone && sharedScreenshot == null,
+        onboardingViewModel = onboardingViewModel,
+        sharedScreenshot = sharedScreenshot,
+        onSharedScreenshotHandled = onSharedScreenshotHandled,
+        modifier = modifier,
+    )
+}
+
+/**
+ * @param startOnSamplePicker read only on the first composition: it is the initial back stack.
+ *   After a configuration change or a process death, the saved back stack wins.
+ */
+@Suppress("LongMethod")
+@Composable
+private fun RemnaNavHost(
+    startOnSamplePicker: Boolean,
+    onboardingViewModel: OnboardingViewModel,
+    sharedScreenshot: ScreenshotSource?,
+    onSharedScreenshotHandled: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // One call site for both cases, so a restored back stack is found under the same saveable key
+    // whatever the value of startOnSamplePicker is after the restore.
+    val initialStack: Array<NavKey> = if (startOnSamplePicker) arrayOf(Home, SamplePicker()) else arrayOf(Home)
+    val backStack = rememberNavBackStack(*initialStack)
+
     // Scoped to the Activity, not to a nav entry: it outlives every screen it can be triggered from.
     val intakeViewModel: IntakeViewModel = hiltViewModel()
     val intakeState by intakeViewModel.uiState.collectAsStateWithLifecycle()
@@ -107,8 +161,33 @@ fun RemnaNavDisplay(
 
     LaunchedEffect(sharedScreenshot) {
         val source = sharedScreenshot ?: return@LaunchedEffect
+        onboardingViewModel.onShareReceived()
         intakeViewModel.onScreenshotChosen(source)
         onSharedScreenshotHandled()
+    }
+
+    // Leaving the sample picker or the share guide counts as done, however the user leaves: the
+    // button, the header, or the system Back. Recording it here covers system Back, which never
+    // reaches the screens' own callbacks.
+    val goBack: () -> Unit = {
+        when (val top = backStack.lastOrNull()) {
+            is SamplePicker -> if (!top.fromChecklist) {
+                onboardingViewModel.mark(OnboardingMilestone.SamplePickerDone)
+            }
+
+            is ShareGuide -> onboardingViewModel.mark(OnboardingMilestone.ShareGuideSeen)
+
+            else -> Unit
+        }
+        backStack.removeLastOrNull()
+    }
+
+    // A sample does not open the saved item. The demo goes on to the share guide, which says
+    // whether the sample was saved.
+    val finishSample: (Boolean, Int) -> Unit = { saved, demoSteps ->
+        onboardingViewModel.mark(OnboardingMilestone.SampleTried)
+        backStack.popToHome()
+        backStack.add(ShareGuide(DemoResult(saved = saved, steps = demoSteps)))
     }
 
     LaunchedEffect(intakeViewModel) {
@@ -125,7 +204,7 @@ fun RemnaNavDisplay(
         NavDisplay(
             backStack = backStack,
             modifier = Modifier.fillMaxSize(),
-            onBack = { backStack.removeLastOrNull() },
+            onBack = goBack,
             // Only these two are public API in Nav3 1.1.6 — the scene-setup decorator is internal and
             // NavDisplay installs it itself, so listing it here does not compile.
             // rememberViewModelStoreNavEntryDecorator scopes each screen's ViewModel to its nav entry,
@@ -137,11 +216,8 @@ fun RemnaNavDisplay(
             entryProvider = entryProvider<NavKey> {
                 libraryEntries(
                     // Search is Library with its search field focused — `/library?focus=search`.
-                    onSearchClick = { backStack.openLibrary(focusSearch = true) },
-                    onLibraryClick = { backStack.openLibrary(focusSearch = false) },
-                    // Expo's nav bar switches tabs with `router.replace`, so the two never stack.
-                    // Going back to Home is a pop, not a push, for the same reason.
-                    onHomeClick = { backStack.popToHome() },
+                    onSearchClick = { backStack.openOnHome(Library(focusSearch = true)) },
+                    onTabClick = { tab -> backStack.openTab(tab) },
                     onChooseScreenshotClick = chooseScreenshot,
                     onResumeClick = { resumePoint -> backStack.add(resumePoint.destination()) },
                     onItemClick = { item -> backStack.add(item.destination()) },
@@ -149,6 +225,19 @@ fun RemnaNavDisplay(
                     // The item no longer exists, so its screen cannot stay on the stack. Expo does
                     // `router.replace("/")` here, which lands Home with nothing behind it.
                     onItemDeleted = { backStack.popToHome() },
+                    onChecklistStepClick = { step ->
+                        when (step) {
+                            ChecklistStep.TrySample -> backStack.add(SamplePicker(fromChecklist = true))
+                            ChecklistStep.ShareScreenshot -> backStack.add(ShareGuide())
+                            ChecklistStep.SaveOwnItem -> chooseScreenshot()
+                        }
+                    },
+                )
+                // Sign out and Delete account navigate nowhere. Both end the session, and
+                // RemnaSessionGate then replaces this whole display with the Sign in screen.
+                profileEntries(
+                    onTabClick = { tab -> backStack.openTab(tab) },
+                    onChooseScreenshotClick = chooseScreenshot,
                 )
                 intakeEntries(
                     onOpenDraft = { backStack.replaceTop(Draft) },
@@ -156,12 +245,14 @@ fun RemnaNavDisplay(
                     onOpenSavedItem = { event -> backStack.replaceTop(event.destination()) },
                     onGoHome = { backStack.popToHome() },
                     onChooseAnotherScreenshot = chooseScreenshot,
+                    onSampleFinished = finishSample,
                 )
                 draftEntries(
                     onSaved = { itemId, calendarTitle ->
+                        onboardingViewModel.mark(OnboardingMilestone.SavedOwnItem)
                         // The saved event's own screen, as Expo opens. The snackbar still shows over
                         // it: this host is above NavDisplay, not inside any one screen.
-                        backStack.openSavedItem(CalendarItemDetail(itemId))
+                        backStack.openOnHome(CalendarItemDetail(itemId))
                         scope.launch { snackbarHostState.showSnackbar(eventSaved.format(calendarTitle)) }
                     },
                     onAlreadySaved = {
@@ -179,7 +270,10 @@ fun RemnaNavDisplay(
                     // the user can pick a different word without losing the flow.
                     onOpenReview = { backStack.add(ReviewWord) },
                     // No snackbar, as in Expo: the word's own screen opening is the confirmation.
-                    onWordSaved = { itemId -> backStack.openSavedItem(VocabularyItemDetail(itemId)) },
+                    onWordSaved = { itemId ->
+                        onboardingViewModel.mark(OnboardingMilestone.SavedOwnItem)
+                        backStack.openOnHome(VocabularyItemDetail(itemId))
+                    },
                     // Every step of a switch replaces the screen showing. The old draft is not
                     // something to go back to while the server may hold another kind, and Back
                     // from the new draft belongs at Home, as after a first analysis.
@@ -198,6 +292,18 @@ fun RemnaNavDisplay(
                         scope.launch { snackbarHostState.showSnackbar(draftExpired) }
                     },
                     onBack = { backStack.removeLastOrNull() },
+                    onSampleFinished = finishSample,
+                )
+                onboardingEntries(
+                    // Intake takes a sample exactly as it takes a shared screenshot, including the
+                    // question about a draft already in progress. Preview then replaces the picker.
+                    onStartSample = intakeViewModel::onScreenshotChosen,
+                    onSamplePickerSkipped = { backStack.removeLastOrNull() },
+                    onShareGuideDone = {
+                        onboardingViewModel.mark(OnboardingMilestone.ShareGuideSeen)
+                        backStack.popToHome()
+                    },
+                    onBack = goBack,
                 )
             },
         )
@@ -258,15 +364,19 @@ private fun NavBackStack<NavKey>.popToHome() {
 }
 
 /**
- * Home and Library are tabs, not a stack: opening Library twice must not put two of it behind Back.
+ * Home, Library and Profile are tabs, not a stack: opening one twice must not put two of it behind
+ * Back.
  *
- * Expo says this with `router.replace`, which keeps exactly one of them alive. Here Library sits
- * directly on Home, so anything above it comes off first and a Library already showing is replaced
- * rather than repeated — which is also how the search entry re-focuses a screen already open.
+ * Expo's nav bar says this with `router.replace`, which keeps exactly one tab alive. Here Home is
+ * the root, so going to it is a pop and not a push. Library and Profile sit directly on Home, so
+ * Back from them is Home.
+ *
+ * Not private, so `TabBackStackTest` can call it.
  */
-private fun NavBackStack<NavKey>.openLibrary(focusSearch: Boolean) {
-    while (size > 1) removeAt(lastIndex)
-    add(Library(focusSearch = focusSearch))
+internal fun NavBackStack<NavKey>.openTab(tab: RemnaNavTab) = when (tab) {
+    RemnaNavTab.Home -> popToHome()
+    RemnaNavTab.Library -> openOnHome(Library(focusSearch = false))
+    RemnaNavTab.Profile -> openOnHome(Profile)
 }
 
 /**
@@ -281,13 +391,16 @@ private fun NavBackStack<NavKey>.openChooseWord() {
 }
 
 /**
- * The saved item's screen, with Home behind it and nothing else.
+ * [destination] with Home behind it and nothing else, so Back from it means Home.
  *
- * Expo replaces only the top entry, which leaves `/choose-word` on the stack; going back there hits
- * a guard that bounces the user Home, so the Back arrow flashes a screen it never meant to show.
- * Clearing to Home first makes Back mean Home.
+ * Tabs: anything above Home comes off first, and a tab already showing is replaced rather than
+ * repeated. That is also how the search entry re-focuses a Library that is already open.
+ *
+ * Saved items: Expo replaces only the top entry, which leaves `/choose-word` on the stack; going
+ * back there hits a guard that bounces the user Home, so the Back arrow flashes a screen it never
+ * meant to show. Clearing to Home first avoids that.
  */
-private fun NavBackStack<NavKey>.openSavedItem(destination: NavKey) {
+private fun NavBackStack<NavKey>.openOnHome(destination: NavKey) {
     popToHome()
     add(destination)
 }

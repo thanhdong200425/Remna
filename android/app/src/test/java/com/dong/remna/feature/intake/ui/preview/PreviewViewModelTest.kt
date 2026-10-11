@@ -8,6 +8,7 @@ import com.dong.remna.core.domain.analysis.AnalyzeOutcome
 import com.dong.remna.core.domain.analysis.DraftAnalysis
 import com.dong.remna.core.domain.analysis.PendingScreenshot
 import com.dong.remna.core.domain.analysis.PersistedFlow
+import com.dong.remna.core.domain.analysis.SampleKind
 import com.dong.remna.core.domain.analysis.ScreenshotMimeType
 import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.domain.vocabulary.VocabularyDraft
@@ -191,5 +192,47 @@ class PreviewViewModelTest {
             assertEquals(PreviewEvent.GoHome, awaitItem())
         }
         assertEquals(1, repository.rejectCalls)
+    }
+
+    // --- onboarding sample ----------------------------------------------------------------------
+
+    private fun sampleRepository(kind: SampleKind) =
+        FakeAnalysisFlowRepository(PersistedFlow(pendingScreenshot = screenshot, sample = kind))
+
+    /** Preview shows the number of steps of the demo, and that depends on the sample. */
+    @Test
+    fun `a sample flow tells the screen which sample it is`() = runTest {
+        val viewModel = PreviewViewModel(sampleRepository(SampleKind.Word))
+        advanceUntilIdle()
+
+        assertEquals(SampleKind.Word, viewModel.uiState.value.sample)
+    }
+
+    @Test
+    fun `a screenshot of the user is not a sample`() = runTest {
+        val viewModel = PreviewViewModel(repository())
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.sample)
+    }
+
+    /**
+     * The account saved this sample before, for example before a reinstall. There is no draft to
+     * review, so the demo goes on to the share guide and not to the saved item.
+     */
+    @Test
+    fun `a sample this account saved before ends the demo as saved`() = runTest {
+        val repository = sampleRepository(SampleKind.Event)
+        repository.analyzeResult = AppResult.Success(AnalyzeOutcome.ExistingItem(AnalysisKind.Calendar, "cal_1"))
+        val viewModel = PreviewViewModel(repository)
+        advanceUntilIdle()
+
+        viewModel.events.test {
+            viewModel.analyze()
+            // The real repository empties the flow before it answers.
+            repository.flow.value = PersistedFlow()
+            advanceUntilIdle()
+            assertEquals(PreviewEvent.SampleAlreadySaved(AnalysisKind.Calendar), awaitItem())
+        }
     }
 }

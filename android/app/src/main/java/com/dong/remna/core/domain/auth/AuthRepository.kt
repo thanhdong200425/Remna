@@ -9,14 +9,31 @@ import kotlinx.coroutines.flow.StateFlow
  * Product routes are not called from here. The network layer adds the access token to them.
  */
 interface AuthRepository {
-    /** Null until a session exists. Home reads [AuthUser.email] from this. */
+    /** Null until a session exists. The Profile tab reads [AuthUser.email] from this. */
     val user: StateFlow<AuthUser?>
 
     /**
-     * True once the process has read the stored session, so Home can show Sign in or the email
-     * without flashing the wrong one while DataStore opens.
+     * True once the process has read the stored session, so the session gate can show Sign in
+     * or the app without flashing the wrong one while DataStore opens.
      */
     val restored: StateFlow<Boolean>
+
+    /**
+     * True after [deleteAccount] succeeded, until the next session starts. The Sign in screen
+     * reads it to say that the account was deleted. It is kept in memory only.
+     */
+    val accountDeleted: StateFlow<Boolean>
+
+    /**
+     * True while [deleteAccount] runs. It goes back to false when the request failed. After a
+     * success it stays true until the next sign-in, so no screen shows the delete as finished
+     * and possible again.
+     *
+     * It is here and not in a ViewModel, because the request continues when the screen that
+     * started it is gone. A screen that opens during the request reads it to keep its actions
+     * disabled. It is kept in memory only.
+     */
+    val deletingAccount: StateFlow<Boolean>
 
     /**
      * Called from [android.app.Application.onCreate]. If a refresh token is stored, refreshes
@@ -48,15 +65,29 @@ interface AuthRepository {
     suspend fun signInWithGoogle(idToken: String): AppResult<AuthUser>
 
     /**
-     * `POST /auth/logout` is idempotent. Tokens are deleted locally whether or not the server
-     * answers.
+     * `POST /auth/logout` is idempotent. The local session is deleted first, so [user] becomes
+     * null before the server answers, and also when it never answers.
+     *
+     * The request does not stop when the caller is cancelled.
      */
     suspend fun logOut(): AppResult<Unit>
 
     /**
      * `GET /me`, with the 401 rule: `UNAUTHENTICATED` refreshes once and retries once.
-     * Nothing in the UI calls this yet; it is the only product-adjacent route that sends a bearer
-     * token, so the retry rule has to live on a real call.
+     * Nothing in the UI calls this yet. [deleteAccount] uses the same rule.
      */
     suspend fun me(): AppResult<AuthUser>
+
+    /**
+     * `DELETE /me`, with the same 401 rule as [me]. On success the local session is deleted too,
+     * so [user] becomes null.
+     *
+     * A failure keeps the session, and the caller can call again. When an earlier call already
+     * deleted the account and only its answer was lost, the server rejects the session of the
+     * next call, and the user is signed out.
+     *
+     * The request does not stop when the caller is cancelled. Only one runs at a time: a call
+     * while [deletingAccount] is true sends nothing and returns a failure.
+     */
+    suspend fun deleteAccount(): AppResult<Unit>
 }

@@ -56,6 +56,9 @@ data object SwitchKind : NavKey
  *   second, with a message.
  * @param onDraftExpired the draft was gone on the server when the switch was sent.
  * @param onBack the header's back arrow. Leaves the flow on disk, so Home can offer Resume draft.
+ * @param onSampleFinished an onboarding sample was saved (true) or discarded (false), with the
+ *   number of steps of that demo. Used instead of [onSaved], [onWordSaved] and [onLeft] for a
+ *   sample flow.
  */
 @Suppress("LongParameterList")
 fun EntryProviderScope<NavKey>.draftEntries(
@@ -71,6 +74,7 @@ fun EntryProviderScope<NavKey>.draftEntries(
     onKindNotFound: (asked: AnalysisKind, backTo: AnalysisKind) -> Unit,
     onDraftExpired: () -> Unit,
     onBack: () -> Unit,
+    onSampleFinished: (saved: Boolean, demoSteps: Int) -> Unit,
 ) {
     entry<Draft> {
         DraftRoute(
@@ -80,6 +84,7 @@ fun EntryProviderScope<NavKey>.draftEntries(
             onLeft = onLeft,
             onOpenChooseWord = onOpenChooseWord,
             onOpenSwitchKind = onOpenSwitchKind,
+            onSampleFinished = onSampleFinished,
         )
     }
     entry<ChooseWord> {
@@ -88,6 +93,7 @@ fun EntryProviderScope<NavKey>.draftEntries(
             onLeft = onLeft,
             onBack = onBack,
             onOpenSwitchKind = onOpenSwitchKind,
+            onSampleFinished = onSampleFinished,
         )
     }
     entry<SwitchKind> {
@@ -105,6 +111,7 @@ fun EntryProviderScope<NavKey>.draftEntries(
             onOpenChooseWord = onOpenChooseWord,
             onLeft = onLeft,
             onBack = onBack,
+            onSampleFinished = onSampleFinished,
         )
     }
 }

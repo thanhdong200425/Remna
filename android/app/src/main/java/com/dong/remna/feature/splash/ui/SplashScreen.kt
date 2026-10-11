@@ -37,6 +37,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.min
 import com.dong.remna.R
 import com.dong.remna.core.designsystem.theme.RemnaTheme
+import com.dong.remna.core.ui.PeekMascot
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 

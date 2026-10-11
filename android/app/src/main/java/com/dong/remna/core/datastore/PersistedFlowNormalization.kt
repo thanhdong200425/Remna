@@ -5,6 +5,7 @@ import com.dong.remna.core.domain.analysis.DraftAnalysis
 import com.dong.remna.core.domain.analysis.PendingFinalization
 import com.dong.remna.core.domain.analysis.PendingScreenshot
 import com.dong.remna.core.domain.analysis.PersistedFlow
+import com.dong.remna.core.domain.analysis.SampleKind
 import com.dong.remna.core.domain.analysis.VocabularySelection
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.builtins.serializer
@@ -45,13 +46,14 @@ fun normalizePersistedFlow(raw: JsonElement?): PersistedFlow {
     val stored = raw as? JsonObject ?: return emptyFlow
 
     val analysis = stored.read("analysis", DraftAnalysis.serializer())
+    val pendingScreenshot = stored.read("pendingScreenshot", PendingScreenshot.serializer())
     val pendingFinalization = if (analysis?.kind == AnalysisKind.Calendar) {
         stored.read("pendingFinalization", PendingFinalization.serializer())
     } else {
         null
     }
     return PersistedFlow(
-        pendingScreenshot = stored.read("pendingScreenshot", PendingScreenshot.serializer()),
+        pendingScreenshot = pendingScreenshot,
         analysis = analysis,
         // A calendar flow can never carry a word selection.
         vocabularySelection = if (analysis?.kind == AnalysisKind.Vocabulary) {
@@ -66,6 +68,9 @@ fun normalizePersistedFlow(raw: JsonElement?): PersistedFlow {
         pendingKindSwitch = stored.read("pendingKindSwitch", AnalysisKind.serializer())
             ?.takeIf { kind -> analysis != null && kind != analysis.kind && pendingFinalization == null },
         draftEdited = analysis != null && stored.read("draftEdited", Boolean.serializer()) == true,
+        // The sample describes a screenshot. With no screenshot there is nothing to describe. A
+        // name this version does not know is dropped, like every other slot that does not decode.
+        sample = if (pendingScreenshot != null) stored.read("sample", SampleKind.serializer()) else null,
     )
 }
 
