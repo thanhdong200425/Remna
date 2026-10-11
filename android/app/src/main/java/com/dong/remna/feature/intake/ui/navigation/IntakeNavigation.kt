@@ -22,6 +22,7 @@ fun EntryProviderScope<NavKey>.intakeEntries(
     onOpenSavedItem: (PreviewEvent.OpenSavedItem) -> Unit,
     onGoHome: () -> Unit,
     onChooseAnotherScreenshot: () -> Unit,
+    onSampleFinished: (saved: Boolean, demoSteps: Int) -> Unit,
 ) {
     entry<Preview> {
         PreviewRoute(
@@ -30,6 +31,7 @@ fun EntryProviderScope<NavKey>.intakeEntries(
             onOpenSavedItem = onOpenSavedItem,
             onGoHome = onGoHome,
             onChooseAnotherScreenshot = onChooseAnotherScreenshot,
+            onSampleFinished = onSampleFinished,
         )
     }
 }

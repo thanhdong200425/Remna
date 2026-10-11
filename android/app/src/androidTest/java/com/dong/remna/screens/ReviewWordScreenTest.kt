@@ -16,6 +16,7 @@ import com.dong.remna.feature.draft.ui.vocabulary.ReviewWordScreen
 import com.dong.remna.feature.draft.ui.vocabulary.ReviewWordUiState
 import com.dong.remna.support.LARGE_FONT_SCALE
 import com.dong.remna.support.Screen
+import com.dong.remna.support.assertTextNotCut
 import com.dong.remna.support.setRemnaContent
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -156,6 +157,27 @@ class ReviewWordScreenTest {
         compose.onNodeWithText("Choose a different word").assertIsDisplayed()
         compose.onNodeWithText("Discard").assertIsDisplayed()
         compose.onNodeWithText("Save word").assertIsDisplayed()
+    }
+
+    // --- onboarding sample ------------------------------------------------------------------------
+
+    @Test
+    fun aSampleShowsTheDemoHeaderAndOffersSaveToLibrary() {
+        setScreen(loaded.copy(isSample = true))
+
+        compose.onNodeWithText("Demo · step 3 of 4").assertIsDisplayed()
+        compose.onNodeWithText("Skip").assertIsDisplayed()
+        compose.onNodeWithText("Save to library").assertIsDisplayed()
+        compose.onNodeWithText("Save word").assertDoesNotExist()
+    }
+
+    /** The two choices are side by side when both labels fit, and stacked when they do not. */
+    @Test
+    fun theSampleLabelsFitOnANarrowPhoneAtTheLargeFontSize() {
+        setScreen(loaded.copy(isSample = true), size = Screen.Compact, fontScale = LARGE_FONT_SCALE)
+
+        compose.onNodeWithText("Discard", useUnmergedTree = true).assertIsDisplayed().assertTextNotCut()
+        compose.onNodeWithText("Save to library", useUnmergedTree = true).assertIsDisplayed().assertTextNotCut()
     }
 
     private fun setScreen(uiState: ReviewWordUiState, size: DpSize = Screen.Default, fontScale: Float = 1f) =

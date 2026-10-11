@@ -24,6 +24,7 @@ reported.
 | ~~**M2**~~ | ~~Calendar draft → event~~ | **Done 2026-09-14.** Draft card with validation and pickers; calendar permission; reserve → create → finalize, crash-safe. Device-verified on a Pixel 10 Pro against the running NestJS backend, including a killed-mid-confirm resume that finalized without creating a second event. |
 | ~~**M3**~~ | ~~Library~~ | **Done 2026-09-16.** Home, library list with search/filter/grouping, both detail screens, screenshot rendering, delete. Device-verified on a Samsung A55 against the running NestJS backend, including a create-then-delete round trip that removed the Android event, and a delete with calendar access off that kept the item and said why. |
 | ~~**M4**~~ | ~~Vocabulary~~ | **Done 2026-09-16.** Word choice with inline highlighting, typed-word fallback, card review, finalize. Plus the Compose UI suite over all nine screens, at 320 dp and font scale 1.3. Device-verified on the emulator against the running NestJS backend. |
+| **M5** | Onboarding | Three intro pages before Sign in, a sample picker, a demo with a progress header, the share guide, and the Home checklist. See "Onboarding" below. Built 2026-10-11, on top of the sign-in gate. An older version from 2026-09-23 (commit `0364eb2`) was never merged; this one replaces it. |
 
 M0–M3 is the shipped Calendar flow. M4 was the flow still in progress in Expo, so its differences
 were each approved with the user rather than inferred; they are in the divergence list below.
@@ -36,15 +37,18 @@ com.dong.remna
 │   ├── common          # dispatchers, formatters, ported pure logic
 │   ├── data
 │   │   ├── analysis    # AnalysisFlowRepository, RemnaApi, DTOs, mappers
-│   │   └── network     # ApiCall, DomainError mapping, OkHttp/Retrofit modules
-│   ├── datastore       # AnalysisFlowDataStore, SelectedCalendarDataStore
+│   │   ├── network     # ApiCall, DomainError mapping, OkHttp/Retrofit modules
+│   │   └── onboarding  # AndroidSampleScreenshots (draws the two samples)
+│   ├── datastore       # AnalysisFlowDataStore, SelectedCalendarDataStore, OnboardingDataStore
 │   ├── designsystem    # theme/ + components/ (the ported ui/ primitives)
 │   ├── domain          # models, repository interfaces
-│   └── ui              # shared composables, screenshot loading
+│   └── ui              # shared composables: screenshot loading, the six kind stickers, Peek,
+│                       #   the demo header
 ├── feature
 │   ├── intake          # Preview screen, photo picker, share-intent handling
 │   ├── draft           # Calendar draft, vocabulary card, word choice
-│   └── library         # Home, Library, both detail screens
+│   ├── library         # Home, Library, both detail screens, the Home checklist
+│   └── onboarding      # intro, sample picker, share guide, the root OnboardingViewModel
 └── navigation          # Nav3 back stack, destinations
 ```
 
@@ -64,6 +68,9 @@ com.dong.remna
 | `app/vocabulary-item/[id].tsx` | `VocabularyItemDetail(id)` | library | |
 | `app/handle-share.tsx` | — | — | **No destination.** Intent handling in `MainActivity` resolves straight to `Preview`; `+native-intent.ts` and the redirect screen disappear. |
 | `app/index.web.tsx` | — | — | Landing page. Left with the Expo app and lives in `../landing/`. |
+| — | — | onboarding | **The intro has no destination.** `IntroScreen` shows before Sign in, and the back stack exists only for a signed-in user. `RemnaSessionGate` shows it. |
+| — | `SamplePicker(fromChecklist)` | onboarding | New in M5. After the first sign-in, and the checklist's "Try a sample" row |
+| — | `ShareGuide(demo)` | onboarding | New in M5. The last step of a sample demo, and the checklist's share row |
 
 `_layout.tsx`'s `AnalysisFlowProvider` becomes an injected `@Singleton` repository, not a composition
 local.
@@ -207,6 +214,101 @@ list above. Each gets a `@Preview`. Shadows are the known trap — Compose
 `shadow()` renders differently from RN `boxShadow`; match visually against the running Expo app
 rather than by translating numbers.
 
+## Onboarding
+
+Built 2026-10-11 (M5). The user chose the flow from a drawing with three directions, and picked
+direction B: explain first, then let the user try a sample.
+
+| Question | Decision | Why |
+|---|---|---|
+| Where does onboarding go? | Intro, then Sign in, then the demo | A new user sees what Remnas does before the sign-in wall. The analyze API needs a token, so the real-AI demo is after sign-in |
+| How does the intro look? | One full cobalt screen per page, lime button | The user did not want the two-part layout of the Sign in screen |
+| Which kinds does the intro show? | All six: event, word, place, contact, task, note | The user chose "six in the intro, two samples" on 2026-10-11, knowing that four kinds are not built |
+| Which samples can the user try? | Only the kinds that work: an event poster and a sentence with a new word | A sample must give a real result |
+| Is there a kind picker? | No | The user picks one sample, and that is the only choice |
+| How does the demo get its result? | The real AI, on a sample screenshot the app draws | The existing Save and Discard code works, with no backend change |
+| What does Save do for the event sample? | Creates a real Android event, on next week's Saturday | A calendar item always has an event behind it (the API requires it) |
+| The demo's two choices | Discard, or Save to library | Asked for by the user on 2026-09-23 |
+| The demo header | Round button, a bar with one part per step, Skip. Then a large left title, "Demo · step 1 of 3" and one sentence | Picked from options after a Mobbin search |
+| Where is the demo header used? | In the demo only | Preview and Draft keep `RemnaScreenHeader` in normal use |
+| How does the word demo count? | Four steps: Preview, Choose word, Review word, share guide. The event demo has three | Picked by the user |
+| What does Skip do in the demo? | Discards the sample and opens Home. The share guide has no Skip | The user kept this draft |
+| Where is the progress saved? | On the device, once per install | No backend change. Sign out does not reset it |
+
+The flow:
+
+```
+New install:  Intro 1 → Intro 2 → Intro 3 ──Get started or Skip──> Sign in
+                                                                     │
+First sign-in:  SamplePicker ─┬─ pick a sample → Preview → Draft, or ChooseWord → ReviewWord
+                              │                   (each screen has the demo header)
+                              │      Save or Discard → ShareGuide(demo) ──Got it──> Home
+                              │      Skip in the demo header ─────────────────────> Home
+                              └─ Skip or Back ────────────────────────────────────> Home
+
+Home: checklist card "Get started" (Try a sample · Share a screenshot to Remnas · Save your
+first item) until every step is done or the user taps Hide.
+```
+
+The intro and the gate:
+
+- `RemnaSessionGate` shows `IntroScreen` to a signed-out user while `OnboardingMilestone.IntroSeen`
+  is not set. Get started and Skip set it, and Sign in opens.
+- A session also sets `IntroSeen`. So a user who signs out never sees the intro on this phone again.
+- A start from the Share Sheet skips the intro. That user already found the main way into Remnas.
+  Sign in still comes first, and the screenshot waits in the Activity.
+- The gate draws nothing until the progress is read. Otherwise Sign in would show for a moment
+  before the intro. A start from the Share Sheet does not wait, because it does not need the answer.
+- The intro has clear system bars with white icons (`DarkSystemBars` in `core/ui`). It waits for the
+  splash to end for the same reason as the Sign in screen: see `SessionGate`.
+- Each picture is laid out at the size of the drawing (360dp wide) and scaled to the free space,
+  so nothing is cut on a small phone at the large font size.
+- The six kind stickers are in `core/ui/KindStickers.kt`. The Sign in picture, the intro and the
+  sample picker use the same drawings.
+
+The demo:
+
+- `PersistedFlow.sample` is the `SampleKind` of a sample flow. It lives in the flow, so it goes
+  away when the flow is saved, discarded or replaced. A flow with no screenshot is never a sample.
+  The kind is stored, not only a flag, because Preview must show three or four steps before
+  anything is analyzed.
+- After the analysis the step numbers come from the screen: Draft is 2 of 3, Choose word is 2 of 4,
+  Review word is 3 of 4. So the numbers are still right if the AI reads the event poster as a word.
+- A sample flow ends with `SampleFinished(saved)` instead of `Saved` or `Left`. The root then opens
+  `ShareGuide(DemoResult(saved, steps))` instead of the saved item, and marks `SampleTried`.
+- Skip sends `Left`, not `SampleFinished`. It does not mark `SampleTried`, so the checklist still
+  offers "Try a sample".
+- A sample is discarded without the dialog. The exception is a calendar sample whose Android event
+  already exists: then the dialog must say that the event is deleted. Skip follows the same rule.
+- A sample that the account saved before (for example before a reinstall) comes back from the
+  server as an existing item. The demo then goes on to the share guide as "saved".
+- The two buttons of a sample draft are side by side when both labels fit. They are stacked when a
+  label does not fit, which happens on a 320dp phone at the large font size (`SampleActions`).
+- `AndroidSampleScreenshots` draws the samples at run time. The event poster carries a date 6 to 12
+  days ahead (`SampleContent.eventDate`), so a saved sample is never in the past. Both images are
+  synthetic, as `CLAUDE.md` requires. Their text is the example of the landing page.
+
+The progress:
+
+- One boolean key per `OnboardingMilestone` in `remna_preferences`. `SessionViewModel` does not
+  delete these keys when a session ends.
+- `RemnaNavDisplay` shows only the page colour until the progress is read. Otherwise a new user
+  would see Home for a moment before the sample picker.
+- A start from the Share Sheet also skips the sample picker of the first run.
+- System Back on the sample picker counts as Skip. System Back on the share guide counts as Got it.
+
+Copy: the strings are the ones in the approved drawing. The user did not review them word by word.
+`demo_word_help` and the sentence of Choose word in the demo header were not in the drawing.
+
+Known limits:
+
+- The intro names four kinds and five apps that this build cannot use yet (Anki, Maps, Contacts, a
+  to-do app, a notes app). Page 2 also says "you can switch", and the kind switch is on another
+  branch. The user chose to show all six. Update `intro_body_2` and `IntroKind` when this changes.
+- The event sample asks for calendar permission in the first minute, because Save creates a real
+  event.
+- No paywall step. The price is not decided.
+
 ## Risks and open questions
 
 **Answered on 2026-09-13/14, kept here because the reasoning is the specification:**
@@ -331,7 +433,8 @@ Built:
   sends no token.
 - Sign-in gate. `RemnaSessionGate` shows `AuthNavDisplay` (its own back stack, starts at Welcome)
   while signed out and `RemnaNavDisplay` while signed in. A screenshot shared while signed out
-  waits in the Activity and intake runs after sign-in.
+  waits in the Activity and intake runs after sign-in. On a new install the onboarding intro shows
+  before `AuthNavDisplay`: see "Onboarding".
 - When a session ends, `SessionViewModel` deletes that user's local data: the library list in
   memory, and the draft in DataStore with its cached screenshot and its pending Android event
   (`AnalysisFlowRepository.discardLocal()`). The draft on the server is not cancelled, because
@@ -398,6 +501,6 @@ Still open:
   the repo hardcodes it.
 - **Web page for account deletion requests.** Google Play requires it as well. It belongs in
   `landing/` and is not built.
-- **Onboarding.** Undecided how this flow relates to a future onboarding Welcome. They are not the
-  same screen.
+- ~~**Onboarding.**~~ Answered on 2026-10-11: the intro shows before this flow, and the Sign in
+  screen did not change. See "Onboarding".
 

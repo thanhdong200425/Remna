@@ -9,6 +9,9 @@ import com.dong.remna.core.domain.analysis.ResumePoint
 import com.dong.remna.core.domain.analysis.resumePointOf
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.domain.library.SavedItemsRepository
+import com.dong.remna.core.domain.onboarding.ChecklistStep
+import com.dong.remna.core.domain.onboarding.OnboardingMilestone
+import com.dong.remna.core.domain.onboarding.OnboardingRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,6 +30,8 @@ data class HomeUiState(
     val recent: List<SavedItem> = emptyList(),
     val loading: Boolean = false,
     val error: DomainError? = null,
+    /** The onboarding checklist, or null once it is hidden or finished. */
+    val checklist: Set<ChecklistStep>? = null,
 ) {
     val canResumeDraft: Boolean get() = resumePoint != ResumePoint.None
 
@@ -40,6 +45,7 @@ class HomeViewModel
 constructor(
     flowRepository: AnalysisFlowRepository,
     private val savedItems: SavedItemsRepository,
+    private val onboarding: OnboardingRepository,
 ) : ViewModel() {
 
     // Starts true because `init` refreshes immediately. A first frame with `loading = false` and an
@@ -52,12 +58,14 @@ constructor(
         savedItems.items,
         loading,
         error,
-    ) { flow, items, isLoading, problem ->
+        onboarding.progress,
+    ) { flow, items, isLoading, problem, progress ->
         HomeUiState(
             resumePoint = resumePointOf(flow),
             recent = items.take(RECENT_COUNT),
             loading = isLoading,
             error = problem,
+            checklist = progress.doneSteps.takeIf { progress.showChecklist },
         )
     }.stateIn(
         scope = viewModelScope,
@@ -81,6 +89,10 @@ constructor(
             error.value = (savedItems.refresh() as? AppResult.Failure)?.error
             loading.value = false
         }
+    }
+
+    fun hideChecklist() {
+        viewModelScope.launch { onboarding.mark(OnboardingMilestone.ChecklistHidden) }
     }
 
     private companion object {

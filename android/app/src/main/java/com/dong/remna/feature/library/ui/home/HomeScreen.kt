@@ -44,6 +44,7 @@ import com.dong.remna.core.designsystem.theme.RemnaTextStyles
 import com.dong.remna.core.designsystem.theme.RemnaTheme
 import com.dong.remna.core.domain.analysis.ResumePoint
 import com.dong.remna.core.domain.library.SavedItem
+import com.dong.remna.core.domain.onboarding.ChecklistStep
 import com.dong.remna.core.ui.domainErrorMessage
 import com.dong.remna.feature.library.ui.SavedItemPreviews
 import com.dong.remna.feature.library.ui.savedItemSubtitle
@@ -64,6 +65,7 @@ fun HomeRoute(
     onChooseScreenshotClick: () -> Unit,
     onResumeClick: (ResumePoint) -> Unit,
     onItemClick: (SavedItem) -> Unit,
+    onChecklistStepClick: (ChecklistStep) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -82,6 +84,8 @@ fun HomeRoute(
         onResumeClick = { onResumeClick(uiState.resumePoint) },
         onItemClick = onItemClick,
         onRefresh = viewModel::refresh,
+        onChecklistStepClick = onChecklistStepClick,
+        onHideChecklist = viewModel::hideChecklist,
         modifier = modifier,
     )
 }
@@ -97,6 +101,8 @@ internal fun HomeScreen(
     onItemClick: (SavedItem) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    onChecklistStepClick: (ChecklistStep) -> Unit = {},
+    onHideChecklist: () -> Unit = {},
 ) {
     Box(modifier = modifier.fillMaxSize().background(RemnaColors.Background)) {
         PullToRefreshBox(
@@ -127,6 +133,10 @@ internal fun HomeScreen(
                         label = stringResource(R.string.home_search_label),
                         onClick = onSearchClick,
                     )
+                }
+
+                uiState.checklist?.let { done ->
+                    HomeChecklistCard(done = done, onStepClick = onChecklistStepClick, onHide = onHideChecklist)
                 }
 
                 HeroCard(
@@ -271,6 +281,12 @@ private fun HomeScreenPreview() {
 @Composable
 private fun HomeScreenResumablePreview() {
     RemnaTheme { HomeScreen(uiState = HomeUiState(resumePoint = ResumePoint.Draft)) }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 900)
+@Composable
+private fun HomeScreenChecklistPreview() {
+    RemnaTheme { HomeScreen(uiState = HomeUiState(checklist = setOf(ChecklistStep.TrySample))) }
 }
 
 @Preview(showBackground = true, widthDp = 360, heightDp = 760)

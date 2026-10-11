@@ -23,8 +23,9 @@ kotlinx.serialization, OkHttp 5, DataStore Preferences, Coil 3, Spotless/ktlint,
   `MutableStateFlow`, serving reads from it and refreshing from the network on demand. Screens must
   tolerate an empty first frame.
 - **DataStore holds the in-flight analysis flow, the selected Android calendar id, a device id,
-  and the encrypted auth session.** The refresh token is encrypted with an Android Keystore key
-  before it is written; the access token stays in memory. This replaces
+  the encrypted auth session, and the onboarding progress.** The refresh token is encrypted with
+  an Android Keystore key before it is written; the access token stays in memory. The onboarding
+  progress is saved once per install, and sign out does not reset it. This replaces
   `expo/src/lib/flow-storage.ts` (`localStorage` over SQLite).
 - **Errors are values.** Repositories return `AppResult<T>` and never throw across a layer boundary.
   Map HTTP failures to `DomainError` **once**, in the network layer.
@@ -33,10 +34,12 @@ kotlinx.serialization, OkHttp 5, DataStore Preferences, Coil 3, Spotless/ktlint,
 
 ## Scope
 
-In: Calendar and Vocabulary flows on Android, and authentication UX (email, email code, Google).
+In: Calendar and Vocabulary flows on Android, authentication UX (email, email code, Google), and
+onboarding (the intro before Sign in, a sample demo, the share guide, the Home checklist).
 Out, unless the user expands it: analytics, crash reporting, CI for this app, backend deployment,
 iOS, Play release infrastructure, dark mode, offline support.
 
-The app needs a session. Sign in is the first screen, and every product API call sends the access
-token (`BearerInterceptor` and `TokenAuthenticator` in `core/data/network`). Do not add the token
-to a call by hand.
+The app needs a session. A signed-out user sees Sign in and nothing else, except on a new install:
+there the three intro pages show first, one time. Every product API call sends the access token
+(`BearerInterceptor` and `TokenAuthenticator` in `core/data/network`). Do not add the token to a
+call by hand.

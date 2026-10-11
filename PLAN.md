@@ -65,6 +65,28 @@ When the user confirms the draft, Remnas saves the vocabulary item inside Remnas
 
 resume in chat
 claude --resume Set-up-vps
+
+## Onboarding
+
+**Status:** Built on Android on 2026-10-11. The user chose the flow from a drawing ("direction B").
+
+- A new install opens on three intro pages, before Sign in. They say what goes in (a screenshot),
+  what Remnas finds (six kinds), and where the result goes (an app the user already has).
+- The intro names six kinds: event, word, place, contact, task and note. Only event and word work
+  today. The user chose to show all six in the intro. The sample picker lists only the kinds that
+  work.
+- After the first sign-in, the user picks a sample screenshot: an event poster, or a sentence with
+  a new word. Both samples are synthetic images that the app draws.
+- Remnas analyzes the sample with the real AI, like a real screenshot. Each screen of this demo
+  has a header with a progress bar, a large title and the line "Demo · step 1 of 3". The event
+  demo has three steps and the word demo has four.
+- The user saves the sample to the library or discards it. Saving the event sample also creates a
+  real Android event, dated next week's Saturday. Skip leaves the demo and discards the sample.
+- A share guide is the last step. It shows how to send a screenshot to Remnas from another app.
+- Home shows a "Get started" checklist until every step is done or the user hides it.
+- The progress is saved on the device, once per install. Sign out does not reset it.
+- Details are in `android/PLAN.md` → "Onboarding".
+
 ## Flowchart
 
 ```mermaid

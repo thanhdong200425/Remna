@@ -36,6 +36,8 @@ data class ReviewWordUiState(
     val showInvalidNotice: Boolean = false,
     val showDiscardDialog: Boolean = false,
     val error: DomainError? = null,
+    /** An onboarding sample: the screen shows the demo header, and Save and Discard end the demo. */
+    val isSample: Boolean = false,
 )
 
 sealed interface ReviewWordEvent {
@@ -47,6 +49,12 @@ sealed interface ReviewWordEvent {
 
     /** A vocabulary flow reached this screen with no word chosen yet. */
     data object OpenChooseWord : ReviewWordEvent
+
+    /**
+     * An onboarding sample was saved or discarded. Replaces [Saved] and [Left] for a sample. Skip
+     * in the demo header sends [Left].
+     */
+    data class SampleFinished(val saved: Boolean) : ReviewWordEvent
 }
 
 /** Port of `expo/src/components/vocabulary-draft-card.tsx`. */
@@ -62,6 +70,9 @@ constructor(private val repository: AnalysisFlowRepository) : ViewModel() {
     val events: Flow<ReviewWordEvent> = _events.receiveAsFlow()
 
     private var finished = false
+
+    /** True when the discard in progress came from Skip in the demo header. */
+    private var discardSkipsDemo = false
 
     init {
         viewModelScope.launch {
@@ -88,6 +99,7 @@ constructor(private val repository: AnalysisFlowRepository) : ViewModel() {
                             card = card,
                             errors = validateVocabularyCard(card),
                             partsOfSpeech = partsOfSpeechFor(card),
+                            isSample = flow.isSample,
                         )
                     }
                 }
@@ -130,21 +142,37 @@ constructor(private val repository: AnalysisFlowRepository) : ViewModel() {
         _uiState.update { it.copy(saving = true, error = null, showInvalidNotice = false) }
         viewModelScope.launch {
             when (val result = repository.confirmVocabulary(card)) {
-                is AppResult.Success -> finish(ReviewWordEvent.Saved(result.data))
+                is AppResult.Success -> finish(
+                    when {
+                        state.isSample -> ReviewWordEvent.SampleFinished(saved = true)
+                        else -> ReviewWordEvent.Saved(result.data)
+                    },
+                )
+
                 is AppResult.Failure -> _uiState.update { it.copy(saving = false, error = result.error) }
             }
         }
     }
 
-    fun onDiscardRequest() = _uiState.update { it.copy(showDiscardDialog = true) }
+    /** A sample is discarded without asking: it is made-up content, so nothing of the user's is lost. */
+    fun onDiscardRequest() = requestDiscard(skipsDemo = false)
+
+    /** Skip in the demo header: discard the sample and open Home, without the share guide. */
+    fun onSkipDemo() = requestDiscard(skipsDemo = true)
+
+    private fun requestDiscard(skipsDemo: Boolean) {
+        discardSkipsDemo = skipsDemo
+        if (_uiState.value.isSample) onDiscardConfirm() else _uiState.update { it.copy(showDiscardDialog = true) }
+    }
 
     fun onDiscardDismiss() = _uiState.update { it.copy(showDiscardDialog = false) }
 
     fun onDiscardConfirm() {
+        val endsDemo = _uiState.value.isSample && !discardSkipsDemo
         _uiState.update { it.copy(showDiscardDialog = false, saving = true) }
         viewModelScope.launch {
             repository.reject()
-            finish(ReviewWordEvent.Left)
+            finish(if (endsDemo) ReviewWordEvent.SampleFinished(saved = false) else ReviewWordEvent.Left)
         }
     }
 

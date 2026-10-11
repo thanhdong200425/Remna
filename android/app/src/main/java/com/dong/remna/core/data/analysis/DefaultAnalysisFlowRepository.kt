@@ -86,7 +86,7 @@ constructor(
             is AppResult.Success -> {
                 val current = dataStore.read()
                 discard(current)
-                dataStore.write(PersistedFlow(pendingScreenshot = staged.data))
+                dataStore.write(PersistedFlow(pendingScreenshot = staged.data, sample = source.sample))
             }
         }
     }

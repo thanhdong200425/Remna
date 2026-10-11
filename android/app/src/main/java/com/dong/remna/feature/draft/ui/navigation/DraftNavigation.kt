@@ -40,6 +40,9 @@ data object ReviewWord : NavKey
  * @param onOpenReview a word is chosen; the review card is next.
  * @param onWordSaved the vocabulary item was created, with its id.
  * @param onBack the header's back arrow. Leaves the flow on disk, so Home can offer Resume draft.
+ * @param onSampleFinished an onboarding sample was saved (true) or discarded (false), with the
+ *   number of steps of that demo. Used instead of [onSaved], [onWordSaved] and [onLeft] for a
+ *   sample flow.
  */
 @Suppress("LongParameterList")
 fun EntryProviderScope<NavKey>.draftEntries(
@@ -51,6 +54,7 @@ fun EntryProviderScope<NavKey>.draftEntries(
     onOpenReview: () -> Unit,
     onWordSaved: (String) -> Unit,
     onBack: () -> Unit,
+    onSampleFinished: (saved: Boolean, demoSteps: Int) -> Unit,
 ) {
     entry<Draft> {
         DraftRoute(
@@ -59,10 +63,16 @@ fun EntryProviderScope<NavKey>.draftEntries(
             onExpiredWithEvent = onExpiredWithEvent,
             onLeft = onLeft,
             onOpenChooseWord = onOpenChooseWord,
+            onSampleFinished = onSampleFinished,
         )
     }
     entry<ChooseWord> {
-        ChooseWordRoute(onOpenReview = onOpenReview, onLeft = onLeft, onBack = onBack)
+        ChooseWordRoute(
+            onOpenReview = onOpenReview,
+            onLeft = onLeft,
+            onBack = onBack,
+            onSampleFinished = onSampleFinished,
+        )
     }
     entry<ReviewWord> {
         ReviewWordRoute(
@@ -70,6 +80,7 @@ fun EntryProviderScope<NavKey>.draftEntries(
             onOpenChooseWord = onOpenChooseWord,
             onLeft = onLeft,
             onBack = onBack,
+            onSampleFinished = onSampleFinished,
         )
     }
 }

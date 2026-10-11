@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.domain.analysis.SampleKind
 import com.dong.remna.feature.intake.ui.preview.PreviewScreen
 import com.dong.remna.feature.intake.ui.preview.PreviewUiState
 import com.dong.remna.support.LARGE_FONT_SCALE
@@ -75,6 +76,45 @@ class PreviewScreenTest {
         compose.onNodeWithText("Analyze").performClick()
 
         assertEquals(1, analyzed)
+    }
+
+    @Test
+    fun aSampleSaysItIsMadeUpBeforeAnythingIsUploaded() {
+        compose.setRemnaContent { PreviewScreen(PreviewUiState(sample = SampleKind.Event), {}, {}, {}) }
+
+        compose.onNodeWithText("Demo · step 1 of 3").assertIsDisplayed()
+        compose.onNodeWithText("This sample screenshot is made up. Tap Analyze to see what Remnas finds.")
+            .assertIsDisplayed()
+        compose.onNodeWithText("Analyze").assertIsDisplayed()
+    }
+
+    /** The word demo has one more screen, and Preview already knows it. */
+    @Test
+    fun theWordSampleCountsFourSteps() {
+        compose.setRemnaContent { PreviewScreen(PreviewUiState(sample = SampleKind.Word), {}, {}, {}) }
+
+        compose.onNodeWithText("Demo · step 1 of 4").assertIsDisplayed()
+    }
+
+    /** Skip discards the sample and opens Home, which is what Cancel does on this screen. */
+    @Test
+    fun skipInTheDemoHeaderCancels() {
+        var cancelled = 0
+        compose.setRemnaContent {
+            PreviewScreen(PreviewUiState(sample = SampleKind.Event), onAnalyze = {}, onCancel = { cancelled++ }, {})
+        }
+
+        compose.onNodeWithText("Skip").performClick()
+
+        assertEquals(1, cancelled)
+    }
+
+    @Test
+    fun aScreenshotOfTheUserShowsNoDemoHeader() {
+        compose.setRemnaContent { PreviewScreen(PreviewUiState(), {}, {}, {}) }
+
+        compose.onNodeWithText("Skip").assertDoesNotExist()
+        compose.onNodeWithText("Demo · step 1 of 3").assertDoesNotExist()
     }
 
     @Test

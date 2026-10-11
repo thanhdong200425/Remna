@@ -1,6 +1,5 @@
 package com.dong.remna.feature.auth.ui
 
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -33,7 +31,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -43,7 +40,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import com.dong.remna.R
 import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.designsystem.components.RemnaIcon
@@ -54,6 +50,7 @@ import com.dong.remna.core.domain.auth.AuthErrorCodes
 import com.dong.remna.core.domain.auth.AuthFields
 import com.dong.remna.core.domain.auth.MIN_PASSWORD_LENGTH
 import com.dong.remna.core.domain.auth.hasMinimumPasswordLength
+import com.dong.remna.core.ui.WhiteStatusBarIcons
 import com.dong.remna.core.ui.domainErrorMessage
 import java.util.Locale
 
@@ -114,25 +111,6 @@ internal fun AuthScaffold(
                     .background(heroColor),
             )
         }
-    }
-}
-
-/**
- * White status bar icons while [enabled] is true. The icons from before come back when it turns
- * false or when the screen leaves.
- *
- * Does nothing where there is no activity, for example in a preview.
- */
-@Composable
-private fun WhiteStatusBarIcons(enabled: Boolean) {
-    val window = LocalActivity.current?.window
-    val view = LocalView.current
-    DisposableEffect(window, view, enabled) {
-        if (window == null || !enabled) return@DisposableEffect onDispose {}
-        val bars = WindowCompat.getInsetsController(window, view)
-        val before = bars.isAppearanceLightStatusBars
-        bars.isAppearanceLightStatusBars = false
-        onDispose { bars.isAppearanceLightStatusBars = before }
     }
 }
 
