@@ -20,6 +20,9 @@ import type { WireKind } from './kind-handler';
 const ATTEMPT_TIMEOUT_MS = 60_000;
 const MAX_ATTEMPTS = 2;
 
+/** The longest time one `analyze` or `analyzeAs` call can take. */
+export const MAX_AGENT_MS = MAX_ATTEMPTS * ATTEMPT_TIMEOUT_MS;
+
 const EXTRACTION_PROMPT = [
   'You classify one screenshot for Remnas and extract exactly one action from it: a calendar event or a vocabulary entry.',
   'Never return both kinds. Leave the fields of the kind you did not choose null or empty.',

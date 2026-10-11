@@ -174,6 +174,47 @@ export class AnalysisRepository {
   }
 
   /**
+   * Takes the switch lock of a draft. Returns the end time of the lock, or
+   * null when another request holds it. The end time is also the key for the
+   * unlock.
+   *
+   * One conditional update, so PostgreSQL lets exactly one of two requests at
+   * the same moment pass. A lock that ended counts as free.
+   */
+  async lockKindSwitch(
+    userId: string,
+    id: string,
+    now: Date,
+    until: Date,
+  ): Promise<Date | null> {
+    const { count } = await this.prisma.analysis.updateMany({
+      where: {
+        id,
+        userId,
+        status: { not: AnalysisStatus.CONFIRMED },
+        OR: [{ switchLockedUntil: null }, { switchLockedUntil: { lte: now } }],
+      },
+      data: { switchLockedUntil: until },
+    });
+    return count === 1 ? until : null;
+  }
+
+  /**
+   * Gives the switch lock back. Does nothing when another request took the
+   * lock after it ended.
+   */
+  async unlockKindSwitch(
+    userId: string,
+    id: string,
+    until: Date,
+  ): Promise<void> {
+    await this.prisma.analysis.updateMany({
+      where: { id, userId, switchLockedUntil: until },
+      data: { switchLockedUntil: null },
+    });
+  }
+
+  /**
    * The one write path for a confirmed item of any kind. Idempotent: a second
    * call for the same analysis returns the item the first one created.
    *

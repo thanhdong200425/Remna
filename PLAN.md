@@ -148,7 +148,7 @@ Step 1b (built on 2026-10-10) is the first change the user sees:
 | Switch scope | Any kind. Chips show the detected kinds first. A "More" chip opens the other kinds. If the AI finds nothing for the picked kind, Remnas shows a message. |
 | Wait during a switch | A scanning screen replaces the draft. The user cannot press Save while the AI runs. |
 | Edits and a switch | A switch throws the edits of the draft away. Remnas asks first, but only when the draft was edited. |
-| AI cost of a switch | Each kind costs at most one AI call per screenshot. The server keeps the draft of every kind it tried, and remembers a kind with no result. A switch back is instant. |
+| AI cost of a switch | Each kind costs at most one AI call per screenshot. The server keeps the draft of every kind it tried, and remembers a kind with no result. A switch back is instant. This also holds for requests at the same moment: the server locks the draft before the AI call, and a second request gets `KIND_SWITCH_IN_PROGRESS`. |
 | Lost answer during a switch | The app saves the asked kind before the request. Resume sends the same request again, and the server answers it with no second AI call. |
 | Draft with an Android event | The chips are hidden. A switch would leave the event in the calendar with no item for it. |
 | Library | All six kinds save an item inside Remnas. |

@@ -120,6 +120,7 @@ function analysisRecord(
     reservedDraft: null,
     detectedKinds: [AnalysisKind.CALENDAR],
     otherDrafts: {},
+    switchLockedUntil: null,
     createdAt: new Date('2026-09-02T00:00:00.000Z'),
     updatedAt: new Date('2026-09-02T00:00:00.000Z'),
     expiresAt: new Date(Date.now() + 60_000),
@@ -146,7 +147,11 @@ describe(KindSwitchService.name, () => {
     reserve: jest.fn(),
     switchKind: jest.fn(),
     rememberMissingKind: jest.fn(),
+    findAnalysis: jest.fn(),
+    lockKindSwitch: jest.fn(),
+    unlockKindSwitch: jest.fn(),
   };
+  const lockedUntil = new Date('2026-09-02T00:03:00.000Z');
   const storage = { read: jest.fn() };
   const agent = { analyzeAs: jest.fn() };
 
@@ -168,6 +173,9 @@ describe(KindSwitchService.name, () => {
     repository.switchKind.mockResolvedValue(
       analysisRecord({ kind: AnalysisKind.VOCABULARY }),
     );
+    // The lock is free, and nothing changed between the first read and the lock.
+    repository.lockKindSwitch.mockResolvedValue(lockedUntil);
+    repository.findAnalysis.mockResolvedValue(analysisRecord());
   });
 
   // The app repeats a switch whose answer it never received.
@@ -277,6 +285,165 @@ describe(KindSwitchService.name, () => {
     ).rejects.toMatchObject({
       status: HttpStatus.CONFLICT,
       response: { code: 'DRAFT_CHANGED' },
+    });
+  });
+
+  describe('requests at the same moment', () => {
+    const answer = { extraction: vocabularyExtraction, attemptCount: 1 };
+
+    it('takes the lock before the agent call, and gives it back after', async () => {
+      agent.analyzeAs.mockResolvedValue(answer);
+
+      await service.switchTo(analysisRecord(), vocabulary, context);
+
+      expect(repository.lockKindSwitch).toHaveBeenCalledWith(
+        userId,
+        'analysis-1',
+        expect.any(Date),
+        expect.any(Date),
+      );
+      const [, , now, until] = repository.lockKindSwitch.mock.calls[0] as [
+        string,
+        string,
+        Date,
+        Date,
+      ];
+      // Longer than the longest agent call: two attempts of 60 s.
+      expect(until.getTime() - now.getTime()).toBeGreaterThan(120_000);
+      expect(
+        repository.lockKindSwitch.mock.invocationCallOrder[0],
+      ).toBeLessThan(agent.analyzeAs.mock.invocationCallOrder[0]);
+      expect(repository.unlockKindSwitch).toHaveBeenCalledWith(
+        userId,
+        'analysis-1',
+        lockedUntil,
+      );
+    });
+
+    it('takes no lock for a stored draft', async () => {
+      const analysis = analysisRecord({
+        kind: AnalysisKind.VOCABULARY,
+        draft: vocabularyDraft,
+        otherDrafts: { calendar: calendarDraft },
+      });
+
+      await service.switchTo(analysis, calendar, context);
+
+      expect(repository.lockKindSwitch).not.toHaveBeenCalled();
+      expect(repository.unlockKindSwitch).not.toHaveBeenCalled();
+    });
+
+    it('answers KIND_SWITCH_IN_PROGRESS when another request holds the lock, with no agent call', async () => {
+      repository.lockKindSwitch.mockResolvedValue(null);
+
+      await expect(
+        service.switchTo(analysisRecord(), vocabulary, context),
+      ).rejects.toMatchObject({
+        status: HttpStatus.CONFLICT,
+        response: { code: 'KIND_SWITCH_IN_PROGRESS' },
+      });
+
+      expect(storage.read).not.toHaveBeenCalled();
+      expect(agent.analyzeAs).not.toHaveBeenCalled();
+      expect(repository.switchKind).not.toHaveBeenCalled();
+      // The lock belongs to the other request.
+      expect(repository.unlockKindSwitch).not.toHaveBeenCalled();
+    });
+
+    // The first request finished between this request's read and its lock.
+    it('reads the draft again after it takes the lock, and returns a draft that is on the kind already', async () => {
+      const switched = analysisRecord({
+        kind: AnalysisKind.VOCABULARY,
+        draft: vocabularyDraft,
+        otherDrafts: { calendar: calendarDraft },
+      });
+      repository.findAnalysis.mockResolvedValue(switched);
+
+      await expect(
+        service.switchTo(analysisRecord(), vocabulary, context),
+      ).resolves.toBe(switched);
+
+      expect(repository.findAnalysis).toHaveBeenCalledWith(
+        userId,
+        'analysis-1',
+      );
+      expect(agent.analyzeAs).not.toHaveBeenCalled();
+      expect(repository.switchKind).not.toHaveBeenCalled();
+      expect(repository.unlockKindSwitch).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads the draft again after it takes the lock, and uses a draft another request stored', async () => {
+      repository.findAnalysis.mockResolvedValue(
+        analysisRecord({ otherDrafts: { vocabulary: vocabularyDraft } }),
+      );
+
+      await service.switchTo(analysisRecord(), vocabulary, context);
+
+      expect(agent.analyzeAs).not.toHaveBeenCalled();
+      expect(repository.switchKind).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: AnalysisKind.VOCABULARY,
+          draft: vocabularyDraft,
+          otherDrafts: { calendar: calendarDraft },
+        }),
+      );
+    });
+
+    it('reads the draft again after it takes the lock, and answers KIND_NOT_FOUND another request stored', async () => {
+      repository.findAnalysis.mockResolvedValue(
+        analysisRecord({ otherDrafts: { vocabulary: null } }),
+      );
+
+      await expect(
+        service.switchTo(analysisRecord(), vocabulary, context),
+      ).rejects.toMatchObject({ response: { code: 'KIND_NOT_FOUND' } });
+
+      expect(agent.analyzeAs).not.toHaveBeenCalled();
+      expect(repository.unlockKindSwitch).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['was deleted', null],
+      ['was confirmed', analysisRecord({ status: AnalysisStatus.CONFIRMED })],
+    ])(
+      'answers DRAFT_CHANGED with no agent call when the draft %s before the lock',
+      async (_name, fresh) => {
+        repository.findAnalysis.mockResolvedValue(fresh);
+
+        await expect(
+          service.switchTo(analysisRecord(), vocabulary, context),
+        ).rejects.toMatchObject({ response: { code: 'DRAFT_CHANGED' } });
+
+        expect(agent.analyzeAs).not.toHaveBeenCalled();
+        expect(repository.unlockKindSwitch).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('gives the lock back when the agent fails', async () => {
+      agent.analyzeAs.mockRejectedValue(new Error('provider down'));
+
+      await expect(
+        service.switchTo(analysisRecord(), vocabulary, context),
+      ).rejects.toThrow('provider down');
+
+      expect(repository.unlockKindSwitch).toHaveBeenCalledWith(
+        userId,
+        'analysis-1',
+        lockedUntil,
+      );
+    });
+
+    it('gives the lock back after KIND_NOT_FOUND', async () => {
+      agent.analyzeAs.mockResolvedValue({
+        extraction: unsupportedExtraction,
+        attemptCount: 1,
+      });
+
+      await expect(
+        service.switchTo(analysisRecord(), vocabulary, context),
+      ).rejects.toMatchObject({ response: { code: 'KIND_NOT_FOUND' } });
+
+      expect(repository.unlockKindSwitch).toHaveBeenCalledTimes(1);
     });
   });
 

@@ -42,6 +42,7 @@ function analysisRecord(candidates: StoredCandidate[]): AnalysisRecord {
     reservedDraft: null,
     detectedKinds: [AnalysisKind.VOCABULARY],
     otherDrafts: {},
+    switchLockedUntil: null,
     createdAt: new Date('2026-09-02T00:00:00.000Z'),
     updatedAt: new Date('2026-09-02T00:00:00.000Z'),
     expiresAt: new Date(Date.now() + 60_000),

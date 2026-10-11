@@ -43,28 +43,31 @@ model Screenshot {
 }
 
 model Analysis {
-  id             String         @id @default(uuid()) @db.Uuid
-  userId         String         @db.Uuid
-  screenshotId   String         @unique @db.Uuid
+  id                String         @id @default(uuid()) @db.Uuid
+  userId            String         @db.Uuid
+  screenshotId      String         @unique @db.Uuid
   /// Unique per user: the app creates the key, so two users can send the same one.
-  idempotencyKey String         @db.Uuid
-  kind           AnalysisKind
-  status         AnalysisStatus @default(DRAFT)
-  model          String
-  attemptCount   Int
-  draft          Json
-  reservedDraft  Json?
+  idempotencyKey    String         @db.Uuid
+  kind              AnalysisKind
+  status            AnalysisStatus @default(DRAFT)
+  model             String
+  attemptCount      Int
+  draft             Json
+  reservedDraft     Json?
   /// Every kind the AI saw in the screenshot. The first one is the kind it chose. Never changes.
-  detectedKinds  AnalysisKind[] @default([])
+  detectedKinds     AnalysisKind[] @default([])
   /// Drafts of the kinds the user switched away from. Key: the wire kind, for example "calendar".
   /// `null` means the AI found nothing of that kind. Validated with zod on every read.
-  otherDrafts    Json           @default("{}")
-  createdAt      DateTime       @default(now()) @db.Timestamptz(3)
-  updatedAt      DateTime       @updatedAt @db.Timestamptz(3)
-  expiresAt      DateTime       @db.Timestamptz(3)
-  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  screenshot     Screenshot     @relation(fields: [screenshotId], references: [id], onDelete: Cascade)
-  item           Item?
+  otherDrafts       Json           @default("{}")
+  /// Set while one request runs the AI for a kind switch. A second request gets a 409.
+  /// The lock ends by itself at this time, so a server that stops cannot block the draft.
+  switchLockedUntil DateTime?      @db.Timestamptz(3)
+  createdAt         DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime       @updatedAt @db.Timestamptz(3)
+  expiresAt         DateTime       @db.Timestamptz(3)
+  user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  screenshot        Screenshot     @relation(fields: [screenshotId], references: [id], onDelete: Cascade)
+  item              Item?
 
   @@unique([userId, idempotencyKey])
   @@index([expiresAt, status])

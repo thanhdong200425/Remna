@@ -1177,6 +1177,37 @@ class DefaultAnalysisFlowRepositoryTest {
         assertNull(store.read().pendingKindSwitch)
     }
 
+    /**
+     * The server answers this while an earlier request of the same switch still runs the model, for
+     * example the one whose answer this phone stopped waiting for. That request finishes on its own,
+     * so the same request a moment later gets the draft with no second model call.
+     */
+    @Test
+    fun `KIND_SWITCH_IN_PROGRESS keeps the pending kind, and the next call gets the draft`() = runTest {
+        val store = store()
+        val before = PersistedFlow(
+            pendingScreenshot = staged,
+            analysis = existingAnalysis,
+            pendingKindSwitch = AnalysisKind.Vocabulary,
+        )
+        store.write(before)
+        val repository = repository(store)
+        val message = "Remnas is still reading this screenshot. Try again in a moment."
+        api.switchKindFailure =
+            FakeRemnaApi.httpError(409, """{"code":"KIND_SWITCH_IN_PROGRESS","message":"$message"}""")
+
+        val result = repository.switchKind()
+
+        // The screen shows the server's own text, next to Retry.
+        assertEquals(message, ((result as AppResult.Failure).error as DomainError.Api).message)
+        assertEquals(before, store.read())
+
+        api.switchKindFailure = null
+        api.switchKindResponse = switchedToVocabularyResponse
+        assertTrue(repository.switchKind() is AppResult.Success)
+        assertNull(store.read().pendingKindSwitch)
+    }
+
     @Test
     fun `ANALYSIS_NOT_FOUND on a switch clears the flow and deletes the cached screenshot`() = runTest {
         val store = store()

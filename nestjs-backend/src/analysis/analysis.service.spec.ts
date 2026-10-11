@@ -178,6 +178,7 @@ function analysisRecord(
     reservedDraft: null,
     detectedKinds: [AnalysisKind.CALENDAR],
     otherDrafts: {},
+    switchLockedUntil: null,
     createdAt: new Date('2026-09-02T00:00:00.000Z'),
     updatedAt: new Date('2026-09-02T00:00:00.000Z'),
     expiresAt: new Date(Date.now() + 60_000),
@@ -196,6 +197,8 @@ describe(AnalysisService.name, () => {
     reserve: jest.fn(),
     switchKind: jest.fn(),
     rememberMissingKind: jest.fn(),
+    lockKindSwitch: jest.fn(),
+    unlockKindSwitch: jest.fn(),
     finalizeItem: jest.fn(),
     deleteDraft: jest.fn(),
     expiredDrafts: jest.fn(),
@@ -256,6 +259,8 @@ describe(AnalysisService.name, () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    // The switch lock is free. `kind-switch.service.spec.ts` tests a held lock.
+    repository.lockKindSwitch.mockResolvedValue(new Date(Date.now() + 180_000));
     imageValidator.validate.mockResolvedValue({
       bytes: Buffer.from('img'),
       mimeType: 'image/jpeg',

@@ -2,9 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
 import { AppModule } from '../src/app.module';
+import type { LangChainAnalysisAgent } from '../src/analysis/analysis-agent.service';
 import { AnalysisRepository } from '../src/analysis/analysis.repository';
+import type { AgentExtraction } from '../src/analysis/analysis.schemas';
+import type { ImageStorageService } from '../src/analysis/image-storage.service';
 import type { ValidatedImage } from '../src/analysis/image-validator.service';
+import { KindSwitchService } from '../src/analysis/kind-switch.service';
 import { AnalysisKind, AnalysisStatus } from '../src/generated/prisma/client';
+import { KindRegistry } from '../src/items/kind-registry';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 const draft = {
@@ -351,6 +356,164 @@ describe('Analysis persistence (integration)', () => {
         kind: AnalysisKind.VOCABULARY,
         otherDrafts: { calendar: null },
       });
+    });
+  });
+
+  // Each kind costs at most one agent call per screenshot, also when requests
+  // arrive at the same moment. The lock is one conditional UPDATE, so only a
+  // real database can show that it lets exactly one request pass.
+  describe('kind switch lock', () => {
+    const minute = 60_000;
+
+    function lock(analysisId: string, userId = owner, now = new Date()) {
+      return repository.lockKindSwitch(
+        userId,
+        analysisId,
+        now,
+        new Date(now.getTime() + 3 * minute),
+      );
+    }
+
+    it('gives the lock to one of two requests', async () => {
+      const analysis = await createVocabularyAnalysis({});
+
+      const results = await Promise.all([
+        lock(analysis.id),
+        lock(analysis.id),
+        lock(analysis.id),
+      ]);
+
+      expect(results.filter((until) => until !== null)).toHaveLength(1);
+    });
+
+    it('gives the lock back, so the next request can take it', async () => {
+      const analysis = await createVocabularyAnalysis({});
+      const until = await lock(analysis.id);
+      await expect(lock(analysis.id)).resolves.toBeNull();
+
+      await repository.unlockKindSwitch(owner, analysis.id, until!);
+
+      await expect(lock(analysis.id)).resolves.not.toBeNull();
+    });
+
+    // A server that stopped during the agent call never gives its lock back.
+    it('gives a lock that ended to the next request', async () => {
+      const analysis = await createVocabularyAnalysis({});
+      const longAgo = new Date(Date.now() - 10 * minute);
+      await lock(analysis.id, owner, longAgo);
+
+      await expect(lock(analysis.id)).resolves.not.toBeNull();
+    });
+
+    // The first request ran past the end of its lock, and a second one took it.
+    it('leaves the lock of another request when it unlocks', async () => {
+      const analysis = await createVocabularyAnalysis({});
+      const longAgo = new Date(Date.now() - 10 * minute);
+      const first = await lock(analysis.id, owner, longAgo);
+      await lock(analysis.id);
+
+      await repository.unlockKindSwitch(owner, analysis.id, first!);
+
+      await expect(lock(analysis.id)).resolves.toBeNull();
+    });
+
+    it('refuses a draft of another user, and a confirmed analysis', async () => {
+      const analysis = await createVocabularyAnalysis({});
+      await expect(lock(analysis.id, other)).resolves.toBeNull();
+      // The refused request of the other user took nothing.
+      const until = await lock(analysis.id);
+      expect(until).not.toBeNull();
+      await repository.unlockKindSwitch(other, analysis.id, until!);
+      await expect(lock(analysis.id)).resolves.toBeNull();
+
+      const confirmed = await createVocabularyAnalysis({});
+      await finalizeWord(confirmed.id);
+      await expect(lock(confirmed.id)).resolves.toBeNull();
+    });
+
+    it('runs the agent once for switches at the same moment', async () => {
+      const analysis = await createVocabularyAnalysis({});
+      const context = {
+        now: '2026-09-01T12:00:00+07:00',
+        timeZone: 'Asia/Ho_Chi_Minh',
+        locale: 'en-VN',
+      };
+      const extraction = {
+        kind: 'calendar',
+        alternativeKinds: [],
+        unsupportedReason: null,
+        unsupportedMessage: null,
+        title: 'Team planning',
+        startDate: '2026-09-02',
+        startTime: '09:30',
+        endDate: '2026-09-02',
+        endTime: '10:30',
+        durationMinutes: null,
+        timeZone: null,
+        location: null,
+        notes: null,
+        reminderMinutesBeforeStart: null,
+        needsReviewFields: [],
+        multipleEventsDetected: false,
+        allDayDetected: false,
+        recurrenceDetected: false,
+        sourceSentence: null,
+        candidates: [],
+      } as unknown as AgentExtraction;
+      // The agent answers only when the test lets it, so every request below
+      // is in flight at the same time.
+      let answer: () => void = () => undefined;
+      const waiting = new Promise<void>((resolve) => (answer = resolve));
+      const agent = {
+        analyzeAs: jest.fn(async () => {
+          await waiting;
+          return { extraction, attemptCount: 1 };
+        }),
+      };
+      const storage = { read: jest.fn().mockResolvedValue(Buffer.from('img')) };
+      const kinds = app.get(KindRegistry);
+      const service = new KindSwitchService(
+        repository,
+        storage as unknown as ImageStorageService,
+        kinds,
+        agent as unknown as LangChainAnalysisAgent,
+      );
+      const target = kinds.forKind(AnalysisKind.CALENDAR);
+      const record = (await repository.findAnalysis(owner, analysis.id))!;
+
+      const requests = Array.from({ length: 5 }, () =>
+        service.switchTo(record, target, context).then(
+          (switched) => switched.kind,
+          (error: { response?: { code?: string } }) => error.response?.code,
+        ),
+      );
+      // Four requests are refused while the first one still waits for the agent.
+      const refused = await Promise.all(
+        requests.map((request) =>
+          Promise.race([request, new Promise((done) => setTimeout(done, 500))]),
+        ),
+      );
+      expect(
+        refused.filter((code) => code === 'KIND_SWITCH_IN_PROGRESS'),
+      ).toHaveLength(4);
+
+      answer();
+      const results = await Promise.all(requests);
+
+      expect(agent.analyzeAs).toHaveBeenCalledTimes(1);
+      expect(
+        results.filter((result) => result === AnalysisKind.CALENDAR),
+      ).toHaveLength(1);
+      // The lock is free again, and the same request now needs no agent call.
+      const after = (await repository.findAnalysis(owner, analysis.id))!;
+      expect(after).toMatchObject({
+        kind: AnalysisKind.CALENDAR,
+        switchLockedUntil: null,
+      });
+      await expect(service.switchTo(after, target, context)).resolves.toBe(
+        after,
+      );
+      expect(agent.analyzeAs).toHaveBeenCalledTimes(1);
     });
   });
 

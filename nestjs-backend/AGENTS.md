@@ -20,16 +20,16 @@ without approval.
 
 ## Product API
 
-| Endpoint                         | Notes                                                                                                                                                                                                                                                                                        |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /analyses`                 | multipart `screenshot` + `context` JSON string, header `Idempotency-Key`. Answers `outcome: "draft"` or `outcome: "existing_item"`; an unsupported screenshot is an error with code `UNSUPPORTED_SCREENSHOT`. A draft answer has `alternativeKinds`: the other kinds the user can switch to. |
-| `POST /analyses/:id/reservation` | Calendar only                                                                                                                                                                                                                                                                                |
-| `POST /analyses/:id/finalize`    | Calendar sends `androidCalendarId` + `androidEventId`; vocabulary sends the card                                                                                                                                                                                                             |
-| `POST /analyses/:id/selection`   | Vocabulary typed-word fallback only — tapping a listed candidate makes no request                                                                                                                                                                                                            |
-| `POST /analyses/:id/kind`        | Body `{ kind, context }`. Moves the draft to another kind and answers the same draft envelope as `POST /analyses`. `KIND_NOT_FOUND` when the screenshot has nothing of that kind; the draft does not change.                                                                                 |
-| `DELETE /analyses/:id`           | Reject / discard                                                                                                                                                                                                                                                                             |
-| `GET`, `DELETE /items[/:id]`     | Every kind in one list, newest first. A missing item is `ITEM_NOT_FOUND`.                                                                                                                                                                                                                    |
-| `GET /items/:id/screenshot`      | See below                                                                                                                                                                                                                                                                                    |
+| Endpoint                         | Notes                                                                                                                                                                                                                                                                                             |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /analyses`                 | multipart `screenshot` + `context` JSON string, header `Idempotency-Key`. Answers `outcome: "draft"` or `outcome: "existing_item"`; an unsupported screenshot is an error with code `UNSUPPORTED_SCREENSHOT`. A draft answer has `alternativeKinds`: the other kinds the user can switch to.      |
+| `POST /analyses/:id/reservation` | Calendar only                                                                                                                                                                                                                                                                                     |
+| `POST /analyses/:id/finalize`    | Calendar sends `androidCalendarId` + `androidEventId`; vocabulary sends the card                                                                                                                                                                                                                  |
+| `POST /analyses/:id/selection`   | Vocabulary typed-word fallback only — tapping a listed candidate makes no request                                                                                                                                                                                                                 |
+| `POST /analyses/:id/kind`        | Body `{ kind, context }`. Moves the draft to another kind and answers the same draft envelope as `POST /analyses`. `KIND_NOT_FOUND` when the screenshot has nothing of that kind; the draft does not change. `KIND_SWITCH_IN_PROGRESS` (409) while another request runs the agent for this draft. |
+| `DELETE /analyses/:id`           | Reject / discard                                                                                                                                                                                                                                                                                  |
+| `GET`, `DELETE /items[/:id]`     | Every kind in one list, newest first. A missing item is `ITEM_NOT_FOUND`.                                                                                                                                                                                                                         |
+| `GET /items/:id/screenshot`      | See below                                                                                                                                                                                                                                                                                         |
 
 Error envelope on non-2xx: `{ code, message, fieldErrors? }`. Map `code` to typed client errors.
 
@@ -46,8 +46,11 @@ on every write and every read. A new kind implements `KindHandler`
 **A draft can switch to another kind.** `Analysis.kind` is the kind of `Analysis.draft`, and
 `POST /analyses/:id/kind` can change it. The agent runs at most once per kind for one screenshot:
 `Analysis.otherDrafts` keeps the draft of each kind the user left, and `null` for a kind with no
-result. A request for the kind the draft is on already changes nothing and answers the draft, so a
-client can send it again after a lost answer. `Analysis.detectedKinds` is every kind the agent saw
+result. This also holds for requests at the same moment: a request takes
+`Analysis.switchLockedUntil` with one conditional update before it calls the agent, and then reads
+the draft again. A second request in that time answers `409 KIND_SWITCH_IN_PROGRESS`. A request for
+the kind the draft is on already changes nothing and answers the draft, so a client can send it
+again after a lost answer or after that 409. `Analysis.detectedKinds` is every kind the agent saw
 in the first analysis, its own choice first. `yarn eval:kinds` measures the agent on synthetic
 screenshots (`test/eval/`): the kinds it finds, and the drafts it makes (title, date, times and
 place of an event; the word, its definition and its sentence). It calls the real model, at most 10
