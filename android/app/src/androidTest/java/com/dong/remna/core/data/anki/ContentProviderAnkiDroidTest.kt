@@ -72,6 +72,22 @@ class ContentProviderAnkiDroidTest {
 
     // --- with AnkiDroid ---------------------------------------------------------------------------
 
+    /**
+     * Remnas talks only to the real AnkiDroid: the provider and the permission must both belong to
+     * its package. This shows that the rule accepts the real app. It needs no permission and writes
+     * nothing, so it runs on every device that has AnkiDroid with its API on.
+     */
+    @Test
+    fun theInstalledAnkiDroidIsTrusted() {
+        val provider = context.packageManager.resolveContentProvider("com.ichi2.anki.flashcards", 0)
+        assumeTrue("AnkiDroid is not installed, or its API is off", provider != null)
+
+        assertTrue(
+            "The real AnkiDroid must not count as missing",
+            anki.availability() in setOf(AnkiAvailability.PermissionNeeded, AnkiAvailability.Ready),
+        )
+    }
+
     @Test
     fun theDeckListHasTheDefaultDeck() = runBlocking {
         assumeReady()

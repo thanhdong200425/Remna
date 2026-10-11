@@ -19,11 +19,22 @@ const val MAX_EXPORT_CHARS = 100_000
  * cards). Anki's text import and every spreadsheet read it too. A tab or a line break inside a
  * value would split a card in two, so each one becomes a space.
  *
+ * **A value never starts a formula.** A spreadsheet runs a pasted cell that starts with `=`, `+`,
+ * `-` or `@` as a formula, and a formula can send the sheet's data to another server. The text of a
+ * word comes from a screenshot, which can show text another person wrote. So such a value gets a
+ * `'` in front, the sign spreadsheets read as "this is text". The cost: a word like "-ness" shows
+ * as "'-ness" in Quizlet.
+ *
  * The order is the order of [words]. The library gives them newest first.
  */
 fun wordsAsTabSeparatedText(words: List<SavedItem.Word>): String =
-    words.joinToString(separator = "\n") { word -> "${word.term.onOneLine()}\t${word.definition.onOneLine()}" }
+    words.joinToString(separator = "\n") { word -> "${word.term.asCell()}\t${word.definition.asCell()}" }
 
-private fun String.onOneLine(): String = replace(LINE_BREAKS_AND_TABS, " ").trim()
+private fun String.asCell(): String {
+    val oneLine = replace(LINE_BREAKS_AND_TABS, " ").trim()
+    return if (oneLine.firstOrNull() in FORMULA_STARTS) "'$oneLine" else oneLine
+}
 
 private val LINE_BREAKS_AND_TABS = Regex("[\\t\\r\\n]+")
+
+private val FORMULA_STARTS = setOf('=', '+', '-', '@')

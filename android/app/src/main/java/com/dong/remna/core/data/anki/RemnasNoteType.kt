@@ -8,6 +8,21 @@ import java.security.MessageDigest
  * tests cover every line. `ContentProviderAnkiDroid` does the provider calls.
  */
 
+/** The package of AnkiDroid. Its provider and its permission must both belong to this package. */
+internal const val ANKI_DROID_PACKAGE = "com.ichi2.anki"
+
+/**
+ * True when the app behind the AnkiDroid authority is AnkiDroid.
+ *
+ * An authority and a permission name are only text. While AnkiDroid is not installed, any other app
+ * can declare both: the provider, to receive what Remnas sends, and the permission with the level
+ * "normal", so Android gives it to Remnas with no dialog. The words come from the user's
+ * screenshots, so Remnas sends them only when the provider is in the AnkiDroid package, the
+ * permission is defined by that package, and the user must still allow it in a dialog.
+ */
+internal fun isAnkiDroid(providerPackage: String?, permissionOwner: String?, permissionAsksTheUser: Boolean): Boolean =
+    providerPackage == ANKI_DROID_PACKAGE && permissionOwner == ANKI_DROID_PACKAGE && permissionAsksTheUser
+
 internal const val NOTE_TYPE_NAME = "Remnas"
 
 /** The user chose this layout on 2026-10-11: one field per value, so they can change the card in Anki. */

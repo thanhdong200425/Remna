@@ -53,6 +53,39 @@ class WordExportTest {
         assertEquals("c\tx\na\tx\nb\tx", wordsAsTabSeparatedText(words))
     }
 
+    /**
+     * A spreadsheet runs a pasted cell that starts with one of these four signs as a formula. The
+     * text can come from a screenshot of a message another person wrote.
+     */
+    @Test
+    fun `a value that starts like a formula gets a quote in front`() {
+        val words = listOf(
+            SavedItemFixtures.word("w1", term = "=HYPERLINK(\"http://example.test\")", definition = "+1 for this"),
+            SavedItemFixtures.word("w2", term = "@mention", definition = "-ness: a suffix"),
+        )
+
+        assertEquals(
+            "'=HYPERLINK(\"http://example.test\")\t'+1 for this\n'@mention\t'-ness: a suffix",
+            wordsAsTabSeparatedText(words),
+        )
+    }
+
+    /** The sign is hidden behind a tab or a line break, which the export removes first. */
+    @Test
+    fun `a formula behind a tab or a line break is caught too`() {
+        val word = SavedItemFixtures.word("w1", term = "\t=1+1", definition = "\n  @SUM(A1:A9)")
+
+        assertEquals("'=1+1\t'@SUM(A1:A9)", wordsAsTabSeparatedText(listOf(word)))
+    }
+
+    /** Only the first character decides. A normal word or sentence is never changed. */
+    @Test
+    fun `a sign inside a value changes nothing`() {
+        val word = SavedItemFixtures.word("w1", term = "well-known", definition = "a = b, e-mail @ work, 1 + 1")
+
+        assertEquals("well-known\ta = b, e-mail @ work, 1 + 1", wordsAsTabSeparatedText(listOf(word)))
+    }
+
     @Test
     fun `no words gives an empty text`() {
         assertEquals("", wordsAsTabSeparatedText(emptyList()))

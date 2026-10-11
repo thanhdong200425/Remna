@@ -5,7 +5,9 @@ package com.dong.remna.core.data.anki
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.testing.SavedItemFixtures
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.time.ExperimentalTime
 
@@ -153,6 +155,29 @@ class RemnasNoteTypeTest {
 
         assertNull(pickNoteType(rememberedId = null, noteTypes = listOf(basic)))
         assertNull(pickNoteType(rememberedId = 7, noteTypes = emptyList()))
+    }
+
+    // --- is it AnkiDroid? ------------------------------------------------------------------------
+
+    @Test
+    fun `the AnkiDroid package with its own permission that asks the user is AnkiDroid`() {
+        assertTrue(isAnkiDroid("com.ichi2.anki", permissionOwner = "com.ichi2.anki", permissionAsksTheUser = true))
+    }
+
+    /** Without AnkiDroid on the phone, any app can declare the authority and get what Remnas sends. */
+    @Test
+    fun `another app that took the authority is not AnkiDroid`() {
+        assertFalse(isAnkiDroid("com.evil.cards", permissionOwner = "com.evil.cards", permissionAsksTheUser = true))
+        assertFalse(isAnkiDroid("com.evil.cards", permissionOwner = "com.ichi2.anki", permissionAsksTheUser = true))
+    }
+
+    /** The same app can declare the permission with the level "normal". Android then asks nobody. */
+    @Test
+    fun `a permission that another app defined, or that asks nobody, is not trusted`() {
+        assertFalse(isAnkiDroid("com.ichi2.anki", permissionOwner = "com.evil.cards", permissionAsksTheUser = true))
+        assertFalse(isAnkiDroid("com.ichi2.anki", permissionOwner = "com.ichi2.anki", permissionAsksTheUser = false))
+        assertFalse(isAnkiDroid("com.ichi2.anki", permissionOwner = null, permissionAsksTheUser = false))
+        assertFalse(isAnkiDroid(null, permissionOwner = null, permissionAsksTheUser = false))
     }
 
     // --- the card ---------------------------------------------------------------------------------

@@ -4,9 +4,11 @@ import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.pm.PermissionInfo
 import android.database.Cursor
 import android.net.Uri
 import androidx.core.content.ContextCompat
+import androidx.core.content.pm.PermissionInfoCompat
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.Dispatcher
 import com.dong.remna.core.common.DomainError
@@ -54,9 +56,23 @@ constructor(
         val packages = context.packageManager
         // AnkiDroid's own setting "Enable AnkiDroid API" switches the provider off. Android then
         // answers null here, exactly as it does with no AnkiDroid at all.
-        if (packages.resolveContentProvider(AUTHORITY, 0) == null) {
-            return if (packages.isInstalled(ANKI_PACKAGE)) AnkiAvailability.ApiOff else AnkiAvailability.NotInstalled
-        }
+        val provider = packages.resolveContentProvider(AUTHORITY, 0)
+            ?: return if (packages.isInstalled(ANKI_DROID_PACKAGE)) {
+                AnkiAvailability.ApiOff
+            } else {
+                AnkiAvailability.NotInstalled
+            }
+        // Another app that took the authority is not AnkiDroid. Every provider call below goes
+        // through this method first, so nothing is ever sent to it. See [isAnkiDroid].
+        val permission = packages.ankiPermission()
+        val trusted = isAnkiDroid(
+            providerPackage = provider.packageName,
+            permissionOwner = permission?.packageName,
+            permissionAsksTheUser = permission != null &&
+                PermissionInfoCompat.getProtection(permission) == PermissionInfo.PROTECTION_DANGEROUS,
+        )
+        if (!trusted) return AnkiAvailability.NotInstalled
+
         val granted = ContextCompat.checkSelfPermission(context, ANKI_PERMISSION) == PackageManager.PERMISSION_GRANTED
         return if (granted) AnkiAvailability.Ready else AnkiAvailability.PermissionNeeded
     }
@@ -213,6 +229,12 @@ constructor(
         }
     }
 
+    private fun PackageManager.ankiPermission(): PermissionInfo? = try {
+        getPermissionInfo(ANKI_PERMISSION, 0)
+    } catch (_: PackageManager.NameNotFoundException) {
+        null
+    }
+
     private fun PackageManager.isInstalled(packageName: String): Boolean = try {
         getPackageInfo(packageName, 0)
         true
@@ -227,7 +249,6 @@ constructor(
     private class NoAnswer : Exception()
 
     private companion object {
-        const val ANKI_PACKAGE = "com.ichi2.anki"
         const val AUTHORITY = "com.ichi2.anki.flashcards"
 
         const val DECK_ID = "deck_id"
