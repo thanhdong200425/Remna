@@ -6,6 +6,7 @@ import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.domain.analysis.DraftAnalysis
 import com.dong.remna.core.domain.analysis.PendingFinalization
 import com.dong.remna.core.domain.analysis.PersistedFlow
+import com.dong.remna.core.domain.analysis.SampleKind
 import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.domain.calendar.CalendarField
 import com.dong.remna.core.domain.calendar.ConfirmOutcome
@@ -459,6 +460,123 @@ class DraftViewModelTest {
             assertEquals(DraftEvent.Left, awaitItem())
         }
         assertEquals(1, repository.rejectCalls)
+    }
+
+    // --- onboarding sample ------------------------------------------------------------------------
+
+    @Test
+    fun `a sample flow says so on screen`() = runTest {
+        val viewModel = viewModel(flowWithDraft().copy(sample = SampleKind.Event))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.isSample)
+    }
+
+    @Test
+    fun `saving a sample ends the sample instead of opening the item`() = runTest {
+        val viewModel = viewModel(flowWithDraft().copy(sample = SampleKind.Event))
+        advanceUntilIdle()
+
+        viewModel.events.test {
+            viewModel.onConfirm()
+            advanceUntilIdle()
+            assertEquals(DraftEvent.SampleFinished(saved = true), awaitItem())
+        }
+    }
+
+    @Test
+    fun `a sample is discarded without the dialog`() = runTest {
+        val repository = FakeAnalysisFlowRepository(flowWithDraft().copy(sample = SampleKind.Event))
+        val viewModel = viewModel(repository = repository)
+        advanceUntilIdle()
+
+        viewModel.events.test {
+            viewModel.onDiscardRequest()
+            advanceUntilIdle()
+            assertEquals(DraftEvent.SampleFinished(saved = false), awaitItem())
+        }
+        assertFalse(viewModel.uiState.value.showDiscardDialog)
+        assertEquals(1, repository.rejectCalls)
+    }
+
+    /** The dialog is the only place that says discarding deletes the event already in the calendar. */
+    @Test
+    fun `a sample with an event in the calendar still asks before discarding`() = runTest {
+        val repository = FakeAnalysisFlowRepository(resumedFlow().copy(sample = SampleKind.Event))
+        val viewModel = viewModel(repository = repository)
+        advanceUntilIdle()
+
+        viewModel.onDiscardRequest()
+
+        assertTrue(viewModel.uiState.value.showDiscardDialog)
+        assertEquals(0, repository.rejectCalls)
+    }
+
+    /** Skip in the demo header ends at Home. The share guide is only for a demo the user finished. */
+    @Test
+    fun `skipping the demo discards the sample and leaves, without the share guide`() = runTest {
+        val repository = FakeAnalysisFlowRepository(flowWithDraft().copy(sample = SampleKind.Event))
+        val viewModel = viewModel(repository = repository)
+        advanceUntilIdle()
+
+        viewModel.events.test {
+            viewModel.onSkipDemo()
+            advanceUntilIdle()
+            assertEquals(DraftEvent.Left, awaitItem())
+        }
+        assertFalse(viewModel.uiState.value.showDiscardDialog)
+        assertEquals(1, repository.rejectCalls)
+    }
+
+    @Test
+    fun `skipping the demo asks first when the sample has an event in the calendar`() = runTest {
+        val repository = FakeAnalysisFlowRepository(resumedFlow().copy(sample = SampleKind.Event))
+        val viewModel = viewModel(repository = repository)
+        advanceUntilIdle()
+
+        viewModel.onSkipDemo()
+        assertTrue(viewModel.uiState.value.showDiscardDialog)
+        assertEquals(0, repository.rejectCalls)
+
+        viewModel.events.test {
+            viewModel.onDiscardConfirm()
+            advanceUntilIdle()
+            assertEquals(DraftEvent.Left, awaitItem())
+        }
+        assertEquals(1, repository.rejectCalls)
+    }
+
+    /** Skip, then "Keep my draft", then Discard: the last choice decides where the demo ends. */
+    @Test
+    fun `a discard after a cancelled skip still goes on to the share guide`() = runTest {
+        val repository = FakeAnalysisFlowRepository(resumedFlow().copy(sample = SampleKind.Event))
+        val viewModel = viewModel(repository = repository)
+        advanceUntilIdle()
+
+        viewModel.onSkipDemo()
+        viewModel.onDiscardDismiss()
+        viewModel.onDiscardRequest()
+
+        viewModel.events.test {
+            viewModel.onDiscardConfirm()
+            advanceUntilIdle()
+            assertEquals(DraftEvent.SampleFinished(saved = false), awaitItem())
+        }
+    }
+
+    /** The first save reached the server and only its answer was lost. The demo still goes on. */
+    @Test
+    fun `a sample that was already saved ends the sample as saved`() = runTest {
+        val repository = FakeAnalysisFlowRepository(flowWithDraft().copy(sample = SampleKind.Event))
+        repository.confirmCalendarResult = AppResult.Success(ConfirmOutcome.AlreadySaved("item-1"))
+        val viewModel = viewModel(repository = repository)
+        advanceUntilIdle()
+
+        viewModel.events.test {
+            viewModel.onConfirm()
+            advanceUntilIdle()
+            assertEquals(DraftEvent.SampleFinished(saved = true), awaitItem())
+        }
     }
 
     // --- the entry guard --------------------------------------------------------------------------

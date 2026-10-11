@@ -1,11 +1,10 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { IANAZone } from 'luxon';
 import { z } from 'zod';
-import { CalendarDraftService } from '../calendar/calendar-draft.service';
-import { CalendarItemService } from '../calendar/calendar-item.service';
+import { CalendarHandler } from '../calendar/calendar.handler';
 import { AnalysisKind, AnalysisStatus } from '../generated/prisma/client';
-import { VocabularyDraftService } from '../vocabulary/vocabulary-draft.service';
-import { VocabularyItemService } from '../vocabulary/vocabulary-item.service';
+import { ItemService } from '../items/item.service';
+import { KindRegistry } from '../items/kind-registry';
 import { VocabularySelectionService } from '../vocabulary/vocabulary-selection.service';
 import { AnalysisApiException } from './analysis-api.exception';
 import {
@@ -13,11 +12,7 @@ import {
   type AnalysisAgent,
   LangChainAnalysisAgent,
 } from './analysis-agent.service';
-import {
-  type AnalysisItem,
-  type AnalysisRecord,
-  AnalysisRepository,
-} from './analysis.repository';
+import { type AnalysisRecord, AnalysisRepository } from './analysis.repository';
 import { analysisContextSchema } from './analysis.schemas';
 import { ImageStorageService } from './image-storage.service';
 import { ImageValidatorService } from './image-validator.service';
@@ -33,10 +28,9 @@ export class AnalysisService {
     private readonly repository: AnalysisRepository,
     private readonly storage: ImageStorageService,
     private readonly imageValidator: ImageValidatorService,
-    private readonly calendarDrafts: CalendarDraftService,
-    private readonly calendarItems: CalendarItemService,
-    private readonly vocabularyDrafts: VocabularyDraftService,
-    private readonly vocabularyItems: VocabularyItemService,
+    private readonly kinds: KindRegistry,
+    private readonly items: ItemService,
+    private readonly calendar: CalendarHandler,
     private readonly vocabularySelection: VocabularySelectionService,
     agent: LangChainAnalysisAgent,
   ) {
@@ -44,6 +38,7 @@ export class AnalysisService {
   }
 
   async analyze(input: {
+    userId: string;
     file: { buffer?: Buffer; mimetype?: string; size?: number };
     idempotencyKey: string | undefined;
     context: unknown;
@@ -67,11 +62,15 @@ export class AnalysisService {
 
     const image = await this.imageValidator.validate(input.file);
     const duplicate = await this.repository.findDuplicate(
+      input.userId,
       key.data,
       image.sha256,
     );
     if (duplicate && this.isExpiredUnconfirmed(duplicate)) {
-      const storageKey = await this.repository.deleteDraft(duplicate.id);
+      const storageKey = await this.repository.deleteDraft(
+        input.userId,
+        duplicate.id,
+      );
       if (storageKey) await this.storage.delete(storageKey);
     } else if (duplicate) {
       return this.mapDuplicate(duplicate);
@@ -84,11 +83,8 @@ export class AnalysisService {
         image.bytes,
         image.mimeType,
         context.data,
-        (extraction) => {
-          if (extraction.kind === 'vocabulary') {
-            this.vocabularyDrafts.assertSelectable(extraction);
-          }
-        },
+        (extraction) =>
+          this.kinds.forWire(extraction.kind)?.assertUsable?.(extraction),
       );
       const extraction = agentResult.extraction;
       if (extraction.kind === 'unsupported') {
@@ -102,23 +98,21 @@ export class AnalysisService {
         );
       }
 
-      const kind =
-        extraction.kind === 'calendar'
-          ? AnalysisKind.CALENDAR
-          : AnalysisKind.VOCABULARY;
-      const draft =
-        extraction.kind === 'calendar'
-          ? this.calendarDrafts.fromExtraction(extraction, context.data)
-          : this.vocabularyDrafts.fromExtraction(extraction);
+      const handler = this.kinds.forWire(extraction.kind);
+      if (!handler) {
+        throw new Error(`No handler is registered for ${extraction.kind}`);
+      }
+      const draft = handler.draftFromExtraction(extraction, context.data);
 
       const expiresAt = new Date(Date.now() + DRAFT_LIFETIME_MS);
       try {
         created = await this.repository.createAnalysis({
+          userId: input.userId,
           image,
           storageKey: stored.storageKey,
           accessTokenHash: stored.accessTokenHash,
           idempotencyKey: key.data,
-          kind,
+          kind: handler.kind,
           model: ANALYSIS_MODEL,
           attemptCount: agentResult.attemptCount,
           draft,
@@ -128,6 +122,7 @@ export class AnalysisService {
         // Only the write itself can have raced: a lookup after it succeeded
         // would match the row we just inserted and delete its screenshot.
         const racedDuplicate = await this.repository.findDuplicate(
+          input.userId,
           key.data,
           image.sha256,
         );
@@ -158,21 +153,24 @@ export class AnalysisService {
     return this.mapAnalysis(created, false);
   }
 
-  async reserve(id: string, input: unknown): Promise<unknown> {
-    const analysis = await this.requireAnalysis(id);
-    const item = this.repository.itemOf(analysis);
-    if (item) return this.mapItem(item);
+  async reserve(userId: string, id: string, input: unknown): Promise<unknown> {
+    const analysis = await this.requireAnalysis(userId, id);
+    if (analysis.item) return this.items.envelopeWithFreshToken(analysis.item);
     this.assertKind(analysis, AnalysisKind.CALENDAR, {
       code: 'RESERVATION_NOT_SUPPORTED',
       message: 'Vocabulary drafts are confirmed directly.',
     });
     this.assertDraftActive(analysis);
-    return this.calendarItems.reserve(analysis, input);
+    return this.calendar.reserve(analysis, input);
   }
 
-  async selectTerm(id: string, input: unknown): Promise<unknown> {
-    const analysis = await this.requireAnalysis(id);
-    if (this.repository.itemOf(analysis)) {
+  async selectTerm(
+    userId: string,
+    id: string,
+    input: unknown,
+  ): Promise<unknown> {
+    const analysis = await this.requireAnalysis(userId, id);
+    if (analysis.item) {
       throw new AnalysisApiException(
         HttpStatus.CONFLICT,
         'ITEM_ALREADY_CONFIRMED',
@@ -187,19 +185,22 @@ export class AnalysisService {
     return this.vocabularySelection.selectTerm(analysis, input);
   }
 
-  async finalize(id: string, input: unknown): Promise<unknown> {
-    const analysis = await this.requireAnalysis(id);
-    const item = this.repository.itemOf(analysis);
-    if (item) return this.mapItem(item);
+  async finalize(userId: string, id: string, input: unknown): Promise<unknown> {
+    const analysis = await this.requireAnalysis(userId, id);
+    if (analysis.item) return this.items.envelopeWithFreshToken(analysis.item);
     this.assertDraftActive(analysis);
 
-    return analysis.kind === AnalysisKind.CALENDAR
-      ? this.calendarItems.finalize(analysis, input)
-      : this.vocabularyItems.finalize(analysis, input);
+    const handler = this.kinds.forKind(analysis.kind);
+    const item = await this.repository.finalizeItem({
+      analysisId: analysis.id,
+      kind: analysis.kind,
+      ...handler.buildItem(analysis, input),
+    });
+    return this.items.envelopeWithFreshToken(item);
   }
 
-  async cancel(id: string): Promise<void> {
-    const analysis = await this.repository.findAnalysis(id);
+  async cancel(userId: string, id: string): Promise<void> {
+    const analysis = await this.repository.findAnalysis(userId, id);
     if (!analysis) return;
     if (analysis.status === AnalysisStatus.CONFIRMED) {
       throw new AnalysisApiException(
@@ -208,42 +209,36 @@ export class AnalysisService {
         'Delete the saved item instead.',
       );
     }
-    const storageKey = await this.repository.deleteDraft(id);
+    const storageKey = await this.repository.deleteDraft(userId, id);
     if (storageKey) await this.storage.delete(storageKey);
   }
 
   async purgeExpiredDrafts(now = new Date()): Promise<number> {
     const expired = await this.repository.expiredDrafts(now);
     for (const analysis of expired) {
-      const storageKey = await this.repository.deleteDraft(analysis.id);
+      const storageKey = await this.repository.deleteDraft(
+        analysis.userId,
+        analysis.id,
+      );
       if (storageKey) await this.storage.delete(storageKey);
     }
     return expired.length;
   }
 
   private async mapDuplicate(analysis: AnalysisRecord): Promise<unknown> {
-    const item = this.repository.itemOf(analysis);
-    if (item) return this.mapItem(item);
+    if (analysis.item) return this.items.envelopeWithFreshToken(analysis.item);
     return this.mapAnalysis(analysis, true);
   }
 
-  private mapItem(item: AnalysisItem): Promise<unknown> {
-    return item.kind === 'calendar'
-      ? this.calendarItems.mapWithFreshToken(item.record)
-      : this.vocabularyItems.mapWithFreshToken(item.record);
-  }
-
   private mapAnalysis(analysis: AnalysisRecord, reused: boolean): unknown {
-    const calendar = analysis.kind === AnalysisKind.CALENDAR;
+    const handler = this.kinds.forKind(analysis.kind);
     return {
       outcome: 'draft',
-      kind: calendar ? 'calendar' : 'vocabulary',
+      kind: handler.wireKind,
       reused,
       analysisId: analysis.id,
       expiresAt: analysis.expiresAt.toISOString(),
-      draft: calendar
-        ? this.calendarItems.parseDraft(analysis.draft)
-        : this.vocabularyItems.parseDraft(analysis.draft),
+      draft: handler.parseDraft(analysis.draft),
     };
   }
 
@@ -278,8 +273,12 @@ export class AnalysisService {
     );
   }
 
-  private async requireAnalysis(id: string): Promise<AnalysisRecord> {
-    const analysis = await this.repository.findAnalysis(id);
+  /** A draft of another user answers the same 404 as a draft that is gone. */
+  private async requireAnalysis(
+    userId: string,
+    id: string,
+  ): Promise<AnalysisRecord> {
+    const analysis = await this.repository.findAnalysis(userId, id);
     if (!analysis) {
       throw new AnalysisApiException(
         HttpStatus.NOT_FOUND,

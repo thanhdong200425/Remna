@@ -5,8 +5,12 @@ package com.dong.remna.core.data.library
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.domain.library.ScreenshotAccess
 import kotlinx.datetime.TimeZone
+import kotlinx.serialization.json.Json
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
+
+private const val KIND_CALENDAR = "calendar"
+private const val KIND_VOCABULARY = "vocabulary"
 
 /**
  * Wire shapes to domain models.
@@ -20,7 +24,20 @@ import kotlin.time.Instant
  * the right answer: a saved item with an unreadable `startAt` is a backend contract break, not
  * something to render half of.
  */
-class SavedItemMapper(private val baseUrl: String) {
+class SavedItemMapper(private val baseUrl: String, private val json: Json) {
+
+    /**
+     * One envelope of `GET /items`, or null for a kind this version of the app does not know.
+     *
+     * Null rather than a failure, so that a backend which has gained a kind does not take the whole
+     * library down in an app that predates it. A **known** kind whose body does not match still
+     * throws, like every other mapping here.
+     */
+    fun toDomain(envelope: SavedItemEnvelopeDto): SavedItem? = when (envelope.kind) {
+        KIND_CALENDAR -> toDomain(json.decodeFromJsonElement(CalendarItemDto.serializer(), envelope.item))
+        KIND_VOCABULARY -> toDomain(json.decodeFromJsonElement(VocabularyItemDto.serializer(), envelope.item))
+        else -> null
+    }
 
     fun toDomain(dto: CalendarItemDto): SavedItem.Event = SavedItem.Event(
         id = dto.id,

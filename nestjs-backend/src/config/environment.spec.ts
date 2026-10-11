@@ -13,21 +13,21 @@ describe('validateEnvironment', () => {
     expect(validateEnvironment({ ...required, PORT: '4000' })).toEqual({
       ...required,
       EMAIL_DAILY_CAP: 90,
-      ENABLE_UNAUTHENTICATED_PRODUCT_API: false,
       NODE_ENV: 'development',
       PORT: 4000,
       SCREENSHOT_STORAGE_PATH: '.runtime/screenshots',
     });
   });
 
-  it('rejects unauthenticated product routes in production', () => {
-    expect(() =>
-      validateEnvironment({
-        ...required,
-        ENABLE_UNAUTHENTICATED_PRODUCT_API: 'true',
-        NODE_ENV: 'production',
-      }),
-    ).toThrow('ENABLE_UNAUTHENTICATED_PRODUCT_API');
+  it('ignores the deleted flag for unauthenticated product routes', () => {
+    const environment = validateEnvironment({
+      ...required,
+      ENABLE_UNAUTHENTICATED_PRODUCT_API: 'true',
+    });
+
+    expect(environment).not.toHaveProperty(
+      'ENABLE_UNAUTHENTICATED_PRODUCT_API',
+    );
   });
 
   it('rejects the console email transport in production', () => {

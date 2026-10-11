@@ -143,6 +143,16 @@ class ChooseWordScreenTest {
         compose.onNodeWithText("Continue").assertIsDisplayed()
     }
 
+    /** In the demo, the sentence of the screen is in the demo header, and it shows one time. */
+    @Test
+    fun aSampleShowsTheDemoHeader() {
+        setScreen(state().copy(isSample = true))
+
+        compose.onNodeWithText("Demo · step 2 of 4").assertIsDisplayed()
+        compose.onNodeWithText("Skip").assertIsDisplayed()
+        compose.onNodeWithText("Tap the word you meant. Remnas found 2 words in this sentence.").assertIsDisplayed()
+    }
+
     private fun state(
         candidates: List<VocabularyCandidate> = listOf(proposal, skepticism),
         selected: VocabularyCandidate? = null,

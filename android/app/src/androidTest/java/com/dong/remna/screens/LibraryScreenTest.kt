@@ -116,6 +116,21 @@ class LibraryScreenTest {
     }
 
     @Test
+    fun theProfileTabCallsBack() {
+        var opened = 0
+        compose.setRemnaContent {
+            LibraryScreen(
+                uiState = LibraryUiState(groups = groups, savedCount = 2, loading = false),
+                onProfileClick = { opened++ },
+            )
+        }
+
+        compose.onNodeWithContentDescription("Profile").performClick()
+
+        assertEquals(1, opened)
+    }
+
+    @Test
     fun theThreeFiltersFitOnANarrowPhone() {
         setLibrary(LibraryUiState(groups = groups, savedCount = 2, loading = false), size = Screen.Compact)
 

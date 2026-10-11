@@ -49,7 +49,7 @@ fun VocabularyItemDetailRoute(
 ) {
     val viewModel: SavedItemDetailViewModel =
         hiltViewModel<SavedItemDetailViewModel, SavedItemDetailViewModel.Factory>(
-            creationCallback = { factory -> factory.create(AnalysisKind.Vocabulary, itemId) },
+            creationCallback = { factory -> factory.create(itemId) },
         )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 

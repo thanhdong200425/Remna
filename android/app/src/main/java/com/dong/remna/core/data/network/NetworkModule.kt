@@ -4,12 +4,14 @@ import android.content.Context
 import android.net.ConnectivityManager
 import com.dong.remna.ApiBaseUrl
 import com.dong.remna.BuildConfig
+import com.dong.remna.core.data.auth.AccessTokenProvider
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -24,6 +26,12 @@ import javax.inject.Singleton
  *
  * The analyze call gets a *derived* client rather than a second one, for the same reason: it shares
  * the pool and every interceptor, and changes exactly one setting.
+ *
+ * The clients, each derived from the one before it with `newBuilder()`:
+ *
+ * - [PlainClient]: no access token. The auth routes.
+ * - no qualifier: adds the access token. Product routes and Coil.
+ * - [AnalyzeClient]: the product client with a long read timeout.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -75,9 +83,15 @@ object NetworkModule {
         coerceInputValues = true
     }
 
+    /**
+     * The client with no access token. Only the auth routes use it directly.
+     *
+     * It is also the base of every other client, so all of them share one connection pool.
+     */
     @Provides
     @Singleton
-    fun providesOkHttpClient(): OkHttpClient = OkHttpClient.Builder()
+    @PlainClient
+    fun providesPlainOkHttpClient(): OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .writeTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -92,6 +106,26 @@ object NetworkModule {
             }
         }
         .build()
+
+    /**
+     * The client for product routes and for Coil. It sends the access token, and on a 401 it
+     * refreshes once and tries again once.
+     *
+     * It has no qualifier on purpose. Every caller that asks for an [OkHttpClient] gets the token:
+     * [RemnaApi], the analyze client, and the image loader that reads screenshots.
+     *
+     * The logging interceptor of the plain client runs before [BearerInterceptor], so it never
+     * prints the `Authorization` header.
+     */
+    @Provides
+    @Singleton
+    fun providesOkHttpClient(@PlainClient plain: OkHttpClient, tokens: AccessTokenProvider): OkHttpClient {
+        val apiBaseUrl = ApiBaseUrl.VALUE.toHttpUrl()
+        return plain.newBuilder()
+            .addInterceptor(BearerInterceptor(tokens, apiBaseUrl))
+            .authenticator(TokenAuthenticator(tokens, apiBaseUrl))
+            .build()
+    }
 
     /**
      * The analyze client: the shared one with a read timeout long enough for the model to answer.
@@ -118,6 +152,11 @@ object NetworkModule {
     @Provides
     @Singleton
     fun providesRetrofit(client: OkHttpClient, json: Json): Retrofit = retrofit(client, json)
+
+    @Provides
+    @Singleton
+    @PlainClient
+    fun providesPlainRetrofit(@PlainClient client: OkHttpClient, json: Json): Retrofit = retrofit(client, json)
 
     @Provides
     @Singleton

@@ -10,10 +10,7 @@ import com.dong.remna.core.data.analysis.SelectTermDto
 import com.dong.remna.core.data.analysis.SelectionResponseDto
 import com.dong.remna.core.data.analysis.VocabularyCardDto
 import com.dong.remna.core.data.analysis.VocabularyDraftDto
-import com.dong.remna.core.data.library.CalendarItemDetailDto
-import com.dong.remna.core.data.library.CalendarItemDto
-import com.dong.remna.core.data.library.VocabularyItemDetailDto
-import com.dong.remna.core.data.library.VocabularyItemDto
+import com.dong.remna.core.data.library.SavedItemEnvelopeDto
 import com.dong.remna.core.data.network.RemnaApi
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -121,60 +118,40 @@ class FakeRemnaApi(private val journal: TestJournal? = null) : RemnaApi {
         return finalizeVocabularyResponse
     }
 
-    // The library. Lists default to empty, which is a fresh install.
+    // The library. The list defaults to empty, which is a fresh install.
 
-    var calendarItemList: List<CalendarItemDto> = emptyList()
-    var vocabularyItemList: List<VocabularyItemDto> = emptyList()
-    var listCalendarFailure: Throwable? = null
-    var listVocabularyFailure: Throwable? = null
+    var itemList: List<SavedItemEnvelopeDto> = emptyList()
+    var listFailure: Throwable? = null
+
+    /** When set, [items] waits for it. For a list request that is still on the way. */
+    var listGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
     /** What a single-item read answers. A missing entry is a 404, as the backend gives. */
-    var calendarItemsById: Map<String, CalendarItemDto> = emptyMap()
-    var vocabularyItemsById: Map<String, VocabularyItemDto> = emptyMap()
+    var itemsById: Map<String, SavedItemEnvelopeDto> = emptyMap()
 
-    var deleteCalendarItemFailure: Throwable? = null
-    var deleteVocabularyItemFailure: Throwable? = null
+    var deleteItemFailure: Throwable? = null
 
-    val deletedCalendarItemIds = mutableListOf<String>()
-    val deletedVocabularyItemIds = mutableListOf<String>()
-    var calendarListCalls = 0
-    var vocabularyListCalls = 0
+    val deletedItemIds = mutableListOf<String>()
+    var listCalls = 0
     val readItemIds = mutableListOf<String>()
 
-    override suspend fun calendarItems(): List<CalendarItemDetailDto> {
-        calendarListCalls++
-        listCalendarFailure?.let { throw it }
-        return calendarItemList.map { CalendarItemDetailDto(it) }
+    override suspend fun items(): List<SavedItemEnvelopeDto> {
+        listCalls++
+        val answer = itemList
+        listGate?.await()
+        listFailure?.let { throw it }
+        return answer
     }
 
-    override suspend fun vocabularyItems(): List<VocabularyItemDetailDto> {
-        vocabularyListCalls++
-        listVocabularyFailure?.let { throw it }
-        return vocabularyItemList.map { VocabularyItemDetailDto(it) }
-    }
-
-    override suspend fun calendarItem(id: String): CalendarItemDetailDto {
+    override suspend fun item(id: String): SavedItemEnvelopeDto {
         readItemIds += id
-        val item = calendarItemsById[id] ?: throw notFound("CALENDAR_ITEM_NOT_FOUND")
-        return CalendarItemDetailDto(item)
+        return itemsById[id] ?: throw notFound("ITEM_NOT_FOUND")
     }
 
-    override suspend fun vocabularyItem(id: String): VocabularyItemDetailDto {
-        readItemIds += id
-        val item = vocabularyItemsById[id] ?: throw notFound("VOCABULARY_ITEM_NOT_FOUND")
-        return VocabularyItemDetailDto(item)
-    }
-
-    override suspend fun deleteCalendarItem(id: String) {
-        journal?.record("deleteCalendarItem")
-        deletedCalendarItemIds += id
-        deleteCalendarItemFailure?.let { throw it }
-    }
-
-    override suspend fun deleteVocabularyItem(id: String) {
-        journal?.record("deleteVocabularyItem")
-        deletedVocabularyItemIds += id
-        deleteVocabularyItemFailure?.let { throw it }
+    override suspend fun deleteItem(id: String) {
+        journal?.record("deleteItem")
+        deletedItemIds += id
+        deleteItemFailure?.let { throw it }
     }
 
     private fun notFound(code: String): HttpException =

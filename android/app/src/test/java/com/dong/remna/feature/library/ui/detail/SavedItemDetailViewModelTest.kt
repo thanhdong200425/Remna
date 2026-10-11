@@ -3,7 +3,6 @@ package com.dong.remna.feature.library.ui.detail
 import app.cash.turbine.test
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
-import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.testing.FakeSavedItemsRepository
 import com.dong.remna.core.testing.SavedItemFixtures
 import kotlinx.coroutines.Dispatchers
@@ -30,29 +29,29 @@ class SavedItemDetailViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel(kind: AnalysisKind = AnalysisKind.Calendar, id: String = "e1") =
-        SavedItemDetailViewModel(repository, kind, id)
+    private fun viewModel(id: String = "e1") = SavedItemDetailViewModel(repository, id)
 
     @Test
-    fun `the item is read once, from the route its kind names`() = runTest {
+    fun `the item is read once, by its id`() = runTest {
         repository.itemResult = AppResult.Success(SavedItemFixtures.event("e1"))
 
         val viewModel = viewModel()
         advanceUntilIdle()
 
-        assertEquals(listOf(AnalysisKind.Calendar to "e1"), repository.readItems)
+        assertEquals(listOf("e1"), repository.readItemIds)
         assertEquals("e1", viewModel.uiState.value.item?.id)
         assertFalse(viewModel.uiState.value.loading)
     }
 
     @Test
-    fun `a vocabulary item is read from the vocabulary route`() = runTest {
+    fun `a vocabulary item is read the same way`() = runTest {
         repository.itemResult = AppResult.Success(SavedItemFixtures.word("w1"))
 
-        viewModel(AnalysisKind.Vocabulary, "w1")
+        val viewModel = viewModel("w1")
         advanceUntilIdle()
 
-        assertEquals(listOf(AnalysisKind.Vocabulary to "w1"), repository.readItems)
+        assertEquals(listOf("w1"), repository.readItemIds)
+        assertEquals("w1", viewModel.uiState.value.item?.id)
     }
 
     /**
@@ -63,13 +62,13 @@ class SavedItemDetailViewModelTest {
     fun `retry reads again`() = runTest {
         val viewModel = viewModel()
         advanceUntilIdle()
-        assertEquals(1, repository.readItems.size)
+        assertEquals(1, repository.readItemIds.size)
 
         repository.itemResult = AppResult.Success(SavedItemFixtures.event("e1"))
         viewModel.reload()
         advanceUntilIdle()
 
-        assertEquals(2, repository.readItems.size)
+        assertEquals(2, repository.readItemIds.size)
         assertEquals("e1", viewModel.uiState.value.item?.id)
     }
 

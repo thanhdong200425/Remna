@@ -1,21 +1,23 @@
 package com.dong.remna.core.data.library
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 
 /**
- * The saved-item bodies, as `calendar-item.service.ts` and `vocabulary-item.service.ts` build them.
+ * The saved-item bodies, as the backend's `calendar.handler.ts` and `vocabulary.handler.ts` build
+ * them.
  *
  * These are **response** DTOs, so unlike the request bodies in `CalendarApiDto.kt` they may carry
  * defaults: the no-defaults rule there exists because the backend declares request fields
  * `.nullable()` rather than `.optional()`, and a dropped key is a 422. Nothing here is ever encoded.
  *
- * Both routes answer with the same envelope the analyze call uses for an already-saved screenshot:
- * `{ outcome: "existing_item", kind, reused: true, item }`. The list routes return an array of
- * those envelopes, not an array of items.
+ * Every item route answers with the same envelope the analyze call uses for an already-saved
+ * screenshot: `{ outcome: "existing_item", kind, reused: true, item }`. `GET /items` returns an
+ * array of those envelopes, of every kind, not an array of items.
  *
- * `screenshot` is the one key that can be missing rather than null. The list mapper calls
- * `mapExisting(item)` with no access argument, and `JSON.stringify` drops an `undefined` value — so
- * a list row has no `screenshot` key at all, which is why the library list cannot show thumbnails.
+ * `screenshot` is the one key that can be missing rather than null. The list builds each envelope
+ * with no access argument, and `JSON.stringify` drops an `undefined` value — so a list row has no
+ * `screenshot` key at all, which is why the library list cannot show thumbnails.
  */
 @Serializable
 data class ScreenshotAccessDto(val url: String, val accessToken: String)
@@ -49,8 +51,11 @@ data class VocabularyItemDto(
     val screenshot: ScreenshotAccessDto? = null,
 )
 
+/**
+ * One saved item of any kind, as every item route wraps it.
+ *
+ * [item] stays a [JsonObject] because its shape depends on [kind], the same reason
+ * `AnalyzeResponseDto.draft` does. `SavedItemMapper` picks the DTO to decode it with.
+ */
 @Serializable
-data class CalendarItemDetailDto(val item: CalendarItemDto)
-
-@Serializable
-data class VocabularyItemDetailDto(val item: VocabularyItemDto)
+data class SavedItemEnvelopeDto(val kind: String, val item: JsonObject)

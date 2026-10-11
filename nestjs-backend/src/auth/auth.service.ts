@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
+import { AnalysisRepository } from '../analysis/analysis.repository';
+import { ImageStorageService } from '../analysis/image-storage.service';
 import { AuthApiException, authErrors } from './auth-api.exception';
 import { AuthCodeService } from './auth-code.service';
 import { AuthHasher } from './auth-hasher';
@@ -45,6 +47,8 @@ export class AuthService {
     private readonly limits: AuthRateLimiter,
     private readonly emails: EmailSender,
     private readonly google: GoogleIdTokenVerifier,
+    private readonly productData: AnalysisRepository,
+    private readonly screenshots: ImageStorageService,
   ) {}
 
   async checkEmail(
@@ -281,18 +285,38 @@ export class AuthService {
   }
 
   /**
-   * Product data gets a `userId` in the ownership step of the rollout. Until
-   * then the user and the sessions are all there is to delete.
+   * Deletes the user and everything the user owns.
+   *
+   * PostgreSQL deletes the sessions, screenshots, analyses and items with the
+   * user (ON DELETE CASCADE). The screenshot files are not in PostgreSQL, so
+   * their keys are read before the rows are gone and the files are deleted
+   * after. Rows first, files second: a file without a row cannot be read by
+   * anyone, but a row without a file would be a broken item.
    */
   async deleteAccount(userId: string): Promise<void> {
     const user = await this.repository.findUserById(userId);
     if (!user) throw authErrors.unauthenticated();
+    const storageKeys = await this.productData.screenshotKeysOf(user.id);
     await this.repository.deleteUser(user.id);
+    await this.deleteScreenshotFiles(storageKeys);
     try {
       await this.codes.deleteEverythingFor(user.email);
     } catch {
       // The keys expire on their own within 30 minutes.
       this.logger.warn('Could not delete Redis keys of a deleted account');
+    }
+  }
+
+  /** One file that cannot be deleted must not keep the others on disk. */
+  private async deleteScreenshotFiles(storageKeys: string[]): Promise<void> {
+    const results = await Promise.allSettled(
+      storageKeys.map((key) => this.screenshots.delete(key)),
+    );
+    const failed = results.filter((result) => result.status === 'rejected');
+    if (failed.length > 0) {
+      this.logger.warn(
+        `Could not delete ${failed.length} screenshot files of a deleted account`,
+      );
     }
   }
 

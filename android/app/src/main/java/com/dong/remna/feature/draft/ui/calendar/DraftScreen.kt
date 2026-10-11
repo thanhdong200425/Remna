@@ -57,6 +57,7 @@ import com.dong.remna.core.designsystem.components.RemnaDateTimeField
 import com.dong.remna.core.designsystem.components.RemnaDateTimeMode
 import com.dong.remna.core.designsystem.components.RemnaFormField
 import com.dong.remna.core.designsystem.components.RemnaHeaderAction
+import com.dong.remna.core.designsystem.components.RemnaHeaderLeading
 import com.dong.remna.core.designsystem.components.RemnaIcon
 import com.dong.remna.core.designsystem.components.RemnaIconName
 import com.dong.remna.core.designsystem.components.RemnaScreenHeader
@@ -70,6 +71,9 @@ import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.domain.calendar.CalendarField
 import com.dong.remna.core.domain.calendar.CalendarWarning
 import com.dong.remna.core.domain.calendar.WritableCalendar
+import com.dong.remna.core.ui.DemoHeader
+import com.dong.remna.core.ui.DemoStep
+import com.dong.remna.core.ui.SampleActions
 import com.dong.remna.core.ui.domainErrorMessage
 import com.dong.remna.feature.draft.ui.DiscardDialog
 import kotlinx.datetime.LocalDateTime
@@ -93,6 +97,7 @@ fun DraftRoute(
     onExpiredWithEvent: (eventRemoved: Boolean) -> Unit,
     onLeft: () -> Unit,
     onOpenChooseWord: () -> Unit,
+    onSampleFinished: (saved: Boolean, demoSteps: Int) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DraftViewModel = hiltViewModel(),
 ) {
@@ -106,6 +111,7 @@ fun DraftRoute(
                 is DraftEvent.ExpiredWithEvent -> onExpiredWithEvent(event.eventRemoved)
                 DraftEvent.Left -> onLeft()
                 DraftEvent.OpenChooseWord -> onOpenChooseWord()
+                is DraftEvent.SampleFinished -> onSampleFinished(event.saved, DemoStep.EVENT_TOTAL)
             }
         }
     }
@@ -136,6 +142,7 @@ fun DraftRoute(
         onDiscardConfirm = viewModel::onDiscardConfirm,
         onPermissionRetry = requestCalendarPermission,
         modifier = modifier,
+        onSkipDemo = viewModel::onSkipDemo,
     )
 }
 
@@ -187,6 +194,7 @@ internal fun DraftScreen(
     onDiscardConfirm: () -> Unit,
     onPermissionRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    onSkipDemo: () -> Unit = {},
     now: LocalDateTime = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()),
 ) {
     val draft = uiState.draft
@@ -196,19 +204,36 @@ internal fun DraftScreen(
     val editable = !uiState.isLocked
 
     Column(modifier = modifier.fillMaxSize().background(RemnaColors.Background)) {
-        RemnaScreenHeader(
-            title = stringResource(R.string.draft_title),
-            onLeadingClick = onBack,
-            action = uiState.screenshotUri?.let {
-                RemnaHeaderAction(
-                    icon = RemnaIconName.Image,
-                    label = stringResource(
-                        if (uiState.showScreenshot) R.string.draft_hide_screenshot else R.string.draft_show_screenshot,
-                    ),
-                    onClick = onToggleScreenshot,
-                )
-            },
-        )
+        if (uiState.isSample) {
+            // The demo header has no place for the screenshot button. The user saw the sample one
+            // step before.
+            DemoHeader(
+                step = DemoStep.EventDraft,
+                title = stringResource(R.string.draft_title),
+                help = stringResource(R.string.demo_event_help),
+                leading = RemnaHeaderLeading.Back,
+                onLeadingClick = onBack,
+                onSkip = onSkipDemo,
+            )
+        } else {
+            RemnaScreenHeader(
+                title = stringResource(R.string.draft_title),
+                onLeadingClick = onBack,
+                action = uiState.screenshotUri?.let {
+                    RemnaHeaderAction(
+                        icon = RemnaIconName.Image,
+                        label = stringResource(
+                            if (uiState.showScreenshot) {
+                                R.string.draft_hide_screenshot
+                            } else {
+                                R.string.draft_show_screenshot
+                            },
+                        ),
+                        onClick = onToggleScreenshot,
+                    )
+                },
+            )
+        }
 
         if (draft == null) {
             // The flow is being read, or has just been emptied by a confirm. Either way the screen is
@@ -365,23 +390,36 @@ internal fun DraftScreen(
             }
         }
 
-        RemnaActionRow(modifier = Modifier.padding(16.dp).padding(top = 12.dp).navigationBarsPadding()) {
-            RemnaButton(
-                label = stringResource(R.string.draft_discard),
-                onClick = onDiscardRequest,
-                variant = RemnaButtonVariant.Danger,
-                enabled = !uiState.saving,
-                modifier = Modifier.weight(1f),
+        val actionsModifier = Modifier.padding(16.dp).padding(top = 12.dp).navigationBarsPadding()
+        // Never disabled by validation: tapping with errors showing is how the user is told which
+        // field is wrong, and a dead button explains nothing. Expo makes the same call.
+        val confirmEnabled = uiState.canConfirm || uiState.errors.isNotEmpty()
+        if (uiState.isSample) {
+            SampleActions(
+                saveLabel = stringResource(if (uiState.isRetry) R.string.draft_retry else R.string.sample_save),
+                onSave = onConfirm,
+                onDiscard = onDiscardRequest,
+                saving = uiState.saving,
+                saveEnabled = confirmEnabled,
+                modifier = actionsModifier,
             )
-            RemnaButton(
-                label = stringResource(if (uiState.isRetry) R.string.draft_retry else R.string.draft_create),
-                onClick = onConfirm,
-                loading = uiState.saving,
-                // Never disabled by validation: tapping with errors showing is how the user is told
-                // which field is wrong, and a dead button explains nothing. Expo makes the same call.
-                enabled = uiState.canConfirm || uiState.errors.isNotEmpty(),
-                modifier = Modifier.weight(1.8f),
-            )
+        } else {
+            RemnaActionRow(modifier = actionsModifier) {
+                RemnaButton(
+                    label = stringResource(R.string.draft_discard),
+                    onClick = onDiscardRequest,
+                    variant = RemnaButtonVariant.Danger,
+                    enabled = !uiState.saving,
+                    modifier = Modifier.weight(1f),
+                )
+                RemnaButton(
+                    label = stringResource(if (uiState.isRetry) R.string.draft_retry else R.string.draft_create),
+                    onClick = onConfirm,
+                    loading = uiState.saving,
+                    enabled = confirmEnabled,
+                    modifier = Modifier.weight(1.8f),
+                )
+            }
         }
     }
 

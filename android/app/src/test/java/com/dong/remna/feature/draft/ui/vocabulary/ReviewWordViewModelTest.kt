@@ -5,6 +5,7 @@ import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.domain.analysis.DraftAnalysis
 import com.dong.remna.core.domain.analysis.PersistedFlow
+import com.dong.remna.core.domain.analysis.SampleKind
 import com.dong.remna.core.domain.analysis.VocabularySelection
 import com.dong.remna.core.domain.vocabulary.CandidateOrigin
 import com.dong.remna.core.domain.vocabulary.VocabularyCandidate
@@ -205,6 +206,49 @@ class ReviewWordViewModelTest {
             assertEquals(ReviewWordEvent.Left, awaitItem())
             assertEquals(1, repository.rejectCalls)
         }
+    }
+
+    // --- onboarding sample ----------------------------------------------------------------------
+
+    @Test
+    fun `saving a sample ends the sample instead of opening the word`() = runTest {
+        val viewModel = viewModel(flowWith().copy(sample = SampleKind.Word))
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isSample)
+
+        viewModel.events.test {
+            viewModel.onSave()
+            advanceUntilIdle()
+            assertEquals(ReviewWordEvent.SampleFinished(saved = true), awaitItem())
+        }
+    }
+
+    @Test
+    fun `a sample is discarded without the dialog`() = runTest {
+        val repository = FakeAnalysisFlowRepository(flowWith().copy(sample = SampleKind.Word))
+        val viewModel = viewModel(repository = repository)
+        advanceUntilIdle()
+
+        viewModel.events.test {
+            viewModel.onDiscardRequest()
+            advanceUntilIdle()
+            assertEquals(ReviewWordEvent.SampleFinished(saved = false), awaitItem())
+        }
+        assertEquals(1, repository.rejectCalls)
+    }
+
+    @Test
+    fun `skipping the demo discards the sample and leaves, without the share guide`() = runTest {
+        val repository = FakeAnalysisFlowRepository(flowWith().copy(sample = SampleKind.Word))
+        val viewModel = viewModel(repository = repository)
+        advanceUntilIdle()
+
+        viewModel.events.test {
+            viewModel.onSkipDemo()
+            advanceUntilIdle()
+            assertEquals(ReviewWordEvent.Left, awaitItem())
+        }
+        assertEquals(1, repository.rejectCalls)
     }
 
     // --- helpers --------------------------------------------------------------------------------

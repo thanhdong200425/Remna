@@ -8,26 +8,27 @@ without approval.
 
 - Global prefix: `/api` (`app.setGlobalPrefix('api')`).
 - Liveness and readiness routes are public.
-- The calendar product API may be unauthenticated only behind
-  `ENABLE_UNAUTHENTICATED_PRODUCT_API=true` (local development). No tokens, no auth headers on those
-  routes. That flag cannot be true in production.
-- Future hosted user-data routes require an approved authentication and authorization contract.
+- Every product route (`/analyses`, `/items`) needs `Authorization: Bearer <access token>` and
+  works only on the rows of that user. Without a valid token it answers `401 UNAUTHENTICATED`.
+  There is no setting that opens these routes.
+- A new product route gets `AccessTokenGuard`, and every query for it has `userId` in its `where`.
+  A row of another user answers the same `404` as a missing row.
 - Auth follows `docs/auth-contract.md`: `/api/auth/*` and `/api/me` (`src/auth/`), sessions in
-  PostgreSQL, rate limits and email codes in Redis. Product data has no owner yet (rollout step 3).
+  PostgreSQL, rate limits and email codes in Redis. Product data belongs to one user (rollout
+  step 3, done).
   Read the contract before any change to auth, sessions, rate limits, or data ownership.
 
 ## Product API
 
-| Endpoint                                | Notes                                                                                                                                                                                                         |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /analyses`                        | multipart `screenshot` + `context` JSON string, header `Idempotency-Key`. Answers `outcome: "draft"` or `outcome: "existing_item"`; an unsupported screenshot is an error with code `UNSUPPORTED_SCREENSHOT`. |
-| `POST /analyses/:id/reservation`        | Calendar only                                                                                                                                                                                                 |
-| `POST /analyses/:id/finalize`           | Calendar sends `androidCalendarId` + `androidEventId`; vocabulary sends the card                                                                                                                              |
-| `POST /analyses/:id/selection`          | Vocabulary typed-word fallback only — tapping a listed candidate makes no request                                                                                                                             |
-| `DELETE /analyses/:id`                  | Reject / discard                                                                                                                                                                                              |
-| `GET`, `DELETE /calendar-items[/:id]`   |                                                                                                                                                                                                               |
-| `GET`, `DELETE /vocabulary-items[/:id]` |                                                                                                                                                                                                               |
-| `GET /{items}/:id/screenshot`           | See below                                                                                                                                                                                                     |
+| Endpoint                         | Notes                                                                                                                                                                                                         |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /analyses`                 | multipart `screenshot` + `context` JSON string, header `Idempotency-Key`. Answers `outcome: "draft"` or `outcome: "existing_item"`; an unsupported screenshot is an error with code `UNSUPPORTED_SCREENSHOT`. |
+| `POST /analyses/:id/reservation` | Calendar only                                                                                                                                                                                                 |
+| `POST /analyses/:id/finalize`    | Calendar sends `androidCalendarId` + `androidEventId`; vocabulary sends the card                                                                                                                              |
+| `POST /analyses/:id/selection`   | Vocabulary typed-word fallback only — tapping a listed candidate makes no request                                                                                                                             |
+| `DELETE /analyses/:id`           | Reject / discard                                                                                                                                                                                              |
+| `GET`, `DELETE /items[/:id]`     | Every kind in one list, newest first. A missing item is `ITEM_NOT_FOUND`.                                                                                                                                     |
+| `GET /items/:id/screenshot`      | See below                                                                                                                                                                                                     |
 
 Error envelope on non-2xx: `{ code, message, fieldErrors? }`. Map `code` to typed client errors.
 
@@ -35,6 +36,11 @@ Error envelope on non-2xx: `{ code, message, fieldErrors? }`. Map `code` to type
 read** and never on list reads; the client passes it back in the `x-remna-screenshot-token`
 **header**, and the route sends `Cache-Control: private, no-store`. Cached screenshot URLs are stale
 by design. List reads issue no token, so the library list cannot show thumbnails.
+
+**One `Item` table holds confirmed items of every kind.** The fields of a kind are in
+`Item.payload` (JSON). PostgreSQL does not check them, so each kind validates the payload with zod
+on every write and every read. A new kind implements `KindHandler`
+(`src/analysis/kind-handler.ts`) and adds one entry to the handler list in `ItemsModule`.
 
 **`POST /analyses` can block ~125 s** (`MAX_ATTEMPTS=2 × ATTEMPT_TIMEOUT_MS=60_000`). Keep the
 client call behind a repository seam: it is the single most likely thing to change (for example to

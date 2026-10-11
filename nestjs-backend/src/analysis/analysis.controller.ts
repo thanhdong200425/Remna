@@ -8,15 +8,24 @@ import {
   Param,
   Post,
   UploadedFile,
+  UseFilters,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBody, ApiConsumes, ApiHeader, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiHeader,
+  ApiTags,
+} from '@nestjs/swagger';
+import { AccessTokenGuard, CurrentAuth } from '../auth/access-token.guard';
+import { AuthExceptionFilter } from '../auth/auth-api.exception';
+import type { AccessTokenClaims } from '../auth/auth-tokens.service';
 import { AnalysisApiException } from './analysis-api.exception';
 import { AnalysisService } from './analysis.service';
 import { AnalyzeScreenshotDto } from './analyze-screenshot.dto';
-import { LocalProductApiGuard } from './local-product-api.guard';
 
 type UploadedScreenshot = {
   buffer?: Buffer;
@@ -24,9 +33,12 @@ type UploadedScreenshot = {
   size?: number;
 };
 
+/** Every route works only on the drafts of the user in the access token. */
 @ApiTags('analyses')
+@ApiBearerAuth()
 @Controller('analyses')
-@UseGuards(LocalProductApiGuard)
+@UseGuards(AccessTokenGuard)
+@UseFilters(AuthExceptionFilter)
 export class AnalysisController {
   constructor(private readonly service: AnalysisService) {}
 
@@ -50,11 +62,13 @@ export class AnalysisController {
     }),
   )
   analyze(
+    @CurrentAuth() auth: AccessTokenClaims,
     @UploadedFile() file: UploadedScreenshot | undefined,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
     @Body('context') rawContext: string | undefined,
   ): Promise<unknown> {
     return this.service.analyze({
+      userId: auth.userId,
       file: file ?? {},
       idempotencyKey,
       context: this.parseContext(rawContext),
@@ -63,25 +77,40 @@ export class AnalysisController {
 
   /** Calendar only. Freezes validated values before the Android event is written. */
   @Post(':id/reservation')
-  reserve(@Param('id') id: string, @Body() body: unknown): Promise<unknown> {
-    return this.service.reserve(id, body);
+  reserve(
+    @CurrentAuth() auth: AccessTokenClaims,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<unknown> {
+    return this.service.reserve(auth.userId, id, body);
   }
 
   /** Vocabulary only. The typed-word fallback; tapping a listed candidate is client-side. */
   @Post(':id/selection')
-  selectTerm(@Param('id') id: string, @Body() body: unknown): Promise<unknown> {
-    return this.service.selectTerm(id, body);
+  selectTerm(
+    @CurrentAuth() auth: AccessTokenClaims,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<unknown> {
+    return this.service.selectTerm(auth.userId, id, body);
   }
 
   @Post(':id/finalize')
-  finalize(@Param('id') id: string, @Body() body: unknown): Promise<unknown> {
-    return this.service.finalize(id, body);
+  finalize(
+    @CurrentAuth() auth: AccessTokenClaims,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<unknown> {
+    return this.service.finalize(auth.userId, id, body);
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  cancel(@Param('id') id: string): Promise<void> {
-    return this.service.cancel(id);
+  cancel(
+    @CurrentAuth() auth: AccessTokenClaims,
+    @Param('id') id: string,
+  ): Promise<void> {
+    return this.service.cancel(auth.userId, id);
   }
 
   private parseContext(value: string | undefined): unknown {

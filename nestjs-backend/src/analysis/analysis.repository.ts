@@ -5,10 +5,7 @@ import {
   Prisma,
 } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import type {
-  CalendarDraft,
-  ReservationDraft,
-} from '../calendar/calendar.schemas';
+import type { ReservationDraft } from '../calendar/calendar.schemas';
 import type { VocabularyDraft } from '../vocabulary/vocabulary.schemas';
 import type { ValidatedImage } from './image-validator.service';
 
@@ -17,63 +14,54 @@ const NEVER_EXPIRES = new Date('9999-12-31T23:59:59.999Z');
 
 const itemInclude = {
   screenshot: true,
-} satisfies Prisma.CalendarItemInclude;
+} satisfies Prisma.ItemInclude;
 
 const analysisInclude = {
   screenshot: true,
-  calendarItem: { include: itemInclude },
-  vocabularyItem: { include: itemInclude },
+  item: { include: itemInclude },
 } satisfies Prisma.AnalysisInclude;
 
 export type AnalysisRecord = Prisma.AnalysisGetPayload<{
   include: typeof analysisInclude;
 }>;
-export type CalendarItemRecord = Prisma.CalendarItemGetPayload<{
-  include: typeof itemInclude;
-}>;
-export type VocabularyItemRecord = Prisma.VocabularyItemGetPayload<{
+export type ItemRecord = Prisma.ItemGetPayload<{
   include: typeof itemInclude;
 }>;
 
-export type AnalysisItem =
-  | { kind: 'calendar'; record: CalendarItemRecord }
-  | { kind: 'vocabulary'; record: VocabularyItemRecord };
-
+/**
+ * Product rows belong to one user. A method that reads or deletes a row for a
+ * request takes `userId` and puts it in the `where`, so a row of another user
+ * is the same as a row that does not exist. Never load by `id` alone and
+ * check the owner after.
+ */
 @Injectable()
 export class AnalysisRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** The confirmed item behind an analysis, of whichever kind, if it exists. */
-  itemOf(analysis: AnalysisRecord): AnalysisItem | null {
-    if (analysis.calendarItem) {
-      return { kind: 'calendar', record: analysis.calendarItem };
-    }
-    if (analysis.vocabularyItem) {
-      return { kind: 'vocabulary', record: analysis.vocabularyItem };
-    }
-    return null;
-  }
-
+  /** The same key or the same image, from this user only. */
   findDuplicate(
+    userId: string,
     idempotencyKey: string,
     sha256: string,
   ): Promise<AnalysisRecord | null> {
     return this.prisma.analysis.findFirst({
       where: {
+        userId,
         OR: [{ idempotencyKey }, { screenshot: { sha256 } }],
       },
       include: analysisInclude,
     });
   }
 
-  findAnalysis(id: string): Promise<AnalysisRecord | null> {
-    return this.prisma.analysis.findUnique({
-      where: { id },
+  findAnalysis(userId: string, id: string): Promise<AnalysisRecord | null> {
+    return this.prisma.analysis.findFirst({
+      where: { id, userId },
       include: analysisInclude,
     });
   }
 
   async createAnalysis(input: {
+    userId: string;
     image: ValidatedImage;
     storageKey: string;
     accessTokenHash: string;
@@ -81,12 +69,13 @@ export class AnalysisRepository {
     kind: AnalysisKind;
     model: string;
     attemptCount: number;
-    draft: CalendarDraft | VocabularyDraft;
+    draft: Prisma.InputJsonObject;
     expiresAt: Date;
   }): Promise<AnalysisRecord> {
     return this.prisma.$transaction(async (transaction) => {
       const screenshot = await transaction.screenshot.create({
         data: {
+          userId: input.userId,
           sha256: input.image.sha256,
           mimeType: input.image.mimeType,
           byteSize: input.image.byteSize,
@@ -100,6 +89,7 @@ export class AnalysisRepository {
 
       return transaction.analysis.create({
         data: {
+          userId: input.userId,
           screenshotId: screenshot.id,
           idempotencyKey: input.idempotencyKey,
           kind: input.kind,
@@ -133,20 +123,21 @@ export class AnalysisRepository {
     });
   }
 
-  async finalizeCalendar(input: {
+  /**
+   * The one write path for a confirmed item of any kind. Idempotent: a second
+   * call for the same analysis returns the item the first one created.
+   *
+   * The caller has loaded the analysis with its `userId`. The item gets the
+   * owner of that analysis, so the two can never differ.
+   */
+  async finalizeItem(input: {
     analysisId: string;
-    title: string;
-    startAt: Date;
-    endAt: Date;
-    timeZone: string;
-    location: string | null;
-    notes: string | null;
-    reminderMinutesBeforeStart: number | null;
-    androidCalendarId: string;
-    androidEventId: string;
-  }): Promise<CalendarItemRecord> {
+    kind: AnalysisKind;
+    payload: Prisma.InputJsonObject;
+    externalId: string | null;
+  }): Promise<ItemRecord> {
     return this.prisma.$transaction(async (transaction) => {
-      const existing = await transaction.calendarItem.findUnique({
+      const existing = await transaction.item.findUnique({
         where: { analysisId: input.analysisId },
         include: itemInclude,
       });
@@ -155,21 +146,14 @@ export class AnalysisRepository {
       const analysis = await transaction.analysis.findUniqueOrThrow({
         where: { id: input.analysisId },
       });
-      const item = await transaction.calendarItem.create({
+      const item = await transaction.item.create({
         data: {
+          userId: analysis.userId,
           analysisId: analysis.id,
           screenshotId: analysis.screenshotId,
-          title: input.title,
-          startAt: input.startAt,
-          endAt: input.endAt,
-          timeZone: input.timeZone,
-          androidCalendarId: input.androidCalendarId,
-          androidEventId: input.androidEventId,
-          optionalFields: {
-            location: input.location,
-            notes: input.notes,
-            reminderMinutesBeforeStart: input.reminderMinutesBeforeStart,
-          },
+          kind: input.kind,
+          payload: input.payload,
+          externalId: input.externalId,
         },
         include: itemInclude,
       });
@@ -178,69 +162,28 @@ export class AnalysisRepository {
     });
   }
 
-  async finalizeVocabulary(input: {
-    analysisId: string;
-    term: string;
-    definition: string;
-    partOfSpeech: string | null;
-    pronunciation: string | null;
-    example: string | null;
-    sourceSentence: string | null;
-  }): Promise<VocabularyItemRecord> {
-    return this.prisma.$transaction(async (transaction) => {
-      const existing = await transaction.vocabularyItem.findUnique({
-        where: { analysisId: input.analysisId },
-        include: itemInclude,
-      });
-      if (existing) return existing;
-
-      const analysis = await transaction.analysis.findUniqueOrThrow({
-        where: { id: input.analysisId },
-      });
-      const item = await transaction.vocabularyItem.create({
-        data: {
-          analysisId: analysis.id,
-          screenshotId: analysis.screenshotId,
-          term: input.term,
-          definition: input.definition,
-          partOfSpeech: input.partOfSpeech,
-          pronunciation: input.pronunciation,
-          example: input.example,
-          sourceSentence: input.sourceSentence,
-        },
-        include: itemInclude,
-      });
-      await this.confirm(transaction, analysis.id, analysis.screenshotId);
-      return item;
-    });
-  }
-
-  listCalendarItems(): Promise<CalendarItemRecord[]> {
-    return this.prisma.calendarItem.findMany({
+  listItems(userId: string): Promise<ItemRecord[]> {
+    return this.prisma.item.findMany({
+      where: { userId },
       orderBy: { createdAt: 'desc' },
       include: itemInclude,
     });
   }
 
-  findCalendarItem(id: string): Promise<CalendarItemRecord | null> {
-    return this.prisma.calendarItem.findUnique({
-      where: { id },
+  findItem(userId: string, id: string): Promise<ItemRecord | null> {
+    return this.prisma.item.findFirst({
+      where: { id, userId },
       include: itemInclude,
     });
   }
 
-  listVocabularyItems(): Promise<VocabularyItemRecord[]> {
-    return this.prisma.vocabularyItem.findMany({
-      orderBy: { createdAt: 'desc' },
-      include: itemInclude,
+  /** Every screenshot file of one user, for account deletion. */
+  async screenshotKeysOf(userId: string): Promise<string[]> {
+    const screenshots = await this.prisma.screenshot.findMany({
+      where: { userId },
+      select: { storageKey: true },
     });
-  }
-
-  findVocabularyItem(id: string): Promise<VocabularyItemRecord | null> {
-    return this.prisma.vocabularyItem.findUnique({
-      where: { id },
-      include: itemInclude,
-    });
+    return screenshots.map((screenshot) => screenshot.storageKey);
   }
 
   async replaceScreenshotToken(
@@ -253,8 +196,8 @@ export class AnalysisRepository {
     });
   }
 
-  async deleteDraft(id: string): Promise<string | null> {
-    const analysis = await this.findAnalysis(id);
+  async deleteDraft(userId: string, id: string): Promise<string | null> {
+    const analysis = await this.findAnalysis(userId, id);
     if (!analysis || analysis.status === AnalysisStatus.CONFIRMED) {
       return null;
     }
@@ -264,20 +207,14 @@ export class AnalysisRepository {
     return analysis.screenshot.storageKey;
   }
 
-  async deleteCalendarItem(id: string): Promise<string | null> {
-    const item = await this.findCalendarItem(id);
+  async deleteItem(userId: string, id: string): Promise<string | null> {
+    const item = await this.findItem(userId, id);
     if (!item) return null;
     await this.prisma.screenshot.delete({ where: { id: item.screenshotId } });
     return item.screenshot.storageKey;
   }
 
-  async deleteVocabularyItem(id: string): Promise<string | null> {
-    const item = await this.findVocabularyItem(id);
-    if (!item) return null;
-    await this.prisma.screenshot.delete({ where: { id: item.screenshotId } });
-    return item.screenshot.storageKey;
-  }
-
+  /** Of every user. Only the cleanup job calls this. */
   async expiredDrafts(now: Date): Promise<AnalysisRecord[]> {
     return this.prisma.analysis.findMany({
       where: {

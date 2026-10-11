@@ -11,6 +11,7 @@ import com.dong.remna.core.domain.analysis.DraftAnalysis
 import com.dong.remna.core.domain.analysis.PendingFinalization
 import com.dong.remna.core.domain.analysis.PendingScreenshot
 import com.dong.remna.core.domain.analysis.PersistedFlow
+import com.dong.remna.core.domain.analysis.SampleKind
 import com.dong.remna.core.domain.analysis.ScreenshotMimeType
 import com.dong.remna.core.domain.analysis.ScreenshotSource
 import com.dong.remna.core.domain.analysis.VocabularySelection
@@ -188,6 +189,48 @@ class DefaultAnalysisFlowRepositoryTest {
         assertEquals(before, store.read())
         assertTrue(api.cancelledAnalysisIds.isEmpty())
         assertTrue(cache.deleted.isEmpty())
+    }
+
+    // --- onboarding samples ---------------------------------------------------------------------
+
+    @Test
+    fun `a sample screenshot marks the flow as a sample`() = runTest {
+        val store = store()
+        val repository = repository(store)
+
+        repository.setPendingScreenshot(
+            ScreenshotSource("file:///cache/samples/event.png", "image/png", sample = SampleKind.Event),
+        )
+
+        assertEquals(PersistedFlow(pendingScreenshot = staged, sample = SampleKind.Event), store.read())
+    }
+
+    /** The sample kind belongs to the flow, so replacing a sample with a real screenshot drops it. */
+    @Test
+    fun `a real screenshot after a sample is not a sample`() = runTest {
+        val store = store()
+        store.write(
+            PersistedFlow(pendingScreenshot = oldScreenshot(), analysis = existingAnalysis, sample = SampleKind.Event),
+        )
+        val repository = repository(store)
+
+        repository.setPendingScreenshot(ScreenshotSource("content://media/2"))
+
+        assertEquals(PersistedFlow(pendingScreenshot = staged), store.read())
+    }
+
+    @Test
+    fun `the sample kind survives the analyze`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(pendingScreenshot = staged, sample = SampleKind.Event))
+        val repository = repository(store)
+        api.analyzeResponse = calendarDraftResponse
+
+        repository.analyze()
+
+        val stored = store.read()
+        assertEquals("an_new", stored.analysis?.analysisId)
+        assertEquals(SampleKind.Event, stored.sample)
     }
 
     // --- analyze --------------------------------------------------------------------------------
@@ -647,6 +690,47 @@ class DefaultAnalysisFlowRepositoryTest {
 
         assertEquals(AppResult.Success(Unit), repository.reject())
 
+        assertEquals(emptyFlow, store.read())
+    }
+
+    // --- discardLocal ---------------------------------------------------------------------------
+
+    /** After sign-out there is no access token, so the server draft is left to expire on its own. */
+    @Test
+    fun `discardLocal deletes the file and empties the flow without a request`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(pendingScreenshot = staged, analysis = existingAnalysis))
+        val repository = repository(store)
+
+        assertEquals(AppResult.Success(Unit), repository.discardLocal())
+
+        assertEquals(emptyList<String>(), api.cancelledAnalysisIds)
+        assertEquals(listOf(staged.uri), cache.deleted)
+        assertEquals(emptyFlow, store.read())
+    }
+
+    /** Same rule as reject: the id of the event is only in the flow that is deleted here. */
+    @Test
+    fun `discardLocal deletes the Android event the draft had already created`() = runTest {
+        val store = store()
+        store.write(resumedFlow)
+        val repository = repository(store)
+
+        assertEquals(AppResult.Success(Unit), repository.discardLocal())
+
+        assertEquals(listOf("event-77"), calendars.deletedEventIds)
+        assertEquals(emptyList<String>(), api.cancelledAnalysisIds)
+        assertEquals(emptyFlow, store.read())
+    }
+
+    @Test
+    fun `discardLocal on an empty flow does nothing`() = runTest {
+        val store = store()
+        val repository = repository(store)
+
+        assertEquals(AppResult.Success(Unit), repository.discardLocal())
+
+        assertEquals(emptyList<String>(), calendars.deletedEventIds)
         assertEquals(emptyFlow, store.read())
     }
 

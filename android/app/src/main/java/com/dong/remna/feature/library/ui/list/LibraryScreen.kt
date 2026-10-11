@@ -82,6 +82,7 @@ private val FILTERS = listOf(
 fun LibraryRoute(
     focusSearch: Boolean,
     onHomeClick: () -> Unit,
+    onProfileClick: () -> Unit,
     onChooseScreenshotClick: () -> Unit,
     onItemClick: (SavedItem) -> Unit,
     modifier: Modifier = Modifier,
@@ -101,6 +102,7 @@ fun LibraryRoute(
         onFilterChange = viewModel::onFilterChange,
         onRefresh = viewModel::refresh,
         onHomeClick = onHomeClick,
+        onProfileClick = onProfileClick,
         onChooseScreenshotClick = onChooseScreenshotClick,
         onItemClick = onItemClick,
         modifier = modifier,
@@ -116,6 +118,7 @@ internal fun LibraryScreen(
     onFilterChange: (LibraryFilter) -> Unit = {},
     onRefresh: () -> Unit = {},
     onHomeClick: () -> Unit = {},
+    onProfileClick: () -> Unit = {},
     onChooseScreenshotClick: () -> Unit = {},
     onItemClick: (SavedItem) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -205,6 +208,7 @@ internal fun LibraryScreen(
             onHomeClick = onHomeClick,
             // Library is already the destination showing, so its own tab does nothing.
             onLibraryClick = {},
+            onProfileClick = onProfileClick,
             onScanClick = onChooseScreenshotClick,
             modifier = Modifier.align(Alignment.BottomCenter),
         )

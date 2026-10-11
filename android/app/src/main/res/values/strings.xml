@@ -30,6 +30,7 @@
     <!-- Shared controls -->
     <string name="nav_home">Home</string>
     <string name="nav_library">Library</string>
+    <string name="nav_profile">Profile</string>
     <string name="nav_scan">Choose a screenshot</string>
     <string name="header_back">Go back</string>
     <string name="header_close">Close</string>
@@ -292,18 +293,32 @@
     <string name="intake_error_dismiss">OK</string>
 
     <!--
+      Profile tab: the email, Sign out and Delete account. The dialog and the sentence on the
+      Sign in screen were approved on 2026-10-10, and the name "Profile" on 2026-10-11. The
+      progress label and the failure sentence are new and need review.
+    -->
+    <string name="profile_title">Profile</string>
+    <string name="profile_sign_out">Sign out</string>
+    <string name="profile_delete_account">Delete account</string>
+    <string name="profile_deleting_account">Deleting your account…</string>
+    <string name="profile_delete_account_title">Delete your account?</string>
+    <string name="profile_delete_account_body">Remnas will permanently delete your account, your saved items and your screenshots. You can\'t undo this.\n\nEvents already added to your calendar stay there.</string>
+    <string name="profile_delete_account_confirm">Delete account</string>
+    <string name="profile_delete_account_cancel">Cancel</string>
+    <!--
+      It does not say "your account was not deleted". When no answer arrives, the server may
+      already have deleted it.
+    -->
+    <string name="profile_delete_account_failed">Something went wrong. Check your connection, then tap Delete account again.</string>
+
+    <!--
       Auth. Copy is the approved mockup in remna-auth-flow-reference, plus the contract's
       weak-password sentences which arrive in fieldErrors and are not duplicated here.
     -->
-    <string name="home_sign_in">Sign in</string>
-    <string name="home_sign_out">Sign out</string>
-
-    <string name="auth_welcome_title">Sign in to Remnas</string>
-    <string name="auth_welcome_body">Use your email or Google account.</string>
+    <string name="auth_welcome_title">Sign in</string>
+    <string name="auth_welcome_body">Use your Google account or email.</string>
     <string name="auth_continue_google">Continue with Google</string>
     <string name="auth_or">or</string>
-    <string name="auth_art_event_text">Team planning · Fri 14:00</string>
-    <string name="auth_art_word_text">serendipity</string>
     <string name="auth_email_label">Email</string>
     <string name="auth_continue">Continue</string>
     <string name="auth_email_required">Enter your email address.</string>
@@ -333,6 +348,8 @@
     <string name="auth_error_invalid_code">That code is wrong or has expired.</string>
     <string name="auth_error_google">Google sign-in didn\'t work. Try again.</string>
     <string name="auth_google_not_configured">Google sign-in isn\'t configured.</string>
+    <!-- On Sign in after Delete account, until the next sign-in. Approved on 2026-10-10. -->
+    <string name="auth_account_deleted">Your account was deleted.</string>
     <plurals name="auth_error_rate_limited_minutes">
         <item quantity="one">Too many tries. Try again in %d minute.</item>
         <item quantity="other">Too many tries. Try again in %d minutes.</item>
@@ -341,4 +358,84 @@
         <item quantity="one">Too many tries. Try again in %d second.</item>
         <item quantity="other">Too many tries. Try again in %d seconds.</item>
     </plurals>
+
+    <!--
+      Onboarding, direction B. The user chose the flow and the screens from a drawing on
+      2026-10-11: three intro pages, Sign in, a sample picker, a demo with a progress header, the
+      share guide, and a checklist on Home.
+
+      The strings here are the ones in that drawing. They were never reviewed word by word.
+      choose-word and review-word were not in the drawing, so demo_word_help is new copy.
+
+      The intro names six kinds and six apps. Only Event and Word work in this build, and Word
+      goes to the Remnas library, not to Anki. The user chose to show all six in the intro
+      (2026-10-11). Update intro_body_2 and the intro lists when that changes.
+    -->
+    <string name="onboarding_skip">Skip</string>
+
+    <!-- The three intro pages before Sign in. -->
+    <string name="intro_title_1">Your screenshots, finally useful.</string>
+    <string name="intro_body_1">Share a screenshot with Remnas. It reads the picture and builds what you need.</string>
+    <string name="intro_title_2">It finds what matters.</string>
+    <string name="intro_body_2">An event, a word, a place, a contact, a task or a note. Remnas picks one, and you can switch.</string>
+    <string name="intro_title_3">Then it goes to your apps.</string>
+    <string name="intro_body_3">You check every field first. Then Remnas sends the result to an app you already use.</string>
+    <string name="intro_next">Next</string>
+    <string name="intro_start">Get started</string>
+    <!-- The six kinds on intro page 2, and where each one goes on intro page 3. -->
+    <string name="intro_kind_event">Event</string>
+    <string name="intro_kind_word">Word</string>
+    <string name="intro_kind_place">Place</string>
+    <string name="intro_kind_contact">Contact</string>
+    <string name="intro_kind_task">Task</string>
+    <string name="intro_kind_note">Note</string>
+    <string name="intro_to_calendar">Calendar</string>
+    <string name="intro_to_anki">Anki</string>
+    <string name="intro_to_maps">Maps</string>
+    <string name="intro_to_contacts">Contacts</string>
+    <string name="intro_to_todo">To-do app</string>
+    <string name="intro_to_notes">Notes app</string>
+
+    <!-- The sample picker: after the first sign-in, and from the Home checklist. -->
+    <string name="samples_title">Try it with a sample</string>
+    <string name="samples_body">Tap one. Remnas analyzes it with the real AI.</string>
+    <string name="sample_event_title">An event poster</string>
+    <string name="sample_event_subtitle">Becomes a calendar event</string>
+    <string name="sample_word_title">A sentence with a new word</string>
+    <string name="sample_word_subtitle">Becomes a vocabulary card</string>
+    <string name="sample_failed">Remnas could not prepare the sample. Tap it again.</string>
+
+    <!-- The demo header, on every screen of a sample flow. -->
+    <string name="demo_step">Demo · step %1$d of %2$d</string>
+    <string name="demo_preview_help">This sample screenshot is made up. Tap Analyze to see what Remnas finds.</string>
+    <string name="demo_event_help">Save it to your library, or discard it. Saving also adds the event to your calendar.</string>
+    <string name="demo_word_help">Save it to your library, or discard it.</string>
+    <string name="sample_save">Save to library</string>
+
+    <!-- The share guide, after a sample and from the Home checklist. -->
+    <string name="share_guide_title">Share from any app</string>
+    <string name="share_guide_body">Next time, start from the screenshot. You do not need to open Remnas first.</string>
+    <string name="share_guide_saved">Saved to your library.</string>
+    <string name="share_guide_discarded">Sample discarded. Nothing was saved.</string>
+    <string name="share_guide_step_1">Take a screenshot, as you always do.</string>
+    <string name="share_guide_step_2">Tap Share on the screenshot preview, or in your Photos app.</string>
+    <string name="share_guide_step_3">Choose Save to Remnas in the list of apps.</string>
+    <string name="share_guide_done">Got it</string>
+    <!-- The three other apps in the drawn share menu. The same three as the landing page. -->
+    <string name="share_guide_app_messages">Messages</string>
+    <string name="share_guide_app_mail">Mail</string>
+    <string name="share_guide_app_notes">Notes</string>
+    <string name="share_guide_mock_label">Share menu with Save to Remnas</string>
+
+    <!-- The checklist card on Home. -->
+    <string name="checklist_title">Get started</string>
+    <string name="checklist_progress">%1$d of %2$d</string>
+    <string name="checklist_hide">Hide</string>
+    <string name="checklist_done">Done</string>
+    <string name="checklist_try_sample">Try a sample</string>
+    <string name="checklist_try_sample_body">See how a screenshot becomes an action.</string>
+    <string name="checklist_share">Share a screenshot to Remnas</string>
+    <string name="checklist_share_body">From Photos or any app, tap Share, then Save to Remnas.</string>
+    <string name="checklist_save">Save your first item</string>
+    <string name="checklist_save_body">Use one of your own screenshots.</string>
 </resources>

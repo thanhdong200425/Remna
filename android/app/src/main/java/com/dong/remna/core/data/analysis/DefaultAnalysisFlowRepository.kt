@@ -86,7 +86,7 @@ constructor(
             is AppResult.Success -> {
                 val current = dataStore.read()
                 discard(current)
-                dataStore.write(PersistedFlow(pendingScreenshot = staged.data))
+                dataStore.write(PersistedFlow(pendingScreenshot = staged.data, sample = source.sample))
             }
         }
     }
@@ -102,6 +102,13 @@ constructor(
 
     override suspend fun reject(): AppResult<Unit> = writeLock.withLock {
         discard(dataStore.read())
+        dataStore.clear()
+    }
+
+    override suspend fun discardLocal(): AppResult<Unit> = writeLock.withLock {
+        val current = dataStore.read()
+        current.pendingFinalization?.let { pending -> calendars.deleteEvent(pending.androidEventId) }
+        screenshots.delete(current.pendingScreenshot?.uri)
         dataStore.clear()
     }
 

@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -21,6 +22,7 @@ import com.dong.remna.core.designsystem.components.RemnaOrDivider
 import com.dong.remna.core.designsystem.theme.RemnaTheme
 import com.dong.remna.feature.auth.ui.AuthBanner
 import com.dong.remna.feature.auth.ui.AuthBody
+import com.dong.remna.feature.auth.ui.AuthNotice
 import com.dong.remna.feature.auth.ui.AuthScaffold
 import com.dong.remna.feature.auth.ui.AuthTitle
 import com.dong.remna.feature.auth.ui.emailFieldMessage
@@ -65,9 +67,12 @@ internal fun WelcomeScreen(
     val missing = if (uiState.emailMissing) stringResource(R.string.auth_email_required) else null
     val fieldError = uiState.error?.emailFieldMessage()
     val fieldText = missing ?: fieldError
-    AuthScaffold(modifier) {
-        Spacer(Modifier.height(24.dp))
-        WelcomeArt()
+    AuthScaffold(
+        modifier = modifier,
+        hero = { WelcomeArt() },
+        heroColor = colorResource(R.color.brand_cobalt),
+    ) {
+        if (uiState.accountDeleted) AuthNotice(stringResource(R.string.auth_account_deleted))
         AuthTitle(stringResource(R.string.auth_welcome_title))
         AuthBody(stringResource(R.string.auth_welcome_body))
         Spacer(Modifier.height(8.dp))
@@ -95,6 +100,19 @@ internal fun WelcomeScreen(
             onClick = onContinue,
             loading = uiState.busy,
             modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 760)
+@Composable
+private fun WelcomeScreenAccountDeletedPreview() {
+    RemnaTheme {
+        WelcomeScreen(
+            uiState = WelcomeUiState(accountDeleted = true),
+            onEmailChange = {},
+            onContinue = {},
+            onGoogle = {},
         )
     }
 }

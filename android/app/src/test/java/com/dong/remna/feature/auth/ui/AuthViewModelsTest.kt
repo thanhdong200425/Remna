@@ -78,6 +78,19 @@ class AuthViewModelsTest {
         }
     }
 
+    /** The value can turn true a moment after the screen opens, so the screen follows it. */
+    @Test
+    fun `welcome says that the account was deleted`() = runTest {
+        val viewModel = WelcomeViewModel(auth, google)
+        advanceUntilIdle()
+        assertEquals(false, viewModel.uiState.value.accountDeleted)
+
+        auth.setAccountDeleted(true)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.accountDeleted)
+    }
+
     @Test
     fun `a rate limit stays on the welcome screen`() = runTest {
         auth.checkResult = AppResult.Failure(

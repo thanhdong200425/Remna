@@ -29,8 +29,8 @@ class WelcomeScreenTest {
             )
         }
 
-        compose.onNodeWithText("Sign in to Remnas").assertIsDisplayed()
-        compose.onNodeWithText("Use your email or Google account.").assertIsDisplayed()
+        compose.onNodeWithText("Sign in").assertIsDisplayed()
+        compose.onNodeWithText("Use your Google account or email.").assertIsDisplayed()
         compose.onNodeWithText("Continue with Google").assertIsDisplayed()
         compose.onNodeWithText("Continue").performClick()
         assertEquals(1, continued)
@@ -47,8 +47,38 @@ class WelcomeScreenTest {
             )
         }
 
-        compose.onNodeWithText("serendipity").assertDoesNotExist()
-        compose.onNodeWithText("Team planning · Fri 14:00").assertDoesNotExist()
+        // The text on the calendar and on the flashcard in the hero.
+        compose.onNodeWithText("14").assertDoesNotExist()
+        compose.onNodeWithText("Aa").assertDoesNotExist()
+    }
+
+    @Test
+    fun aDeletedAccountIsConfirmedAboveTheTitle() {
+        compose.setRemnaContent {
+            WelcomeScreen(
+                uiState = WelcomeUiState(accountDeleted = true),
+                onEmailChange = {},
+                onContinue = {},
+                onGoogle = {},
+            )
+        }
+
+        compose.onNodeWithText("Your account was deleted.").assertIsDisplayed()
+        compose.onNodeWithText("Sign in").assertIsDisplayed()
+    }
+
+    @Test
+    fun noLineAboutADeletedAccountOnANormalStart() {
+        compose.setRemnaContent {
+            WelcomeScreen(
+                uiState = WelcomeUiState(),
+                onEmailChange = {},
+                onContinue = {},
+                onGoogle = {},
+            )
+        }
+
+        compose.onNodeWithText("Your account was deleted.").assertDoesNotExist()
     }
 
     @Test

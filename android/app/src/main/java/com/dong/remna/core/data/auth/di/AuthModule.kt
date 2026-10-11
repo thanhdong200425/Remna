@@ -1,5 +1,6 @@
 package com.dong.remna.core.data.auth.di
 
+import com.dong.remna.core.data.auth.AccessTokenProvider
 import com.dong.remna.core.data.auth.AndroidKeystoreTokenCipher
 import com.dong.remna.core.data.auth.AuthApi
 import com.dong.remna.core.data.auth.CredentialManagerGoogleSignIn
@@ -11,6 +12,7 @@ import com.dong.remna.core.data.auth.InMemoryAuthCodeRejection
 import com.dong.remna.core.data.auth.InMemorySignUpPasswordStore
 import com.dong.remna.core.data.auth.TokenCipher
 import com.dong.remna.core.data.network.NetworkModule
+import com.dong.remna.core.data.network.PlainClient
 import com.dong.remna.core.domain.auth.AuthCodeRejection
 import com.dong.remna.core.domain.auth.AuthRepository
 import com.dong.remna.core.domain.auth.AuthSessionStore
@@ -32,6 +34,10 @@ abstract class AuthModule {
     @Binds
     @Singleton
     abstract fun bindsAuthRepository(impl: DefaultAuthRepository): AuthRepository
+
+    /** The same object as [AuthRepository], so both see one access token and one refresh. */
+    @Binds
+    abstract fun bindsAccessTokenProvider(impl: DefaultAuthRepository): AccessTokenProvider
 
     @Binds
     @Singleton
@@ -62,9 +68,15 @@ abstract class AuthModule {
     abstract fun bindsGoogleSignIn(impl: CredentialManagerGoogleSignIn): GoogleSignIn
 
     companion object {
-        /** Same Retrofit as the product API — shared pool, no auth interceptor. See [NetworkModule]. */
+        /**
+         * The plain Retrofit: same connection pool as the product API, but no access token and no
+         * [com.dong.remna.core.data.network.TokenAuthenticator]. See [NetworkModule].
+         *
+         * `POST /auth/refresh` is what the authenticator calls. If that call went through the
+         * authenticator too, a 401 on it would start another refresh.
+         */
         @Provides
         @Singleton
-        fun providesAuthApi(retrofit: Retrofit): AuthApi = retrofit.create(AuthApi::class.java)
+        fun providesAuthApi(@PlainClient retrofit: Retrofit): AuthApi = retrofit.create(AuthApi::class.java)
     }
 }

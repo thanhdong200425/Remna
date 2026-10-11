@@ -1,0 +1,137 @@
+package com.dong.remna.navigation
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.SingletonImageLoader
+import com.dong.remna.core.designsystem.theme.RemnaColors
+import com.dong.remna.core.domain.analysis.ScreenshotSource
+import com.dong.remna.core.domain.onboarding.OnboardingMilestone
+import com.dong.remna.core.domain.onboarding.OnboardingProgress
+import com.dong.remna.feature.onboarding.ui.OnboardingViewModel
+import com.dong.remna.feature.onboarding.ui.intro.IntroScreen
+
+/**
+ * The sign-in gate: the app needs a session.
+ *
+ * Every product route needs an access token, so a signed-out user sees the Sign in screen and
+ * nothing else. Home opens when a session exists.
+ *
+ * A new install shows the three intro pages before Sign in (onboarding, 2026-10-11). The intro
+ * shows once per install. It is skipped in two cases:
+ *
+ * - The app was opened from the Share Sheet. That user already found the main way into Remnas.
+ * - A session existed on this phone before. Sign out must not show the intro again.
+ *
+ * A screenshot shared while signed out is not lost. [RemnaNavDisplay] is the only reader of
+ * [sharedScreenshot], and it is not composed yet. The Activity keeps the share until sign-in.
+ *
+ * @param splashShowing see [SessionGate].
+ */
+@Composable
+fun RemnaSessionGate(
+    splashShowing: Boolean,
+    modifier: Modifier = Modifier,
+    sharedScreenshot: ScreenshotSource? = null,
+    onSharedScreenshotHandled: () -> Unit = {},
+    viewModel: SessionViewModel = hiltViewModel(),
+    onboardingViewModel: OnboardingViewModel = hiltViewModel(),
+) {
+    val session by viewModel.state.collectAsStateWithLifecycle()
+    val progress by onboardingViewModel.progress.collectAsStateWithLifecycle()
+
+    val signedIn = session is SessionState.SignedIn
+    LaunchedEffect(signedIn) {
+        if (signedIn) onboardingViewModel.mark(OnboardingMilestone.IntroSeen)
+    }
+
+    // Screenshots are private. Coil keeps the ones it has shown in memory, so they are removed
+    // when the session ends. Nothing is on disk: ScreenshotImage turns the disk cache off.
+    val context = LocalContext.current
+    LaunchedEffect(session) {
+        if (session == SessionState.SignedOut) SingletonImageLoader.get(context).memoryCache?.clear()
+    }
+
+    SessionGate(
+        session = session,
+        splashShowing = splashShowing,
+        signedOut = {
+            SignedOutContent(
+                showIntro = showsIntro(progress, hasSharedScreenshot = sharedScreenshot != null),
+                onIntroDone = { onboardingViewModel.mark(OnboardingMilestone.IntroSeen) },
+            )
+        },
+        signedIn = {
+            RemnaNavDisplay(
+                sharedScreenshot = sharedScreenshot,
+                onSharedScreenshotHandled = onSharedScreenshotHandled,
+                modifier = Modifier.fillMaxSize(),
+            )
+        },
+        modifier = modifier,
+    )
+}
+
+/**
+ * What a signed-out user sees: the intro on a new install, and Sign in after it.
+ *
+ * @param showIntro null while the onboarding progress is not read yet. Nothing is drawn then, so
+ *   Sign in does not show for a moment before the intro.
+ */
+@Composable
+internal fun SignedOutContent(showIntro: Boolean?, onIntroDone: () -> Unit) {
+    when (showIntro) {
+        null -> Unit
+        true -> IntroScreen(onDone = onIntroDone, modifier = Modifier.fillMaxSize())
+        false -> AuthNavDisplay(modifier = Modifier.fillMaxSize())
+    }
+}
+
+/**
+ * Whether a signed-out user sees the intro. Null means "not known yet".
+ *
+ * A shared screenshot answers the question without the progress, so a start from the Share Sheet
+ * never waits for the read from disk.
+ */
+internal fun showsIntro(progress: OnboardingProgress?, hasSharedScreenshot: Boolean): Boolean? = when {
+    hasSharedScreenshot -> false
+    progress == null -> null
+    else -> !progress.introSeen
+}
+
+/**
+ * [RemnaSessionGate] without Hilt, so a test can give it a state.
+ *
+ * @param splashShowing true while the splash covers the app. The intro and the Sign in screen
+ *   wait for the splash to end, and Home does not. Both set white system bar icons for their
+ *   cobalt picture. The Activity resets the system bars when the splash ends, and that reset
+ *   would undo the white icons of a screen that is already there.
+ */
+@Composable
+internal fun SessionGate(
+    session: SessionState,
+    splashShowing: Boolean,
+    signedOut: @Composable () -> Unit,
+    signedIn: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // The background is here for SessionState.Loading, which draws nothing of its own.
+    Box(modifier = modifier.fillMaxSize().background(RemnaColors.Background)) {
+        when (session) {
+            SessionState.Loading -> Unit
+
+            SessionState.SignedOut -> if (!splashShowing) signedOut()
+
+            // A new user gets a new back stack and new screens. Nothing of the last user is kept.
+            is SessionState.SignedIn -> key(session.userId) { signedIn() }
+        }
+    }
+}

@@ -5,13 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.domain.analysis.AnalysisFlowRepository
-import com.dong.remna.core.domain.analysis.PersistedFlow
 import com.dong.remna.core.domain.analysis.ResumePoint
 import com.dong.remna.core.domain.analysis.resumePointOf
-import com.dong.remna.core.domain.auth.AuthRepository
-import com.dong.remna.core.domain.auth.AuthUser
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.domain.library.SavedItemsRepository
+import com.dong.remna.core.domain.onboarding.ChecklistStep
+import com.dong.remna.core.domain.onboarding.OnboardingMilestone
+import com.dong.remna.core.domain.onboarding.OnboardingRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,8 +30,8 @@ data class HomeUiState(
     val recent: List<SavedItem> = emptyList(),
     val loading: Boolean = false,
     val error: DomainError? = null,
-    val signedInEmail: String? = null,
-    val authReady: Boolean = false,
+    /** The onboarding checklist, or null once it is hidden or finished. */
+    val checklist: Set<ChecklistStep>? = null,
 ) {
     val canResumeDraft: Boolean get() = resumePoint != ResumePoint.None
 
@@ -45,7 +45,7 @@ class HomeViewModel
 constructor(
     flowRepository: AnalysisFlowRepository,
     private val savedItems: SavedItemsRepository,
-    private val auth: AuthRepository,
+    private val onboarding: OnboardingRepository,
 ) : ViewModel() {
 
     // Starts true because `init` refreshes immediately. A first frame with `loading = false` and an
@@ -54,11 +54,20 @@ constructor(
     private val error = MutableStateFlow<DomainError?>(null)
 
     val uiState: StateFlow<HomeUiState> = combine(
-        combine(flowRepository.flow, savedItems.items, loading, error, ::librarySlice),
-        auth.user,
-        auth.restored,
-        ::withSession,
-    ).stateIn(
+        flowRepository.flow,
+        savedItems.items,
+        loading,
+        error,
+        onboarding.progress,
+    ) { flow, items, isLoading, problem, progress ->
+        HomeUiState(
+            resumePoint = resumePointOf(flow),
+            recent = items.take(RECENT_COUNT),
+            loading = isLoading,
+            error = problem,
+            checklist = progress.doneSteps.takeIf { progress.showChecklist },
+        )
+    }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
         initialValue = HomeUiState(loading = true),
@@ -82,32 +91,12 @@ constructor(
         }
     }
 
-    /** `POST /auth/logout`, then the local session is gone either way. */
-    fun signOut() {
-        viewModelScope.launch { auth.logOut() }
+    fun hideChecklist() {
+        viewModelScope.launch { onboarding.mark(OnboardingMilestone.ChecklistHidden) }
     }
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
         const val RECENT_COUNT = 3
-
-        private data class LibrarySlice(
-            val flow: PersistedFlow,
-            val items: List<SavedItem>,
-            val loading: Boolean,
-            val error: DomainError?,
-        )
-
-        private fun librarySlice(flow: PersistedFlow, items: List<SavedItem>, loading: Boolean, error: DomainError?) =
-            LibrarySlice(flow, items, loading, error)
-
-        private fun withSession(slice: LibrarySlice, user: AuthUser?, restored: Boolean) = HomeUiState(
-            resumePoint = resumePointOf(slice.flow),
-            recent = slice.items.take(RECENT_COUNT),
-            loading = slice.loading,
-            error = slice.error,
-            signedInEmail = user?.email,
-            authReady = restored,
-        )
     }
 }

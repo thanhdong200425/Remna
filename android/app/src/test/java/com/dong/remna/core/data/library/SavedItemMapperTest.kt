@@ -2,17 +2,20 @@
 
 package com.dong.remna.core.data.library
 
+import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.testing.SavedItemFixtures
 import kotlinx.datetime.TimeZone
+import kotlinx.serialization.SerializationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
 class SavedItemMapperTest {
 
-    private val mapper = SavedItemMapper(BASE_URL)
+    private val mapper = SavedItemMapper(BASE_URL, SavedItemFixtures.JSON)
 
     @Test
     fun `maps every field of a calendar item`() {
@@ -67,13 +70,13 @@ class SavedItemMapperTest {
     @Test
     fun `the relative screenshot path becomes an absolute url`() {
         val access = ScreenshotAccessDto(
-            url = "/api/calendar-items/item-1/screenshot",
+            url = "/api/items/item-1/screenshot",
             accessToken = "token-1",
         )
 
         val item = mapper.toDomain(SavedItemFixtures.eventDto("item-1", screenshot = access))
 
-        assertEquals("http://192.168.1.5:3001/api/calendar-items/item-1/screenshot", item.screenshot?.url)
+        assertEquals("http://192.168.1.5:3001/api/items/item-1/screenshot", item.screenshot?.url)
         assertEquals("token-1", item.screenshot?.accessToken)
     }
 
@@ -84,9 +87,63 @@ class SavedItemMapperTest {
         val dto = SavedItemFixtures.eventDto("item-1", screenshot = access)
 
         assertEquals(
-            SavedItemMapper("http://host:3001/api").toDomain(dto).screenshot?.url,
-            SavedItemMapper("http://host:3001/api/").toDomain(dto).screenshot?.url,
+            SavedItemMapper("http://host:3001/api", SavedItemFixtures.JSON).toDomain(dto).screenshot?.url,
+            SavedItemMapper("http://host:3001/api/", SavedItemFixtures.JSON).toDomain(dto).screenshot?.url,
         )
+    }
+
+    // Envelopes: what `GET /items` and `GET /items/{id}` answer.
+
+    /**
+     * Decoded from the literal JSON the backend sends, extra keys included. `outcome` and `reused`
+     * are not modeled, so this also proves the app's [kotlinx.serialization.json.Json] ignores them.
+     */
+    @Test
+    fun `decodes a calendar envelope`() {
+        val envelope = SavedItemFixtures.JSON.decodeFromString(
+            SavedItemEnvelopeDto.serializer(),
+            """
+            {"outcome":"existing_item","kind":"calendar","reused":true,
+             "item":{"id":"item-1","title":"Team planning",
+                     "startAt":"2026-09-08T02:00:00.000Z","endAt":"2026-09-08T03:00:00.000Z",
+                     "timeZone":"Asia/Ho_Chi_Minh","location":null,"notes":null,
+                     "reminderMinutesBeforeStart":30,"androidCalendarId":"1",
+                     "androidEventId":"event-item-1","createdAt":"2026-09-04T00:00:00.000Z"}}
+            """.trimIndent(),
+        )
+
+        val item = mapper.toDomain(envelope) as SavedItem.Event
+
+        assertEquals("item-1", item.id)
+        assertEquals("Team planning", item.title)
+        assertEquals("event-item-1", item.androidEventId)
+        assertNull(item.screenshot)
+    }
+
+    @Test
+    fun `decodes a vocabulary envelope`() {
+        val envelope = SavedItemFixtures.envelope(SavedItemFixtures.wordDto("word-1", term = "ubiquitous"))
+
+        val item = mapper.toDomain(envelope) as SavedItem.Word
+
+        assertEquals("word-1", item.id)
+        assertEquals("ubiquitous", item.term)
+    }
+
+    /** A backend that has gained a kind must not break the library of an app that predates it. */
+    @Test
+    fun `an unknown kind is null, not a failure`() {
+        val envelope = SavedItemFixtures.envelope(SavedItemFixtures.wordDto("x")).copy(kind = "place")
+
+        assertNull(mapper.toDomain(envelope))
+    }
+
+    /** A known kind is a promise about the body, so a body that breaks it is not skipped. */
+    @Test
+    fun `a known kind with the wrong body throws`() {
+        val envelope = SavedItemFixtures.envelope(SavedItemFixtures.wordDto("w1")).copy(kind = "calendar")
+
+        assertThrows(SerializationException::class.java) { mapper.toDomain(envelope) }
     }
 
     private companion object {

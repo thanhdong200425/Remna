@@ -65,6 +65,28 @@ When the user confirms the draft, Remnas saves the vocabulary item inside Remnas
 
 resume in chat
 claude --resume Set-up-vps
+
+## Onboarding
+
+**Status:** Built on Android on 2026-10-11. The user chose the flow from a drawing ("direction B").
+
+- A new install opens on three intro pages, before Sign in. They say what goes in (a screenshot),
+  what Remnas finds (six kinds), and where the result goes (an app the user already has).
+- The intro names six kinds: event, word, place, contact, task and note. Only event and word work
+  today. The user chose to show all six in the intro. The sample picker lists only the kinds that
+  work.
+- After the first sign-in, the user picks a sample screenshot: an event poster, or a sentence with
+  a new word. Both samples are synthetic images that the app draws.
+- Remnas analyzes the sample with the real AI, like a real screenshot. Each screen of this demo
+  has a header with a progress bar, a large title and the line "Demo · step 1 of 3". The event
+  demo has three steps and the word demo has four.
+- The user saves the sample to the library or discards it. Saving the event sample also creates a
+  real Android event, dated next week's Saturday. Skip leaves the demo and discards the sample.
+- A share guide is the last step. It shows how to send a screenshot to Remnas from another app.
+- Home shows a "Get started" checklist until every step is done or the user hides it.
+- The progress is saved on the device, once per install. Sign out does not reset it.
+- Details are in `android/PLAN.md` → "Onboarding".
+
 ## Flowchart
 
 ```mermaid
@@ -111,3 +133,74 @@ flowchart TD
 
     X --> Z
 ```
+
+## Planned for v2: more categories
+
+**Status:** Planned. Decided on 2026-10-10. Only step 1a is built.
+
+Everything above this section describes what the user sees in v1, and that has not changed. This section records product decisions for the next version.
+
+Step 1a (built on 2026-10-10) changed how items are stored and served. It changed no behavior:
+
+- One `Item` table holds confirmed items of every kind. It replaces `CalendarItem` and `VocabularyItem`.
+- One `/items` API replaces `/calendar-items` and `/vocabulary-items`.
+- Each kind has one `KindHandler` in the backend. `ItemsModule` lists the handlers.
+
+### Direction
+
+- Remnas is a middle app. It converts a screenshot into something that the user's daily apps can use. It does not replace those apps.
+- Target user: young people or young working adults on Android.
+
+### Decisions
+
+| Question | Decision |
+| --- | --- |
+| New categories | Places, contacts, tasks and reminders, notes and links. Calendar and vocabulary stay. |
+| Hand-off to the other app | Mix by category. Use an Android intent where Android supports it well. Use an API only where the intent is not good enough. |
+| Several actions in one screenshot | The AI picks one action and Remnas shows that draft at once. The user can switch to another kind. |
+| Switch method | Extract on demand. A new endpoint runs the AI again on the stored screenshot for the kind the user picked. |
+| Switch scope | Any kind. Chips show the detected kinds first. A "More" chip opens the other kinds. If the AI finds nothing for the picked kind, Remnas shows a message. |
+| Library | All six kinds save an item inside Remnas. |
+| Database | One generic `Item` table with a JSON payload. Calendar and vocabulary items move into it. One `/items` API replaces `/calendar-items` and `/vocabulary-items`. Built in step 1a. |
+| `Item` columns | `kind`, `analysisId`, `screenshotId`, `payload`, `payloadVersion`, `externalId`, `createdAt`. `externalId` holds the id in the other app, for example the Android event id. There is no `title` column: the same text is in `payload`. |
+| Payload checks | Each kind validates `payload` with zod on every write and every read, because PostgreSQL does not check JSON fields. A payload that does not match makes the request fail. |
+| Unknown kind in the app | The library list skips an item of a kind that the installed app version does not know. A single read of it returns an error. |
+| Vocabulary to Anki | A "Save to Anki" switch at confirm time, and a "Send to Anki" action in the library for words saved before. Remnas keeps the word in its library after it sends it. |
+| Quizlet and other apps | A general text export from the library: tab-separated text that the user copies or shares. Quizlet has no public API and imports only by paste on its website. |
+
+### Categories
+
+The "Goes to" column is decided. The "Hand-off" column is a proposal and is not approved yet.
+
+| Category | Example screenshot | Goes to | Hand-off (proposed) |
+| --- | --- | --- | --- |
+| Calendar (shipped) | Event invite, class schedule | Android calendar | Direct write, as in v1 |
+| Vocabulary (shipped) | Sentence with a new word | Anki, and a text export for Quizlet and other apps | AnkiDroid API, text export |
+| Places | Cafe from a social media post, address in a chat | Google Maps or any map app | `geo:` intent |
+| Contacts | Business card, email signature | Android Contacts | `ContactsContract.Intents.Insert` intent |
+| Tasks and reminders | "Send the report before Friday" | A to-do app or the calendar | Share text first, Google Tasks API later |
+| Notes and links | Any useful text, link, or code | Any notes app | `ACTION_SEND` text intent |
+
+### Proposed, not approved yet
+
+These points come from the same discussion. They need approval before anyone builds them.
+
+- Build order:
+  - 1a: the `Item` table, the `/items` API, and one handler per kind. Built.
+  - 1b: `alternativeKinds` in the AI output, the switch endpoint, the chips, and a `HandOff` interface in the Android `domain` layer.
+  - 2: vocabulary to Anki, and the text export.
+  - 3: places and contacts.
+  - 4: tasks and reminders.
+  - 5: notes and links. It is last because it is the fallback kind.
+- The Anki note id goes into `Item.externalId` for vocabulary items.
+- Switch endpoint path: `POST /analyses/:id/kind`.
+- Anki: use the AnkiDroid API and not the share intent. The API writes the card while the user stays in Remnas, and it can add many cards in one call. It needs one runtime permission.
+- AI calls: keep one call that classifies and extracts. Split it into two calls (classify, then extract) only if the test set shows lower accuracy.
+- Test set: 10–15 synthetic screenshots per category, to measure classification accuracy before and after each new kind.
+
+### Open questions
+
+- AnkiDroid is not installed: hide the Anki option, or show a message?
+- The card layout in Anki: a Remnas note type with all fields, or the basic front and back type?
+- Tasks: which to-do apps accept shared text? This needs a test on a device.
+- How does Remnas remember that a word was already sent to Anki, so the same word is not added twice?

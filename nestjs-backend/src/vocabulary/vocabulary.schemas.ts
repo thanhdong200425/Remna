@@ -60,6 +60,16 @@ export const termDefinitionSchema = z.object({
   example: z.string().max(1_000).nullable(),
 });
 
+/** A confirmed vocabulary item as `Item.payload` stores it. */
+export const vocabularyItemPayloadSchema = z.object({
+  term: z.string(),
+  definition: z.string(),
+  partOfSpeech: z.string().nullable(),
+  pronunciation: z.string().nullable(),
+  example: z.string().nullable(),
+  sourceSentence: z.string().nullable(),
+});
+
 export type VocabularyField = z.infer<typeof vocabularyFieldSchema>;
 export type VocabularyCandidate = z.infer<typeof vocabularyCandidateSchema>;
 export type StoredCandidate = z.infer<typeof storedCandidateSchema>;

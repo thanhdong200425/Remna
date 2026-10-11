@@ -128,7 +128,7 @@ class AnalyzeResponseMapperTest {
                 "androidCalendarId": "1",
                 "androidEventId": "42",
                 "createdAt": "2026-09-09T02:00:00.000Z",
-                "screenshot": { "url": "/api/calendar-items/cal_9/screenshot", "accessToken": "abc" }
+                "screenshot": { "url": "/api/items/cal_9/screenshot", "accessToken": "abc" }
               }
             }
             """.trimIndent(),

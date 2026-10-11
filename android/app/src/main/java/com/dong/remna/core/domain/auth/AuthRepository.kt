@@ -6,8 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * Email, email-code, and Google sign-in, plus the session those create.
  *
- * Product routes (analyses, calendar items, vocabulary items) are not called from here and must
- * not receive an access token. Ownership of that data is a later step.
+ * Product routes are not called from here. The network layer adds the access token to them.
  */
 interface AuthRepository {
     /** Null until a session exists. Home reads [AuthUser.email] from this. */
@@ -18,6 +17,12 @@ interface AuthRepository {
      * without flashing the wrong one while DataStore opens.
      */
     val restored: StateFlow<Boolean>
+
+    /**
+     * True after [deleteAccount] succeeded, until the next session starts. The Sign in screen
+     * reads it to say that the account was deleted. It is kept in memory only.
+     */
+    val accountDeleted: StateFlow<Boolean>
 
     /**
      * Called from [android.app.Application.onCreate]. If a refresh token is stored, refreshes
@@ -60,4 +65,16 @@ interface AuthRepository {
      * token, so the retry rule has to live on a real call.
      */
     suspend fun me(): AppResult<AuthUser>
+
+    /**
+     * `DELETE /me`, with the same 401 rule as [me]. On success the local session is deleted too,
+     * so [user] becomes null.
+     *
+     * A failure keeps the session, and the caller can call again. When an earlier call already
+     * deleted the account and only its answer was lost, the server rejects the session of the
+     * next call, and the user is signed out.
+     *
+     * The request does not stop when the caller is cancelled.
+     */
+    suspend fun deleteAccount(): AppResult<Unit>
 }
