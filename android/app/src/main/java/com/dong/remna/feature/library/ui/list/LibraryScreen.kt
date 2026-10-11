@@ -81,8 +81,7 @@ private val FILTERS = listOf(
 @Composable
 fun LibraryRoute(
     focusSearch: Boolean,
-    onHomeClick: () -> Unit,
-    onProfileClick: () -> Unit,
+    onTabClick: (RemnaNavTab) -> Unit,
     onChooseScreenshotClick: () -> Unit,
     onItemClick: (SavedItem) -> Unit,
     modifier: Modifier = Modifier,
@@ -101,8 +100,7 @@ fun LibraryRoute(
         onQueryChange = viewModel::onQueryChange,
         onFilterChange = viewModel::onFilterChange,
         onRefresh = viewModel::refresh,
-        onHomeClick = onHomeClick,
-        onProfileClick = onProfileClick,
+        onTabClick = onTabClick,
         onChooseScreenshotClick = onChooseScreenshotClick,
         onItemClick = onItemClick,
         modifier = modifier,
@@ -117,8 +115,7 @@ internal fun LibraryScreen(
     onQueryChange: (String) -> Unit = {},
     onFilterChange: (LibraryFilter) -> Unit = {},
     onRefresh: () -> Unit = {},
-    onHomeClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {},
+    onTabClick: (RemnaNavTab) -> Unit = {},
     onChooseScreenshotClick: () -> Unit = {},
     onItemClick: (SavedItem) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -205,10 +202,7 @@ internal fun LibraryScreen(
 
         RemnaFloatingNavBar(
             active = RemnaNavTab.Library,
-            onHomeClick = onHomeClick,
-            // Library is already the destination showing, so its own tab does nothing.
-            onLibraryClick = {},
-            onProfileClick = onProfileClick,
+            onTabClick = onTabClick,
             onScanClick = onChooseScreenshotClick,
             modifier = Modifier.align(Alignment.BottomCenter),
         )

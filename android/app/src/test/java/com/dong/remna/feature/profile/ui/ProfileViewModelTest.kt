@@ -105,6 +105,37 @@ class ProfileViewModelTest {
         assertNull(auth.user.value)
     }
 
+    /**
+     * The first Profile screen was left while its delete ran. The request continues in the
+     * repository, and this screen opens during it.
+     */
+    @Test
+    fun `a screen that opens during a delete has the actions off`() = runTest {
+        auth.setDeletingAccount(true)
+        val viewModel = ProfileViewModel(auth)
+
+        assertTrue(viewModel.uiState.value.deleting)
+
+        viewModel.deleteAccount()
+        advanceUntilIdle()
+
+        assertEquals(0, auth.deleteAccountCalls)
+        assertTrue(viewModel.uiState.value.deleting)
+        assertFalse(viewModel.uiState.value.deleteFailed)
+    }
+
+    @Test
+    fun `a screen that opens during a delete says so when the delete fails`() = runTest {
+        auth.setDeletingAccount(true)
+        val viewModel = ProfileViewModel(auth)
+        advanceUntilIdle()
+
+        auth.setDeletingAccount(false)
+        advanceUntilIdle()
+
+        assertEquals(ProfileUiState(email = "an@example.com", deleteFailed = true), viewModel.uiState.value)
+    }
+
     @Test
     fun `a second tap while the delete runs sends one request`() = runTest {
         auth.deleteAccountGate = CompletableDeferred()

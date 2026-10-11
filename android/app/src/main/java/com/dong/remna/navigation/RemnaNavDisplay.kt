@@ -24,6 +24,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.dong.remna.R
+import com.dong.remna.core.designsystem.components.RemnaNavTab
 import com.dong.remna.core.designsystem.theme.RemnaColors
 import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.analysis.ResumePoint
@@ -211,12 +212,8 @@ private fun RemnaNavHost(
             entryProvider = entryProvider<NavKey> {
                 libraryEntries(
                     // Search is Library with its search field focused — `/library?focus=search`.
-                    onSearchClick = { backStack.openLibrary(focusSearch = true) },
-                    onLibraryClick = { backStack.openLibrary(focusSearch = false) },
-                    // Expo's nav bar switches tabs with `router.replace`, so the two never stack.
-                    // Going back to Home is a pop, not a push, for the same reason.
-                    onHomeClick = { backStack.popToHome() },
-                    onProfileClick = { backStack.openProfile() },
+                    onSearchClick = { backStack.openOnHome(Library(focusSearch = true)) },
+                    onTabClick = { tab -> backStack.openTab(tab) },
                     onChooseScreenshotClick = chooseScreenshot,
                     onResumeClick = { resumePoint -> backStack.add(resumePoint.destination()) },
                     onItemClick = { item -> backStack.add(item.destination()) },
@@ -235,8 +232,7 @@ private fun RemnaNavHost(
                 // Sign out and Delete account navigate nowhere. Both end the session, and
                 // RemnaSessionGate then replaces this whole display with the Sign in screen.
                 profileEntries(
-                    onHomeClick = { backStack.popToHome() },
-                    onLibraryClick = { backStack.openLibrary(focusSearch = false) },
+                    onTabClick = { tab -> backStack.openTab(tab) },
                     onChooseScreenshotClick = chooseScreenshot,
                 )
                 intakeEntries(
@@ -252,7 +248,7 @@ private fun RemnaNavHost(
                         onboardingViewModel.mark(OnboardingMilestone.SavedOwnItem)
                         // The saved event's own screen, as Expo opens. The snackbar still shows over
                         // it: this host is above NavDisplay, not inside any one screen.
-                        backStack.openSavedItem(CalendarItemDetail(itemId))
+                        backStack.openOnHome(CalendarItemDetail(itemId))
                         scope.launch { snackbarHostState.showSnackbar(eventSaved.format(calendarTitle)) }
                     },
                     onAlreadySaved = {
@@ -272,7 +268,7 @@ private fun RemnaNavHost(
                     // No snackbar, as in Expo: the word's own screen opening is the confirmation.
                     onWordSaved = { itemId ->
                         onboardingViewModel.mark(OnboardingMilestone.SavedOwnItem)
-                        backStack.openSavedItem(VocabularyItemDetail(itemId))
+                        backStack.openOnHome(VocabularyItemDetail(itemId))
                     },
                     onBack = { backStack.removeLastOrNull() },
                     onSampleFinished = finishSample,
@@ -340,24 +336,19 @@ private fun NavBackStack<NavKey>.popToHome() {
 }
 
 /**
- * Home and Library are tabs, not a stack: opening Library twice must not put two of it behind Back.
+ * Home, Library and Profile are tabs, not a stack: opening one twice must not put two of it behind
+ * Back.
  *
- * Expo says this with `router.replace`, which keeps exactly one of them alive. Here Library sits
- * directly on Home, so anything above it comes off first and a Library already showing is replaced
- * rather than repeated — which is also how the search entry re-focuses a screen already open.
+ * Expo's nav bar says this with `router.replace`, which keeps exactly one tab alive. Here Home is
+ * the root, so going to it is a pop and not a push. Library and Profile sit directly on Home, so
+ * Back from them is Home.
+ *
+ * Not private, so `TabBackStackTest` can call it.
  */
-private fun NavBackStack<NavKey>.openLibrary(focusSearch: Boolean) {
-    while (size > 1) removeAt(lastIndex)
-    add(Library(focusSearch = focusSearch))
-}
-
-/**
- * Profile is the third tab. Like Library, it sits directly on Home, so Back from it is Home and
- * the tabs never stack on each other.
- */
-private fun NavBackStack<NavKey>.openProfile() {
-    while (size > 1) removeAt(lastIndex)
-    add(Profile)
+internal fun NavBackStack<NavKey>.openTab(tab: RemnaNavTab) = when (tab) {
+    RemnaNavTab.Home -> popToHome()
+    RemnaNavTab.Library -> openOnHome(Library(focusSearch = false))
+    RemnaNavTab.Profile -> openOnHome(Profile)
 }
 
 /**
@@ -372,13 +363,16 @@ private fun NavBackStack<NavKey>.openChooseWord() {
 }
 
 /**
- * The saved item's screen, with Home behind it and nothing else.
+ * [destination] with Home behind it and nothing else, so Back from it means Home.
  *
- * Expo replaces only the top entry, which leaves `/choose-word` on the stack; going back there hits
- * a guard that bounces the user Home, so the Back arrow flashes a screen it never meant to show.
- * Clearing to Home first makes Back mean Home.
+ * Tabs: anything above Home comes off first, and a tab already showing is replaced rather than
+ * repeated. That is also how the search entry re-focuses a Library that is already open.
+ *
+ * Saved items: Expo replaces only the top entry, which leaves `/choose-word` on the stack; going
+ * back there hits a guard that bounces the user Home, so the Back arrow flashes a screen it never
+ * meant to show. Clearing to Home first avoids that.
  */
-private fun NavBackStack<NavKey>.openSavedItem(destination: NavKey) {
+private fun NavBackStack<NavKey>.openOnHome(destination: NavKey) {
     popToHome()
     add(destination)
 }

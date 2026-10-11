@@ -279,7 +279,6 @@
     <string name="item_delete_word_title">Delete vocabulary item?</string>
     <string name="item_delete_word_body">Remnas will delete the saved word and its screenshot.</string>
     <string name="item_delete_confirm">Delete</string>
-    <string name="item_delete_cancel">Cancel</string>
 
     <!--
       New copy, under the rule approved on 2026-09-09: a failure names its cause and the next
@@ -304,7 +303,6 @@
     <string name="profile_delete_account_title">Delete your account?</string>
     <string name="profile_delete_account_body">Remnas will permanently delete your account, your saved items and your screenshots. You can\'t undo this.\n\nEvents already added to your calendar stay there.</string>
     <string name="profile_delete_account_confirm">Delete account</string>
-    <string name="profile_delete_account_cancel">Cancel</string>
     <!--
       It does not say "your account was not deleted". When no answer arrives, the server may
       already have deleted it.

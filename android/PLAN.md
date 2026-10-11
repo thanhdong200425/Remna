@@ -464,8 +464,32 @@ Built:
   - The Sign in screen says "Your account was deleted." until the next sign-in
     (`AuthRepository.accountDeleted`, in memory only).
   - A failure keeps the session and shows one sentence. The user can tap Delete account again.
-  - Before the local delete, the repository waits for a refresh that is still running. Without
-    this, a refresh that answers late saves the session of the deleted user again.
+  - `AuthRepository.deletingAccount` is true while the request runs (2026-10-11). The request
+    continues when the user leaves the Profile tab, so a Profile screen that opens during it
+    reads this value: Sign out and Delete account stay disabled, and the sentence shows if the
+    request fails. Only one request runs at a time.
+  - A sign-in saves its session in the repository's own scope, and writes it to disk before it
+    sets the user (2026-10-11). The Sign in screens leave as soon as the user is set, and that
+    cancels the ViewModel that called. Before this, the first sign-in after an install did not
+    reach the disk, because the Keystore is slow when it creates its key. The app looked signed
+    in, but a restart signed the user out, and the next refresh found no session.
+  - A refresh keeps its answer only when the session is still the one it was sent for
+    (2026-10-11). Every change of the session is under one lock and raises a counter, and the
+    refresh compares the counter before and after its request. Without this, a late answer saves
+    a session again after Sign out or Delete account, or a rejected token of the last user signs
+    the next user out.
+  - The request, its second try and the local delete are only for the user who confirmed
+    (2026-10-11). The session can change while the request is on the way: user A signs out and
+    user B signs in. Without the check, the second try deletes B's account with B's token.
+  - `AuthRepository.logOut()` runs in the repository's own scope too (2026-10-11). Sign out is on
+    a tab now, and leaving the tab must not cancel it. It first waits for a refresh that is still
+    running, so the server gets the newest refresh token to end.
+  - Sign out deletes the local session first and tells the server after (2026-10-11). A slow
+    network does not delay it, and nothing is deleted after the wait for the server.
+  - The nav bar has one callback, `onTabClick(RemnaNavTab)`, and the active tab calls nothing.
+    `RemnaNavDisplay.openTab()` is the one place that maps a tab to the back stack.
+- Known limit: a delete that fails while the Profile tab is closed shows no sentence later. The
+  user sees only that the account is still there.
 - Known limit: the app says "Your account was deleted." only after a `204`. When the first
   request deleted the account but its answer was lost, the second request is rejected and the
   user is signed out with no sentence.

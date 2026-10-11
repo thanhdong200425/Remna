@@ -1,5 +1,6 @@
 package com.dong.remna.core.designsystem.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -36,14 +37,14 @@ import com.dong.remna.core.designsystem.theme.RemnaShadows
 import com.dong.remna.core.designsystem.theme.RemnaTheme
 
 /**
- * Which of the three tabs is showing. Port of `floating-nav-bar.tsx`'s `active`.
+ * The three tabs, in the order the bar shows them. Port of `floating-nav-bar.tsx`'s `active`.
  *
  * Profile is not in the Expo app. It was added on 2026-10-11.
  */
-enum class RemnaNavTab {
-    Home,
-    Library,
-    Profile,
+enum class RemnaNavTab(val icon: RemnaIconName, @param:StringRes val label: Int) {
+    Home(RemnaIconName.Home, R.string.nav_home),
+    Library(RemnaIconName.Library, R.string.nav_library),
+    Profile(RemnaIconName.Profile, R.string.nav_profile),
 }
 
 /**
@@ -72,15 +73,14 @@ val RemnaNavBarClearance: Dp = 92.dp
  * scroll content by [RemnaNavBarClearance] instead of shrinking. The caller places it — typically
  * `Modifier.align(Alignment.BottomCenter)` inside the screen's root `Box`.
  *
- * The Expo version navigates itself through `expo-router`. Here every tab is a callback, for the
- * same reason [RemnaScreenHeader] does not know the back stack.
+ * The Expo version navigates itself through `expo-router`. Here a tap is a callback, for the same
+ * reason [RemnaScreenHeader] does not know the back stack. [onTabClick] gets the tab. The [active]
+ * tab calls nothing, because its screen is already showing.
  */
 @Composable
 fun RemnaFloatingNavBar(
     active: RemnaNavTab,
-    onHomeClick: () -> Unit,
-    onLibraryClick: () -> Unit,
-    onProfileClick: () -> Unit,
+    onTabClick: (RemnaNavTab) -> Unit,
     onScanClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -108,24 +108,14 @@ fun RemnaFloatingNavBar(
                     .background(RemnaColors.Card)
                     .padding(horizontal = CAPSULE_PADDING),
             ) {
-                NavTab(
-                    icon = RemnaIconName.Home,
-                    label = stringResource(R.string.nav_home),
-                    active = active == RemnaNavTab.Home,
-                    onClick = onHomeClick,
-                )
-                NavTab(
-                    icon = RemnaIconName.Library,
-                    label = stringResource(R.string.nav_library),
-                    active = active == RemnaNavTab.Library,
-                    onClick = onLibraryClick,
-                )
-                NavTab(
-                    icon = RemnaIconName.Profile,
-                    label = stringResource(R.string.nav_profile),
-                    active = active == RemnaNavTab.Profile,
-                    onClick = onProfileClick,
-                )
+                RemnaNavTab.entries.forEach { tab ->
+                    NavTab(
+                        icon = tab.icon,
+                        label = stringResource(tab.label),
+                        active = tab == active,
+                        onClick = { if (tab != active) onTabClick(tab) },
+                    )
+                }
             }
             ScanButton(onClick = onScanClick)
         }
@@ -210,41 +200,17 @@ private const val SCAN_PRESSED_ALPHA = 0.85f
 @Preview(showBackground = true, backgroundColor = 0xFFF3F5F8, widthDp = 360, heightDp = 110)
 @Composable
 private fun RemnaFloatingNavBarHomePreview() {
-    RemnaTheme {
-        RemnaFloatingNavBar(
-            active = RemnaNavTab.Home,
-            onHomeClick = {},
-            onLibraryClick = {},
-            onProfileClick = {},
-            onScanClick = {},
-        )
-    }
+    RemnaTheme { RemnaFloatingNavBar(active = RemnaNavTab.Home, onTabClick = {}, onScanClick = {}) }
 }
 
 @Preview(showBackground = true, backgroundColor = 0xFFF3F5F8, widthDp = 360, heightDp = 110)
 @Composable
 private fun RemnaFloatingNavBarLibraryPreview() {
-    RemnaTheme {
-        RemnaFloatingNavBar(
-            active = RemnaNavTab.Library,
-            onHomeClick = {},
-            onLibraryClick = {},
-            onProfileClick = {},
-            onScanClick = {},
-        )
-    }
+    RemnaTheme { RemnaFloatingNavBar(active = RemnaNavTab.Library, onTabClick = {}, onScanClick = {}) }
 }
 
 @Preview(showBackground = true, backgroundColor = 0xFFF3F5F8, widthDp = 360, heightDp = 110)
 @Composable
 private fun RemnaFloatingNavBarProfilePreview() {
-    RemnaTheme {
-        RemnaFloatingNavBar(
-            active = RemnaNavTab.Profile,
-            onHomeClick = {},
-            onLibraryClick = {},
-            onProfileClick = {},
-            onScanClick = {},
-        )
-    }
+    RemnaTheme { RemnaFloatingNavBar(active = RemnaNavTab.Profile, onTabClick = {}, onScanClick = {}) }
 }
