@@ -8,8 +8,10 @@ import com.dong.remna.core.data.analysis.ReservationDraftDto
 import com.dong.remna.core.data.analysis.SavedItemRefDto
 import com.dong.remna.core.data.analysis.SelectTermDto
 import com.dong.remna.core.data.analysis.SelectionResponseDto
+import com.dong.remna.core.data.analysis.SwitchKindDto
 import com.dong.remna.core.data.analysis.VocabularyCardDto
 import com.dong.remna.core.data.analysis.VocabularyDraftDto
+import com.dong.remna.core.data.library.AnkiNoteLinkDto
 import com.dong.remna.core.data.library.SavedItemEnvelopeDto
 import com.dong.remna.core.data.network.RemnaApi
 import okhttp3.MediaType.Companion.toMediaType
@@ -89,6 +91,21 @@ class FakeRemnaApi(private val journal: TestJournal? = null) : RemnaApi {
         return finalizeResponse
     }
 
+    // The kind switch.
+
+    var switchKindResponse: AnalyzeResponseDto? = null
+    var switchKindFailure: Throwable? = null
+
+    /** Every switch that reached the wire, so a test can assert the kind and that one was sent at all. */
+    val switchedKinds = mutableListOf<SwitchKindDto>()
+
+    override suspend fun switchKind(analysisId: String, body: SwitchKindDto): AnalyzeResponseDto {
+        journal?.record("switchKind")
+        switchedKinds += body
+        switchKindFailure?.let { throw it }
+        return requireNotNull(switchKindResponse) { "No switch response was scripted." }
+    }
+
     // Vocabulary.
 
     /** What the selection call answers. Defaults to a draft that selected nothing. */
@@ -152,6 +169,17 @@ class FakeRemnaApi(private val journal: TestJournal? = null) : RemnaApi {
         journal?.record("deleteItem")
         deletedItemIds += id
         deleteItemFailure?.let { throw it }
+    }
+
+    var linkAnkiNoteFailure: Throwable? = null
+
+    /** Item id to note id, one entry per call. */
+    val linkedAnkiNotes = mutableListOf<Pair<String, String>>()
+
+    override suspend fun linkAnkiNote(id: String, body: AnkiNoteLinkDto) {
+        journal?.record("linkAnkiNote")
+        linkedAnkiNotes += id to body.noteId
+        linkAnkiNoteFailure?.let { throw it }
     }
 
     private fun notFound(code: String): HttpException =

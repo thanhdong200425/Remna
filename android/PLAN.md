@@ -43,7 +43,8 @@ com.dong.remna
 │   ├── designsystem    # theme/ + components/ (the ported ui/ primitives)
 │   ├── domain          # models, repository interfaces
 │   └── ui              # shared composables: screenshot loading, the six kind stickers, Peek,
-│                       #   the demo header
+│       │               #   the demo header
+│       └── anki        # the Anki switch, "Send to Anki", the deck sheet, and their one ViewModel
 ├── feature
 │   ├── intake          # Preview screen, photo picker, share-intent handling
 │   ├── draft           # Calendar draft, vocabulary card, word choice
@@ -64,6 +65,7 @@ com.dong.remna
 | `app/preview.tsx` | `Preview` | intake | Confirm before anything is uploaded |
 | `app/draft.tsx` | `Draft` | draft | Calendar card or vocabulary card by `analysis.kind` |
 | `app/choose-word.tsx` | `ChooseWord` | draft | Vocabulary only |
+| — | `SwitchKind` | draft | **No Expo route.** The wait while a draft moves to another kind. Added in step 1b. |
 | `app/calendar-item/[id].tsx` | `CalendarItemDetail(id)` | library | |
 | `app/vocabulary-item/[id].tsx` | `VocabularyItemDetail(id)` | library | |
 | `app/handle-share.tsx` | — | — | **No destination.** Intent handling in `MainActivity` resolves straight to `Preview`; `+native-intent.ts` and the redirect screen disappear. |
@@ -118,8 +120,10 @@ Base URL ends `/api`. One `RemnaApi` Retrofit interface, one file.
 | Finalize (calendar) | `POST("analyses/{id}/finalize")` with `{androidCalendarId, androidEventId}` |
 | Finalize (vocabulary) | same path, body is the reviewed card |
 | Typed term | `POST("analyses/{id}/selection")` with `{term}` → draft with `selectedTerm` set |
+| Switch kind | `POST("analyses/{id}/kind")` with `{kind, context}` → the analyze draft envelope, on the new kind. Through the analyze client: the model can run. |
 | Cancel | `DELETE("analyses/{id}")` — treat 404 as success |
 | Items | `GET`/`DELETE` on `items[/{id}]` — every kind in one list; the envelope's `kind` picks the DTO |
+| Link an Anki note | `PUT("items/{id}/anki-note")` with `{noteId}` → 204, no body. Vocabulary only. No item comes back on purpose: an item answer rotates the screenshot token the open word screen still uses. |
 
 `context` is `{now, timeZone, locale}` — ISO-8601 with offset, IANA zone, BCP-47 locale.
 
@@ -160,11 +164,31 @@ item's detail screen — identical bytes reuse the saved item.
 **Confirm vocabulary** — finalize with the reviewed card, clear, delete cached file. No device state,
 so no `pendingFinalization`.
 
+**Switch kind** — added in step 1b. The draft screens show kind chips (`KindSwitcher`): the kinds in
+`alternativeKinds` are chips, every other kind is behind "More". The chips are hidden once
+`pendingFinalization` exists. A tap asks first when `draftEdited` is true, because a switch throws
+the edits away. Then:
+
+1. `requestKindSwitch(kind)` **writes `pendingKindSwitch` and awaits the write.** No request yet.
+2. The `SwitchKind` screen replaces the draft screen and calls `switchKind()`.
+3. A draft comes back → store it, clear `vocabularySelection`, `pendingKindSwitch` and `draftEdited`
+   in the same write → route to `Draft` or `ChooseWord`.
+4. `KIND_NOT_FOUND` → clear `pendingKindSwitch` only. The server did not switch, so the old draft is
+   still valid. Back to that draft's screen, with a message.
+5. `ANALYSIS_NOT_FOUND` → clear the flow, delete the cached file, Home with a message.
+6. Any other failure → **keep `pendingKindSwitch`.** The server may or may not have switched. Try
+   again and Resume send the same request, and the server answers a repeated switch with no second
+   model call.
+
+Step 1 is the same idea as step 4 of the calendar confirm: write down what is about to happen, so
+a lost answer cannot leave the app and the server on different kinds.
+
 **Reject** — delete the pending Android event if any → cancel the draft → delete the cached file →
 reset.
 
 **Restore on launch** — read the flow from DataStore and resume: no analysis → `Preview`; calendar
-analysis → `Draft`; vocabulary analysis with a selection → `Draft`; without one → `ChooseWord`.
+analysis → `Draft`; vocabulary analysis with a selection → `Draft`; without one → `ChooseWord`. An
+analysis with a `pendingKindSwitch` → `SwitchKind`, checked before the others.
 
 ## Pure logic to port
 
@@ -195,7 +219,54 @@ Each of these is Kotlin-in, Kotlin-out with a JUnit suite ported from its Jest c
 | Calendar delete | Delete by event id; a missing event is success, not an error. |
 | Open in calendar | `ACTION_VIEW` on the event uri. |
 | Permissions | `READ_CALENDAR`/`WRITE_CALENDAR` requested at confirm time, with a rationale. **Denial UX is undefined — see open questions.** |
+| AnkiDroid | Its content provider (`com.ichi2.anki.flashcards`), called from `core/data/anki/ContentProviderAnkiDroid.kt` with no library. Permission `com.ichi2.anki.permission.READ_WRITE_DATABASE`, asked at run time, and a `<queries>` entry for `com.ichi2.anki`. See "Anki" below. |
+| Export | `LocalClipboard` for Copy, `ACTION_SEND` with `text/plain` for Share. No manifest entry is needed. |
 | Screenshots | `ImageRequest.httpHeaders` attaching `x-remna-screenshot-token`, disk cache off (`core/ui/ScreenshotImage.kt`). Coil 3 sets a per-request header, so the custom fetcher this row used to call for is not needed. The token arrives with each single-item read and rotates. |
+
+## Anki
+
+Added in step 2. There is no Expo counterpart.
+
+- **Where the code is.** `core/domain/anki` has the interfaces (`AnkiDroid`, `AnkiPreferences`,
+  `AnkiAutoSend`). `core/data/anki` has the provider calls and the pure rules of the "Remnas" note
+  type. `core/ui/anki` has the UI and one `AnkiViewModel`. It is in `core/ui` because two features
+  use it (the word review in `draft`, the word screen in `library`), and no feature imports another
+  feature. It is the first ViewModel in `core/ui`.
+- **Four states.** `AnkiDroid.availability()` answers `NotInstalled`, `ApiOff`, `PermissionNeeded` or
+  `Ready`. It is read again on every resume and never kept. `ApiOff` is AnkiDroid's own setting
+  "Enable AnkiDroid API": Android then shows no provider, the same as with no AnkiDroid.
+- **Only AnkiDroid itself is trusted.** An authority, a permission name and a package name are only
+  text, and another app can declare all three while AnkiDroid is not installed. `availability()`
+  answers `NotInstalled` unless the provider is in the package `com.ichi2.anki`, the permission is
+  defined by that package with the level "dangerous" (the user must allow it), and the package is
+  signed with a known key. `ANKI_DROID_SIGNERS` has two: AnkiDroid's own key, which its README
+  publishes, and F-Droid's key for its build. Every provider call goes through `availability()`
+  first.
+- **The permission is asked only in `PermissionNeeded`.** Without AnkiDroid, Android does not know
+  the permission and refuses it with no dialog. The app would read that as "blocked".
+- **A send is two writes.** `SavedItemsRepository.sendToAnki` adds the note, then calls
+  `PUT /items/{id}/anki-note`. It runs in `NonCancellable`, so Back during a send cannot stop it
+  half way. If the second write fails, the next send finds the note by its word and links it. A
+  send never adds a second note for the same word.
+- **Save, then send.** The review screen saves the word as before. With the switch on it writes the
+  item id to `AnkiAutoSend`, a mark in memory. The word screen that opens takes the mark and sends.
+  No navigation key carries this. If Android stops the app in between, the mark is gone and the
+  word screen shows "Send to Anki".
+- **The note type.** Remnas looks for it by the remembered id, then by the name "Remnas". It must
+  have all six fields. Remnas never changes a note type that exists. Values go in by field name,
+  so a note type the user reordered still works.
+- **What stays on the phone.** The deck, the switch value and the note type id are in
+  `remna_preferences`. Sign-out keeps them.
+- **A note can go away.** The word screen asks AnkiDroid if the note still exists, when the word
+  loads and on every resume. Only a clear "no" brings "Send to Anki" back. A failed check keeps
+  "In Anki".
+- **Texts name no button that is not there.** The shared network texts end with "tap Retry", and
+  the Anki action has no Retry button. `AnkiNotice` shows its own text for those errors.
+- **Checked on a device** on 2026-10-11: AnkiDroid 2.25.1, Android 17 (API 37). The permission
+  dialog also works when Remnas was installed before AnkiDroid. `ContentProviderAnkiDroidTest`
+  needs AnkiDroid opened once and
+  `adb shell pm grant com.dong.remnas.debug com.ichi2.anki.permission.READ_WRITE_DATABASE`. It
+  deletes its notes, but it leaves the "Remnas" note type in AnkiDroid.
 
 ## Design system port
 

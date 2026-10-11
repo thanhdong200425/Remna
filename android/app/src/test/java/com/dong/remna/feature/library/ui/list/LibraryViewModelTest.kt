@@ -120,6 +120,57 @@ class LibraryViewModelTest {
         assertTrue(viewModel.uiState.value.nothingMatched)
     }
 
+    // Export
+
+    private val words = listOf(
+        SavedItemFixtures.word(
+            "3",
+            term = "resilient",
+            definition = "Able to recover.",
+            createdAt = "2026-09-04T00:00:00.000Z",
+        ),
+        SavedItemFixtures.event("1", title = "Dentist"),
+        SavedItemFixtures.word("2", term = "ubiquitous", createdAt = "2026-08-01T00:00:00.000Z"),
+    )
+
+    /** The Export button shows only with a word to export. An event has no place in a word list. */
+    @Test
+    fun `wordCount counts words and not events`() = runTest {
+        repository.refreshed = words
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        assertEquals(3, viewModel.uiState.value.savedCount)
+        assertEquals(2, viewModel.uiState.value.wordCount)
+    }
+
+    @Test
+    fun `wordCount is zero with only events saved`() = runTest {
+        repository.refreshed = listOf(SavedItemFixtures.event("1"))
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        assertEquals(0, viewModel.uiState.value.wordCount)
+    }
+
+    /** The user chose "all saved words": the filter and the search change the list, not the export. */
+    @Test
+    fun `exportText has every word, whatever the filter and the search show`() = runTest {
+        repository.refreshed = words
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        viewModel.onFilterChange(LibraryFilter.Calendar)
+        viewModel.onQueryChange("dentist")
+        advanceUntilIdle()
+
+        assertEquals(2, viewModel.uiState.value.wordCount)
+        // Newest first, the order the library has.
+        assertEquals(
+            "resilient\tAble to recover.\nubiquitous\tPresent everywhere at once.",
+            viewModel.exportText(),
+        )
+    }
+
     @Test
     fun `a failed refresh keeps the rows and reports itself`() = runTest {
         repository.refreshed = saved

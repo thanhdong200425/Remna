@@ -1,0 +1,185 @@
+package com.dong.remna.core.common
+
+import com.dong.remna.core.testing.SavedItemFixtures
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class WordExportTest {
+
+    /** The form the Quizlet import reads: a tab inside a card, a new line between cards. */
+    @Test
+    fun `one line per word, the word then the definition`() {
+        val words = listOf(
+            SavedItemFixtures.word("w1", term = "ephemeral", definition = "Lasting for a very short time."),
+            SavedItemFixtures.word("w2", term = "resilient", definition = "Able to recover quickly."),
+        )
+
+        assertEquals(
+            "ephemeral\tLasting for a very short time.\nresilient\tAble to recover quickly.",
+            wordsAsTabSeparatedText(words),
+        )
+    }
+
+    /** A tab or a line break inside a value would start a new column or a new card. */
+    @Test
+    fun `a tab or a line break inside a value becomes one space`() {
+        val word = SavedItemFixtures.word(
+            "w1",
+            term = " take\toff ",
+            definition = "To leave the ground.\r\n\nTo remove clothes.",
+        )
+
+        assertEquals("take off\tTo leave the ground. To remove clothes.", wordsAsTabSeparatedText(listOf(word)))
+    }
+
+    /** Only the word and its definition go out. The example and the sentence stay in Remnas. */
+    @Test
+    fun `the other fields of a word are not exported`() {
+        val word = SavedItemFixtures.word(
+            "w1",
+            term = "fleeting",
+            definition = "Lasting a short time.",
+            example = "A fleeting smile.",
+            sourceSentence = "She gave a fleeting smile.",
+        )
+
+        assertEquals("fleeting\tLasting a short time.", wordsAsTabSeparatedText(listOf(word)))
+    }
+
+    @Test
+    fun `the words keep the order they were given in`() {
+        val words = listOf("c", "a", "b").map { SavedItemFixtures.word(it, term = it, definition = "x") }
+
+        assertEquals("c\tx\na\tx\nb\tx", wordsAsTabSeparatedText(words))
+    }
+
+    /**
+     * A spreadsheet runs a pasted cell that starts with one of these four signs as a formula. The
+     * text can come from a screenshot of a message another person wrote.
+     */
+    @Test
+    fun `a value that starts like a formula gets a quote in front`() {
+        val words = listOf(
+            SavedItemFixtures.word("w1", term = "=HYPERLINK(\"http://example.test\")", definition = "+1 for this"),
+            SavedItemFixtures.word("w2", term = "@mention", definition = "-ness: a suffix"),
+        )
+
+        assertEquals(
+            "'=HYPERLINK(\"http://example.test\")\t'+1 for this\n'@mention\t'-ness: a suffix",
+            wordsAsTabSeparatedText(words),
+        )
+    }
+
+    /** The sign is hidden behind a tab or a line break, which the export removes first. */
+    @Test
+    fun `a formula behind a tab or a line break is caught too`() {
+        val word = SavedItemFixtures.word("w1", term = "\t=1+1", definition = "\n  @SUM(A1:A9)")
+
+        assertEquals("'=1+1\t'@SUM(A1:A9)", wordsAsTabSeparatedText(listOf(word)))
+    }
+
+    /**
+     * A spreadsheet in an East Asian language reads the full-width signs as the plain ones. The
+     * check must read them the same way, or a value passes here and still runs there.
+     */
+    @Test
+    fun `the full-width forms of the four signs count too`() {
+        val words = listOf(
+            SavedItemFixtures.word("w1", term = "\uFF1D1+1", definition = "\uFF0B1"),
+            SavedItemFixtures.word("w2", term = "\uFF0D1", definition = "\uFF20SUM(A1)"),
+        )
+
+        assertEquals(
+            "'\uFF1D1+1\t'\uFF0B1\n'\uFF0D1\t'\uFF20SUM(A1)",
+            wordsAsTabSeparatedText(words),
+        )
+    }
+
+    /** A program can drop these before it reads the cell, so the sign after them decides. */
+    @Test
+    fun `a sign behind an invisible character is caught`() {
+        val zeroWidthSpace = "\u200B"
+        val byteOrderMark = "\uFEFF"
+        val word = SavedItemFixtures.word(
+            "w1",
+            term = "$zeroWidthSpace=1+1",
+            definition = "$byteOrderMark\u0000@SUM(A1)",
+        )
+
+        // The value itself is not cut. The quote goes right in front of the sign: a reader that
+        // drops the invisible character then starts the cell with the quote.
+        assertEquals("$zeroWidthSpace'=1+1\t$byteOrderMark '@SUM(A1)", wordsAsTabSeparatedText(listOf(word)))
+    }
+
+    /** A spreadsheet removes the quotes of a quoted field first, and then sees the sign. */
+    @Test
+    fun `a sign inside quotes is caught, and a value never starts with a quote`() {
+        val words = listOf(
+            SavedItemFixtures.word("w1", term = "\"=1+1\"", definition = "'=1+1"),
+            SavedItemFixtures.word("w2", term = "\"quoted\" word", definition = "say \"hello\""),
+        )
+
+        assertEquals(
+            "'\"=1+1\"\t''=1+1\n'\"quoted\" word\tsay \"hello\"",
+            wordsAsTabSeparatedText(words),
+        )
+    }
+
+    /**
+     * A program can read each of these as "a new line". A formula after one of them would then be
+     * the start of a new cell.
+     */
+    @Test
+    fun `every kind of line break becomes a space`() {
+        val breaks = listOf("\u000B", "\u000C", "\u0085", "\u2028", "\u2029", "\r")
+        for (lineBreak in breaks) {
+            val word = SavedItemFixtures.word("w1", term = "safe$lineBreak=1+1", definition = "one${lineBreak}two")
+
+            assertEquals("safe =1+1\tone two", wordsAsTabSeparatedText(listOf(word)))
+        }
+    }
+
+    /**
+     * The user can save the text as a `.csv` file. A spreadsheet then splits a line at commas or
+     * semicolons, not at the tab, and the text after one of them is the start of a cell.
+     */
+    @Test
+    fun `a sign right after a comma or a semicolon is caught`() {
+        val words = listOf(
+            SavedItemFixtures.word("w1", term = "nice,=1+1", definition = "good; @SUM(A1), \"=2\""),
+            SavedItemFixtures.word("w2", term = "a\uFF0C\uFF1D1", definition = "from -5 to +5, -ing form"),
+        )
+
+        assertEquals(
+            "nice,'=1+1\tgood; '@SUM(A1), '\"=2\"\na\uFF0C'\uFF1D1\tfrom -5 to +5, '-ing form",
+            wordsAsTabSeparatedText(words),
+        )
+    }
+
+    /** Anki reads a line that starts with "#" as a note about the file, for example "#html:true". */
+    @Test
+    fun `a word that starts with a hash gets a quote, and a hash elsewhere changes nothing`() {
+        val words = listOf(
+            SavedItemFixtures.word("w1", term = "#html:true", definition = "#1 in the list"),
+            SavedItemFixtures.word("w2", term = "C#", definition = "a language, #2"),
+        )
+
+        assertEquals(
+            "'#html:true\t#1 in the list\nC#\ta language, #2",
+            wordsAsTabSeparatedText(words),
+        )
+    }
+
+    /** Only the start of a cell decides. A normal word or sentence is never changed. */
+    @Test
+    fun `a sign inside a value changes nothing`() {
+        val word = SavedItemFixtures.word("w1", term = "well-known", definition = "a = b, e-mail @ work, 1 + 1")
+
+        assertEquals("well-known\ta = b, e-mail @ work, 1 + 1", wordsAsTabSeparatedText(listOf(word)))
+    }
+
+    @Test
+    fun `no words gives an empty text`() {
+        assertEquals("", wordsAsTabSeparatedText(emptyList()))
+    }
+}

@@ -49,7 +49,13 @@ data class VocabularyItemDto(
     val sourceSentence: String? = null,
     val createdAt: String,
     val screenshot: ScreenshotAccessDto? = null,
+    /** Null for a word that is not in Anki, and for a backend from before step 2. */
+    val ankiNoteId: String? = null,
 )
+
+/** The body of `PUT /items/{id}/anki-note`. [noteId] is the id AnkiDroid gave the note. */
+@Serializable
+data class AnkiNoteLinkDto(val noteId: String)
 
 /**
  * One saved item of any kind, as every item route wraps it.

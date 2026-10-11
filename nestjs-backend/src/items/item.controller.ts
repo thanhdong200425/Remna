@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Delete,
   Get,
@@ -7,6 +8,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  Put,
   Res,
   UseFilters,
   UseGuards,
@@ -19,7 +21,7 @@ import { AuthExceptionFilter } from '../auth/auth-api.exception';
 import type { AccessTokenClaims } from '../auth/auth-tokens.service';
 import { ItemService } from './item.service';
 
-/** Every route reads and deletes only the items of the user in the access token. */
+/** Every route reads and changes only the items of the user in the access token. */
 @ApiTags('items')
 @ApiBearerAuth()
 @Controller('items')
@@ -54,6 +56,17 @@ export class ItemController {
   ): Promise<void> {
     const screenshot = await this.service.getScreenshot(auth.userId, id, token);
     response.type(screenshot.mimeType).send(screenshot.bytes);
+  }
+
+  /** Vocabulary only. Remembers which Anki note holds this word. */
+  @Put(':id/anki-note')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  linkAnkiNote(
+    @CurrentAuth() auth: AccessTokenClaims,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<void> {
+    return this.service.linkAnkiNote(auth.userId, id, body);
   }
 
   @Delete(':id')

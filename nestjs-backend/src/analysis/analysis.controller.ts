@@ -95,6 +95,19 @@ export class AnalysisController {
     return this.service.selectTerm(auth.userId, id, body);
   }
 
+  /**
+   * Moves the draft to another kind. The agent can run here, so this can take
+   * as long as `POST /analyses`.
+   */
+  @Post(':id/kind')
+  switchKind(
+    @CurrentAuth() auth: AccessTokenClaims,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<unknown> {
+    return this.service.switchKind(auth.userId, id, body);
+  }
+
   @Post(':id/finalize')
   finalize(
     @CurrentAuth() auth: AccessTokenClaims,

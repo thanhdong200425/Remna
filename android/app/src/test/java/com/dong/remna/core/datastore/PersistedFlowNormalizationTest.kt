@@ -1,5 +1,6 @@
 package com.dong.remna.core.datastore
 
+import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.analysis.DraftAnalysis
 import com.dong.remna.core.domain.analysis.PendingFinalization
 import com.dong.remna.core.domain.analysis.PendingScreenshot
@@ -285,6 +286,90 @@ class PersistedFlowNormalizationTest {
 
         assertEquals(original, normalizePersistedFlow(encoded))
     }
+
+    // --- the kind switch ------------------------------------------------------------------------
+
+    @Test
+    fun `round-trips a flow with a switch on the way and an edited draft`() {
+        val original = PersistedFlow(
+            pendingScreenshot = screenshot,
+            analysis = calendarAnalysis.copy(alternativeKinds = listOf(AnalysisKind.Vocabulary)),
+            pendingKindSwitch = AnalysisKind.Vocabulary,
+            draftEdited = true,
+        )
+
+        val encoded = FlowJson.encodeToString(PersistedFlow.serializer(), original)
+
+        assertEquals(original, normalizePersistedFlow(encoded))
+    }
+
+    /** A flow written by an app version from before the switch: none of the new keys are there. */
+    @Test
+    fun `a flow stored before the kind switch existed still loads`() {
+        val flow = normalizePersistedFlow(
+            """{ "pendingScreenshot": $screenshotJson, "analysis": $calendarAnalysisJson }""",
+        )
+
+        assertEquals(PersistedFlow(pendingScreenshot = screenshot, analysis = calendarAnalysis), flow)
+        assertEquals(emptyList<AnalysisKind>(), flow.analysis?.alternativeKinds)
+        assertNull(flow.pendingKindSwitch)
+        assertFalse(flow.draftEdited)
+    }
+
+    /** A draft with an event behind it is locked. It cannot be on its way to another kind as well. */
+    @Test
+    fun `drops a pending kind switch when an Android event exists`() {
+        val flow = normalizePersistedFlow(
+            """
+            {
+              "analysis": $calendarAnalysisJson,
+              "pendingFinalization": $finalizationJson,
+              "pendingKindSwitch": "vocabulary"
+            }
+            """.trimIndent(),
+        )
+
+        assertNull(flow.pendingKindSwitch)
+        assertEquals(finalization, flow.pendingFinalization)
+    }
+
+    @Test
+    fun `drops a pending kind switch that is not a switch`() {
+        // The kind the draft is already on.
+        val same = normalizePersistedFlow(
+            """{ "analysis": $calendarAnalysisJson, "pendingKindSwitch": "calendar" }""",
+        )
+        assertNull(same.pendingKindSwitch)
+
+        // A kind this app version does not have.
+        val unknown = normalizePersistedFlow(
+            """{ "analysis": $calendarAnalysisJson, "pendingKindSwitch": "places" }""",
+        )
+        assertNull(unknown.pendingKindSwitch)
+        assertEquals(calendarAnalysis, unknown.analysis)
+
+        // No draft to switch.
+        val noDraft = normalizePersistedFlow(
+            """{ "pendingScreenshot": $screenshotJson, "pendingKindSwitch": "vocabulary", "draftEdited": true }""",
+        )
+        assertNull(noDraft.pendingKindSwitch)
+        assertFalse(noDraft.draftEdited)
+    }
+
+    @Test
+    fun `reads the kinds a stored draft can switch to`() {
+        val analysisJson = calendarAnalysisJson.replace(
+            "\"reused\": false,",
+            "\"reused\": false, \"alternativeKinds\": [\"vocabulary\"],",
+        )
+
+        val flow = normalizePersistedFlow("""{ "pendingScreenshot": $screenshotJson, "analysis": $analysisJson }""")
+
+        assertEquals(listOf(AnalysisKind.Vocabulary), flow.analysis?.alternativeKinds)
+        assertEquals(screenshot, flow.pendingScreenshot)
+    }
+
+    // --- the onboarding sample ------------------------------------------------------------------
 
     @Test
     fun `keeps the sample kind of a flow with a screenshot`() {

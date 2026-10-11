@@ -48,6 +48,8 @@ import com.dong.remna.core.designsystem.theme.RemnaTheme
 import com.dong.remna.core.domain.analysis.SampleKind
 import com.dong.remna.core.ui.DemoHeader
 import com.dong.remna.core.ui.DemoStep
+import com.dong.remna.core.ui.ScanOverlay
+import com.dong.remna.core.ui.SkeletonCard
 import com.dong.remna.core.ui.domainErrorMessage
 
 /** `expo/src/components/preview-screen.tsx`'s `IMAGE_HEIGHT`. */

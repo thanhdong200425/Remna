@@ -1,8 +1,13 @@
 import { toJSONSchema } from 'zod';
-import { agentExtractionSchema } from './analysis.schemas';
+import {
+  type AgentExtraction,
+  agentExtractionSchema,
+  detectedKindsOf,
+} from './analysis.schemas';
 
 const calendarPayload = {
   kind: 'calendar',
+  alternativeKinds: [],
   unsupportedReason: null,
   unsupportedMessage: null,
   title: 'Team planning',
@@ -77,6 +82,27 @@ describe('agentExtractionSchema', () => {
     ).toBe(false);
   });
 
+  it('accepts a list of other kinds, and only kinds Remnas has', () => {
+    expect(
+      agentExtractionSchema.safeParse({
+        ...calendarPayload,
+        alternativeKinds: ['vocabulary'],
+      }).success,
+    ).toBe(true);
+    expect(
+      agentExtractionSchema.safeParse({
+        ...calendarPayload,
+        alternativeKinds: ['places'],
+      }).success,
+    ).toBe(false);
+    expect(
+      agentExtractionSchema.safeParse({
+        ...calendarPayload,
+        alternativeKinds: undefined,
+      }).success,
+    ).toBe(false);
+  });
+
   // Gemini's responseJsonSchema does not support `const`, and a zod
   // discriminated union carries its discriminator on `oneOf` + `const`.
   // Converting this schema to a union would break structured output silently.
@@ -85,5 +111,26 @@ describe('agentExtractionSchema', () => {
 
     expect(json).not.toContain('"const"');
     expect(json).not.toContain('"oneOf"');
+  });
+});
+
+describe('detectedKindsOf', () => {
+  const extraction = (
+    kind: string,
+    alternativeKinds: string[],
+  ): AgentExtraction =>
+    agentExtractionSchema.parse({ ...calendarPayload, kind, alternativeKinds });
+
+  it('puts the chosen kind first and removes repeats', () => {
+    expect(
+      detectedKindsOf(extraction('vocabulary', ['calendar', 'vocabulary'])),
+    ).toEqual(['vocabulary', 'calendar']);
+    expect(detectedKindsOf(extraction('calendar', []))).toEqual(['calendar']);
+  });
+
+  it('is empty for an unsupported screenshot', () => {
+    expect(detectedKindsOf(extraction('unsupported', ['calendar']))).toEqual(
+      [],
+    );
   });
 });

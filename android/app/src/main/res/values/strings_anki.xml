@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Step 2: send a saved word to AnkiDroid. New texts, approved with the step 2 plan on
+      2026-10-11. They are in their own file because other work edits strings.xml at the same time.
+
+      "Anki" is the name the user knows. "AnkiDroid" is the name of the Android app, and it is used
+      only where the user must find that app: the install text, the settings text, the permission.
+    -->
+
+    <!-- The row on the word review screen. Shown only when AnkiDroid can take a card. -->
+    <string name="anki_option_label">Also save to Anki</string>
+    <!-- The argument is the deck name, for example "Deck: Default". -->
+    <string name="anki_deck_line">Deck: %1$s</string>
+    <string name="anki_deck_change">Change</string>
+    <string name="anki_deck_sheet_title">Choose a deck</string>
+
+    <!-- The action on the screen of a saved word. -->
+    <string name="anki_send">Send to Anki</string>
+    <string name="anki_sent">In Anki</string>
+
+    <string name="anki_not_installed_title">AnkiDroid is not installed</string>
+    <string name="anki_not_installed_body">Remnas sends words to AnkiDroid, the Anki app for Android. Install it, then come back.</string>
+    <string name="anki_get">Get AnkiDroid</string>
+    <string name="anki_not_now">Not now</string>
+
+    <!-- AnkiDroid is installed, and its own setting keeps other apps out. No install button here. -->
+    <string name="anki_api_off">AnkiDroid does not accept cards from other apps. In AnkiDroid settings, turn on the AnkiDroid API.</string>
+
+    <string name="anki_permission_refused">Remnas needs your permission to add cards to AnkiDroid.</string>
+    <string name="anki_permission_blocked">AnkiDroid access is turned off for Remnas. Turn it on in Settings.</string>
+    <string name="anki_open_settings">Open settings</string>
+
+    <!--
+      Failures. They name no button on purpose: the same text shows next to "Send to Anki" on one
+      screen and next to a switch on another.
+    -->
+    <string name="error_anki_unavailable">AnkiDroid is not ready. Check that it is installed and that Remnas may use it.</string>
+    <string name="error_anki_deck_missing">That deck is no longer in AnkiDroid. Choose another deck.</string>
+    <string name="error_anki_write_failed">AnkiDroid did not answer. Open AnkiDroid once, then try again.</string>
+    <!--
+      The server could not be reached after the card was added. Not the shared "offline" text: that
+      one ends with "tap Retry", and the Anki screens have no Retry button.
+    -->
+    <string name="anki_link_not_saved">The card is in Anki, but Remnas could not save that. Check your connection, then send the word again.</string>
+</resources>

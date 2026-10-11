@@ -15,6 +15,8 @@ import com.dong.remna.core.domain.analysis.SampleKind
 import com.dong.remna.core.domain.analysis.ScreenshotMimeType
 import com.dong.remna.core.domain.analysis.ScreenshotSource
 import com.dong.remna.core.domain.analysis.VocabularySelection
+import com.dong.remna.core.domain.analysis.isAnalysisGone
+import com.dong.remna.core.domain.analysis.isKindNotFound
 import com.dong.remna.core.domain.analysis.isNothingToExtract
 import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.domain.calendar.ConfirmOutcome
@@ -1030,6 +1032,307 @@ class DefaultAnalysisFlowRepositoryTest {
         assertTrue(cache.deleted.isEmpty())
     }
 
+    // --- kind switch ----------------------------------------------------------------------------
+
+    /** The server's answer to a switch from the calendar draft to the vocabulary one. */
+    private val switchedToVocabularyResponse = AnalyzeResponseDto(
+        outcome = "draft",
+        kind = "vocabulary",
+        analysisId = "an_old",
+        expiresAt = "2026-09-10T00:00:00.000Z",
+        draft = Json.parseToJsonElement(
+            """
+            {
+              "sourceSentence": "$VOCABULARY_SENTENCE",
+              "candidates": [
+                { "term": "skepticism", "surfaceForm": "skepticism", "definition": "An attitude of doubt." }
+              ],
+              "selectedTerm": null
+            }
+            """.trimIndent(),
+        ) as kotlinx.serialization.json.JsonObject,
+        alternativeKinds = listOf("calendar"),
+    )
+
+    @Test
+    fun `requestKindSwitch writes the kind and sends nothing`() = runTest {
+        val store = store()
+        val before = PersistedFlow(pendingScreenshot = staged, analysis = existingAnalysis)
+        store.write(before)
+        val repository = repository(store)
+
+        assertEquals(AppResult.Success(Unit), repository.requestKindSwitch(AnalysisKind.Vocabulary))
+
+        assertEquals(before.copy(pendingKindSwitch = AnalysisKind.Vocabulary), store.read())
+        assertTrue(api.switchedKinds.isEmpty())
+    }
+
+    /** The event's id lives only in this flow, and a switch would change the draft under it. */
+    @Test
+    fun `requestKindSwitch fails when an Android event already exists`() = runTest {
+        val store = store()
+        store.write(resumedFlow)
+        val repository = repository(store)
+
+        assertTrue(repository.requestKindSwitch(AnalysisKind.Vocabulary) is AppResult.Failure)
+
+        assertEquals(resumedFlow, store.read())
+    }
+
+    @Test
+    fun `requestKindSwitch for the kind the draft is on writes nothing`() = runTest {
+        val store = store()
+        val before = PersistedFlow(pendingScreenshot = staged, analysis = existingAnalysis)
+        store.write(before)
+        val repository = repository(store)
+
+        assertEquals(AppResult.Success(Unit), repository.requestKindSwitch(AnalysisKind.Calendar))
+
+        assertEquals(before, store.read())
+    }
+
+    @Test
+    fun `switchKind stores the new draft and clears what belonged to the old one`() = runTest {
+        val store = store()
+        store.write(
+            PersistedFlow(
+                pendingScreenshot = staged,
+                analysis = existingAnalysis,
+                pendingKindSwitch = AnalysisKind.Vocabulary,
+                draftEdited = true,
+            ),
+        )
+        api.switchKindResponse = switchedToVocabularyResponse
+        val repository = repository(store)
+
+        val result = repository.switchKind()
+
+        val stored = store.read()
+        assertEquals(AppResult.Success(stored.analysis), result)
+        val analysis = stored.analysis as DraftAnalysis.Vocabulary
+        assertEquals("an_old", analysis.analysisId)
+        assertEquals(listOf("skepticism"), analysis.draft.candidates.map { it.card.term })
+        assertEquals(listOf(AnalysisKind.Calendar), analysis.alternativeKinds)
+        assertNull(stored.pendingKindSwitch)
+        assertFalse(stored.draftEdited)
+        // The screenshot stays: the draft still needs it, and so does a switch back.
+        assertEquals(staged, stored.pendingScreenshot)
+        assertTrue(cache.deleted.isEmpty())
+    }
+
+    @Test
+    fun `switchKind sends the asked kind and the device context`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(analysis = existingAnalysis, pendingKindSwitch = AnalysisKind.Vocabulary))
+        api.switchKindResponse = switchedToVocabularyResponse
+        val repository = repository(store)
+
+        repository.switchKind()
+
+        val sent = api.switchedKinds.single()
+        assertEquals("vocabulary", sent.kind)
+        assertEquals("Asia/Ho_Chi_Minh", sent.context.timeZone)
+    }
+
+    /** The model can run for a switch, and only the analyze client waits long enough for it. */
+    @Test
+    fun `switchKind goes through the analyze client`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(analysis = existingAnalysis, pendingKindSwitch = AnalysisKind.Vocabulary))
+        val longTimeoutApi = FakeRemnaApi().apply { switchKindResponse = switchedToVocabularyResponse }
+        val repository = repository(store, analyzeApi = longTimeoutApi)
+
+        assertTrue(repository.switchKind() is AppResult.Success)
+
+        assertEquals(1, longTimeoutApi.switchedKinds.size)
+        assertTrue(api.switchedKinds.isEmpty())
+    }
+
+    @Test
+    fun `switchKind drops the word selection when the draft becomes an event`() = runTest {
+        val store = store()
+        store.write(
+            PersistedFlow(
+                analysis = vocabularyAnalysis,
+                vocabularySelection = VocabularySelection("skepticism", skepticism.card),
+                pendingKindSwitch = AnalysisKind.Calendar,
+            ),
+        )
+        api.switchKindResponse = calendarDraftResponse.copy(analysisId = "an_voc")
+        val repository = repository(store)
+
+        repository.switchKind()
+
+        val stored = store.read()
+        assertTrue(stored.analysis is DraftAnalysis.Calendar)
+        assertNull(stored.vocabularySelection)
+    }
+
+    /** The server did not switch, so the draft the user had is still the right one. */
+    @Test
+    fun `KIND_NOT_FOUND clears the pending kind and keeps the old draft`() = runTest {
+        val store = store()
+        val before = PersistedFlow(pendingScreenshot = staged, analysis = existingAnalysis, draftEdited = true)
+        store.write(before.copy(pendingKindSwitch = AnalysisKind.Vocabulary))
+        api.switchKindFailure = FakeRemnaApi.httpError(
+            422,
+            """{"code":"KIND_NOT_FOUND","message":"Remnas found nothing of that kind in this screenshot."}""",
+        )
+        val repository = repository(store)
+
+        val result = repository.switchKind()
+
+        assertTrue((result as AppResult.Failure).error.isKindNotFound)
+        assertEquals(before, store.read())
+    }
+
+    /**
+     * Nothing is known about the server here: the request may never have left the phone, or the
+     * answer may have been lost on the way back. Keeping the kind is what lets the next call find out.
+     */
+    @Test
+    fun `a failure with no clear answer keeps the pending kind`() = runTest {
+        val store = store()
+        val before = PersistedFlow(
+            pendingScreenshot = staged,
+            analysis = existingAnalysis,
+            pendingKindSwitch = AnalysisKind.Vocabulary,
+        )
+        store.write(before)
+        val repository = repository(store)
+
+        api.switchKindFailure = java.io.IOException("connection reset")
+        assertTrue(repository.switchKind() is AppResult.Failure)
+        assertEquals(before, store.read())
+
+        api.switchKindFailure = FakeRemnaApi.httpError(
+            504,
+            """{"code":"ANALYSIS_TIMEOUT","message":"Screenshot analysis timed out. Try again."}""",
+        )
+        assertTrue(repository.switchKind() is AppResult.Failure)
+        assertEquals(before, store.read())
+
+        // The same request again, and this time the answer arrives.
+        api.switchKindFailure = null
+        api.switchKindResponse = switchedToVocabularyResponse
+        assertTrue(repository.switchKind() is AppResult.Success)
+        assertEquals(3, api.switchedKinds.size)
+        assertNull(store.read().pendingKindSwitch)
+    }
+
+    /**
+     * The server answers this while an earlier request of the same switch still runs the model, for
+     * example the one whose answer this phone stopped waiting for. That request finishes on its own,
+     * so the same request a moment later gets the draft with no second model call.
+     */
+    @Test
+    fun `KIND_SWITCH_IN_PROGRESS keeps the pending kind, and the next call gets the draft`() = runTest {
+        val store = store()
+        val before = PersistedFlow(
+            pendingScreenshot = staged,
+            analysis = existingAnalysis,
+            pendingKindSwitch = AnalysisKind.Vocabulary,
+        )
+        store.write(before)
+        val repository = repository(store)
+        val message = "Remnas is still reading this screenshot. Try again in a moment."
+        api.switchKindFailure =
+            FakeRemnaApi.httpError(409, """{"code":"KIND_SWITCH_IN_PROGRESS","message":"$message"}""")
+
+        val result = repository.switchKind()
+
+        // The screen shows the server's own text, next to Retry.
+        assertEquals(message, ((result as AppResult.Failure).error as DomainError.Api).message)
+        assertEquals(before, store.read())
+
+        api.switchKindFailure = null
+        api.switchKindResponse = switchedToVocabularyResponse
+        assertTrue(repository.switchKind() is AppResult.Success)
+        assertNull(store.read().pendingKindSwitch)
+    }
+
+    @Test
+    fun `ANALYSIS_NOT_FOUND on a switch clears the flow and deletes the cached screenshot`() = runTest {
+        val store = store()
+        store.write(
+            PersistedFlow(
+                pendingScreenshot = staged,
+                analysis = existingAnalysis,
+                pendingKindSwitch = AnalysisKind.Vocabulary,
+            ),
+        )
+        api.switchKindFailure = FakeRemnaApi.httpError(
+            404,
+            """{"code":"ANALYSIS_NOT_FOUND","message":"Draft was not found or has expired."}""",
+        )
+        val repository = repository(store)
+
+        val result = repository.switchKind()
+
+        assertTrue((result as AppResult.Failure).error.isAnalysisGone)
+        assertEquals(emptyFlow, store.read())
+        assertEquals(listOf(staged.uri), cache.deleted)
+    }
+
+    @Test
+    fun `switchKind with nothing pending fails without a request`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(analysis = existingAnalysis))
+        val repository = repository(store)
+
+        assertTrue(repository.switchKind() is AppResult.Failure)
+
+        assertTrue(api.switchedKinds.isEmpty())
+    }
+
+    /** The dialog in front of a switch is only worth showing when there is something to lose. */
+    @Test
+    fun `an edit marks the calendar draft as edited, and the same value again does not`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(analysis = existingAnalysis))
+        val repository = repository(store)
+
+        repository.updateCalendarDraft(existingAnalysis.draft)
+        assertFalse(store.read().draftEdited)
+
+        repository.updateCalendarDraft(existingAnalysis.draft.copy(title = "New title"))
+        assertTrue(store.read().draftEdited)
+
+        // Typing the old title back does not un-edit it: the flag says "the user touched this".
+        repository.updateCalendarDraft(existingAnalysis.draft)
+        assertTrue(store.read().draftEdited)
+    }
+
+    @Test
+    fun `an edit marks the word card as edited, and choosing a word does not`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(analysis = vocabularyAnalysis))
+        val repository = repository(store)
+
+        repository.selectCandidate(skepticism)
+        repository.updateVocabularyCard(skepticism.card)
+        assertFalse(store.read().draftEdited)
+
+        repository.updateVocabularyCard(skepticism.card.copy(definition = "A doubting attitude."))
+        assertTrue(store.read().draftEdited)
+    }
+
+    @Test
+    fun `a new analysis starts with no edits and no pending switch`() = runTest {
+        val store = store()
+        store.write(
+            PersistedFlow(pendingScreenshot = staged, pendingKindSwitch = AnalysisKind.Vocabulary, draftEdited = true),
+        )
+        api.analyzeResponse = calendarDraftResponse
+        val repository = repository(store)
+
+        repository.analyze()
+
+        val stored = store.read()
+        assertNull(stored.pendingKindSwitch)
+        assertFalse(stored.draftEdited)
+    }
+
     // --- helpers --------------------------------------------------------------------------------
 
     private fun oldScreenshot() = staged.copy(
@@ -1045,11 +1348,14 @@ class DefaultAnalysisFlowRepositoryTest {
         ),
     )
 
-    private fun TestScope.repository(store: AnalysisFlowDataStore): DefaultAnalysisFlowRepository {
+    private fun TestScope.repository(
+        store: AnalysisFlowDataStore,
+        analyzeApi: FakeRemnaApi = api,
+    ): DefaultAnalysisFlowRepository {
         val upload = File(temporaryFolder.root, "upload.png").apply { writeBytes(byteArrayOf(1, 2, 3)) }
         cache = FakeScreenshotCache(backingFile = upload)
         return DefaultAnalysisFlowRepository(
-            analyzeApi = api,
+            analyzeApi = analyzeApi,
             api = api,
             dataStore = store,
             screenshots = cache,

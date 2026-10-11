@@ -14,7 +14,7 @@ The Expo SDK 57 app this replaced was removed on 2026-09-16, once Compose reache
 
 Use Node 24 and the Corepack-managed Yarn version in this repository. Only use synthetic or sanitized screenshots during development.
 
-1. Copy `nestjs-backend/.env.example` to `nestjs-backend/.env` and set `GOOGLE_API_KEY` to a paid Google AI API key. The key must remain server-only.
+1. Copy `nestjs-backend/.env.example` to `nestjs-backend/.env` and set `GOOGLE_API_KEY` to a paid Google AI API key. The key must remain server-only. `GOOGLE_AI_MODEL` is the Gemini model that reads screenshots; change it there to use another model.
 2. Start PostgreSQL and apply migrations:
 
    ```sh

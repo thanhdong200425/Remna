@@ -8,6 +8,7 @@ import com.dong.remna.core.domain.analysis.PersistedFlow
 import com.dong.remna.core.domain.analysis.SampleKind
 import com.dong.remna.core.domain.analysis.VocabularySelection
 import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -46,6 +47,11 @@ fun normalizePersistedFlow(raw: JsonElement?): PersistedFlow {
 
     val analysis = stored.read("analysis", DraftAnalysis.serializer())
     val pendingScreenshot = stored.read("pendingScreenshot", PendingScreenshot.serializer())
+    val pendingFinalization = if (analysis?.kind == AnalysisKind.Calendar) {
+        stored.read("pendingFinalization", PendingFinalization.serializer())
+    } else {
+        null
+    }
     return PersistedFlow(
         pendingScreenshot = pendingScreenshot,
         analysis = analysis,
@@ -56,11 +62,12 @@ fun normalizePersistedFlow(raw: JsonElement?): PersistedFlow {
             null
         },
         // A vocabulary flow creates no Android event, so it can never carry a pending finalization.
-        pendingFinalization = if (analysis?.kind == AnalysisKind.Calendar) {
-            stored.read("pendingFinalization", PendingFinalization.serializer())
-        } else {
-            null
-        },
+        pendingFinalization = pendingFinalization,
+        // A switch needs a draft to switch, a kind that differs from the one it is on, and no
+        // Android event behind it.
+        pendingKindSwitch = stored.read("pendingKindSwitch", AnalysisKind.serializer())
+            ?.takeIf { kind -> analysis != null && kind != analysis.kind && pendingFinalization == null },
+        draftEdited = analysis != null && stored.read("draftEdited", Boolean.serializer()) == true,
         // The sample describes a screenshot. With no screenshot there is nothing to describe. A
         // name this version does not know is dropped, like every other slot that does not decode.
         sample = if (pendingScreenshot != null) stored.read("sample", SampleKind.serializer()) else null,

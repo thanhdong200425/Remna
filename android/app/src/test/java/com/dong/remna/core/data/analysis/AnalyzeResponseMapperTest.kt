@@ -198,4 +198,70 @@ class AnalyzeResponseMapperTest {
 
         assertEquals("an_4", (outcome as AnalyzeOutcome.Draft).analysis.analysisId)
     }
+
+    // --- the kind switch ------------------------------------------------------------------------
+
+    private fun calendarDraftBody(extra: String = "") = """
+        {
+          "outcome": "draft",
+          "kind": "calendar",
+          "analysisId": "an_1",
+          "expiresAt": "2026-09-10T03:00:00.000Z",
+          "draft": { "title": "Team planning", "timeZone": "Asia/Ho_Chi_Minh" }
+          $extra
+        }
+    """.trimIndent()
+
+    @Test
+    fun `a draft carries the kinds it can switch to`() {
+        val outcome = outcomeOf(calendarDraftBody(""", "alternativeKinds": ["vocabulary"]"""))
+
+        val analysis = (outcome as AnalyzeOutcome.Draft).analysis
+        assertEquals(listOf(AnalysisKind.Vocabulary), analysis.alternativeKinds)
+    }
+
+    /** What a backend from before the switch sends, and what an old stored flow holds. */
+    @Test
+    fun `a draft with no alternativeKinds has none`() {
+        val analysis = (outcomeOf(calendarDraftBody()) as AnalyzeOutcome.Draft).analysis
+
+        assertEquals(emptyList<AnalysisKind>(), analysis.alternativeKinds)
+    }
+
+    /** A newer backend can name a kind this app version cannot draw. The draft is still usable. */
+    @Test
+    fun `a kind this app does not know is left out of the alternatives`() {
+        val outcome = outcomeOf(calendarDraftBody(""", "alternativeKinds": ["places", "vocabulary"]"""))
+
+        val analysis = (outcome as AnalyzeOutcome.Draft).analysis
+        assertEquals(listOf(AnalysisKind.Vocabulary), analysis.alternativeKinds)
+    }
+
+    @Test
+    fun `a kind switch answer decodes to the draft`() {
+        val dto = json.decodeFromString(AnalyzeResponseDto.serializer(), calendarDraftBody())
+
+        val result = dto.toDraftAnalysis(json)
+
+        val analysis = (result as AppResult.Success).data as DraftAnalysis.Calendar
+        assertEquals("an_1", analysis.analysisId)
+        assertEquals("Team planning", analysis.draft.title)
+    }
+
+    /** The server refuses a switch for a confirmed analysis, so a saved item here is a broken answer. */
+    @Test
+    fun `a kind switch answer that is not a draft is a failure`() {
+        val dto = json.decodeFromString(
+            AnalyzeResponseDto.serializer(),
+            """{ "outcome": "existing_item", "kind": "calendar", "item": { "id": "cal_1" } }""",
+        )
+
+        assertTrue(dto.toDraftAnalysis(json) is AppResult.Failure)
+    }
+
+    @Test
+    fun `each kind has the name the server uses`() {
+        assertEquals("calendar", AnalysisKind.Calendar.wireName())
+        assertEquals("vocabulary", AnalysisKind.Vocabulary.wireName())
+    }
 }

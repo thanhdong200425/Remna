@@ -130,6 +130,39 @@ class SavedItemMapperTest {
         assertEquals("ubiquitous", item.term)
     }
 
+    /** `ankiNoteId` is `Item.externalId` on the server: the note that holds the word in AnkiDroid. */
+    @Test
+    fun `a word carries its Anki note id`() {
+        val envelope = SavedItemFixtures.JSON.decodeFromString(
+            SavedItemEnvelopeDto.serializer(),
+            """
+            {"outcome":"existing_item","kind":"vocabulary","reused":true,
+             "item":{"id":"word-1","term":"ubiquitous","definition":"Present everywhere at once.",
+                     "partOfSpeech":"adjective","pronunciation":null,"example":null,
+                     "sourceSentence":null,"ankiNoteId":"1728610000000",
+                     "createdAt":"2026-09-03T00:00:00.000Z"}}
+            """.trimIndent(),
+        )
+
+        assertEquals("1728610000000", (mapper.toDomain(envelope) as SavedItem.Word).ankiNoteId)
+    }
+
+    /** A word that is not in Anki sends null. A backend from before step 2 sends no key at all. */
+    @Test
+    fun `a word with a null or a missing ankiNoteId is not in Anki`() {
+        fun word(noteKey: String) = SavedItemFixtures.JSON.decodeFromString(
+            SavedItemEnvelopeDto.serializer(),
+            """
+            {"kind":"vocabulary",
+             "item":{"id":"word-1","term":"ubiquitous","definition":"Present everywhere at once.",
+                     $noteKey"createdAt":"2026-09-03T00:00:00.000Z"}}
+            """.trimIndent(),
+        ).let { mapper.toDomain(it) as SavedItem.Word }
+
+        assertNull(word(noteKey = """"ankiNoteId":null,""").ankiNoteId)
+        assertNull(word(noteKey = "").ankiNoteId)
+    }
+
     /** A backend that has gained a kind must not break the library of an app that predates it. */
     @Test
     fun `an unknown kind is null, not a failure`() {

@@ -1,8 +1,11 @@
 package com.dong.remna.core.testing
 
 import com.dong.remna.core.common.AppResult
+import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.domain.analysis.AnalysisFlowRepository
+import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.analysis.AnalyzeOutcome
+import com.dong.remna.core.domain.analysis.DraftAnalysis
 import com.dong.remna.core.domain.analysis.PersistedFlow
 import com.dong.remna.core.domain.analysis.ScreenshotSource
 import com.dong.remna.core.domain.analysis.VocabularySelection
@@ -81,6 +84,31 @@ class FakeAnalysisFlowRepository(initial: PersistedFlow = PersistedFlow()) : Ana
     override suspend fun updateCalendarDraft(draft: CalendarDraft): AppResult<Unit> {
         persistedDrafts += draft
         return AppResult.Success(Unit)
+    }
+
+    /** Every kind a screen asked to switch to, newest last. */
+    val requestedKinds = mutableListOf<AnalysisKind>()
+    var requestKindSwitchResult: AppResult<Unit> = AppResult.Success(Unit)
+
+    /** What [switchKind] answers. Null fails the call, as an unscripted request should. */
+    var switchKindResult: AppResult<DraftAnalysis>? = null
+    var switchKindCalls = 0
+
+    /** Writes the kind into [flow], because the switch screen reads it back out of there. */
+    override suspend fun requestKindSwitch(kind: AnalysisKind): AppResult<Unit> {
+        requestedKinds += kind
+        if (requestKindSwitchResult is AppResult.Success) flow.value = flow.value.copy(pendingKindSwitch = kind)
+        return requestKindSwitchResult
+    }
+
+    override suspend fun switchKind(): AppResult<DraftAnalysis> {
+        switchKindCalls++
+        val result = switchKindResult
+            ?: AppResult.Failure(DomainError.Unknown(IllegalStateException("No switch result was scripted.")))
+        if (result is AppResult.Success) {
+            flow.value = flow.value.copy(analysis = result.data, vocabularySelection = null, pendingKindSwitch = null)
+        }
+        return result
     }
 
     override suspend fun confirmCalendar(calendarId: String, draft: CalendarDraft): AppResult<ConfirmOutcome> {

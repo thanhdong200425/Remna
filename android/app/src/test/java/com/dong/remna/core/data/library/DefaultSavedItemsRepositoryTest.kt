@@ -1,9 +1,12 @@
+@file:OptIn(ExperimentalTime::class)
+
 package com.dong.remna.core.data.library
 
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.testing.FakeAndroidCalendars
+import com.dong.remna.core.testing.FakeAnkiDroid
 import com.dong.remna.core.testing.FakeConnectivityChecker
 import com.dong.remna.core.testing.FakeRemnaApi
 import com.dong.remna.core.testing.SavedItemFixtures
@@ -17,12 +20,14 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.ExperimentalTime
 
 class DefaultSavedItemsRepositoryTest {
 
     private val journal = TestJournal()
     private val api = FakeRemnaApi(journal)
     private val calendars = FakeAndroidCalendars(journal)
+    private val anki = FakeAnkiDroid(journal)
     private val connectivity = FakeConnectivityChecker()
 
     /**
@@ -32,6 +37,7 @@ class DefaultSavedItemsRepositoryTest {
     private fun TestScope.repository() = DefaultSavedItemsRepository(
         api = api,
         calendars = calendars,
+        anki = anki,
         mapper = SavedItemMapper("http://host:3001/api/", SavedItemFixtures.JSON),
         connectivity = connectivity,
         ioDispatcher = StandardTestDispatcher(testScheduler),
@@ -286,5 +292,136 @@ class DefaultSavedItemsRepositoryTest {
         val result = repository.delete(SavedItemFixtures.word("gone"))
 
         assertTrue(result is AppResult.Success)
+    }
+
+    // Send to Anki
+
+    private val deckId = FakeAnkiDroid.ENGLISH.id
+
+    /** The note comes first: the backend must never hear of a note that does not exist. */
+    @Test
+    fun `sending a word adds the note, then links it`() = runTest {
+        val repository = repository()
+        val word = SavedItemFixtures.word("w1", term = "ephemeral")
+
+        val result = repository.sendToAnki(word, deckId)
+
+        assertEquals(word.copy(ankiNoteId = FakeAnkiDroid.NOTE_ID), (result as AppResult.Success).data)
+        assertEquals(listOf(deckId to word), anki.addedWords)
+        assertEquals(listOf("w1" to FakeAnkiDroid.NOTE_ID), api.linkedAnkiNotes)
+        assertTrue(journal.happenedInOrder("addWord", "linkAnkiNote"))
+    }
+
+    /** Home and Library read the same list, so they show the word as sent with no reload. */
+    @Test
+    fun `the list shows the note id after a send`() = runTest {
+        api.itemList = listOf(word("w1"), word("w2"), event("e1"))
+        val repository = repository()
+        repository.refresh()
+        val word = repository.items.value.first { it.id == "w1" } as SavedItem.Word
+
+        repository.sendToAnki(word, deckId)
+
+        val notes = repository.items.value.associate { it.id to (it as? SavedItem.Word)?.ankiNoteId }
+        assertEquals(mapOf("w1" to FakeAnkiDroid.NOTE_ID, "w2" to null, "e1" to null), notes)
+    }
+
+    @Test
+    fun `a linked word whose note still exists is not sent again`() = runTest {
+        val repository = repository()
+        val word = SavedItemFixtures.word("w1").copy(ankiNoteId = "77")
+
+        val result = repository.sendToAnki(word, deckId)
+
+        assertEquals(word, (result as AppResult.Success).data)
+        assertEquals(listOf("77"), anki.checkedNoteIds)
+        assertEquals(emptyList<Pair<Long, SavedItem.Word>>(), anki.addedWords)
+        assertEquals(emptyList<Pair<String, String>>(), api.linkedAnkiNotes)
+    }
+
+    /** The user deleted the note in Anki. The new note id replaces the old one on the server. */
+    @Test
+    fun `a linked word whose note is gone is sent again`() = runTest {
+        anki.hasNoteResult = AppResult.Success(false)
+        val repository = repository()
+        val word = SavedItemFixtures.word("w1").copy(ankiNoteId = "77")
+
+        val result = repository.sendToAnki(word, deckId)
+
+        assertEquals(FakeAnkiDroid.NOTE_ID, (result as AppResult.Success).data.ankiNoteId)
+        assertEquals(listOf("w1" to FakeAnkiDroid.NOTE_ID), api.linkedAnkiNotes)
+    }
+
+    /** "Not known" is not "gone": a second card would be worse than a missing one. */
+    @Test
+    fun `a linked word stays linked when AnkiDroid cannot say if the note exists`() = runTest {
+        anki.hasNoteResult = AppResult.Failure(DomainError.AnkiUnavailable)
+        val repository = repository()
+        val word = SavedItemFixtures.word("w1").copy(ankiNoteId = "77")
+
+        val result = repository.sendToAnki(word, deckId)
+
+        assertEquals(word, (result as AppResult.Success).data)
+        assertEquals(emptyList<Pair<Long, SavedItem.Word>>(), anki.addedWords)
+    }
+
+    @Test
+    fun `a failed Anki write never calls the server`() = runTest {
+        anki.addResult = AppResult.Failure(DomainError.AnkiDeckMissing)
+        val repository = repository()
+
+        val result = repository.sendToAnki(SavedItemFixtures.word("w1"), deckId)
+
+        assertEquals(DomainError.AnkiDeckMissing, (result as AppResult.Failure).error)
+        assertEquals(emptyList<Pair<String, String>>(), api.linkedAnkiNotes)
+    }
+
+    /**
+     * The note is in Anki and the server does not know it. The word stays unlinked, so the user can
+     * send it again, and that second send links the note AnkiDroid finds (the fake answers the same
+     * note id, as the real one does for a word it has already).
+     */
+    @Test
+    fun `a failed link leaves the cached row unlinked, and the next send repairs it`() = runTest {
+        api.itemList = listOf(word("w1"))
+        val repository = repository()
+        repository.refresh()
+        val word = repository.items.value.single() as SavedItem.Word
+        api.linkAnkiNoteFailure = FakeRemnaApi.httpError(500, """{"message":"boom"}""")
+
+        assertTrue(repository.sendToAnki(word, deckId) is AppResult.Failure)
+        assertEquals(null, (repository.items.value.single() as SavedItem.Word).ankiNoteId)
+
+        api.linkAnkiNoteFailure = null
+        val second = repository.sendToAnki(word, deckId)
+
+        assertEquals(FakeAnkiDroid.NOTE_ID, (second as AppResult.Success).data.ankiNoteId)
+        assertEquals(FakeAnkiDroid.NOTE_ID, (repository.items.value.single() as SavedItem.Word).ankiNoteId)
+    }
+
+    /** Another saved word has this note already. The screen shows the backend's own sentence. */
+    @Test
+    fun `a note that another word has keeps the backend's own message`() = runTest {
+        val message = "Anki already has this word from another saved word."
+        api.linkAnkiNoteFailure =
+            FakeRemnaApi.httpError(409, """{"code":"ANKI_NOTE_ALREADY_LINKED","message":"$message"}""")
+        val repository = repository()
+
+        val result = repository.sendToAnki(SavedItemFixtures.word("w1"), deckId)
+
+        val error = (result as AppResult.Failure).error as DomainError.Api
+        assertEquals("ANKI_NOTE_ALREADY_LINKED", error.code)
+        assertEquals(message, error.message)
+    }
+
+    @Test
+    fun `offline after the note was added is reported as offline`() = runTest {
+        connectivity.online = false
+        api.linkAnkiNoteFailure = java.io.IOException("no route")
+        val repository = repository()
+
+        val result = repository.sendToAnki(SavedItemFixtures.word("w1"), deckId)
+
+        assertEquals(DomainError.Network, (result as AppResult.Failure).error)
     }
 }

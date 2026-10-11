@@ -2,6 +2,7 @@ package com.dong.remna.core.data.analysis
 
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.common.map
 import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.analysis.AnalyzeOutcome
 import com.dong.remna.core.domain.analysis.DraftAnalysis
@@ -30,10 +31,34 @@ fun AnalyzeResponseDto.toAnalyzeOutcome(json: Json): AppResult<AnalyzeOutcome> =
     else -> malformed("Unknown analyze outcome '$outcome'.")
 }
 
-private fun AnalyzeResponseDto.toDraft(json: Json): AppResult<AnalyzeOutcome> {
+/**
+ * The answer of `POST /analyses/{id}/kind`: the analyze envelope, but only ever a draft. A saved
+ * item here would mean the analysis was confirmed, and the server refuses a switch for that.
+ */
+fun AnalyzeResponseDto.toDraftAnalysis(json: Json): AppResult<DraftAnalysis> = when (outcome) {
+    OUTCOME_DRAFT -> toDraft(json).map { it.analysis }
+    else -> malformed("A kind switch answered '$outcome' instead of a draft.")
+}
+
+/** The name the server uses for a kind, for a request body. */
+fun AnalysisKind.wireName(): String = when (this) {
+    AnalysisKind.Calendar -> KIND_CALENDAR
+    AnalysisKind.Vocabulary -> KIND_VOCABULARY
+}
+
+private fun String.toAnalysisKind(): AnalysisKind? = when (this) {
+    KIND_CALENDAR -> AnalysisKind.Calendar
+    KIND_VOCABULARY -> AnalysisKind.Vocabulary
+    else -> null
+}
+
+private fun AnalyzeResponseDto.toDraft(json: Json): AppResult<AnalyzeOutcome.Draft> {
     val id = analysisId ?: return malformed("A draft response carried no analysisId.")
     val expiry = expiresAt ?: return malformed("A draft response carried no expiresAt.")
     val body = draft ?: return malformed("A draft response carried no draft.")
+    // A kind this app version does not have is left out, not an error: a newer backend can name
+    // kinds an older app cannot draw, and the draft itself is still perfectly usable.
+    val alternatives = alternativeKinds.mapNotNull { it.toAnalysisKind() }
 
     val analysis = runCatching {
         when (kind) {
@@ -41,6 +66,7 @@ private fun AnalyzeResponseDto.toDraft(json: Json): AppResult<AnalyzeOutcome> {
                 reused = reused,
                 analysisId = id,
                 expiresAt = expiry,
+                alternativeKinds = alternatives,
                 draft = json.decodeFromJsonElement(CalendarDraft.serializer(), body),
             )
 
@@ -48,6 +74,7 @@ private fun AnalyzeResponseDto.toDraft(json: Json): AppResult<AnalyzeOutcome> {
                 reused = reused,
                 analysisId = id,
                 expiresAt = expiry,
+                alternativeKinds = alternatives,
                 draft = json.decodeFromJsonElement(VocabularyDraftDto.serializer(), body).toDomain(),
             )
 
@@ -60,11 +87,7 @@ private fun AnalyzeResponseDto.toDraft(json: Json): AppResult<AnalyzeOutcome> {
 
 private fun AnalyzeResponseDto.toExistingItem(): AppResult<AnalyzeOutcome> {
     val id = item?.id ?: return malformed("An existing_item response carried no item id.")
-    val analysisKind = when (kind) {
-        KIND_CALENDAR -> AnalysisKind.Calendar
-        KIND_VOCABULARY -> AnalysisKind.Vocabulary
-        else -> return malformed("Unknown analysis kind '$kind'.")
-    }
+    val analysisKind = kind.toAnalysisKind() ?: return malformed("Unknown analysis kind '$kind'.")
     return AppResult.Success(AnalyzeOutcome.ExistingItem(kind = analysisKind, itemId = id))
 }
 

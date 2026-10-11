@@ -10,6 +10,8 @@ import com.dong.remna.core.common.LibraryFilter
 import com.dong.remna.core.common.LibraryGroup
 import com.dong.remna.core.common.filterSavedItems
 import com.dong.remna.core.common.groupSavedItems
+import com.dong.remna.core.common.wordsAsTabSeparatedText
+import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.domain.library.SavedItemsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +31,8 @@ data class LibraryUiState(
     val filter: LibraryFilter = LibraryFilter.All,
     val groups: List<LibraryGroup> = emptyList(),
     val savedCount: Int = 0,
+    /** Every saved word, whatever the filter and the search show. The export takes all of them. */
+    val wordCount: Int = 0,
     val loading: Boolean = false,
     val error: DomainError? = null,
 ) {
@@ -67,6 +71,7 @@ constructor(private val repository: SavedItemsRepository, private val clock: Clo
             // user's own library, so there is nothing here worth a background dispatcher.
             groups = groupSavedItems(filterSavedItems(items, kinds, text), clock.instant().toKotlinInstant()),
             savedCount = items.size,
+            wordCount = items.count { it is SavedItem.Word },
             loading = isLoading,
             error = problem,
         )
@@ -83,6 +88,12 @@ constructor(private val repository: SavedItemsRepository, private val clock: Clo
     fun onQueryChange(value: String) = query.update { value }
 
     fun onFilterChange(value: LibraryFilter) = filter.update { value }
+
+    /**
+     * Every saved word as tab-separated text, newest first. Built when the user asks for it, and
+     * never part of the state: the text can be long, and the list does not need it.
+     */
+    fun exportText(): String = wordsAsTabSeparatedText(repository.items.value.filterIsInstance<SavedItem.Word>())
 
     fun refresh() {
         viewModelScope.launch {

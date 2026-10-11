@@ -2,7 +2,9 @@ package com.dong.remna.feature.draft.ui.navigation
 
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.feature.draft.ui.calendar.DraftRoute
+import com.dong.remna.feature.draft.ui.switchkind.SwitchKindRoute
 import com.dong.remna.feature.draft.ui.vocabulary.ChooseWordRoute
 import com.dong.remna.feature.draft.ui.vocabulary.ReviewWordRoute
 import kotlinx.serialization.Serializable
@@ -26,6 +28,15 @@ data object ChooseWord : NavKey
 data object ReviewWord : NavKey
 
 /**
+ * The wait while a draft moves to another kind. New in step 1b.
+ *
+ * It carries no kind. The kind is in the stored flow before this key is pushed, and that is what
+ * lets Home's Resume open the very same destination for a switch that never got its answer.
+ */
+@Serializable
+data object SwitchKind : NavKey
+
+/**
  * Every way a flow screen can end, handed in by [com.dong.remna.navigation.RemnaNavDisplay].
  *
  * The screens themselves never touch the back stack, for the same reason the design-system header
@@ -39,6 +50,11 @@ data object ReviewWord : NavKey
  * @param onOpenChooseWord word choice comes next, or comes first.
  * @param onOpenReview a word is chosen; the review card is next.
  * @param onWordSaved the vocabulary item was created, with its id.
+ * @param onOpenSwitchKind the user chose another kind; the switch screen replaces the draft.
+ * @param onKindSwitched the draft is on this kind now; open its first screen.
+ * @param onKindNotFound the screenshot holds nothing of the first kind. Back to the draft of the
+ *   second, with a message.
+ * @param onDraftExpired the draft was gone on the server when the switch was sent.
  * @param onBack the header's back arrow. Leaves the flow on disk, so Home can offer Resume draft.
  * @param onSampleFinished an onboarding sample was saved (true) or discarded (false), with the
  *   number of steps of that demo. Used instead of [onSaved], [onWordSaved] and [onLeft] for a
@@ -53,6 +69,10 @@ fun EntryProviderScope<NavKey>.draftEntries(
     onOpenChooseWord: () -> Unit,
     onOpenReview: () -> Unit,
     onWordSaved: (String) -> Unit,
+    onOpenSwitchKind: () -> Unit,
+    onKindSwitched: (AnalysisKind) -> Unit,
+    onKindNotFound: (asked: AnalysisKind, backTo: AnalysisKind) -> Unit,
+    onDraftExpired: () -> Unit,
     onBack: () -> Unit,
     onSampleFinished: (saved: Boolean, demoSteps: Int) -> Unit,
 ) {
@@ -63,6 +83,7 @@ fun EntryProviderScope<NavKey>.draftEntries(
             onExpiredWithEvent = onExpiredWithEvent,
             onLeft = onLeft,
             onOpenChooseWord = onOpenChooseWord,
+            onOpenSwitchKind = onOpenSwitchKind,
             onSampleFinished = onSampleFinished,
         )
     }
@@ -71,7 +92,17 @@ fun EntryProviderScope<NavKey>.draftEntries(
             onOpenReview = onOpenReview,
             onLeft = onLeft,
             onBack = onBack,
+            onOpenSwitchKind = onOpenSwitchKind,
             onSampleFinished = onSampleFinished,
+        )
+    }
+    entry<SwitchKind> {
+        SwitchKindRoute(
+            onSwitched = onKindSwitched,
+            onNothingFound = onKindNotFound,
+            onExpired = onDraftExpired,
+            onLeft = onLeft,
+            onBack = onBack,
         )
     }
     entry<ReviewWord> {

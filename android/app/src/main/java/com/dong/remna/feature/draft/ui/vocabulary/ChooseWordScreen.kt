@@ -60,6 +60,7 @@ import com.dong.remna.core.ui.DemoHeader
 import com.dong.remna.core.ui.DemoStep
 import com.dong.remna.core.ui.domainErrorMessage
 import com.dong.remna.feature.draft.ui.DiscardDialog
+import com.dong.remna.feature.draft.ui.switchkind.KindSwitcher
 
 /**
  * Port of `expo/src/components/word-choice-screen.tsx`.
@@ -74,6 +75,7 @@ fun ChooseWordRoute(
     onOpenReview: () -> Unit,
     onLeft: () -> Unit,
     onBack: () -> Unit,
+    onOpenSwitchKind: () -> Unit,
     onSampleFinished: (saved: Boolean, demoSteps: Int) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ChooseWordViewModel = hiltViewModel(),
@@ -102,6 +104,14 @@ fun ChooseWordRoute(
         onDiscardConfirm = viewModel::onDiscardConfirm,
         onSkipDemo = viewModel::onSkipDemo,
         modifier = modifier,
+        kindSwitcher = {
+            KindSwitcher(
+                onOpenSwitch = {
+                    viewModel.onSwitchKindStarted()
+                    onOpenSwitchKind()
+                },
+            )
+        },
     )
 }
 
@@ -118,6 +128,8 @@ internal fun ChooseWordScreen(
     onDiscardConfirm: () -> Unit = {},
     onSkipDemo: () -> Unit = {},
     modifier: Modifier = Modifier,
+    // The kind chips. A slot, for the same reason as on the calendar draft.
+    kindSwitcher: @Composable () -> Unit = {},
 ) {
     val lead = pluralStringResource(R.plurals.choose_word_lead, uiState.candidateCount, uiState.candidateCount)
     Column(modifier = modifier.fillMaxSize().background(RemnaColors.Background)) {
@@ -143,6 +155,8 @@ internal fun ChooseWordScreen(
                 .padding(horizontal = 20.dp)
                 .padding(top = 2.dp),
         ) {
+            kindSwitcher()
+
             if (!uiState.isSample) {
                 Text(text = lead, style = RemnaTextStyles.Body, color = RemnaColors.OnPrimarySoftMuted)
             }

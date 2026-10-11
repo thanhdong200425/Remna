@@ -76,6 +76,7 @@ describe(ItemService.name, () => {
     listItems: jest.fn(),
     findItem: jest.fn(),
     deleteItem: jest.fn(),
+    linkExternalId: jest.fn(),
   };
   const screenshots = { issue: jest.fn(), read: jest.fn() };
 
@@ -113,6 +114,7 @@ describe(ItemService.name, () => {
           pronunciation: null,
           example: null,
           sourceSentence: 'The proposal was met with considerable skepticism.',
+          ankiNoteId: null,
           createdAt: '2026-09-02T04:00:00.000Z',
           screenshot: undefined,
         },
@@ -229,5 +231,130 @@ describe(ItemService.name, () => {
     repository.listItems.mockResolvedValue([{ ...event, externalId: null }]);
 
     await expect(service.list(userId)).rejects.toThrow();
+  });
+
+  describe('linkAnkiNote', () => {
+    const noteId = '1728610000000';
+
+    it('links an Anki note to a word of the caller', async () => {
+      repository.findItem.mockResolvedValue(word);
+      repository.linkExternalId.mockResolvedValue('linked');
+
+      await expect(
+        service.linkAnkiNote(userId, 'item-2', { noteId }),
+      ).resolves.toBeUndefined();
+
+      expect(repository.findItem).toHaveBeenCalledWith(userId, 'item-2');
+      expect(repository.linkExternalId).toHaveBeenCalledWith({
+        userId,
+        id: 'item-2',
+        kind: AnalysisKind.VOCABULARY,
+        externalId: noteId,
+      });
+      // An item answer would end the screenshot token the open screen uses.
+      expect(screenshots.issue).not.toHaveBeenCalled();
+    });
+
+    it('shows the linked note in the item answer', async () => {
+      repository.listItems.mockResolvedValue([{ ...word, externalId: noteId }]);
+
+      await expect(service.list(userId)).resolves.toMatchObject([
+        { kind: 'vocabulary', item: { id: 'item-2', ankiNoteId: noteId } },
+      ]);
+    });
+
+    // The app sends the link again after a lost answer.
+    it('writes nothing for the note the word has already', async () => {
+      repository.findItem.mockResolvedValue({ ...word, externalId: noteId });
+
+      await expect(
+        service.linkAnkiNote(userId, 'item-2', { noteId }),
+      ).resolves.toBeUndefined();
+
+      expect(repository.linkExternalId).not.toHaveBeenCalled();
+    });
+
+    // The user deleted the note in Anki and sent the word again.
+    it('replaces an old note id with a new one', async () => {
+      repository.findItem.mockResolvedValue({ ...word, externalId: '111' });
+      repository.linkExternalId.mockResolvedValue('linked');
+
+      await service.linkAnkiNote(userId, 'item-2', { noteId });
+
+      expect(repository.linkExternalId).toHaveBeenCalledWith(
+        expect.objectContaining({ externalId: noteId }),
+      );
+    });
+
+    it.each([
+      ['no body', undefined],
+      ['no note id', {}],
+      ['a number', { noteId: 1728610000000 }],
+      ['text', { noteId: 'abc' }],
+      ['zero', { noteId: '0' }],
+      ['a negative number', { noteId: '-5' }],
+      ['more digits than a 64-bit number', { noteId: '12345678901234567890' }],
+    ])('rejects %s as a note id', async (_name, body) => {
+      await expect(
+        service.linkAnkiNote(userId, 'item-2', body),
+      ).rejects.toMatchObject({
+        status: HttpStatus.BAD_REQUEST,
+        response: { code: 'INVALID_ANKI_NOTE' },
+      });
+
+      expect(repository.findItem).not.toHaveBeenCalled();
+    });
+
+    it('answers ITEM_NOT_FOUND when linking an item of another user', async () => {
+      repository.findItem.mockResolvedValue(null);
+
+      await expect(
+        service.linkAnkiNote(otherUserId, 'item-2', { noteId }),
+      ).rejects.toMatchObject({
+        status: HttpStatus.NOT_FOUND,
+        response: { code: 'ITEM_NOT_FOUND' },
+      });
+
+      expect(repository.linkExternalId).not.toHaveBeenCalled();
+    });
+
+    // The item was deleted between the read and the write.
+    it('answers ITEM_NOT_FOUND when the write matches no row', async () => {
+      repository.findItem.mockResolvedValue(word);
+      repository.linkExternalId.mockResolvedValue('missing');
+
+      await expect(
+        service.linkAnkiNote(userId, 'item-2', { noteId }),
+      ).rejects.toMatchObject({ response: { code: 'ITEM_NOT_FOUND' } });
+    });
+
+    // Its `externalId` is the Android event id. This route must never change it.
+    it('refuses to link an Anki note to a calendar item', async () => {
+      repository.findItem.mockResolvedValue(event);
+
+      await expect(
+        service.linkAnkiNote(userId, 'item-1', { noteId }),
+      ).rejects.toMatchObject({
+        status: HttpStatus.CONFLICT,
+        response: { code: 'ANKI_LINK_NOT_SUPPORTED' },
+      });
+
+      expect(repository.linkExternalId).not.toHaveBeenCalled();
+    });
+
+    it('answers ANKI_NOTE_ALREADY_LINKED when another word has the note', async () => {
+      repository.findItem.mockResolvedValue(word);
+      repository.linkExternalId.mockResolvedValue('taken');
+
+      await expect(
+        service.linkAnkiNote(userId, 'item-2', { noteId }),
+      ).rejects.toMatchObject({
+        status: HttpStatus.CONFLICT,
+        response: {
+          code: 'ANKI_NOTE_ALREADY_LINKED',
+          message: 'Anki already has this word from another saved word.',
+        },
+      });
+    });
   });
 });

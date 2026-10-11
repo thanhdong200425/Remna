@@ -24,6 +24,25 @@
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
 
+    <!--
+      Send a saved word to AnkiDroid (step 2).
+
+      AnkiDroid defines this permission, and Remnas only uses it. Never declare it with a
+      <permission> tag here: Android then refuses to install AnkiDroid next to Remnas. It is asked
+      at run time, when the user turns on "Also save to Anki" or taps "Send to Anki", and only when
+      AnkiDroid is installed. Without AnkiDroid Android does not know the permission and refuses
+      it with no dialog.
+    -->
+    <uses-permission android:name="com.ichi2.anki.permission.READ_WRITE_DATABASE" />
+
+    <!--
+      Android 11 and later hide other apps. Without this entry Remnas cannot see that AnkiDroid is
+      installed, and cannot reach its provider. Only this one package is named.
+    -->
+    <queries>
+        <package android:name="com.ichi2.anki" />
+    </queries>
+
     <application
         android:name=".RemnaApplication"
         android:allowBackup="true"

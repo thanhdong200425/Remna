@@ -64,6 +64,7 @@ class SavedItemMapper(private val baseUrl: String, private val json: Json) {
         sourceSentence = dto.sourceSentence,
         createdAt = Instant.parse(dto.createdAt),
         screenshot = dto.screenshot?.toDomain(),
+        ankiNoteId = dto.ankiNoteId,
     )
 
     private fun ScreenshotAccessDto.toDomain(): ScreenshotAccess =

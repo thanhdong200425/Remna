@@ -70,6 +70,14 @@ export const vocabularyItemPayloadSchema = z.object({
   sourceSentence: z.string().nullable(),
 });
 
+/**
+ * The body of `PUT /items/:id/anki-note`. `noteId` is the id AnkiDroid gave
+ * the note: a positive 64-bit number, sent as text. Untrusted input.
+ */
+export const ankiNoteLinkSchema = z.object({
+  noteId: z.string().regex(/^[1-9][0-9]{0,18}$/),
+});
+
 export type VocabularyField = z.infer<typeof vocabularyFieldSchema>;
 export type VocabularyCandidate = z.infer<typeof vocabularyCandidateSchema>;
 export type StoredCandidate = z.infer<typeof storedCandidateSchema>;

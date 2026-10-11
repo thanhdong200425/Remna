@@ -16,6 +16,7 @@ const extraction = (
   overrides: Partial<AgentExtraction> = {},
 ): AgentExtraction => ({
   kind: 'vocabulary',
+  alternativeKinds: [],
   unsupportedReason: null,
   unsupportedMessage: null,
   title: null,

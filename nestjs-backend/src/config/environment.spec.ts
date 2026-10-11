@@ -13,10 +13,20 @@ describe('validateEnvironment', () => {
     expect(validateEnvironment({ ...required, PORT: '4000' })).toEqual({
       ...required,
       EMAIL_DAILY_CAP: 90,
+      GOOGLE_AI_MODEL: 'gemini-3.5-flash-lite',
       NODE_ENV: 'development',
       PORT: 4000,
       SCREENSHOT_STORAGE_PATH: '.runtime/screenshots',
     });
+  });
+
+  it('takes the Gemini model from the environment', () => {
+    expect(
+      validateEnvironment({ ...required, GOOGLE_AI_MODEL: 'gemini-3.5-pro' }),
+    ).toMatchObject({ GOOGLE_AI_MODEL: 'gemini-3.5-pro' });
+    expect(() =>
+      validateEnvironment({ ...required, GOOGLE_AI_MODEL: '' }),
+    ).toThrow();
   });
 
   it('ignores the deleted flag for unauthenticated product routes', () => {

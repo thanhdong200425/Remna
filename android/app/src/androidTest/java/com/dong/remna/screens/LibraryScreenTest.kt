@@ -5,6 +5,8 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -151,6 +153,43 @@ class LibraryScreenTest {
         compose.onNodeWithText("All").assertIsDisplayed()
         compose.onNodeWithText("Events").assertIsDisplayed()
         compose.onNodeWithText("Words").assertIsDisplayed()
+    }
+
+    // Export (step 2)
+
+    @Test
+    fun exportShowsOnlyWhenAWordIsSaved() {
+        setLibrary(LibraryUiState(groups = groups, savedCount = 2, wordCount = 0, loading = false))
+        compose.onNodeWithText("Export").assertDoesNotExist()
+    }
+
+    @Test
+    fun exportCallsBack() {
+        var exports = 0
+        compose.setRemnaContent {
+            LibraryScreen(
+                uiState = LibraryUiState(groups = groups, savedCount = 2, wordCount = 1, loading = false),
+                onExportClick = { exports++ },
+            )
+        }
+
+        compose.onNodeWithText("Export").assertIsDisplayed().performClick()
+
+        assertEquals(1, exports)
+    }
+
+    /** The button shares the title row. Neither one may push the other off a narrow screen. */
+    @Test
+    fun theTitleAndExportFitAtTheLargeFontSize() {
+        setLibrary(
+            LibraryUiState(groups = groups, savedCount = 2, wordCount = 1, loading = false),
+            size = Screen.Compact,
+            fontScale = LARGE_FONT_SCALE,
+        )
+
+        // The first "Library" is the title. The nav bar below has a tab with the same word.
+        compose.onAllNodesWithText("Library").onFirst().assertIsDisplayed()
+        compose.onNodeWithText("Export").assertIsDisplayed()
     }
 
     private fun setLibrary(uiState: LibraryUiState, size: DpSize = Screen.Default, fontScale: Float = 1f) =
