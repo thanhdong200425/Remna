@@ -334,13 +334,22 @@ constructor(
         }
     }
 
+    /**
+     * The session of a sign-in is saved on [appScope], so a caller that leaves does not stop it.
+     *
+     * Why: the Sign in screens are removed as soon as a user exists, and that cancels the
+     * ViewModel that called. A save in the caller's scope can be cut off before the session
+     * reaches the store. The app then looks signed in, but the next refresh and the next app
+     * start find no session.
+     */
     private suspend fun acceptSession(result: AppResult<SessionDto>, password: String? = null): AppResult<AuthUser> =
-        result.map { dto ->
-            val user = sessionMutex.withLock { startSession(dto) }
-            // Not under the lock: Credential Manager can wait for the user here.
-            if (!password.isNullOrEmpty()) passwordSaver.save(user.email, password)
-            user
-        }
+        result
+            .flatMap { dto -> appScopeAsync { AppResult.Success(sessionMutex.withLock { startSession(dto) }) }.await() }
+            .map { user ->
+                // Not under the lock: Credential Manager can wait for the user here.
+                if (!password.isNullOrEmpty()) passwordSaver.save(user.email, password)
+                user
+            }
 
     /** A sign-in: a new session starts. Call only under [sessionMutex]. */
     private suspend fun startSession(dto: SessionDto): AuthUser {
@@ -356,10 +365,12 @@ constructor(
      */
     private suspend fun saveSession(dto: SessionDto): AuthUser {
         val user = dto.user.toDomain()
-        accessToken = AccessToken(value = dto.accessToken, userId = user.id)
-        _user.value = user
+        // The store first, the user last. Screens open when the user is set, and the session
+        // must be on disk by then.
         sessions.write(StoredAuthSession(refreshToken = dto.refreshToken, user = user))
         passwords.clear()
+        accessToken = AccessToken(value = dto.accessToken, userId = user.id)
+        _user.value = user
         return user
     }
 

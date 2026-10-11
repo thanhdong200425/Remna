@@ -94,6 +94,44 @@ class DefaultAuthRepositoryTest {
         assertEquals("an@example.com" to "secret", passwords.saved.single())
     }
 
+    /**
+     * The Sign in screens leave as soon as a user exists, and that cancels the ViewModel that
+     * called. The session must still reach the store. Without it, the next refresh and the next
+     * app start find no session.
+     */
+    @Test
+    fun `the session is saved when the caller is cancelled during a slow write`() = runTest {
+        val repository = repository()
+        sessions.writeGate = CompletableDeferred()
+        val caller = launch { repository.logIn("an@example.com", "secret") }
+        runCurrent()
+
+        caller.cancelAndJoin()
+        sessions.writeGate?.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals("refresh-token", sessions.session?.refreshToken)
+        assertEquals("an@example.com", repository.user.value?.email)
+        assertEquals("access-token", repository.current()?.value)
+    }
+
+    /** A screen that opens for the new user can need the stored session at once. */
+    @Test
+    fun `the user is published only after the session is in the store`() = runTest {
+        val repository = repository()
+        sessions.writeGate = CompletableDeferred()
+        val signIn = async { repository.logIn("an@example.com", "secret") }
+        runCurrent()
+
+        assertNull(repository.user.value)
+        assertNull(repository.current())
+
+        sessions.writeGate?.complete(Unit)
+        assertTrue(signIn.await() is AppResult.Success)
+        assertEquals("an@example.com", repository.user.value?.email)
+        assertEquals("refresh-token", sessions.session?.refreshToken)
+    }
+
     @Test
     fun `two refreshes in flight make one network call`() = runTest {
         sessions.session = StoredAuthSession(refreshToken = "refresh-token", user = api.session.user.toDomain())

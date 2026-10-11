@@ -365,6 +365,11 @@ Built:
     continues when the user leaves the Profile tab, so a Profile screen that opens during it
     reads this value: Sign out and Delete account stay disabled, and the sentence shows if the
     request fails. Only one request runs at a time.
+  - A sign-in saves its session in the repository's own scope, and writes it to disk before it
+    sets the user (2026-10-11). The Sign in screens leave as soon as the user is set, and that
+    cancels the ViewModel that called. Before this, the first sign-in after an install did not
+    reach the disk, because the Keystore is slow when it creates its key. The app looked signed
+    in, but a restart signed the user out, and the next refresh found no session.
   - A refresh keeps its answer only when the session is still the one it was sent for
     (2026-10-11). Every change of the session is under one lock and raises a counter, and the
     refresh compares the counter before and after its request. Without this, a late answer saves
