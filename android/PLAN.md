@@ -361,6 +361,10 @@ Built:
   - The Sign in screen says "Your account was deleted." until the next sign-in
     (`AuthRepository.accountDeleted`, in memory only).
   - A failure keeps the session and shows one sentence. The user can tap Delete account again.
+  - `AuthRepository.deletingAccount` is true while the request runs (2026-10-11). The request
+    continues when the user leaves the Profile tab, so a Profile screen that opens during it
+    reads this value: Sign out and Delete account stay disabled, and the sentence shows if the
+    request fails. Only one request runs at a time.
   - A refresh keeps its answer only when the session is still the one it was sent for
     (2026-10-11). Every change of the session is under one lock and raises a counter, and the
     refresh compares the counter before and after its request. Without this, a late answer saves
@@ -376,6 +380,8 @@ Built:
     network does not delay it, and nothing is deleted after the wait for the server.
   - The nav bar has one callback, `onTabClick(RemnaNavTab)`, and the active tab calls nothing.
     `RemnaNavDisplay.openTab()` is the one place that maps a tab to the back stack.
+- Known limit: a delete that fails while the Profile tab is closed shows no sentence later. The
+  user sees only that the account is still there.
 - Known limit: the app says "Your account was deleted." only after a `204`. When the first
   request deleted the account but its answer was lost, the second request is rejected and the
   user is signed out with no sentence.

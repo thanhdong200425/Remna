@@ -23,6 +23,9 @@ class FakeAuthRepository : AuthRepository {
     private val accountDeletedFlag = MutableStateFlow(false)
     override val accountDeleted: StateFlow<Boolean> = accountDeletedFlag.asStateFlow()
 
+    private val deletingAccountFlag = MutableStateFlow(false)
+    override val deletingAccount: StateFlow<Boolean> = deletingAccountFlag.asStateFlow()
+
     var checkResult: AppResult<EmailNext> = AppResult.Success(EmailNext.Password)
     var signUpResult: AppResult<CodeSent> = AppResult.Success(CodeSent(60))
     var verifyResult: AppResult<AuthUser> = AppResult.Success(AuthFixtures.user)
@@ -58,6 +61,11 @@ class FakeAuthRepository : AuthRepository {
 
     fun setAccountDeleted(deleted: Boolean) {
         accountDeletedFlag.value = deleted
+    }
+
+    /** For a delete that another screen started. */
+    fun setDeletingAccount(deleting: Boolean) {
+        deletingAccountFlag.value = deleting
     }
 
     override fun restoreSession() {
@@ -110,13 +118,17 @@ class FakeAuthRepository : AuthRepository {
         return AppResult.Success(Unit)
     }
 
+    /** Like the real one: the flag goes off after a failure and stays on after a success. */
     override suspend fun deleteAccount(): AppResult<Unit> {
         deleteAccountCalls++
+        deletingAccountFlag.value = true
         deleteAccountGate?.await()
         return deleteAccountResult.also {
             if (it is AppResult.Success) {
                 accountDeletedFlag.value = true
                 users.value = null
+            } else {
+                deletingAccountFlag.value = false
             }
         }
     }

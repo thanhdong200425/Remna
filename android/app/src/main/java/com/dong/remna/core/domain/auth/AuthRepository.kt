@@ -25,6 +25,17 @@ interface AuthRepository {
     val accountDeleted: StateFlow<Boolean>
 
     /**
+     * True while [deleteAccount] runs. It goes back to false when the request failed. After a
+     * success it stays true until the next sign-in, so no screen shows the delete as finished
+     * and possible again.
+     *
+     * It is here and not in a ViewModel, because the request continues when the screen that
+     * started it is gone. A screen that opens during the request reads it to keep its actions
+     * disabled. It is kept in memory only.
+     */
+    val deletingAccount: StateFlow<Boolean>
+
+    /**
      * Called from [android.app.Application.onCreate]. If a refresh token is stored, refreshes
      * once to restore the access token. A failure other than `INVALID_REFRESH_TOKEN` keeps the
      * stored token; that code deletes it.
@@ -75,7 +86,8 @@ interface AuthRepository {
      * deleted the account and only its answer was lost, the server rejects the session of the
      * next call, and the user is signed out.
      *
-     * The request does not stop when the caller is cancelled.
+     * The request does not stop when the caller is cancelled. Only one runs at a time: a call
+     * while [deletingAccount] is true sends nothing and returns a failure.
      */
     suspend fun deleteAccount(): AppResult<Unit>
 }

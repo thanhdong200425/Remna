@@ -448,6 +448,7 @@ class DefaultAuthRepositoryTest {
         assertEquals(OTHER_USER_ID, repository.user.value?.id)
         assertEquals(OTHER_USER_ID, sessions.session?.user?.id)
         assertFalse(repository.accountDeleted.value)
+        assertFalse(repository.deletingAccount.value)
     }
 
     /** The same change of user, but the server answers 204 to A's request. B must stay signed in. */
@@ -512,6 +513,73 @@ class DefaultAuthRepositoryTest {
         assertEquals(OTHER_USER_ID, repository.current()?.userId)
     }
 
+    /** A Profile screen that opens during the request reads this flag to disable its actions. */
+    @Test
+    fun `the delete flag is on while the request runs and off after a failure`() = runTest {
+        val repository = signedInRepository()
+        api.deleteGate = CompletableDeferred()
+        api.deleteFailure = IOException("connection reset")
+        assertFalse(repository.deletingAccount.value)
+
+        val delete = async { repository.deleteAccount() }
+        runCurrent()
+        assertTrue(repository.deletingAccount.value)
+
+        api.deleteGate?.complete(Unit)
+        assertTrue(delete.await() is AppResult.Failure)
+        assertFalse(repository.deletingAccount.value)
+    }
+
+    /** The Profile screen is still showing for a moment after a success. Its actions stay off. */
+    @Test
+    fun `the delete flag stays on after a success until the next sign-in`() = runTest {
+        val repository = signedInRepository()
+
+        repository.deleteAccount()
+        assertTrue(repository.deletingAccount.value)
+
+        repository.logIn("an@example.com", "secret")
+        assertFalse(repository.deletingAccount.value)
+    }
+
+    @Test
+    fun `a second delete while one runs sends no request`() = runTest {
+        val repository = signedInRepository()
+        api.deleteGate = CompletableDeferred()
+        val first = async { repository.deleteAccount() }
+        runCurrent()
+
+        val second = repository.deleteAccount()
+
+        assertTrue(second is AppResult.Failure)
+        assertEquals(1, api.deleteCalls)
+        assertTrue(repository.deletingAccount.value)
+
+        api.deleteGate?.complete(Unit)
+        assertTrue(first.await() is AppResult.Success)
+    }
+
+    /** The refresh inside the delete saves a session. That is not a sign-in, so the flag stays on. */
+    @Test
+    fun `a refresh during the delete keeps the delete flag on`() = runTest {
+        val repository = signedInRepository()
+        api.deleteUnauthenticatedLeft = 1
+        api.refreshGate = CompletableDeferred()
+        val delete = async { repository.deleteAccount() }
+        runCurrent()
+        assertEquals(1, api.refreshCalls)
+
+        // The second try waits here, after the refresh has saved its session.
+        api.deleteGate = CompletableDeferred()
+        api.refreshGate?.complete(Unit)
+        runCurrent()
+        assertEquals(2, api.deleteCalls)
+        assertTrue(repository.deletingAccount.value)
+
+        api.deleteGate?.complete(Unit)
+        assertTrue(delete.await() is AppResult.Success)
+    }
+
     @Test
     fun `a delete with no session sends nothing`() = runTest {
         val repository = repository()
@@ -521,6 +589,7 @@ class DefaultAuthRepositoryTest {
         assertTrue(result is AppResult.Failure)
         assertEquals(0, api.deleteCalls)
         assertEquals(0, api.refreshCalls)
+        assertFalse(repository.deletingAccount.value)
     }
 
     @Test

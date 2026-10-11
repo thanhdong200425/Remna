@@ -79,8 +79,9 @@ constructor(
     private val sessionMutex = Mutex()
 
     /**
-     * Goes up each time a session starts or ends. A refresh keeps its answer only when this has
-     * the same value before and after the request. Read and written only under [sessionMutex].
+     * Goes up each time a session starts or ends. A refresh does not change it, because the
+     * session stays the same one. A request compares the value before and after to learn if its
+     * session is still there. Read and written only under [sessionMutex].
      */
     private var sessionEpoch = 0
     private val restoreStarted = AtomicBoolean(false)
@@ -96,6 +97,9 @@ constructor(
 
     private val _accountDeleted = MutableStateFlow(false)
     override val accountDeleted: StateFlow<Boolean> = _accountDeleted.asStateFlow()
+
+    private val _deletingAccount = MutableStateFlow(false)
+    override val deletingAccount: StateFlow<Boolean> = _deletingAccount.asStateFlow()
 
     override fun restoreSession() {
         if (!restoreStarted.compareAndSet(false, true)) return
@@ -187,7 +191,13 @@ constructor(
      * Why: the user has confirmed, and the delete cannot be undone. A request that stops in the
      * middle can leave an account that is deleted on the server with a session on this phone.
      */
-    override suspend fun deleteAccount(): AppResult<Unit> = appScopeAsync { deleteAccountNow() }.await()
+    override suspend fun deleteAccount(): AppResult<Unit> {
+        // Set here and not in the work below, so a second call right after this one sees it.
+        if (!_deletingAccount.compareAndSet(expect = false, update = true)) {
+            return failure("a delete is already running")
+        }
+        return appScopeAsync { deleteAccountNow() }.await()
+    }
 
     /**
      * The request, its second try and the local delete are all for the user who confirmed.
@@ -197,16 +207,27 @@ constructor(
      * `204` signs B out.
      */
     private suspend fun deleteAccountNow(): AppResult<Unit> {
-        val owner = _user.value?.id ?: return failure("no session")
-        val result = authorized(onlyFor = owner) { bearer -> api.deleteAccount(bearer) }
-        if (result is AppResult.Success) {
-            sessionMutex.withLock {
-                val current = _user.value
+        val (owner, epoch) = sessionMutex.withLock { _user.value?.id to sessionEpoch }
+        val result = if (owner == null) {
+            failure("no session")
+        } else {
+            authorized(onlyFor = owner) { bearer -> api.deleteAccount(bearer) }
+        }
+        sessionMutex.withLock {
+            val current = _user.value
+            when {
+                // The user can try again, so the flag goes off. Not when the session changed:
+                // the flag then belongs to the next session, which has already reset it.
+                result is AppResult.Failure -> if (epoch == sessionEpoch) _deletingAccount.value = false
+
                 // Skipped only when another user is signed in now. Their session stays.
-                if (current == null || current.id == owner) {
+                current == null || current.id == owner -> {
                     // Set before endSession(): the Sign in screen opens when the user becomes
                     // null, and it must already see this value.
                     _accountDeleted.value = true
+                    // Stays on until the next sign-in. The Profile screen is still showing for a
+                    // moment, and its actions must not come back.
+                    _deletingAccount.value = true
                     endSession()
                 }
             }
@@ -308,7 +329,7 @@ constructor(
                     result
                 }
 
-                else -> result.map { startSession(it) }
+                else -> result.map { saveSession(it) }
             }
         }
     }
@@ -321,12 +342,21 @@ constructor(
             user
         }
 
-    /** Call only under [sessionMutex]. */
+    /** A sign-in: a new session starts. Call only under [sessionMutex]. */
     private suspend fun startSession(dto: SessionDto): AuthUser {
-        val user = dto.user.toDomain()
         sessionEpoch++
-        accessToken = AccessToken(value = dto.accessToken, userId = user.id)
         _accountDeleted.value = false
+        _deletingAccount.value = false
+        return saveSession(dto)
+    }
+
+    /**
+     * Saves the tokens and the user of [dto]. A refresh calls it directly, because the session
+     * stays the same one. Call only under [sessionMutex].
+     */
+    private suspend fun saveSession(dto: SessionDto): AuthUser {
+        val user = dto.user.toDomain()
+        accessToken = AccessToken(value = dto.accessToken, userId = user.id)
         _user.value = user
         sessions.write(StoredAuthSession(refreshToken = dto.refreshToken, user = user))
         passwords.clear()
