@@ -167,11 +167,11 @@ constructor(
      * arguments on this route. The checksum can match another word, so the field itself is compared.
      *
      * Two checksums are asked for. Anki makes it from the field as plain text. For a word with a
-     * character that is stored as an entity, such as `[`, an Anki version can use the text with the
-     * entity or the text with the character. The exact compare below is what decides.
+     * character that is stored as an entity, such as a bracket, an Anki version can use the text
+     * with the entity or the text the card shows. The exact compare below is what decides.
      */
     private fun findNote(noteTypeId: Long, plainWord: String, firstField: String): Long? {
-        val checksums = setOf(ankiChecksum(plainWord), ankiChecksum(firstField)).joinToString(", ")
+        val checksums = setOf(ankiChecksum(ankiText(plainWord)), ankiChecksum(firstField)).joinToString(", ")
         val selection = "$NOTE_TYPE_OF_NOTE = $noteTypeId and $NOTE_CHECKSUM in ($checksums)"
         return query(uri("notes_v2"), arrayOf(NOTE_ID, NOTE_FIELDS), selection) { cursor ->
             val id = cursor.getColumnIndexOrThrow(NOTE_ID)

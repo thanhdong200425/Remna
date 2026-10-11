@@ -144,6 +144,22 @@ class ContentProviderAnkiDroidTest {
         assertEquals(first, (anki.addWord(deck.id, word) as AppResult.Success).data)
     }
 
+    /**
+     * A backslash goes to Anki in its full-width form, so no MathJax can start. The search for the
+     * note must use that form too, or a second send would add a second note.
+     */
+    @Test
+    fun aWordWithABackslashIsFoundAgain() = runBlocking {
+        assumeReady()
+        val deck = firstDeck()
+        val word = word(term = "remnas-test-${UUID.randomUUID()} C:\\Users \\(x\\)", definition = "\\[y\\]")
+
+        val first = (anki.addWord(deck.id, word) as AppResult.Success).data
+        addedNoteIds += first
+
+        assertEquals(first, (anki.addWord(deck.id, word) as AppResult.Success).data)
+    }
+
     /** Anki was installed again, or the user cleared Remnas: the note type is found by its name. */
     @Test
     fun theNoteTypeIsFoundAgainWithoutTheRememberedId() = runBlocking {

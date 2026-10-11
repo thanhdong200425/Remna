@@ -257,9 +257,10 @@ Added in step 2. There is no Expo counterpart.
   so a note type the user reordered still works.
 - **Text from a screenshot is only text.** It can show what another person wrote. `ankiHtml`
   writes `& < > [ ] { }` as entities before a value goes into a field, so Anki runs no script,
-  plays no `[sound:]` file and reads no `[latex]` in it. The export (`WordExport.kt`) has the same
-  goal for plain text: no cell starts a formula, no line starts with `#`, and `<`, `>` and the
-  bracket of an Anki tag become full-width signs.
+  plays no `[sound:]` file and reads no `[latex]` in it. A backslash becomes the full-width `＼`
+  (`ankiText`), so no MathJax can start. The export (`WordExport.kt`) has the same goal for plain
+  text: no cell starts a formula, no line starts with `#`, and `<`, `>`, the backslash, the `&` of
+  an HTML entity and the bracket of an Anki tag become full-width signs.
 - **What stays on the phone.** The deck, the switch value and the note type id are in
   `remna_preferences`. Sign-out keeps them.
 - **A note can go away.** The word screen asks AnkiDroid if the note still exists, when the word

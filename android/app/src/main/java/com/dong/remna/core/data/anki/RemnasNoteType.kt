@@ -126,18 +126,29 @@ internal fun ankiFieldValues(word: SavedItem.Word, fieldNames: List<String>): Li
 }
 
 /**
+ * The text of a field as a person reads it on the card.
+ *
+ * The backslash becomes its full-width form. Anki runs MathJax on a card, and MathJax reads the
+ * text the card shows, so an entity would not stop it: `\(`, `\[` and `\begin{…}` all need a real
+ * backslash. With no backslash in the text, none of them can be written.
+ * The field separator cannot be part of a value.
+ */
+internal fun ankiText(text: String): String = text
+    .trim()
+    .replace(FIELD_SEPARATOR.toString(), " ")
+    .replace('\\', '\uFF3C')
+
+/**
  * An Anki field is HTML with some markup of Anki on top. The text of a word comes from a screenshot,
  * which can show text another person wrote, so every character with a meaning is written as text:
  * - `& < >`: or a `<` in a definition would cut the card, and a `<script>` would run in it.
- * - `[ ]`: Anki reads `[sound:…]` as a file to play and `[latex]…[/latex]` as LaTeX to run.
- * - `{ }`: the signs of a card template and of a cloze.
+ * - The square brackets: Anki reads the sound tag as a file to play and the latex tag as LaTeX to
+ *   run.
+ * - The braces: the signs of a card template and of a cloze.
  *
- * Each one becomes an HTML entity. A card shows the same text as before.
- * The field separator cannot be part of a value.
+ * Each one becomes an HTML entity. A card shows the same text as [ankiText].
  */
-internal fun ankiHtml(text: String): String = text
-    .trim()
-    .replace(FIELD_SEPARATOR.toString(), " ")
+internal fun ankiHtml(text: String): String = ankiText(text)
     .replace("&", "&amp;")
     .replace("<", "&lt;")
     .replace(">", "&gt;")

@@ -2,6 +2,7 @@ package com.dong.remna.core.common
 
 import com.dong.remna.core.testing.SavedItemFixtures
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class WordExportTest {
@@ -187,10 +188,66 @@ class WordExportTest {
         )
 
         assertEquals(
-            "\uFF3Bsound:x.mp3]\t\uFF3Blatex]\\input{a}\uFF3B/latex] \uFF3B\$]x\uFF3B/\$] \uFF3B\$\$]y\uFF3B/\$\$]\n" +
+            "\uFF3Bsound:x.mp3]\t\uFF3Blatex]\uFF3Cinput{a}\uFF3B/latex] " +
+                "\uFF3B\$]x\uFF3B/\$] \uFF3B\$\$]y\uFF3B/\$\$]\n" +
                 "\uFF3BSOUND:x] \uFF3BAnki:tts]\t[informal] very good [1]",
             wordsAsTabSeparatedText(words),
         )
+    }
+
+    /**
+     * Anki runs MathJax on the text between a backslash with a bracket and its closing pair, and a
+     * MathJax command can make a link that runs a script. Every start sign and every command needs a
+     * backslash, so no backslash stays.
+     */
+    @Test
+    fun `a backslash becomes its full-width form, so no MathJax can start`() {
+        val words = listOf(
+            SavedItemFixtures.word(
+                "w1",
+                term = "\\(\\href{javascript:alert(1)}{tap}\\)",
+                definition = "\\[x\\] \\begin{equation}y\\end{equation}",
+            ),
+            SavedItemFixtures.word("w2", term = "C:\\Users", definition = "(informal) a folder"),
+        )
+
+        val text = wordsAsTabSeparatedText(words)
+
+        assertEquals(
+            "\uFF3C(\uFF3Chref{javascript:alert(1)}{tap}\uFF3C)\t\uFF3C[x\uFF3C] " +
+                "\uFF3Cbegin{equation}y\uFF3Cend{equation}\n" +
+                "C:\uFF3CUsers\t(informal) a folder",
+            text,
+        )
+        assertFalse(text.contains('\\'))
+    }
+
+    /**
+     * With "Allow HTML in fields" on, Anki turns an entity into its character before MathJax reads
+     * the card. An entity for character 92 would then be a backslash again. A browser reads a
+     * numbered entity with no ";" at its end too.
+     */
+    @Test
+    fun `an entity cannot bring a backslash back`() {
+        val word = SavedItemFixtures.word(
+            "w1",
+            term = "&#92;(x&#92;) &#x5c;(y&#X5C;) &bsol;(z&bsol;)",
+            definition = "&#92(a&#92) &#0092[b&#x5C]",
+        )
+
+        assertEquals(
+            "\uFF06#92;(x\uFF06#92;) \uFF06#x5c;(y\uFF06#X5C;) \uFF06bsol;(z\uFF06bsol;)\t" +
+                "\uFF06#92(a\uFF06#92) \uFF06#0092[b\uFF06#x5C]",
+            wordsAsTabSeparatedText(listOf(word)),
+        )
+    }
+
+    /** Only the "&" that starts an entity changes. A normal word or sentence keeps its "&". */
+    @Test
+    fun `an ampersand that starts no entity stays`() {
+        val word = SavedItemFixtures.word("w1", term = "R&D", definition = "salt & pepper; AT&T & co")
+
+        assertEquals("R&D\tsalt & pepper; AT&T & co", wordsAsTabSeparatedText(listOf(word)))
     }
 
     /**

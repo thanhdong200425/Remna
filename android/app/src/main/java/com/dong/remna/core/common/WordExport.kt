@@ -31,8 +31,9 @@ const val MAX_EXPORT_CHARS = 100_000
  * - **No line starts with `#`.** Anki reads such a line as a note about the file. `#html:true` in
  *   the first line would make Anki read every field as HTML. A word that starts with `#` gets the
  *   `'` too.
- * - **No HTML and no Anki tag.** Anki can read an imported field as HTML and run a script in it,
- *   and it gives `[sound:…]` and `[latex]` a meaning. See [withNoMarkup].
+ * - **No HTML, no Anki tag and no MathJax.** Anki can read an imported field as HTML and run a
+ *   script in it. It gives `[sound:…]` and `[latex]` a meaning, and it runs MathJax on the text
+ *   between `\(` and `\)`. See [withNoMarkup].
  *
  * The order is the order of [words]. The library gives them newest first.
  */
@@ -46,12 +47,22 @@ private fun String.asCell(startsTheLine: Boolean): String =
 /**
  * Takes the meaning out of the characters Anki reads as markup.
  *
- * The export is plain text, so it cannot use `&lt;`: Quizlet and a spreadsheet would show those five
- * characters. The full-width forms `＜` and `＞` look the same to a person and are no HTML for any
- * program. Only the brackets of a real Anki tag change, so "[informal] good" stays as it is.
+ * The export is plain text, so it cannot use `&lt;`: Quizlet and a spreadsheet would show those
+ * characters. A full-width form looks the same to a person and has no meaning for any program:
+ * - `<` and `>`: Anki can read an imported field as HTML and run a script in it.
+ * - The backslash: it starts MathJax, which Anki runs on a card. `\(`, `\[` and `\begin{…}` all
+ *   need it, and so does every MathJax command, such as the one that makes a link. So every
+ *   backslash changes, and none of them can be written.
+ * - The `&` of an HTML entity: `&#92;` is a backslash again once Anki reads the field as HTML.
+ *   "R&D" and "salt & pepper" are no entities and stay as they are.
+ * - The opening bracket of an Anki tag such as the sound tag. Other brackets stay, so
+ *   "(informal) good" and a list number in brackets are not changed.
  */
-private fun String.withNoMarkup(): String =
-    replace('<', '\uFF1C').replace('>', '\uFF1E').replace(ANKI_TAG_START, "\uFF3B")
+private fun String.withNoMarkup(): String = replace('<', '\uFF1C')
+    .replace('>', '\uFF1E')
+    .replace('\\', '\uFF3C')
+    .replace(ENTITY_START, "\uFF06")
+    .replace(ANKI_TAG_START, "\uFF3B")
 
 /**
  * Puts a `'` in front of every character that could start a formula.
@@ -143,6 +154,12 @@ private val FORMULA_STARTS = setOf('=', '+', '-', '@')
 
 /** The signs a `.csv` file uses between cells, next to the tab this export writes itself. */
 private val CELL_SEPARATORS = setOf(',', ';')
+
+/**
+ * The `&` of an HTML entity: a named one, which ends with a `;`, or a numbered one. A browser reads
+ * a numbered entity with no `;` at its end too, so a `&` right before a `#` always counts.
+ */
+private val ENTITY_START = Regex("&(?=#|[0-9A-Za-z]+;)")
 
 /**
  * The opening bracket of the tags Anki reads in a field: sound, anki, latex, and the two LaTeX tags
