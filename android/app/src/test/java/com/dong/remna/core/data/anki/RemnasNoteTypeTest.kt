@@ -84,6 +84,55 @@ class RemnasNoteTypeTest {
         assertEquals("&lt;b&gt;", ankiHtml("<b>"))
     }
 
+    /**
+     * Anki plays a sound tag as a file, runs a latex tag as LaTeX, and reads braces as a template
+     * or a cloze. As entities they are only text, and the card shows the same characters.
+     */
+    @Test
+    fun `the markup of Anki is written as entities`() {
+        assertEquals("&#91;sound:x.mp3&#93;", ankiHtml("[sound:x.mp3]"))
+        assertEquals("&#91;latex&#93;\uFF3Cinput&#123;a&#125;&#91;/latex&#93;", ankiHtml("[latex]\\input{a}[/latex]"))
+        assertEquals(
+            "&#123;&#123;c1::word&#125;&#125; &#123;&#123;FrontSide&#125;&#125;",
+            ankiHtml("{{c1::word}} {{FrontSide}}"),
+        )
+        // The "&" of an entity this function wrote is not escaped a second time.
+        assertEquals("&lt;&#91;&amp;&#93;&gt;", ankiHtml("<[&]>"))
+    }
+
+    /**
+     * Anki runs MathJax on a card, and MathJax reads the text the card shows. An entity for the
+     * backslash would be a backslash again there, so the character itself changes.
+     */
+    @Test
+    fun `a backslash becomes its full-width form, so no MathJax can start`() {
+        val html = ankiHtml("\\(\\href{javascript:alert(1)}{tap}\\) \\[x\\] \\begin{equation}")
+
+        assertEquals(
+            "\uFF3C(\uFF3Chref&#123;javascript:alert(1)&#125;&#123;tap&#125;\uFF3C) " +
+                "\uFF3C&#91;x\uFF3C&#93; \uFF3Cbegin&#123;equation&#125;",
+            html,
+        )
+        assertFalse(html.contains('\\'))
+    }
+
+    /** The "&" is written as text, so the card shows these five characters and no backslash. */
+    @Test
+    fun `an entity in the text cannot bring a backslash back`() {
+        assertEquals("&amp;#92;(x&amp;#92;) &amp;bsol;(y", ankiHtml("&#92;(x&#92;) &bsol;(y"))
+    }
+
+    /**
+     * Anki makes its checksum from the text the card shows. `ankiText` is that text, so the search
+     * for the note of a word must use it and not the word as Remnas stores it.
+     */
+    @Test
+    fun `the text of a field is the word as the card shows it`() {
+        assertEquals("C:\uFF3CUsers", ankiText("  C:\\Users "))
+        assertEquals("a b", ankiText("a${FIELD_SEPARATOR}b"))
+        assertEquals("R&D <b> [x]", ankiText("R&D <b> [x]"))
+    }
+
     @Test
     fun `a line break becomes a br tag, and the field separator a space`() {
         assertEquals("one<br>two<br>three", ankiHtml("one\ntwo\r\nthree"))

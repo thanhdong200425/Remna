@@ -127,6 +127,39 @@ class ContentProviderAnkiDroidTest {
         assertEquals(first, (anki.addWord(deck.id, word) as AppResult.Success).data)
     }
 
+    /**
+     * Brackets and braces go to Anki as entities. Anki makes its checksum from the field as plain
+     * text, so this shows that Remnas still finds the note of such a word.
+     */
+    @Test
+    fun aWordWithAnkiMarkupIsFoundAgain() = runBlocking {
+        assumeReady()
+        val deck = firstDeck()
+        val word =
+            word(term = "remnas-test-${UUID.randomUUID()} [sound:x.mp3] {{c1::a}}", definition = "[latex]x[/latex]")
+
+        val first = (anki.addWord(deck.id, word) as AppResult.Success).data
+        addedNoteIds += first
+
+        assertEquals(first, (anki.addWord(deck.id, word) as AppResult.Success).data)
+    }
+
+    /**
+     * A backslash goes to Anki in its full-width form, so no MathJax can start. The search for the
+     * note must use that form too, or a second send would add a second note.
+     */
+    @Test
+    fun aWordWithABackslashIsFoundAgain() = runBlocking {
+        assumeReady()
+        val deck = firstDeck()
+        val word = word(term = "remnas-test-${UUID.randomUUID()} C:\\Users \\(x\\)", definition = "\\[y\\]")
+
+        val first = (anki.addWord(deck.id, word) as AppResult.Success).data
+        addedNoteIds += first
+
+        assertEquals(first, (anki.addWord(deck.id, word) as AppResult.Success).data)
+    }
+
     /** Anki was installed again, or the user cleared Remnas: the note type is found by its name. */
     @Test
     fun theNoteTypeIsFoundAgainWithoutTheRememberedId() = runBlocking {

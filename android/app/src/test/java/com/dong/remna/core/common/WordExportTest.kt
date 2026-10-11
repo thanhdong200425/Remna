@@ -2,6 +2,7 @@ package com.dong.remna.core.common
 
 import com.dong.remna.core.testing.SavedItemFixtures
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class WordExportTest {
@@ -154,6 +155,144 @@ class WordExportTest {
             "nice,'=1+1\tgood; '@SUM(A1), '\"=2\"\na\uFF0C'\uFF1D1\tfrom -5 to +5, '-ing form",
             wordsAsTabSeparatedText(words),
         )
+    }
+
+    /**
+     * Anki can read an imported field as HTML and run a script in it. The full-width signs look the
+     * same to a person and are no HTML for any program.
+     */
+    @Test
+    fun `html brackets become full-width signs`() {
+        val word = SavedItemFixtures.word(
+            "w1",
+            term = "<script>alert(1)</script>",
+            definition = "a < b > c <img src=x onerror=y>",
+        )
+
+        assertEquals(
+            "\uFF1Cscript\uFF1Ealert(1)\uFF1C/script\uFF1E\ta \uFF1C b \uFF1E c \uFF1Cimg src=x onerror=y\uFF1E",
+            wordsAsTabSeparatedText(listOf(word)),
+        )
+    }
+
+    /** Anki plays a sound tag as a file and runs a latex tag as LaTeX. Other brackets are only text. */
+    @Test
+    fun `the bracket of an Anki tag changes, and other brackets stay`() {
+        val words = listOf(
+            SavedItemFixtures.word(
+                "w1",
+                term = "[sound:x.mp3]",
+                definition = "[latex]\\input{a}[/latex] [\$]x[/\$] [\$\$]y[/\$\$]",
+            ),
+            SavedItemFixtures.word("w2", term = "[SOUND:x] [Anki:tts]", definition = "[informal] very good [1]"),
+        )
+
+        assertEquals(
+            "\uFF3Bsound:x.mp3]\t\uFF3Blatex]\uFF3Cinput{a}\uFF3B/latex] " +
+                "\uFF3B\$]x\uFF3B/\$] \uFF3B\$\$]y\uFF3B/\$\$]\n" +
+                "\uFF3BSOUND:x] \uFF3BAnki:tts]\t[informal] very good [1]",
+            wordsAsTabSeparatedText(words),
+        )
+    }
+
+    /**
+     * Anki runs MathJax on the text between a backslash with a bracket and its closing pair, and a
+     * MathJax command can make a link that runs a script. Every start sign and every command needs a
+     * backslash, so no backslash stays.
+     */
+    @Test
+    fun `a backslash becomes its full-width form, so no MathJax can start`() {
+        val words = listOf(
+            SavedItemFixtures.word(
+                "w1",
+                term = "\\(\\href{javascript:alert(1)}{tap}\\)",
+                definition = "\\[x\\] \\begin{equation}y\\end{equation}",
+            ),
+            SavedItemFixtures.word("w2", term = "C:\\Users", definition = "(informal) a folder"),
+        )
+
+        val text = wordsAsTabSeparatedText(words)
+
+        assertEquals(
+            "\uFF3C(\uFF3Chref{javascript:alert(1)}{tap}\uFF3C)\t\uFF3C[x\uFF3C] " +
+                "\uFF3Cbegin{equation}y\uFF3Cend{equation}\n" +
+                "C:\uFF3CUsers\t(informal) a folder",
+            text,
+        )
+        assertFalse(text.contains('\\'))
+    }
+
+    /**
+     * With "Allow HTML in fields" on, Anki turns an entity into its character before MathJax reads
+     * the card. An entity for character 92 would then be a backslash again. A browser reads a
+     * numbered entity with no ";" at its end too.
+     */
+    @Test
+    fun `an entity cannot bring a backslash back`() {
+        val word = SavedItemFixtures.word(
+            "w1",
+            term = "&#92;(x&#92;) &#x5c;(y&#X5C;) &bsol;(z&bsol;)",
+            definition = "&#92(a&#92) &#0092[b&#x5C]",
+        )
+
+        assertEquals(
+            "\uFF06#92;(x\uFF06#92;) \uFF06#x5c;(y\uFF06#X5C;) \uFF06bsol;(z\uFF06bsol;)\t" +
+                "\uFF06#92(a\uFF06#92) \uFF06#0092[b\uFF06#x5C]",
+            wordsAsTabSeparatedText(listOf(word)),
+        )
+    }
+
+    /** Only the "&" that starts an entity changes. A normal word or sentence keeps its "&". */
+    @Test
+    fun `an ampersand that starts no entity stays`() {
+        val word = SavedItemFixtures.word("w1", term = "R&D", definition = "salt & pepper; AT&T & co")
+
+        assertEquals("R&D\tsalt & pepper; AT&T & co", wordsAsTabSeparatedText(listOf(word)))
+    }
+
+    /**
+     * A reader drops a byte order mark at the start of a file. A "#" behind one is then the first
+     * character of the line, so the check must see it there too.
+     */
+    @Test
+    fun `a hash behind an invisible character, or in its full-width form, is caught`() {
+        val byteOrderMark = "\uFEFF"
+        val words = listOf(
+            SavedItemFixtures.word("w1", term = "$byteOrderMark#html:true", definition = "x"),
+            SavedItemFixtures.word("w2", term = "\uFF03html:true", definition = "x"),
+        )
+
+        assertEquals("$byteOrderMark'#html:true\tx\n'\uFF03html:true\tx", wordsAsTabSeparatedText(words))
+    }
+
+    /** Only the first value of a line can be a note for Anki. A hash after a comma is only text. */
+    @Test
+    fun `a hash after a comma changes nothing`() {
+        val word = SavedItemFixtures.word("w1", term = "tags,#one", definition = "x; #two")
+
+        assertEquals("tags,#one\tx; #two", wordsAsTabSeparatedText(listOf(word)))
+    }
+
+    /**
+     * An invisible character outside the first 65,536 is two `Char` values. The check reads code
+     * points, so it sees one invisible character and then the sign.
+     */
+    @Test
+    fun `a sign behind an invisible character of two chars is caught`() {
+        val languageTag = String(Character.toChars(0xE0001))
+        val variationSelector = "\uFE0F"
+        val word = SavedItemFixtures.word("w1", term = "$languageTag=1+1", definition = "$variationSelector@SUM(A1)")
+
+        assertEquals("$languageTag'=1+1\t$variationSelector'@SUM(A1)", wordsAsTabSeparatedText(listOf(word)))
+    }
+
+    /** One character that stands for two equals signs. In its plain form it starts with "=". */
+    @Test
+    fun `a character whose plain form starts with a sign is caught`() {
+        val twoEquals = "\u2A75"
+        val word = SavedItemFixtures.word("w1", term = "${twoEquals}1", definition = "x")
+
+        assertEquals("'${twoEquals}1\tx", wordsAsTabSeparatedText(listOf(word)))
     }
 
     /** Anki reads a line that starts with "#" as a note about the file, for example "#html:true". */
