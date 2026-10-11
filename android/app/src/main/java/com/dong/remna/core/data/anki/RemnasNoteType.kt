@@ -126,7 +126,13 @@ internal fun ankiFieldValues(word: SavedItem.Word, fieldNames: List<String>): Li
 }
 
 /**
- * An Anki field is HTML. Plain text must be escaped, or a `<` in a definition would cut the card.
+ * An Anki field is HTML with some markup of Anki on top. The text of a word comes from a screenshot,
+ * which can show text another person wrote, so every character with a meaning is written as text:
+ * - `& < >`: or a `<` in a definition would cut the card, and a `<script>` would run in it.
+ * - `[ ]`: Anki reads `[sound:…]` as a file to play and `[latex]…[/latex]` as LaTeX to run.
+ * - `{ }`: the signs of a card template and of a cloze.
+ *
+ * Each one becomes an HTML entity. A card shows the same text as before.
  * The field separator cannot be part of a value.
  */
 internal fun ankiHtml(text: String): String = text
@@ -135,6 +141,10 @@ internal fun ankiHtml(text: String): String = text
     .replace("&", "&amp;")
     .replace("<", "&lt;")
     .replace(">", "&gt;")
+    .replace("[", "&#91;")
+    .replace("]", "&#93;")
+    .replace("{", "&#123;")
+    .replace("}", "&#125;")
     .replace("\r\n", "<br>")
     .replace("\n", "<br>")
     .replace("\r", "<br>")

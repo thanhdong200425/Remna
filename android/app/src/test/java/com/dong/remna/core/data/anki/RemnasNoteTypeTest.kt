@@ -84,6 +84,22 @@ class RemnasNoteTypeTest {
         assertEquals("&lt;b&gt;", ankiHtml("<b>"))
     }
 
+    /**
+     * Anki plays a sound tag as a file, runs a latex tag as LaTeX, and reads braces as a template
+     * or a cloze. As entities they are only text, and the card shows the same characters.
+     */
+    @Test
+    fun `the markup of Anki is written as entities`() {
+        assertEquals("&#91;sound:x.mp3&#93;", ankiHtml("[sound:x.mp3]"))
+        assertEquals("&#91;latex&#93;\\input&#123;a&#125;&#91;/latex&#93;", ankiHtml("[latex]\\input{a}[/latex]"))
+        assertEquals(
+            "&#123;&#123;c1::word&#125;&#125; &#123;&#123;FrontSide&#125;&#125;",
+            ankiHtml("{{c1::word}} {{FrontSide}}"),
+        )
+        // The "&" of an entity this function wrote is not escaped a second time.
+        assertEquals("&lt;&#91;&amp;&#93;&gt;", ankiHtml("<[&]>"))
+    }
+
     @Test
     fun `a line break becomes a br tag, and the field separator a space`() {
         assertEquals("one<br>two<br>three", ankiHtml("one\ntwo\r\nthree"))
