@@ -205,9 +205,9 @@ Step 2 (built on 2026-10-11) sends saved words to other apps:
 | Anki values after sign-out | The deck and the switch value stay. They belong to the phone, like the chosen calendar. |
 | Export content | All saved words, newest first. The filter and the search of the library do not change it. |
 | Export format | One line per word: word, tab, definition. A tab or a line break inside a value becomes a space. |
-| Export and spreadsheet formulas | A value that starts with `=`, `+`, `-` or `@` gets a `'` in front. A spreadsheet would run it as a formula, and the text can come from a screenshot of a message another person wrote. |
+| Export and spreadsheet formulas | A value that starts with `=`, `+`, `-` or `@` gets a `'` in front. A spreadsheet would run it as a formula, and the text can come from a screenshot of a message another person wrote. The check reads a value as a spreadsheet does: it skips spaces and invisible characters, it counts the full-width signs, and a value that starts with a quote also gets the `'`. Every kind of line break becomes a space. |
 | Export size | At most 100,000 characters, about 1,000 words. Over that, Copy and Share are off and the sheet says why. Android limits the clipboard and a share to about 1 MB. |
-| Which app counts as AnkiDroid | Only the package `com.ichi2.anki`. Its provider and its permission must both belong to that package, and the permission must ask the user. Another app that declares the same authority is treated as "not installed", and Remnas sends it nothing. |
+| Which app counts as AnkiDroid | Only the package `com.ichi2.anki`, signed with a key of AnkiDroid. Its provider and its permission must both belong to that package, and the permission must ask the user. Two keys are known: AnkiDroid's own key (Google Play, GitHub releases) and F-Droid's key for its build. Any other app or build is treated as "not installed", and Remnas sends it nothing. |
 | AnkiDroid library | Not used. Remnas calls the AnkiDroid content provider from its own code (`ContentProviderAnkiDroid.kt`). The library needs a second repository host, and its package file says GPL-3.0. |
 
 ### Categories
@@ -242,4 +242,4 @@ These points come from the same discussion. They need approval before anyone bui
 - Tasks: which to-do apps accept shared text? This needs a test on a device.
 - A limit of AI calls per user. Today a signed-in user can start an AI call with every new screenshot, with no limit. The kind switch is limited to one AI call per kind.
 - "Send all to Anki" for many saved words at one time, and a file export for a library with more than about 1,000 words.
-- A check of AnkiDroid's signing certificate. Today Remnas trusts the package name `com.ichi2.anki`. A fake app with that name, installed by the user in place of AnkiDroid, would pass. A certificate check closes this, but AnkiDroid is distributed by more than one store, so the list of valid certificates must be decided first.
+- AnkiDroid builds with another signing key, for example a build a developer made from the source, are not accepted. Add the certificate to `ANKI_DROID_SIGNERS` to accept one.

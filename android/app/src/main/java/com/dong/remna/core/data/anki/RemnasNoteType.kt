@@ -12,16 +12,52 @@ import java.security.MessageDigest
 internal const val ANKI_DROID_PACKAGE = "com.ichi2.anki"
 
 /**
+ * The SHA-256 of the certificates AnkiDroid is signed with, in lower case.
+ *
+ * A package name is only text: a fake app can use the name of AnkiDroid when AnkiDroid is not
+ * installed. A signature cannot be copied, so this is what shows that the app is AnkiDroid.
+ * - The first one is AnkiDroid's own key, for Google Play and the releases on GitHub. The AnkiDroid
+ *   README publishes it, and the Google Play build on the test device has it (checked 2026-10-11).
+ * - The second one is F-Droid's key for this app. F-Droid builds AnkiDroid itself and signs it.
+ *   Taken from F-Droid's own verification report (verification.f-droid.org).
+ *
+ * A build with another key, for example one a developer made from the source, counts as "not
+ * installed". Add its certificate here to accept it.
+ */
+internal val ANKI_DROID_SIGNERS = setOf(
+    "2071534f0f4b5e54ae952dd275d70da6e3459ee69909d2ab1b4843c4c5b21a45",
+    "24a3d4756c62dd69c86df69aa7fa327b2a6bf55f55c4a1749f99bd1da75906bb",
+)
+
+/** For a list of signers read from the package: there must be one, and every one must be known. */
+internal fun areKnownAnkiDroidSigners(sha256Digests: Collection<String>): Boolean =
+    sha256Digests.isNotEmpty() && sha256Digests.all { it.lowercase() in ANKI_DROID_SIGNERS }
+
+internal fun sha256Hex(bytes: ByteArray): String =
+    MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+internal fun String.hexToBytes(): ByteArray = chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+
+/**
  * True when the app behind the AnkiDroid authority is AnkiDroid.
  *
- * An authority and a permission name are only text. While AnkiDroid is not installed, any other app
- * can declare both: the provider, to receive what Remnas sends, and the permission with the level
- * "normal", so Android gives it to Remnas with no dialog. The words come from the user's
- * screenshots, so Remnas sends them only when the provider is in the AnkiDroid package, the
- * permission is defined by that package, and the user must still allow it in a dialog.
+ * An authority, a permission name and a package name are only text. While AnkiDroid is not
+ * installed, another app can declare all three: the provider, to receive what Remnas sends, and the
+ * permission with the level "normal", so Android gives it to Remnas with no dialog. The words come
+ * from the user's screenshots, so Remnas sends them only when all of this is true:
+ * - the provider is in the AnkiDroid package;
+ * - the permission is defined by that package, and the user must still allow it in a dialog;
+ * - the package is signed with a key of AnkiDroid ([ANKI_DROID_SIGNERS]).
  */
-internal fun isAnkiDroid(providerPackage: String?, permissionOwner: String?, permissionAsksTheUser: Boolean): Boolean =
-    providerPackage == ANKI_DROID_PACKAGE && permissionOwner == ANKI_DROID_PACKAGE && permissionAsksTheUser
+internal fun isAnkiDroid(
+    providerPackage: String?,
+    permissionOwner: String?,
+    permissionAsksTheUser: Boolean,
+    signedByAKnownKey: Boolean,
+): Boolean = providerPackage == ANKI_DROID_PACKAGE &&
+    permissionOwner == ANKI_DROID_PACKAGE &&
+    permissionAsksTheUser &&
+    signedByAKnownKey
 
 internal const val NOTE_TYPE_NAME = "Remnas"
 

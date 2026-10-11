@@ -78,6 +78,66 @@ class WordExportTest {
         assertEquals("'=1+1\t'@SUM(A1:A9)", wordsAsTabSeparatedText(listOf(word)))
     }
 
+    /**
+     * A spreadsheet in an East Asian language reads the full-width signs as the plain ones. The
+     * check must read them the same way, or a value passes here and still runs there.
+     */
+    @Test
+    fun `the full-width forms of the four signs count too`() {
+        val words = listOf(
+            SavedItemFixtures.word("w1", term = "\uFF1D1+1", definition = "\uFF0B1"),
+            SavedItemFixtures.word("w2", term = "\uFF0D1", definition = "\uFF20SUM(A1)"),
+        )
+
+        assertEquals(
+            "'\uFF1D1+1\t'\uFF0B1\n'\uFF0D1\t'\uFF20SUM(A1)",
+            wordsAsTabSeparatedText(words),
+        )
+    }
+
+    /** A program can drop these before it reads the cell, so the sign after them decides. */
+    @Test
+    fun `a sign behind an invisible character is caught`() {
+        val zeroWidthSpace = "\u200B"
+        val byteOrderMark = "\uFEFF"
+        val word = SavedItemFixtures.word(
+            "w1",
+            term = "$zeroWidthSpace=1+1",
+            definition = "$byteOrderMark\u0000@SUM(A1)",
+        )
+
+        // The value itself is not cut. The quote goes in front of everything.
+        assertEquals("'$zeroWidthSpace=1+1\t'$byteOrderMark @SUM(A1)", wordsAsTabSeparatedText(listOf(word)))
+    }
+
+    /** A spreadsheet removes the quotes of a quoted field first, and then sees the sign. */
+    @Test
+    fun `a sign inside quotes is caught, and a value never starts with a quote`() {
+        val words = listOf(
+            SavedItemFixtures.word("w1", term = "\"=1+1\"", definition = "'=1+1"),
+            SavedItemFixtures.word("w2", term = "\"quoted\" word", definition = "say \"hello\""),
+        )
+
+        assertEquals(
+            "'\"=1+1\"\t''=1+1\n'\"quoted\" word\tsay \"hello\"",
+            wordsAsTabSeparatedText(words),
+        )
+    }
+
+    /**
+     * A program can read each of these as "a new line". A formula after one of them would then be
+     * the start of a new cell.
+     */
+    @Test
+    fun `every kind of line break becomes a space`() {
+        val breaks = listOf("\u000B", "\u000C", "\u0085", "\u2028", "\u2029", "\r")
+        for (lineBreak in breaks) {
+            val word = SavedItemFixtures.word("w1", term = "safe$lineBreak=1+1", definition = "one${lineBreak}two")
+
+            assertEquals("safe =1+1\tone two", wordsAsTabSeparatedText(listOf(word)))
+        }
+    }
+
     /** Only the first character decides. A normal word or sentence is never changed. */
     @Test
     fun `a sign inside a value changes nothing`() {

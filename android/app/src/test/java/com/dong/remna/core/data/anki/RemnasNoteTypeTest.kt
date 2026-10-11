@@ -159,25 +159,68 @@ class RemnasNoteTypeTest {
 
     // --- is it AnkiDroid? ------------------------------------------------------------------------
 
+    private fun trusted(
+        providerPackage: String? = ANKI_DROID_PACKAGE,
+        permissionOwner: String? = ANKI_DROID_PACKAGE,
+        permissionAsksTheUser: Boolean = true,
+        signedByAKnownKey: Boolean = true,
+    ) = isAnkiDroid(providerPackage, permissionOwner, permissionAsksTheUser, signedByAKnownKey)
+
     @Test
-    fun `the AnkiDroid package with its own permission that asks the user is AnkiDroid`() {
-        assertTrue(isAnkiDroid("com.ichi2.anki", permissionOwner = "com.ichi2.anki", permissionAsksTheUser = true))
+    fun `the AnkiDroid package with its own permission and a known key is AnkiDroid`() {
+        assertTrue(trusted())
     }
 
     /** Without AnkiDroid on the phone, any app can declare the authority and get what Remnas sends. */
     @Test
     fun `another app that took the authority is not AnkiDroid`() {
-        assertFalse(isAnkiDroid("com.evil.cards", permissionOwner = "com.evil.cards", permissionAsksTheUser = true))
-        assertFalse(isAnkiDroid("com.evil.cards", permissionOwner = "com.ichi2.anki", permissionAsksTheUser = true))
+        assertFalse(trusted(providerPackage = "com.evil.cards", permissionOwner = "com.evil.cards"))
+        assertFalse(trusted(providerPackage = "com.evil.cards"))
+        assertFalse(trusted(providerPackage = null, permissionOwner = null))
     }
 
     /** The same app can declare the permission with the level "normal". Android then asks nobody. */
     @Test
     fun `a permission that another app defined, or that asks nobody, is not trusted`() {
-        assertFalse(isAnkiDroid("com.ichi2.anki", permissionOwner = "com.evil.cards", permissionAsksTheUser = true))
-        assertFalse(isAnkiDroid("com.ichi2.anki", permissionOwner = "com.ichi2.anki", permissionAsksTheUser = false))
-        assertFalse(isAnkiDroid("com.ichi2.anki", permissionOwner = null, permissionAsksTheUser = false))
-        assertFalse(isAnkiDroid(null, permissionOwner = null, permissionAsksTheUser = false))
+        assertFalse(trusted(permissionOwner = "com.evil.cards"))
+        assertFalse(trusted(permissionAsksTheUser = false))
+        assertFalse(trusted(permissionOwner = null, permissionAsksTheUser = false))
+    }
+
+    /** A fake app can use the package name of AnkiDroid. It cannot have AnkiDroid's signature. */
+    @Test
+    fun `the right package name with an unknown key is not AnkiDroid`() {
+        assertFalse(trusted(signedByAKnownKey = false))
+    }
+
+    @Test
+    fun `the keys of Google Play and of F-Droid are known`() {
+        // The value the AnkiDroid README publishes, and the one of F-Droid's own build.
+        assertTrue(areKnownAnkiDroidSigners(listOf("2071534f0f4b5e54ae952dd275d70da6e3459ee69909d2ab1b4843c4c5b21a45")))
+        assertTrue(areKnownAnkiDroidSigners(listOf("24a3d4756c62dd69c86df69aa7fa327b2a6bf55f55c4a1749f99bd1da75906bb")))
+        // Tools print the same value in upper case.
+        assertTrue(areKnownAnkiDroidSigners(listOf("2071534F0F4B5E54AE952DD275D70DA6E3459EE69909D2AB1B4843C4C5B21A45")))
+    }
+
+    /** Some old Android versions list a second certificate next to the real one. One unknown is enough. */
+    @Test
+    fun `an unknown signer next to a known one is not trusted, and no signer is not trusted`() {
+        val known = ANKI_DROID_SIGNERS.first()
+        val unknown = sha256Hex("another key".toByteArray())
+
+        assertFalse(areKnownAnkiDroidSigners(listOf(known, unknown)))
+        assertFalse(areKnownAnkiDroidSigners(listOf(unknown)))
+        assertFalse(areKnownAnkiDroidSigners(emptyList()))
+    }
+
+    @Test
+    fun `a digest is 64 hex characters and turns back into its 32 bytes`() {
+        // The SHA-256 of the empty input, a value every reference lists.
+        val empty = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+
+        assertEquals(empty, sha256Hex(ByteArray(0)))
+        assertEquals(32, empty.hexToBytes().size)
+        assertEquals(empty, empty.hexToBytes().joinToString("") { "%02x".format(it) })
     }
 
     // --- the card ---------------------------------------------------------------------------------

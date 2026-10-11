@@ -235,11 +235,13 @@ Added in step 2. There is no Expo counterpart.
 - **Four states.** `AnkiDroid.availability()` answers `NotInstalled`, `ApiOff`, `PermissionNeeded` or
   `Ready`. It is read again on every resume and never kept. `ApiOff` is AnkiDroid's own setting
   "Enable AnkiDroid API": Android then shows no provider, the same as with no AnkiDroid.
-- **Only AnkiDroid itself is trusted.** An authority and a permission name are only text, and
-  another app can declare both while AnkiDroid is not installed. `availability()` answers
-  `NotInstalled` unless the provider is in the package `com.ichi2.anki`, the permission is defined
-  by that package, and its level is "dangerous" (the user must allow it). Every provider call
-  goes through `availability()` first.
+- **Only AnkiDroid itself is trusted.** An authority, a permission name and a package name are only
+  text, and another app can declare all three while AnkiDroid is not installed. `availability()`
+  answers `NotInstalled` unless the provider is in the package `com.ichi2.anki`, the permission is
+  defined by that package with the level "dangerous" (the user must allow it), and the package is
+  signed with a known key. `ANKI_DROID_SIGNERS` has two: AnkiDroid's own key, which its README
+  publishes, and F-Droid's key for its build. Every provider call goes through `availability()`
+  first.
 - **The permission is asked only in `PermissionNeeded`.** Without AnkiDroid, Android does not know
   the permission and refuses it with no dialog. The app would read that as "blocked".
 - **A send is two writes.** `SavedItemsRepository.sendToAnki` adds the note, then calls

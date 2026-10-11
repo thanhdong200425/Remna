@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.content.pm.PermissionInfo
 import android.database.Cursor
 import android.net.Uri
+import android.os.Build
 import androidx.core.content.ContextCompat
 import androidx.core.content.pm.PermissionInfoCompat
 import com.dong.remna.core.common.AppResult
@@ -70,6 +71,7 @@ constructor(
             permissionOwner = permission?.packageName,
             permissionAsksTheUser = permission != null &&
                 PermissionInfoCompat.getProtection(permission) == PermissionInfo.PROTECTION_DANGEROUS,
+            signedByAKnownKey = packages.ankiDroidIsSignedByAKnownKey(),
         )
         if (!trusted) return AnkiAvailability.NotInstalled
 
@@ -228,6 +230,28 @@ constructor(
             }
         }
     }
+
+    /**
+     * Android 9 and later answer this themselves, and the answer is also right after AnkiDroid
+     * changes its key: Android keeps the proof that the old key allowed the new one.
+     *
+     * Android 8 can only list the signers. Every one of them must be known, because some old Android
+     * versions list a certificate that did not sign the whole package next to the real one.
+     */
+    private fun PackageManager.ankiDroidIsSignedByAKnownKey(): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            ANKI_DROID_SIGNERS.any { digest ->
+                hasSigningCertificate(ANKI_DROID_PACKAGE, digest.hexToBytes(), PackageManager.CERT_INPUT_SHA256)
+            }
+        } else {
+            val signers = try {
+                @Suppress("DEPRECATION", "PackageManagerGetSignatures")
+                getPackageInfo(ANKI_DROID_PACKAGE, PackageManager.GET_SIGNATURES).signatures
+            } catch (_: PackageManager.NameNotFoundException) {
+                null
+            }
+            areKnownAnkiDroidSigners(signers.orEmpty().map { sha256Hex(it.toByteArray()) })
+        }
 
     private fun PackageManager.ankiPermission(): PermissionInfo? = try {
         getPermissionInfo(ANKI_PERMISSION, 0)
