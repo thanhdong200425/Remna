@@ -136,7 +136,7 @@ flowchart TD
 
 ## Planned for v2: more categories
 
-**Status:** Planned. Decided on 2026-10-10. Steps 1a, 1b, 2 and 3 are built.
+**Status:** Planned. Decided on 2026-10-10. Steps 1a, 1b, 2, 3 and 4 are built.
 
 Everything above this section describes what the user sees in v1, and that has not changed. This section records product decisions for the next version.
 
@@ -171,6 +171,16 @@ Step 3 (built on 2026-10-12) adds two kinds, a place and a contact:
 - The Android app has a `HandOff` type in its `domain` layer: what another app gets from a saved item, as plain values. One launcher turns it into an Intent. "Open in Android Calendar" uses it too.
 - The library has one filter chip per kind, in a row that scrolls sideways.
 - `yarn eval:kinds` has 36 synthetic screenshots: 6 with a place, 6 with a contact and 4 with two of the new kinds are new.
+
+Step 4 (built on 2026-10-12) adds two kinds, a task and a reminder:
+
+- A task is something to do, with or without a deadline: "Send the report before Friday". A reminder is a nudge at an exact moment: "Call mom at 6 pm".
+- They are two kinds, each with its own chip, colour and library filter. The library chips are All, Events, Words, Places, Contacts, Tasks, Reminders.
+- A draft holds up to 5 candidates, like a place. The user saves one item per screenshot and can change every field.
+- A saved task has "Send to a to-do app" and, when it has a due date, "Add to calendar". A saved reminder has "Add to calendar" and "Send to a reminder app".
+- "Add to calendar" writes the event into the Android calendar that events use, with an alert at the exact time. `PUT /items/:id/calendar-event` stores the event id in `Item.externalId`. A delete in Remnas deletes the event too.
+- `yarn eval:kinds` has 16 new cases: 6 tasks, 6 reminders and 4 hard ones. That makes 52. Last run (gemini-3.1-flash-lite): chosen kind 51 of 52 and forced kind 24 of 25, each miss a Gemini timeout; every draft that came back had no mistake.
+- The forced-kind prompt says that the kind the user asked for wins over the rules that choose a kind. Without it, a switch from an event to a place or a contact answered "event" in 7 of 25 cases.
 
 ### Direction
 
@@ -233,11 +243,26 @@ Step 3 (built on 2026-10-12) adds two kinds, a place and a contact:
 | Which kind the AI picks first | A date for something to attend is an event. A business card, a profile or a signature is a contact. A venue or an address with no date is a place. |
 | When "Place" and "Contact" are chips | "Place" when the screenshot gives a street address or names a venue that a map can find (a cafe, a concert hall; not a room). "Contact" when it gives a phone number or an email address. Every other kind is in the "More" sheet. |
 | Colours of the two kinds | Place: moss green (`#E2EFD9` with `#2F5220`). Contact: violet (`#E9E6F7` with `#36297A`). The user picked them from three rendered sets on 2026-10-12. |
-| Library filter | One chip per kind: All, Events, Words, Places, Contacts. The row scrolls sideways. |
+| Library filter | One chip per kind: All, Events, Words, Places, Contacts. The row scrolls sideways. Step 4 adds Tasks and Reminders. |
+| Task and reminder: one kind or two | Two kinds. A task is something to do, with only a deadline or no date. A reminder is something to do at an exact time, or text that says "remind me". Decided on 2026-10-12. |
+| Fields of a task | Title, due date, due time, note. A task needs a title. A due time needs a due date. |
+| Fields of a reminder | Title, date, time, note. A reminder needs a title, a date and a time. |
+| Several tasks or reminders on one screenshot | The user chooses from a list of up to 5, like a place. One saved item per screenshot. A to-do list in a chat is not saved as one item with steps. |
+| Relative dates | "Friday" or "tomorrow" is read with the time zone and the time the app sends. The item stores the time zone, so a later hand-off uses the right time. |
+| Which kind the AI picks: event, task, reminder | Something to attend is an event. Something to do at an exact time, or "remind me", is a reminder. Something to do with only a deadline or no date is a task. A screenshot with a time for something to do can show both the "Task" and the "Reminder" chip. An event does not show "Reminder": the AI would list it for almost every event. The user can still pick "Reminder" from "More". |
+| Hand-off of a task | "Send to a to-do app": the Android share sheet with plain text (title, due date and time, note). The user picks the app. "Add to calendar" when the task has a due date. |
+| Hand-off of a reminder | "Add to calendar", and "Send to a reminder app" with the same plain text. The other app may not read the time from the text. |
+| Which to-do apps take shared text | Checked on a Samsung Galaxy A55 on 2026-10-12: Todoist (as a task), Samsung Reminder, Notion, Samsung Calendar and Samsung Notes. Google Tasks takes no shared text. It needs the Google Tasks API, which is not part of step 4. |
+| "Add to calendar" for a task or a reminder | A direct write into the Android calendar that events use, with the same permission and the same calendar choice. Not the "new event" form: that form cannot set the alert time. A reminder and a task with a due time are an event of 30 minutes with an alert at the start. A task with only a due date is an all-day event with no alert. |
+| When the calendar event is written | From the button on the saved item, not at Save. Then the app sends `PUT /items/:id/calendar-event` with the event id, and the server stores it in `Item.externalId`. If that request fails, the app deletes the event it just wrote and shows a message. |
+| Calendar event of a task or a reminder later | When it exists, the button is "Open in calendar". The item screen checks that it still exists when it opens and when the user comes back. If the user deleted it in the calendar, "Add to calendar" comes back. A delete in Remnas deletes the calendar event first, like a saved event. |
+| A reminder time that has passed | The review screen says "This time has passed". Save still works. |
+| Colours of task and reminder | Task: terracotta (`#FBE3D6` with `#7A3412`). Reminder: plum (`#F6E1EC` with `#6E1F4B`). The user picked them from three rendered sets on 2026-10-12. |
+| Six kinds in the intro and on the landing page | They say "six kinds". With a reminder there are seven. They change in their own step, after step 4, so step 4 does not touch the landing page work. |
 
 ### Categories
 
-The "Goes to" column is decided. The "Hand-off" column is decided for the four kinds that are built. For tasks and notes it is a proposal and is not approved yet.
+The "Goes to" column is decided. The "Hand-off" column is decided for the four kinds that are built and for tasks and reminders. For notes it is a proposal and is not approved yet.
 
 | Category | Example screenshot | Goes to | Hand-off |
 | --- | --- | --- | --- |
@@ -245,7 +270,8 @@ The "Goes to" column is decided. The "Hand-off" column is decided for the four k
 | Vocabulary (shipped) | Sentence with a new word | Anki, and a text export for Quizlet and other apps | AnkiDroid content provider, text export. Built in step 2. |
 | Places (shipped) | Cafe from a social media post, address in a chat | Google Maps or any map app | `geo:` search intent, and a Google Maps web search with no map app. Built in step 3. |
 | Contacts (shipped) | Business card, email signature | Android Contacts | `ContactsContract.Intents.Insert` intent: the filled "new contact" form. Built in step 3. |
-| Tasks and reminders | "Send the report before Friday" | A to-do app or the calendar | Share text first, Google Tasks API later |
+| Tasks (planned) | "Send the report before Friday" | A to-do app or the calendar | `ACTION_SEND` text, and a direct calendar write when it has a due date. Google Tasks API later. Step 4. |
+| Reminders (planned) | "Call mom at 6 pm", "Take the medicine at 8:00" | The calendar or a reminder app | A direct calendar write with an alert at the time, and `ACTION_SEND` text. Step 4. |
 | Notes and links | Any useful text, link, or code | Any notes app | `ACTION_SEND` text intent |
 
 ### Proposed, not approved yet
@@ -257,7 +283,7 @@ These points come from the same discussion. They need approval before anyone bui
   - 1b: `alternativeKinds` in the AI output, the switch endpoint, and the chips. Built.
   - 2: vocabulary to Anki, and the text export. Built.
   - 3: places and contacts, and the `HandOff` type in the Android `domain` layer. Built.
-  - 4: tasks and reminders.
+  - 4: tasks and reminders. Planned on 2026-10-12.
   - 5: notes and links. It is last because it is the fallback kind.
 - AI calls: keep one call that classifies and extracts. Split it into two calls (classify, then extract) only if the test set shows lower accuracy.
 - Test set: 10–15 synthetic screenshots per category, to measure classification accuracy before and after each new kind. Step 1b built a first, smaller set: 20 screenshots for the two kinds that exist.
@@ -276,6 +302,7 @@ Decided on 2026-10-12. These two items are not part of a category step.
 - A list of several items from one screenshot ("save all 5 cafes"). Today the user saves one.
 - A wrong row that only the server refuses shows the server text under the form, not under the row. The app has the same two rules, so this is rare.
 
-- Tasks: which to-do apps accept shared text? This needs a test on a device.
+- An editable sub-step list (a checklist) for a task. Step 4 has none.
+- A repeat for a reminder (daily, weekly). Step 4 has none.
 - "Send all to Anki" for many saved words at one time, and a file export for a library with more than about 1,000 words.
 - AnkiDroid builds with another signing key, for example a build a developer made from the source, are not accepted. Add the certificate to `ANKI_DROID_SIGNERS` to accept one.

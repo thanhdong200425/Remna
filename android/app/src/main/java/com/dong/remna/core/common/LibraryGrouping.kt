@@ -12,8 +12,8 @@ import kotlin.time.Instant
  * Which kinds the library list is showing. Port of `LibraryFilter` in
  * `expo/src/lib/library-grouping.ts`, whose ids are `"all" | "calendar" | "vocabulary"`.
  *
- * The chips read All / Events / Words / Places / Contacts — those are labels, and they live in the
- * string resources.
+ * The chips read All / Events / Words / Places / Contacts / Tasks / Reminders — those are labels,
+ * and they live in the string resources.
  */
 enum class LibraryFilter {
     All,
@@ -21,6 +21,8 @@ enum class LibraryFilter {
     Vocabulary,
     Place,
     Contact,
+    Task,
+    Reminder,
 }
 
 /**
@@ -57,6 +59,10 @@ fun searchableText(item: SavedItem): String = when (item) {
     is SavedItem.Place -> listOfNotNull(item.name, item.address, item.note)
 
     is SavedItem.Contact -> listOfNotNull(item.name, item.company, item.jobTitle) + item.phones + item.emails
+
+    is SavedItem.Task -> listOfNotNull(item.title, item.note)
+
+    is SavedItem.Reminder -> listOfNotNull(item.title, item.note)
 }.joinToString(" ").lowercase()
 
 fun filterSavedItems(items: List<SavedItem>, filter: LibraryFilter, query: String): List<SavedItem> {
@@ -88,4 +94,6 @@ private fun LibraryFilter.accepts(kind: AnalysisKind): Boolean = when (this) {
     LibraryFilter.Vocabulary -> kind == AnalysisKind.Vocabulary
     LibraryFilter.Place -> kind == AnalysisKind.Place
     LibraryFilter.Contact -> kind == AnalysisKind.Contact
+    LibraryFilter.Task -> kind == AnalysisKind.Task
+    LibraryFilter.Reminder -> kind == AnalysisKind.Reminder
 }

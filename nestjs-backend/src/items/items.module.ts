@@ -8,6 +8,10 @@ import { ContactHandler } from '../contact/contact.handler';
 import { ContactModule } from '../contact/contact.module';
 import { PlaceHandler } from '../place/place.handler';
 import { PlaceModule } from '../place/place.module';
+import { ReminderHandler } from '../reminder/reminder.handler';
+import { ReminderModule } from '../reminder/reminder.module';
+import { TaskHandler } from '../task/task.handler';
+import { TaskModule } from '../task/task.module';
 import { VocabularyHandler } from '../vocabulary/vocabulary.handler';
 import { VocabularyModule } from '../vocabulary/vocabulary.module';
 import { ItemController } from './item.controller';
@@ -29,6 +33,8 @@ import { KindRegistry } from './kind-registry';
     VocabularyModule,
     PlaceModule,
     ContactModule,
+    TaskModule,
+    ReminderModule,
   ],
   controllers: [ItemController],
   providers: [
@@ -39,12 +45,23 @@ import { KindRegistry } from './kind-registry';
         vocabulary: VocabularyHandler,
         place: PlaceHandler,
         contact: ContactHandler,
-      ): KindHandler[] => [calendar, vocabulary, place, contact],
+        task: TaskHandler,
+        reminder: ReminderHandler,
+      ): KindHandler[] => [
+        calendar,
+        vocabulary,
+        place,
+        contact,
+        task,
+        reminder,
+      ],
       inject: [
         CalendarHandler,
         VocabularyHandler,
         PlaceHandler,
         ContactHandler,
+        TaskHandler,
+        ReminderHandler,
       ],
     },
     KindRegistry,

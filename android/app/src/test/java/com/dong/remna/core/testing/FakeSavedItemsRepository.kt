@@ -6,6 +6,7 @@ import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.domain.library.SavedItemsRepository
+import com.dong.remna.core.domain.library.withCalendarEvent
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -70,10 +71,32 @@ class FakeSavedItemsRepository : SavedItemsRepository {
         return sendResult ?: AppResult.Success(word.copy(ankiNoteId = FakeAnkiDroid.NOTE_ID))
     }
 
+    /** Null: the item comes back with event id [CALENDAR_EVENT_ID], as after a write that worked. */
+    var addToCalendarResult: AppResult<SavedItem>? = null
+    val addedToCalendar = mutableListOf<SavedItem>()
+
+    override suspend fun addToCalendar(item: SavedItem): AppResult<SavedItem> {
+        addedToCalendar += item
+        return addToCalendarResult ?: AppResult.Success(item.withCalendarEvent(CALENDAR_EVENT_ID))
+    }
+
+    /** Null: the item comes back as it is, its event still exists. */
+    var checkCalendarResult: AppResult<SavedItem>? = null
+    var checkCalendarCalls = 0
+
+    override suspend fun checkCalendarEvent(item: SavedItem): AppResult<SavedItem> {
+        checkCalendarCalls++
+        return checkCalendarResult ?: AppResult.Success(item)
+    }
+
     var clearCalls = 0
 
     override fun clear() {
         clearCalls++
         cache.value = emptyList()
+    }
+
+    companion object {
+        const val CALENDAR_EVENT_ID = "4021"
     }
 }

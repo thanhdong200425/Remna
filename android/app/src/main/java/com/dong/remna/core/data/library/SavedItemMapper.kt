@@ -4,6 +4,8 @@ package com.dong.remna.core.data.library
 
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.domain.library.ScreenshotAccess
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.serialization.json.Json
 import kotlin.time.ExperimentalTime
@@ -13,6 +15,8 @@ private const val KIND_CALENDAR = "calendar"
 private const val KIND_VOCABULARY = "vocabulary"
 private const val KIND_PLACE = "place"
 private const val KIND_CONTACT = "contact"
+private const val KIND_TASK = "task"
+private const val KIND_REMINDER = "reminder"
 
 /**
  * Wire shapes to domain models.
@@ -40,6 +44,8 @@ class SavedItemMapper(private val baseUrl: String, private val json: Json) {
         KIND_VOCABULARY -> toDomain(json.decodeFromJsonElement(VocabularyItemDto.serializer(), envelope.item))
         KIND_PLACE -> toDomain(json.decodeFromJsonElement(PlaceItemDto.serializer(), envelope.item))
         KIND_CONTACT -> toDomain(json.decodeFromJsonElement(ContactItemDto.serializer(), envelope.item))
+        KIND_TASK -> toDomain(json.decodeFromJsonElement(TaskItemDto.serializer(), envelope.item))
+        KIND_REMINDER -> toDomain(json.decodeFromJsonElement(ReminderItemDto.serializer(), envelope.item))
         else -> null
     }
 
@@ -89,6 +95,30 @@ class SavedItemMapper(private val baseUrl: String, private val json: Json) {
         emails = dto.emails,
         createdAt = Instant.parse(dto.createdAt),
         screenshot = dto.screenshot?.toDomain(),
+    )
+
+    fun toDomain(dto: TaskItemDto): SavedItem.Task = SavedItem.Task(
+        id = dto.id,
+        title = dto.title,
+        dueDate = dto.dueDate?.let(LocalDate::parse),
+        dueTime = dto.dueTime?.let(LocalTime::parse),
+        timeZone = TimeZone.of(dto.timeZone),
+        note = dto.note,
+        createdAt = Instant.parse(dto.createdAt),
+        screenshot = dto.screenshot?.toDomain(),
+        calendarEventId = dto.calendarEventId,
+    )
+
+    fun toDomain(dto: ReminderItemDto): SavedItem.Reminder = SavedItem.Reminder(
+        id = dto.id,
+        title = dto.title,
+        date = LocalDate.parse(dto.date),
+        time = LocalTime.parse(dto.time),
+        timeZone = TimeZone.of(dto.timeZone),
+        note = dto.note,
+        createdAt = Instant.parse(dto.createdAt),
+        screenshot = dto.screenshot?.toDomain(),
+        calendarEventId = dto.calendarEventId,
     )
 
     private fun ScreenshotAccessDto.toDomain(): ScreenshotAccess =

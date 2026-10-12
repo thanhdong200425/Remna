@@ -4,15 +4,20 @@ package com.dong.remna.core.data.library
 
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.Dispatcher
+import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.common.RemnaDispatcher
 import com.dong.remna.core.common.map
 import com.dong.remna.core.data.calendar.AndroidCalendars
 import com.dong.remna.core.data.network.ConnectivityChecker
 import com.dong.remna.core.data.network.RemnaApi
 import com.dong.remna.core.data.network.apiCall
+import com.dong.remna.core.datastore.SelectedCalendarStore
 import com.dong.remna.core.domain.anki.AnkiDroid
+import com.dong.remna.core.domain.calendar.calendarEvent
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.domain.library.SavedItemsRepository
+import com.dong.remna.core.domain.library.calendarEventIdOrNull
+import com.dong.remna.core.domain.library.withCalendarEvent
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,6 +45,7 @@ constructor(
     private val api: RemnaApi,
     private val calendars: AndroidCalendars,
     private val anki: AnkiDroid,
+    private val selectedCalendar: SelectedCalendarStore,
     private val mapper: SavedItemMapper,
     private val connectivity: ConnectivityChecker,
     @param:Dispatcher(RemnaDispatcher.IO) private val ioDispatcher: CoroutineDispatcher,
@@ -61,6 +67,9 @@ constructor(
 
     /** One send at a time, so two taps on one word can never both add a note. */
     private val ankiLock = Mutex()
+
+    /** The same for "Add to calendar": two taps must not write two events. */
+    private val calendarLock = Mutex()
 
     /**
      * The mapping runs inside `apiCall` on purpose. A body the mapper cannot read then comes back
@@ -85,8 +94,12 @@ constructor(
         // item about to be deleted, so removing the item and then failing here would leave the
         // event in the user's calendar with nothing able to find it again. Same rule the discard
         // sequence in DefaultAnalysisFlowRepository follows.
-        if (item is SavedItem.Event) {
-            val removed = calendars.deleteEvent(item.androidEventId)
+        val eventId = when (item) {
+            is SavedItem.Event -> item.androidEventId
+            else -> item.calendarEventIdOrNull
+        }
+        if (eventId != null) {
+            val removed = calendars.deleteEvent(eventId)
             if (removed is AppResult.Failure) return@withContext removed
         }
 
@@ -125,6 +138,71 @@ constructor(
                 }
             }
         }
+
+    /**
+     * `NonCancellable` for the reason of [sendToAnki]: Back during the write must not leave an
+     * event that the backend never heard of.
+     */
+    override suspend fun addToCalendar(item: SavedItem): AppResult<SavedItem> =
+        withContext(ioDispatcher + NonCancellable) {
+            calendarLock.withLock {
+                val linked = item.calendarEventIdOrNull
+                if (linked != null && calendars.eventExists(linked) != AppResult.Success(false)) {
+                    return@withLock AppResult.Success(item)
+                }
+                val event = when (item) {
+                    is SavedItem.Task -> item.calendarEvent()
+                    is SavedItem.Reminder -> item.calendarEvent()
+                    is SavedItem.Event, is SavedItem.Word, is SavedItem.Place, is SavedItem.Contact -> null
+                } ?: return@withLock AppResult.Failure(
+                    DomainError.Unknown(IllegalStateException("This item has no calendar event.")),
+                )
+
+                val calendarId = when (val chosen = calendarToWriteInto()) {
+                    is AppResult.Success -> chosen.data
+                    is AppResult.Failure -> return@withLock chosen
+                }
+                val eventId = when (val created = calendars.createEvent(calendarId, event)) {
+                    is AppResult.Success -> created.data
+                    is AppResult.Failure -> return@withLock created
+                }
+
+                when (
+                    val sent = apiCall(connectivity) {
+                        api.linkCalendarEvent(item.id, CalendarEventLinkDto(eventId))
+                    }
+                ) {
+                    is AppResult.Failure -> {
+                        // The backend does not know this event, so nothing could find it later.
+                        calendars.deleteEvent(eventId)
+                        sent
+                    }
+
+                    is AppResult.Success -> {
+                        val updated = item.withCalendarEvent(eventId)
+                        cache.update { list -> list.map { if (it.id == item.id) updated else it } }
+                        AppResult.Success(updated)
+                    }
+                }
+            }
+        }
+
+    override suspend fun checkCalendarEvent(item: SavedItem): AppResult<SavedItem> {
+        val linked = item.calendarEventIdOrNull ?: return AppResult.Success(item)
+        return calendars.eventExists(linked).map { exists ->
+            if (exists) item else item.withCalendarEvent(null)
+        }
+    }
+
+    /** The calendar the user chose last for an event, else the first one: the primary one. */
+    private suspend fun calendarToWriteInto(): AppResult<String> {
+        val available = when (val result = calendars.writable()) {
+            is AppResult.Success -> result.data
+            is AppResult.Failure -> return result
+        }
+        val remembered = selectedCalendar.read()
+        return AppResult.Success((available.firstOrNull { it.id == remembered } ?: available.first()).id)
+    }
 
     override fun clear() {
         synchronized(sessionLock) {

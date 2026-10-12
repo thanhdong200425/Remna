@@ -8,6 +8,8 @@ import com.dong.remna.core.domain.calendar.CalendarField
 import com.dong.remna.core.domain.calendar.CalendarWarning
 import com.dong.remna.core.domain.contact.ContactCard
 import com.dong.remna.core.domain.place.PlaceCard
+import com.dong.remna.core.domain.reminder.ReminderCard
+import com.dong.remna.core.domain.task.TaskCard
 import com.dong.remna.core.domain.vocabulary.CandidateOrigin
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -267,6 +269,77 @@ class AnalyzeResponseMapperTest {
         assertEquals("vocabulary", AnalysisKind.Vocabulary.wireName())
         assertEquals("place", AnalysisKind.Place.wireName())
         assertEquals("contact", AnalysisKind.Contact.wireName())
+        assertEquals("task", AnalysisKind.Task.wireName())
+        assertEquals("reminder", AnalysisKind.Reminder.wireName())
+    }
+
+    // --- task and reminder ----------------------------------------------------------------------
+
+    /** The time zone of the draft comes along: the due date and time are wall-clock values in it. */
+    @Test
+    fun `a task draft maps its candidates and its time zone`() {
+        val outcome = outcomeOf(
+            """
+            {
+              "outcome": "draft",
+              "kind": "task",
+              "analysisId": "an_7",
+              "expiresAt": "2026-09-10T03:00:00.000Z",
+              "draft": {
+                "candidates": [
+                  { "title": "Send the report", "dueDate": "2026-10-16", "dueTime": null, "note": null },
+                  { "title": "Buy milk", "dueDate": null, "dueTime": null, "note": "Two bottles" }
+                ],
+                "timeZone": "Asia/Ho_Chi_Minh"
+              },
+              "alternativeKinds": ["reminder"]
+            }
+            """.trimIndent(),
+        )
+
+        val analysis = (outcome as AnalyzeOutcome.Draft).analysis as DraftAnalysis.Task
+        assertEquals(AnalysisKind.Task, analysis.kind)
+        assertEquals(listOf(AnalysisKind.Reminder), analysis.alternativeKinds)
+        assertEquals("Asia/Ho_Chi_Minh", analysis.draft.timeZone)
+        assertEquals(TaskCard(title = "Send the report", dueDate = "2026-10-16"), analysis.draft.card)
+        assertEquals("Two bottles", analysis.draft.candidates[1].note)
+    }
+
+    /** A switch from a task can find no time. The review screen asks the user for it. */
+    @Test
+    fun `a reminder draft can miss its time`() {
+        val outcome = outcomeOf(
+            """
+            {
+              "outcome": "draft",
+              "kind": "reminder",
+              "analysisId": "an_8",
+              "expiresAt": "2026-09-10T03:00:00.000Z",
+              "draft": {
+                "candidates": [{ "title": "Pay rent", "date": "2026-10-17", "time": null, "note": null }],
+                "timeZone": "Asia/Ho_Chi_Minh"
+              }
+            }
+            """.trimIndent(),
+        )
+
+        val analysis = (outcome as AnalyzeOutcome.Draft).analysis as DraftAnalysis.Reminder
+        assertEquals(ReminderCard(title = "Pay rent", date = "2026-10-17"), analysis.draft.card)
+    }
+
+    @Test
+    fun `a task draft with no time zone is a failure`() {
+        val body = """
+            {
+              "outcome": "draft",
+              "kind": "task",
+              "analysisId": "an_9",
+              "expiresAt": "2026-09-10T03:00:00.000Z",
+              "draft": { "candidates": [{ "title": "Buy milk", "dueDate": null, "dueTime": null, "note": null }] }
+            }
+        """.trimIndent()
+
+        assertTrue(decode(body) is AppResult.Failure)
     }
 
     // --- place ----------------------------------------------------------------------------------

@@ -164,6 +164,7 @@ constructor(
         event.location?.let { put(CalendarContract.Events.EVENT_LOCATION, it) }
         event.notes?.let { put(CalendarContract.Events.DESCRIPTION, it) }
         put(CalendarContract.Events.HAS_ALARM, if (event.reminderMinutesBeforeStart == null) 0 else 1)
+        if (event.allDay) put(CalendarContract.Events.ALL_DAY, 1)
     }
 
     private fun reminderValues(minutes: Int) = ContentValues().apply {
@@ -184,6 +185,26 @@ constructor(
                 Unit
             }.fold(
                 onSuccess = { AppResult.Success(Unit) },
+                onFailure = { cause -> AppResult.Failure(DomainError.Unknown(cause)) },
+            )
+        }
+    }
+
+    override suspend fun eventExists(eventId: String): AppResult<Boolean> {
+        if (!hasPermission()) return AppResult.Failure(DomainError.CalendarPermissionRequired)
+        val id = eventId.toLongOrNull() ?: return AppResult.Success(false)
+
+        return withContext(ioDispatcher) {
+            runCatching {
+                resolver.query(
+                    ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id),
+                    arrayOf(CalendarContract.Events._ID),
+                    "${CalendarContract.Events.DELETED} = 0",
+                    null,
+                    null,
+                )?.use { cursor -> cursor.count > 0 } ?: false
+            }.fold(
+                onSuccess = { AppResult.Success(it) },
                 onFailure = { cause -> AppResult.Failure(DomainError.Unknown(cause)) },
             )
         }

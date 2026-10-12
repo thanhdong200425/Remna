@@ -6,14 +6,17 @@ import com.dong.remna.core.data.analysis.ContactBodyDto
 import com.dong.remna.core.data.analysis.FinalizeCalendarDto
 import com.dong.remna.core.data.analysis.FinalizeEnvelopeDto
 import com.dong.remna.core.data.analysis.PlaceBodyDto
+import com.dong.remna.core.data.analysis.ReminderBodyDto
 import com.dong.remna.core.data.analysis.ReservationDraftDto
 import com.dong.remna.core.data.analysis.SavedItemRefDto
 import com.dong.remna.core.data.analysis.SelectTermDto
 import com.dong.remna.core.data.analysis.SelectionResponseDto
 import com.dong.remna.core.data.analysis.SwitchKindDto
+import com.dong.remna.core.data.analysis.TaskBodyDto
 import com.dong.remna.core.data.analysis.VocabularyCardDto
 import com.dong.remna.core.data.analysis.VocabularyDraftDto
 import com.dong.remna.core.data.library.AnkiNoteLinkDto
+import com.dong.remna.core.data.library.CalendarEventLinkDto
 import com.dong.remna.core.data.library.SavedItemEnvelopeDto
 import com.dong.remna.core.data.network.RemnaApi
 import okhttp3.MediaType.Companion.toMediaType
@@ -169,6 +172,36 @@ class FakeRemnaApi(private val journal: TestJournal? = null) : RemnaApi {
         return finalizeContactResponse
     }
 
+    // Task and reminder.
+
+    var finalizeTaskResponse: FinalizeEnvelopeDto = FinalizeEnvelopeDto(
+        outcome = "existing_item",
+        item = SavedItemRefDto(id = "task-1"),
+    )
+    var finalizeTaskFailure: Throwable? = null
+    val finalizedTasks = mutableListOf<TaskBodyDto>()
+
+    override suspend fun finalizeTask(analysisId: String, body: TaskBodyDto): FinalizeEnvelopeDto {
+        journal?.record("finalizeTask")
+        finalizedTasks += body
+        finalizeTaskFailure?.let { throw it }
+        return finalizeTaskResponse
+    }
+
+    var finalizeReminderResponse: FinalizeEnvelopeDto = FinalizeEnvelopeDto(
+        outcome = "existing_item",
+        item = SavedItemRefDto(id = "reminder-1"),
+    )
+    var finalizeReminderFailure: Throwable? = null
+    val finalizedReminders = mutableListOf<ReminderBodyDto>()
+
+    override suspend fun finalizeReminder(analysisId: String, body: ReminderBodyDto): FinalizeEnvelopeDto {
+        journal?.record("finalizeReminder")
+        finalizedReminders += body
+        finalizeReminderFailure?.let { throw it }
+        return finalizeReminderResponse
+    }
+
     // The library. The list defaults to empty, which is a fresh install.
 
     var itemList: List<SavedItemEnvelopeDto> = emptyList()
@@ -214,6 +247,17 @@ class FakeRemnaApi(private val journal: TestJournal? = null) : RemnaApi {
         journal?.record("linkAnkiNote")
         linkedAnkiNotes += id to body.noteId
         linkAnkiNoteFailure?.let { throw it }
+    }
+
+    var linkCalendarEventFailure: Throwable? = null
+
+    /** Item id to event id, one entry per call. */
+    val linkedCalendarEvents = mutableListOf<Pair<String, String>>()
+
+    override suspend fun linkCalendarEvent(id: String, body: CalendarEventLinkDto) {
+        journal?.record("linkCalendarEvent")
+        linkedCalendarEvents += id to body.eventId
+        linkCalendarEventFailure?.let { throw it }
     }
 
     private fun notFound(code: String): HttpException =

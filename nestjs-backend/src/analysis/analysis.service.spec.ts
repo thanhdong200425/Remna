@@ -137,6 +137,8 @@ const calendarExtraction = {
   candidates: [],
   places: [],
   contacts: [],
+  tasks: [],
+  reminders: [],
 };
 
 const vocabularyExtraction = {

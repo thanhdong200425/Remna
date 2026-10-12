@@ -10,6 +10,8 @@ import com.dong.remna.core.domain.onboarding.ChecklistStep
 import com.dong.remna.feature.library.ui.detail.CalendarItemDetailRoute
 import com.dong.remna.feature.library.ui.detail.ContactItemDetailRoute
 import com.dong.remna.feature.library.ui.detail.PlaceItemDetailRoute
+import com.dong.remna.feature.library.ui.detail.ReminderItemDetailRoute
+import com.dong.remna.feature.library.ui.detail.TaskItemDetailRoute
 import com.dong.remna.feature.library.ui.detail.VocabularyItemDetailRoute
 import com.dong.remna.feature.library.ui.home.HomeRoute
 import com.dong.remna.feature.library.ui.list.LibraryRoute
@@ -44,6 +46,14 @@ data class PlaceItemDetail(val id: String) : NavKey
 @Serializable
 data class ContactItemDetail(val id: String) : NavKey
 
+/** The screen of a saved task. New in step 4. */
+@Serializable
+data class TaskItemDetail(val id: String) : NavKey
+
+/** The screen of a saved reminder. New in step 4. */
+@Serializable
+data class ReminderItemDetail(val id: String) : NavKey
+
 /** The destination a saved item opens, whichever list it was tapped in. */
 fun SavedItem.destination(): NavKey = savedItemDestination(kind, id)
 
@@ -56,6 +66,8 @@ fun savedItemDestination(kind: AnalysisKind, id: String): NavKey = when (kind) {
     AnalysisKind.Vocabulary -> VocabularyItemDetail(id)
     AnalysisKind.Place -> PlaceItemDetail(id)
     AnalysisKind.Contact -> ContactItemDetail(id)
+    AnalysisKind.Task -> TaskItemDetail(id)
+    AnalysisKind.Reminder -> ReminderItemDetail(id)
 }
 
 fun EntryProviderScope<NavKey>.libraryEntries(
@@ -97,5 +109,11 @@ fun EntryProviderScope<NavKey>.libraryEntries(
     }
     entry<ContactItemDetail> { key ->
         ContactItemDetailRoute(itemId = key.id, onBack = onBack, onDeleted = onItemDeleted)
+    }
+    entry<TaskItemDetail> { key ->
+        TaskItemDetailRoute(itemId = key.id, onBack = onBack, onDeleted = onItemDeleted)
+    }
+    entry<ReminderItemDetail> { key ->
+        ReminderItemDetailRoute(itemId = key.id, onBack = onBack, onDeleted = onItemDeleted)
     }
 }

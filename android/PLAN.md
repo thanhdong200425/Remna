@@ -45,11 +45,13 @@ com.dong.remna
 │   └── ui              # shared composables: screenshot loading, the six kind stickers, Peek,
 │       │               #   the demo header
 │       ├── anki        # the Anki switch, "Send to Anki", the deck sheet, and their one ViewModel
+│       ├── calendar    # the calendar permission request: the event draft and the item screens
 │       └── handoff     # turns a `HandOff` into an Intent and starts the other app
 ├── feature
 │   ├── intake          # Preview screen, photo picker, share-intent handling
-│   ├── draft           # Calendar draft, vocabulary card, word choice, place and contact review
-│   ├── library         # Home, Library, the four detail screens, the Home checklist
+│   ├── draft           # Calendar draft, vocabulary card, word choice, and the review screens of
+│   │                   #   a place, a contact, a task and a reminder
+│   ├── library         # Home, Library, the six detail screens, the Home checklist
 │   └── onboarding      # intro, sample picker, share guide, the root OnboardingViewModel
 └── navigation          # Nav3 back stack, destinations
 ```
@@ -71,6 +73,10 @@ com.dong.remna
 | — | `ReviewContact` | draft | **No Expo route.** Name, company, job title, one field per phone and per email. Added in step 3. |
 | — | `PlaceItemDetail(id)` | library | "Open in Maps". Added in step 3. |
 | — | `ContactItemDetail(id)` | library | "Add to Contacts". Added in step 3. |
+| — | `ReviewTask` | draft | **No Expo route.** Title, due date, due time, note. "Remove the due date" clears both. Added in step 4. |
+| — | `ReviewReminder` | draft | **No Expo route.** Title, date, time, note. Says "This time has passed" and still saves. Added in step 4. |
+| — | `TaskItemDetail(id)` | library | "Add to calendar" (only with a due date), then "Open in calendar"; "Send to a to-do app". Added in step 4. |
+| — | `ReminderItemDetail(id)` | library | "Add to calendar", then "Open in calendar"; "Send to a reminder app". Added in step 4. |
 | `app/calendar-item/[id].tsx` | `CalendarItemDetail(id)` | library | |
 | `app/vocabulary-item/[id].tsx` | `VocabularyItemDetail(id)` | library | |
 | `app/handle-share.tsx` | — | — | **No destination.** Intent handling in `MainActivity` resolves straight to `Preview`; `+native-intent.ts` and the redirect screen disappear. |
@@ -101,11 +107,16 @@ Direct ports of `expo/src/types/`, validated against the backend zod schemas in
   or `ContactCard`, the main one first. `selected` is the card on the review screen; the server
   does not send it. An edit replaces the selected card, so the chosen card and the edits are
   inside the draft and need no slot of their own in the flow.
+- `TaskDraft(candidates, timeZone, selected)` and `ReminderDraft(candidates, timeZone, selected)` —
+  the same, with the time zone of the phone at the analysis. The dates and times in the cards are
+  wall-clock strings in that zone. A reminder card can miss its date or time; the user adds them.
 - `PersistedFlow(pendingScreenshot, analysis, vocabularySelection, pendingFinalization,
   pendingKindSwitch, draftEdited, sample)`.
 - `HandOff` — what another app gets from a saved item, as plain values: `CalendarEvent(eventId)`,
-  `MapSearch(query)`, `NewContact(name, company, jobTitle, phones, emails)`. `SavedItem.handOff()`
-  builds it. A word has none: it goes to AnkiDroid with its own code.
+  `MapSearch(query)`, `NewContact(name, company, jobTitle, phones, emails)`, `ShareText(text)`.
+  `SavedItem.handOff()` builds it. A word has none: it goes to AnkiDroid with its own code. A task
+  and a reminder give their calendar event once they have one; their share text comes from
+  `shareText(title, whenLine, note)`, because the line that says when is in the words of the app.
 
 **Dates:** the draft keeps wall-clock strings plus an IANA zone, because that is the wire shape
 `calendar.schemas.ts` requires. **Every comparison and every span resolves through that zone first**
@@ -139,6 +150,8 @@ Base URL ends `/api`. One `RemnaApi` Retrofit interface, one file.
 | Cancel | `DELETE("analyses/{id}")` — treat 404 as success |
 | Items | `GET`/`DELETE` on `items[/{id}]` — every kind in one list; the envelope's `kind` picks the DTO |
 | Link an Anki note | `PUT("items/{id}/anki-note")` with `{noteId}` → 204, no body. Vocabulary only. No item comes back on purpose: an item answer rotates the screenshot token the open word screen still uses. |
+| Finalize (task, reminder) | same path as the other finalize calls, body `{title, dueDate, dueTime, note}` or `{title, date, time, note}`. The server adds the time zone of its draft. |
+| Link a calendar event | `PUT("items/{id}/calendar-event")` with `{eventId}` → 204, no body. Task and reminder only, for the same reason as the Anki link. |
 
 `context` is `{now, timeZone, locale}` — ISO-8601 with offset, IANA zone, BCP-47 locale.
 
@@ -185,6 +198,18 @@ choice of another candidate (`updatePlaceDraft`, `updateContactDraft`). The draf
 only when a card changed: choosing another candidate is not an edit, so a kind switch after it asks
 no question.
 
+**Confirm a task or a reminder** — the same as a place: one finalize, and nothing on the device.
+
+**Add a task or a reminder to the calendar** — added in step 4, from the saved item, not at Save.
+`SavedItemsRepository.addToCalendar` writes the event into the calendar events use (the remembered
+one, else the primary one), with an alert at the start. Then `PUT items/{id}/calendar-event`. If
+that request fails, the event that was just written is deleted, so no event is left that Remnas
+cannot find. An item whose event still exists is not written again. A task with only a due date is
+an all-day event with no alert; a task with no due date has no event. The item screen checks the
+event when it opens and when the user comes back (`checkCalendarEvent`): an event the user deleted
+in the calendar brings "Add to calendar" back. A delete in Remnas deletes the event first, like a
+saved event.
+
 **Switch kind** — added in step 1b. The draft screens show kind chips (`KindSwitcher`): the kinds in
 `alternativeKinds` are chips, every other kind is behind "More". The chips are hidden once
 `pendingFinalization` exists. A tap asks first when `draftEdited` is true, because a switch throws
@@ -210,7 +235,8 @@ reset.
 
 **Restore on launch** — read the flow from DataStore and resume: no analysis → `Preview`; calendar
 analysis → `Draft`; vocabulary analysis with a selection → `ReviewWord`; without one →
-`ChooseWord`; place analysis → `ReviewPlace`; contact analysis → `ReviewContact`. An analysis with
+`ChooseWord`; place analysis → `ReviewPlace`; contact analysis → `ReviewContact`; task analysis →
+`ReviewTask`; reminder analysis → `ReviewReminder`. An analysis with
 a `pendingKindSwitch` → `SwitchKind`, checked before the others. `resumePointOf` reads the draft
 type in a `when` with no `else`, so a new kind does not compile until it has a resume point.
 
@@ -245,6 +271,8 @@ Each of these is Kotlin-in, Kotlin-out with a JUnit suite ported from its Jest c
 | Open in calendar | `HandOff.CalendarEvent`: `ACTION_VIEW` on the event uri, in a new task. |
 | Open in Maps | `HandOff.MapSearch`: `geo:0,0?q=<name, address>`, then a Google Maps web search for a phone with no map app. The query is percent-encoded with `%20` for a space. Both in a new task. |
 | Add to Contacts | `HandOff.NewContact`: the "new contact" form (`ContactsContract.Intents.Insert`), with up to three phones and three emails. No permission. No new task and `finishActivityOnSaveCompleted`, so the user is back in Remnas after Save. Remnas cannot know if the contact was saved. |
+| Send to a to-do or reminder app | `HandOff.ShareText`: `ACTION_SEND` with `text/plain` inside `Intent.createChooser`, so the user picks the app every time. On a Samsung Galaxy A55 (2026-10-12): Todoist, Samsung Reminder, Notion, Samsung Calendar and Samsung Notes take it. |
+| Add to calendar (task, reminder) | A direct write with `CalendarContract`, like a saved event, and the same two permissions, asked when the user taps the button. An all-day event has `ALL_DAY = 1`, starts at midnight UTC and has the zone `UTC`. `eventExists` reads one event and skips one marked `DELETED`. |
 | Permissions | `READ_CALENDAR`/`WRITE_CALENDAR` requested at confirm time, with a rationale. **Denial UX is undefined — see open questions.** |
 | AnkiDroid | Its content provider (`com.ichi2.anki.flashcards`), called from `core/data/anki/ContentProviderAnkiDroid.kt` with no library. Permission `com.ichi2.anki.permission.READ_WRITE_DATABASE`, asked at run time, and a `<queries>` entry for `com.ichi2.anki`. See "Anki" below. |
 | Export | `LocalClipboard` for Copy, `ACTION_SEND` with `text/plain` for Share. No manifest entry is needed. |
@@ -327,7 +355,7 @@ direction B: explain first, then let the user try a sample.
 |---|---|---|
 | Where does onboarding go? | Intro, then Sign in, then the demo | A new user sees what Remnas does before the sign-in wall. The analyze API needs a token, so the real-AI demo is after sign-in |
 | How does the intro look? | One full cobalt screen per page, lime button | The user did not want the two-part layout of the Sign in screen |
-| Which kinds does the intro show? | All six: event, word, place, contact, task, note | The user chose "six in the intro, two samples" on 2026-10-11, knowing that four kinds were not built then. Place and contact are built since step 3 |
+| Which kinds does the intro show? | All six: event, word, place, contact, task, note | The user chose "six in the intro, two samples" on 2026-10-11, knowing that four kinds were not built then. Place and contact are built since step 3, task and reminder since step 4 |
 | Which samples can the user try? | An event poster and a sentence with a new word | A sample must give a real result. Step 3 added no sample for a place or a contact |
 | Is there a kind picker? | No | The user picks one sample, and that is the only choice |
 | How does the demo get its result? | The real AI, on a sample screenshot the app draws | The existing Save and Discard code works, with no backend change |
@@ -406,10 +434,11 @@ Copy: the strings are the ones in the approved drawing. The user did not review 
 
 Known limits:
 
-- The intro names two kinds and two apps that this build cannot use yet: a task with a to-do app,
-  and a note with a notes app. The event, the word, the place and the contact work since step 3,
-  and the kind switch works since step 1b. The user chose to show all six. Update `intro_body_2`
-  and `IntroKind` when this changes.
+- The intro names one kind and one app that this build cannot use yet: a note with a notes app.
+  The event, the word, the place and the contact work since step 3, the task since step 4, and the
+  kind switch since step 1b. The reminder works since step 4, and the intro does not name it: the
+  intro and the landing page change in their own step (root `PLAN.md`). The user chose to show all
+  six. Update `intro_body_2` and `IntroKind` when this changes.
 - The event sample asks for calendar permission in the first minute, because Save creates a real
   event.
 - No paywall step. The price is not decided.

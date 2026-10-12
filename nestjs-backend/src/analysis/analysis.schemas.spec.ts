@@ -28,6 +28,8 @@ const calendarPayload = {
   candidates: [],
   places: [],
   contacts: [],
+  tasks: [],
+  reminders: [],
 };
 
 const candidate = {

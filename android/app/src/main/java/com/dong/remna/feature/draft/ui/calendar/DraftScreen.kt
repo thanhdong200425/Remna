@@ -3,8 +3,6 @@ package com.dong.remna.feature.draft.ui.calendar
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,7 +34,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.core.app.ActivityCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -74,6 +71,7 @@ import com.dong.remna.core.domain.calendar.WritableCalendar
 import com.dong.remna.core.ui.DemoHeader
 import com.dong.remna.core.ui.DemoStep
 import com.dong.remna.core.ui.SampleActions
+import com.dong.remna.core.ui.calendar.rememberCalendarPermissionRequest
 import com.dong.remna.core.ui.domainErrorMessage
 import com.dong.remna.feature.draft.ui.DiscardDialog
 import com.dong.remna.feature.draft.ui.switchkind.KindSwitcher
@@ -154,34 +152,6 @@ fun DraftRoute(
             )
         },
     )
-}
-
-/**
- * Hands back a function that asks for the two calendar permissions.
- *
- * A launcher rather than a one-shot effect, because **Try again has to ask again**. Re-reading the
- * grant is not enough: Android only changes it in response to a request or a trip to Settings, so a
- * button that merely re-checked would do nothing visible and look broken. Same shape as
- * `rememberScreenshotPicker` in intake, for the same reason.
- *
- * `shouldShowRequestPermissionRationale` is the only way to tell a refusal that can be asked again
- * from one Android will no longer show a dialog for, and it is only meaningful **after** a refusal —
- * which is why it is read in the result rather than before the request.
- */
-@Composable
-private fun rememberCalendarPermissionRequest(onResult: (granted: Boolean, canAskAgain: Boolean) -> Unit): () -> Unit {
-    val context = LocalContext.current
-    val activity = remember(context) { context.findActivity() }
-
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
-        val granted = grants.values.all { it }
-        val canAskAgain = activity != null && CALENDAR_PERMISSIONS.any { permission ->
-            ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)
-        }
-        onResult(granted, canAskAgain)
-    }
-
-    return remember(launcher) { { launcher.launch(CALENDAR_PERMISSIONS) } }
 }
 
 @Suppress("LongParameterList", "LongMethod")
@@ -696,23 +666,9 @@ private fun CalendarWarning.messageRes(): Int = when (this) {
     CalendarWarning.RecurrenceReducedToSingle -> R.string.warning_recurrence_reduced
 }
 
-private val CALENDAR_PERMISSIONS = arrayOf(
-    android.Manifest.permission.READ_CALENDAR,
-    android.Manifest.permission.WRITE_CALENDAR,
-)
-
 private const val REMINDER_TEN = 10
 private const val REMINDER_THIRTY = 30
 private const val REMINDER_HOUR = 60
-
-private fun android.content.Context.findActivity(): android.app.Activity? {
-    var current = this
-    while (current is android.content.ContextWrapper) {
-        if (current is android.app.Activity) return current
-        current = current.baseContext
-    }
-    return null
-}
 
 private fun android.content.Context.openAppSettings() {
     startActivity(

@@ -40,13 +40,23 @@ class FakeAndroidCalendars(private val journal: TestJournal? = null) : AndroidCa
     override suspend fun createEvent(calendarId: String, event: NewCalendarEvent): AppResult<String> {
         journal?.record("createEvent")
         createdEvents += calendarId to event
+        (createResult as? AppResult.Success)?.let { existingEvents += it.data }
         return createResult
     }
 
     override suspend fun deleteEvent(eventId: String): AppResult<Unit> {
         journal?.record("deleteEvent")
         deletedEventIds += eventId
+        if (deleteResult is AppResult.Success) existingEvents -= eventId
         return deleteResult
+    }
+
+    /** The events that exist. [createEvent] adds its id; a test removes one to delete it "by hand". */
+    val existingEvents = mutableSetOf<String>()
+
+    override suspend fun eventExists(eventId: String): AppResult<Boolean> {
+        if (!permissionGranted) return AppResult.Failure(DomainError.CalendarPermissionRequired)
+        return AppResult.Success(eventId in existingEvents)
     }
 
     fun denyPermission() {

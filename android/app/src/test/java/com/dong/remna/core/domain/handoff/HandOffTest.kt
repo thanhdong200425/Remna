@@ -83,4 +83,28 @@ class HandOffTest {
     fun `a word has no hand-off`() {
         assertNull(SavedItemFixtures.word("w1").handOff())
     }
+
+    /** "Open in calendar" exists only after "Add to calendar" wrote an event. */
+    @Test
+    fun `a task or a reminder opens its calendar event once it has one`() {
+        assertNull(SavedItemFixtures.task("t1").handOff())
+        assertNull(SavedItemFixtures.reminder("r1").handOff())
+        assertEquals(
+            HandOff.CalendarEvent(eventId = "4021"),
+            SavedItemFixtures.task("t1", calendarEventId = "4021").handOff(),
+        )
+        assertEquals(
+            HandOff.CalendarEvent(eventId = "4022"),
+            SavedItemFixtures.reminder("r1", calendarEventId = "4022").handOff(),
+        )
+    }
+
+    @Test
+    fun `the share text is the title, the line that says when, and the note, one per line`() {
+        assertEquals(
+            HandOff.ShareText("Send the report\nDue: Sep 11, 2026\nAsk Lan first"),
+            shareText("Send the report", "Due: Sep 11, 2026", "Ask Lan first"),
+        )
+        assertEquals(HandOff.ShareText("Buy milk"), shareText("Buy milk", whenLine = null, note = null))
+    }
 }

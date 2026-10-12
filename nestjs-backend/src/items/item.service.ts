@@ -10,14 +10,15 @@ import {
 } from '../analysis/screenshot-access.service';
 import { AnalysisKind } from '../generated/prisma/client';
 import { ankiNoteLinkSchema } from '../vocabulary/vocabulary.schemas';
+import { calendarEventLinkSchema } from './item.schemas';
 import { KindRegistry } from './kind-registry';
 
 /**
  * Confirmed items of every kind: list, read, screenshot, delete. What differs
  * between kinds is only `KindHandler.itemFields`.
  *
- * `linkAnkiNote` is a step only vocabulary has, so it is here and not in
- * `KindHandler`, like the calendar reservation.
+ * `linkAnkiNote` and `linkCalendarEvent` are steps only some kinds have, so
+ * they are here and not in `KindHandler`, like the calendar reservation.
  */
 @Injectable()
 export class ItemService {
@@ -95,6 +96,53 @@ export class ItemService {
         HttpStatus.CONFLICT,
         'ANKI_NOTE_ALREADY_LINKED',
         'Anki already has this word from another saved word.',
+      );
+    }
+  }
+
+  /**
+   * Remembers which Android calendar event holds a saved task or reminder.
+   * Idempotent like `linkAnkiNote`. Another event id replaces the old one,
+   * for an event the user deleted in the calendar and then added again.
+   */
+  async linkCalendarEvent(
+    userId: string,
+    id: string,
+    input: unknown,
+  ): Promise<void> {
+    const body = calendarEventLinkSchema.safeParse(input);
+    if (!body.success) {
+      throw new AnalysisApiException(
+        HttpStatus.BAD_REQUEST,
+        'INVALID_CALENDAR_EVENT',
+        'eventId must be the id of an Android calendar event.',
+      );
+    }
+    const item = await this.requireItem(userId, id);
+    if (
+      item.kind !== AnalysisKind.TASK &&
+      item.kind !== AnalysisKind.REMINDER
+    ) {
+      throw new AnalysisApiException(
+        HttpStatus.CONFLICT,
+        'CALENDAR_LINK_NOT_SUPPORTED',
+        'Only a saved task or reminder can be linked to a calendar event.',
+      );
+    }
+    if (item.externalId === body.data.eventId) return;
+
+    const result = await this.repository.linkExternalId({
+      userId,
+      id,
+      kind: item.kind,
+      externalId: body.data.eventId,
+    });
+    if (result === 'missing') throw this.notFound();
+    if (result === 'taken') {
+      throw new AnalysisApiException(
+        HttpStatus.CONFLICT,
+        'CALENDAR_EVENT_ALREADY_LINKED',
+        'Another saved item has this calendar event.',
       );
     }
   }

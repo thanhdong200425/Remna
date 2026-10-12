@@ -160,7 +160,11 @@ constructor(
 
                     // A draft of a kind with its own review screen. This screen cannot show it.
                     // Home offers Resume, which opens the right screen.
-                    is DraftAnalysis.Place, is DraftAnalysis.Contact -> finish(DraftEvent.Left)
+                    is DraftAnalysis.Place,
+                    is DraftAnalysis.Contact,
+                    is DraftAnalysis.Task,
+                    is DraftAnalysis.Reminder,
+                    -> finish(DraftEvent.Left)
 
                     is DraftAnalysis.Calendar -> _uiState.update { state ->
                         // The edited draft wins: this collector also runs on Remna's own writes, and

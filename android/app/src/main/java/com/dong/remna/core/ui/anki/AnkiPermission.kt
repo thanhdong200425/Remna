@@ -17,7 +17,7 @@ import com.dong.remna.core.domain.anki.ANKI_PERMISSION
 
 /**
  * The system dialog for the AnkiDroid permission. Same form as the calendar request in
- * `DraftScreen.kt`.
+ * `core/ui/calendar/CalendarPermission.kt`.
  *
  * `canAskAgain` is read after the answer. False after a refusal means Android will not show the
  * dialog again, and only the system settings can turn the permission on.

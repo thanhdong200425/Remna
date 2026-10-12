@@ -24,16 +24,21 @@ const MAX_ATTEMPTS = 2;
 export const MAX_AGENT_MS = MAX_ATTEMPTS * ATTEMPT_TIMEOUT_MS;
 
 const EXTRACTION_PROMPT = [
-  'You classify one screenshot for Remnas and extract exactly one action from it: a calendar event, a vocabulary entry, a place, or a contact.',
+  'You classify one screenshot for Remnas and extract exactly one action from it: a calendar event, a vocabulary entry, a place, a contact, a task, or a reminder.',
   'Never return more than one kind. Leave the fields of the kinds you did not choose null or empty.',
   'Never invent missing information. Use null and needsReviewFields.',
   'Set kind to unsupported when the screenshot holds none of these kinds, or is unreadable.',
   'An invitation or a notice with a date for something to attend is a calendar event, also when it names a venue.',
   'A business card, a profile, or a signature of a person or a business is a contact, also when it shows an address.',
+  'Something the user must do at an exact time, or a text that asks to be reminded, is a reminder.',
+  'Something the user must do with only a deadline date or with no date, such as a to-do item or a request in a message, is a task.',
+  'Something to attend, such as a meeting, a class, or a concert, is a calendar event and not a task or a reminder.',
   'Set alternativeKinds to the other supported kinds that the screenshot also clearly contains, and leave it empty when there is none.',
   'List vocabulary as an alternative only when the screenshot shows language-learning content or a sentence with an uncommon word.',
   'List place as an alternative only when the screenshot gives a street address or names a venue that a map can find, such as a cafe or a concert hall. A room or a floor is not a place.',
   'List contact as an alternative only when the screenshot gives a phone number or an email address.',
+  'List task as an alternative only when the screenshot gives a clear to-do item or a deadline for the reader, such as "Submit the form by Friday". Something the writer promises to do is not a task for the reader.',
+  'List reminder as an alternative only when the screenshot gives a date and a time for something the user must do. An event to attend is not a reminder.',
   'Calendar rules.',
   'If several events exist, choose the most prominent or actionable one and set multipleEventsDetected.',
   'Preserve title, location, and notes in their source language.',
@@ -61,6 +66,18 @@ const EXTRACTION_PROMPT = [
   'Copy phones and emails exactly as the screenshot shows them, at most three of each.',
   'Set company and jobTitle only when the screenshot shows them.',
   'Every contact must carry a name and at least one phone or email.',
+  'Task rules.',
+  'Return each task in tasks, the most important one first, at most five. A to-do list or a list of things to buy gives one task per item, also when the items are in one sentence.',
+  'Set title to a short action in the source language, such as "Send the report".',
+  'Set dueDate to the deadline date and dueTime to the deadline time, each only when the screenshot gives it. Use null for the one it does not give.',
+  'Set note to one short line from the screenshot with useful detail, otherwise null.',
+  'Every task must carry a title.',
+  'Reminder rules.',
+  'Return each reminder in reminders, the most important one first, at most five.',
+  'Set title to a short action in the source language, such as "Call mom".',
+  'Set date and time to the moment the user must act. Use null for the one the screenshot does not give.',
+  'Set note to one short line from the screenshot with useful detail, otherwise null.',
+  'Every reminder must carry a title.',
   'Do not include analysis, reasoning, or extra prose.',
 ].join(' ');
 
@@ -70,6 +87,8 @@ const KIND_LABEL: Record<WireKind, string> = {
   vocabulary: 'a vocabulary entry',
   place: 'a place',
   contact: 'a contact',
+  task: 'a task',
+  reminder: 'a reminder',
 };
 
 /** The prompt for a kind the user picked. The rules of that kind stay the same. */
@@ -77,6 +96,7 @@ function forcedKindPrompt(kind: WireKind): string {
   return [
     EXTRACTION_PROMPT,
     `The user asked for ${KIND_LABEL[kind]}. Extract that kind only.`,
+    `This request overrides the rules above that choose one kind over another: when the screenshot holds ${KIND_LABEL[kind]}, set kind to ${kind}, also when another kind fits the screenshot better.`,
     `Set kind to unsupported when the screenshot does not hold ${KIND_LABEL[kind]}.`,
     'Leave alternativeKinds empty.',
   ].join(' ');

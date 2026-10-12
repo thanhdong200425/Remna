@@ -80,6 +80,8 @@ const calendarExtraction = {
   candidates: [],
   places: [],
   contacts: [],
+  tasks: [],
+  reminders: [],
 } as unknown as AgentExtraction;
 
 const vocabularyExtraction = {

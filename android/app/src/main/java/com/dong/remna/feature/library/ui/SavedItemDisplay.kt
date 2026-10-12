@@ -25,6 +25,10 @@ fun savedItemTitle(item: SavedItem): String = when (item) {
     is SavedItem.Place -> item.name ?: item.address.orEmpty()
 
     is SavedItem.Contact -> item.name
+
+    is SavedItem.Task -> item.title
+
+    is SavedItem.Reminder -> item.title
 }
 
 /**
@@ -41,6 +45,18 @@ fun savedItemSubtitle(item: SavedItem): String = when (item) {
 
     // The company, or the first way to reach the person. A contact always has a phone or an email.
     is SavedItem.Contact -> item.company ?: item.phones.firstOrNull() ?: item.emails.firstOrNull().orEmpty()
+
+    // When it is due, in its own zone like an event. A task with no due date shows its note.
+    is SavedItem.Task -> item.dueLabel() ?: item.note.orEmpty()
+
+    is SavedItem.Reminder -> CalendarLabels.localDateTime(item.date, item.time)
+}
+
+/** "Sep 11, 2026, 5:00 PM", or the date alone for a task with no due time. Null with no due date. */
+fun SavedItem.Task.dueLabel(): String? {
+    val date = dueDate ?: return null
+    val time = dueTime ?: return CalendarLabels.localDate(date)
+    return CalendarLabels.localDateTime(date, time)
 }
 
 @Composable

@@ -69,6 +69,17 @@ export class ItemController {
     return this.service.linkAnkiNote(auth.userId, id, body);
   }
 
+  /** Task and reminder only. Remembers which Android calendar event holds this item. */
+  @Put(':id/calendar-event')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  linkCalendarEvent(
+    @CurrentAuth() auth: AccessTokenClaims,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<void> {
+    return this.service.linkCalendarEvent(auth.userId, id, body);
+  }
+
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   async delete(

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.data.calendar.AndroidCalendars
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.domain.library.SavedItemsRepository
 import dagger.assisted.Assisted
@@ -19,12 +20,30 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** The calendar permission, as far as "Add to calendar" on a task or a reminder got with it. */
+enum class CalendarAccess {
+    /** Not asked, or granted. Nothing to show. */
+    Fine,
+
+    /** Refused, and Android can ask again. */
+    Denied,
+
+    /** Refused for good. Only the system settings can turn it on. */
+    Blocked,
+}
+
 data class SavedItemDetailUiState(
     val item: SavedItem? = null,
     val loading: Boolean = true,
     val showScreenshot: Boolean = false,
     val busy: Boolean = false,
     val error: DomainError? = null,
+    val calendarAccess: CalendarAccess = CalendarAccess.Fine,
+    /**
+     * Why "Add to calendar" failed. Apart from [error], because the scaffold reads a calendar
+     * failure in [error] as a failed delete of the event.
+     */
+    val calendarError: DomainError? = null,
 ) {
     /** Only a single-item read carries a token, so this is the only way an image can be shown. */
     val canShowScreenshot: Boolean get() = item?.screenshot != null
@@ -51,6 +70,7 @@ class SavedItemDetailViewModel
 @AssistedInject
 constructor(
     private val repository: SavedItemsRepository,
+    private val calendars: AndroidCalendars,
     @Assisted private val itemId: String,
 ) : ViewModel() {
 
@@ -91,6 +111,51 @@ constructor(
      */
     fun onHandOffResult(opened: Boolean) =
         _uiState.update { it.copy(error = if (opened) null else DomainError.NoAppForHandOff) }
+
+    /**
+     * "Add to calendar" on a task or a reminder. Returns false when the calendar permission is
+     * missing: the screen then asks for it, and [onCalendarPermissionResult] goes on from there.
+     */
+    fun addToCalendar(): Boolean {
+        if (!calendars.hasPermission()) return false
+        val item = _uiState.value.item ?: return true
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(busy = true, error = null, calendarError = null, calendarAccess = CalendarAccess.Fine)
+            }
+            when (val result = repository.addToCalendar(item)) {
+                is AppResult.Success -> _uiState.update { it.copy(item = result.data, busy = false) }
+                is AppResult.Failure -> _uiState.update { it.copy(busy = false, calendarError = result.error) }
+            }
+        }
+        return true
+    }
+
+    /** @param canAskAgain what `shouldShowRequestPermissionRationale` says after a refusal. */
+    fun onCalendarPermissionResult(granted: Boolean, canAskAgain: Boolean) {
+        if (granted) {
+            addToCalendar()
+            return
+        }
+        _uiState.update {
+            it.copy(calendarAccess = if (canAskAgain) CalendarAccess.Denied else CalendarAccess.Blocked)
+        }
+    }
+
+    /**
+     * The user may have deleted the event in the calendar app while Remnas was in the background.
+     * Then "Add to calendar" comes back. A failure here changes nothing: the button stays as it is.
+     */
+    fun checkCalendarEvent() {
+        val item = _uiState.value.item ?: return
+        if (_uiState.value.busy) return
+        viewModelScope.launch {
+            val checked = repository.checkCalendarEvent(item)
+            if (checked is AppResult.Success && checked.data != item) {
+                _uiState.update { state -> if (state.item == item) state.copy(item = checked.data) else state }
+            }
+        }
+    }
 
     fun delete() {
         val item = _uiState.value.item ?: return

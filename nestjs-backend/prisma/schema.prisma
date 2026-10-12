@@ -13,6 +13,8 @@ enum AnalysisKind {
   VOCABULARY
   PLACE
   CONTACT
+  TASK
+  REMINDER
 }
 
 enum AnalysisStatus {

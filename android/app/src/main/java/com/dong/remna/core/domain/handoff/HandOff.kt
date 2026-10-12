@@ -36,9 +36,27 @@ sealed interface HandOff {
         val phones: List<String>,
         val emails: List<String>,
     ) : HandOff
+
+    /**
+     * Plain text for the share sheet of Android. The user picks the app: a to-do app, a reminder
+     * app, a notes app. Remnas cannot know which one, or if it read the date in the text.
+     */
+    data class ShareText(val text: String) : HandOff
 }
 
-/** The hand-off of this item, or null for a kind that has none. */
+/**
+ * The text a task or a reminder shares: the title, the line that says when, and the note, one per
+ * line. [whenLine] comes from the screen, because it is written in the words of the app.
+ */
+fun shareText(title: String, whenLine: String?, note: String?): HandOff.ShareText =
+    HandOff.ShareText(listOfNotNull(title, whenLine, note).joinToString("\n"))
+
+/**
+ * The hand-off of this item, or null for a kind that has none.
+ *
+ * For a task and a reminder it is the calendar event that "Add to calendar" wrote. Their text for
+ * the share sheet comes from [shareText], because it needs words from the screen.
+ */
 fun SavedItem.handOff(): HandOff? = when (this) {
     is SavedItem.Event -> HandOff.CalendarEvent(androidEventId)
 
@@ -53,6 +71,10 @@ fun SavedItem.handOff(): HandOff? = when (this) {
         phones = phones,
         emails = emails,
     )
+
+    is SavedItem.Task -> calendarEventId?.let(HandOff::CalendarEvent)
+
+    is SavedItem.Reminder -> calendarEventId?.let(HandOff::CalendarEvent)
 }
 
 /**

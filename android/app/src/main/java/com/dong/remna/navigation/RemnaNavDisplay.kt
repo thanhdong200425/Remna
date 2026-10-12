@@ -37,6 +37,8 @@ import com.dong.remna.feature.draft.ui.navigation.ChooseWord
 import com.dong.remna.feature.draft.ui.navigation.Draft
 import com.dong.remna.feature.draft.ui.navigation.ReviewContact
 import com.dong.remna.feature.draft.ui.navigation.ReviewPlace
+import com.dong.remna.feature.draft.ui.navigation.ReviewReminder
+import com.dong.remna.feature.draft.ui.navigation.ReviewTask
 import com.dong.remna.feature.draft.ui.navigation.ReviewWord
 import com.dong.remna.feature.draft.ui.navigation.SwitchKind
 import com.dong.remna.feature.draft.ui.navigation.draftEntries
@@ -150,6 +152,8 @@ private fun RemnaNavHost(
     val noWordFound = stringResource(R.string.switch_kind_not_found_vocabulary)
     val noPlaceFound = stringResource(R.string.switch_kind_not_found_place)
     val noContactFound = stringResource(R.string.switch_kind_not_found_contact)
+    val noTaskFound = stringResource(R.string.switch_kind_not_found_task)
+    val noReminderFound = stringResource(R.string.switch_kind_not_found_reminder)
     val draftExpired = stringResource(R.string.switch_kind_expired)
 
     LaunchedEffect(maintenanceViewModel) {
@@ -290,6 +294,8 @@ private fun RemnaNavHost(
                             AnalysisKind.Vocabulary -> noWordFound
                             AnalysisKind.Place -> noPlaceFound
                             AnalysisKind.Contact -> noContactFound
+                            AnalysisKind.Task -> noTaskFound
+                            AnalysisKind.Reminder -> noReminderFound
                         }
                         scope.launch { snackbarHostState.showSnackbar(message) }
                     },
@@ -339,20 +345,24 @@ private fun ResumePoint.destination(): NavKey = when (this) {
     ResumePoint.ReviewWord -> ReviewWord
     ResumePoint.ReviewPlace -> ReviewPlace
     ResumePoint.ReviewContact -> ReviewContact
+    ResumePoint.ReviewTask -> ReviewTask
+    ResumePoint.ReviewReminder -> ReviewReminder
     ResumePoint.SwitchKind -> SwitchKind
     ResumePoint.Preview, ResumePoint.None -> Preview
 }
 
 /**
  * The first screen of a draft of this kind: the form for an event, word choice for a word, and the
- * review screen for a place and for a contact. A word has no card until a word is picked, so it
- * stops at word choice.
+ * review screen for every other kind. A word has no card until a word is picked, so it stops at
+ * word choice.
  */
 private fun AnalysisKind.draftDestination(): NavKey = when (this) {
     AnalysisKind.Calendar -> Draft
     AnalysisKind.Vocabulary -> ChooseWord
     AnalysisKind.Place -> ReviewPlace
     AnalysisKind.Contact -> ReviewContact
+    AnalysisKind.Task -> ReviewTask
+    AnalysisKind.Reminder -> ReviewReminder
 }
 
 /**

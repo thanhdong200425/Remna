@@ -9,6 +9,7 @@ import com.dong.remna.core.testing.FakeAndroidCalendars
 import com.dong.remna.core.testing.FakeAnkiDroid
 import com.dong.remna.core.testing.FakeConnectivityChecker
 import com.dong.remna.core.testing.FakeRemnaApi
+import com.dong.remna.core.testing.FakeSelectedCalendarStore
 import com.dong.remna.core.testing.SavedItemFixtures
 import com.dong.remna.core.testing.TestJournal
 import kotlinx.coroutines.CompletableDeferred
@@ -28,6 +29,7 @@ class DefaultSavedItemsRepositoryTest {
     private val api = FakeRemnaApi(journal)
     private val calendars = FakeAndroidCalendars(journal)
     private val anki = FakeAnkiDroid(journal)
+    private val selectedCalendar = FakeSelectedCalendarStore()
     private val connectivity = FakeConnectivityChecker()
 
     /**
@@ -38,6 +40,7 @@ class DefaultSavedItemsRepositoryTest {
         api = api,
         calendars = calendars,
         anki = anki,
+        selectedCalendar = selectedCalendar,
         mapper = SavedItemMapper("http://host:3001/api/", SavedItemFixtures.JSON),
         connectivity = connectivity,
         ioDispatcher = StandardTestDispatcher(testScheduler),
@@ -467,5 +470,119 @@ class DefaultSavedItemsRepositoryTest {
         val result = repository.sendToAnki(SavedItemFixtures.word("w1"), deckId)
 
         assertEquals(DomainError.Network, (result as AppResult.Failure).error)
+    }
+
+    // Add to calendar
+
+    /** The event comes first: the backend must never hear of an event that does not exist. */
+    @Test
+    fun `adding a task writes the event, then links it`() = runTest {
+        val repository = repository()
+        val task = SavedItemFixtures.task("t1")
+
+        val result = repository.addToCalendar(task)
+
+        assertEquals(task.copy(calendarEventId = "event-1"), (result as AppResult.Success).data)
+        assertEquals(listOf("t1" to "event-1"), api.linkedCalendarEvents)
+        assertTrue(journal.happenedInOrder("createEvent", "linkCalendarEvent"))
+    }
+
+    /** The calendar events use: the one the user chose last, else the first, the primary one. */
+    @Test
+    fun `the event goes into the remembered calendar, else the primary one`() = runTest {
+        repository().addToCalendar(SavedItemFixtures.reminder("r1"))
+        selectedCalendar.write("2")
+        repository().addToCalendar(SavedItemFixtures.reminder("r2"))
+
+        assertEquals(listOf("1", "2"), calendars.createdEvents.map { it.first })
+    }
+
+    /** No event may stay that Remnas cannot find later. */
+    @Test
+    fun `a failed link deletes the event it just wrote`() = runTest {
+        api.linkCalendarEventFailure = FakeRemnaApi.httpError(500, """{"message":"boom"}""")
+        val repository = repository()
+
+        val result = repository.addToCalendar(SavedItemFixtures.task("t1"))
+
+        assertTrue(result is AppResult.Failure)
+        assertEquals(listOf("event-1"), calendars.deletedEventIds)
+        assertTrue(journal.happenedInOrder("createEvent", "linkCalendarEvent"))
+        assertTrue(journal.happenedInOrder("linkCalendarEvent", "deleteEvent"))
+    }
+
+    @Test
+    fun `an item whose event still exists is not added again`() = runTest {
+        calendars.existingEvents += "77"
+        val repository = repository()
+        val task = SavedItemFixtures.task("t1", calendarEventId = "77")
+
+        val result = repository.addToCalendar(task)
+
+        assertEquals(task, (result as AppResult.Success).data)
+        assertEquals(emptyList<Pair<String, Any>>(), calendars.createdEvents)
+    }
+
+    /** The user deleted the event in the calendar. The new event id replaces the old one. */
+    @Test
+    fun `an item whose event is gone is added again`() = runTest {
+        val repository = repository()
+
+        val result = repository.addToCalendar(SavedItemFixtures.reminder("r1", calendarEventId = "77"))
+
+        assertEquals("event-1", ((result as AppResult.Success).data as SavedItem.Reminder).calendarEventId)
+        assertEquals(listOf("r1" to "event-1"), api.linkedCalendarEvents)
+    }
+
+    @Test
+    fun `a failed calendar write never calls the server`() = runTest {
+        calendars.createResult = AppResult.Failure(DomainError.CalendarWriteFailed)
+        val repository = repository()
+
+        val result = repository.addToCalendar(SavedItemFixtures.task("t1"))
+
+        assertEquals(DomainError.CalendarWriteFailed, (result as AppResult.Failure).error)
+        assertEquals(emptyList<Pair<String, String>>(), api.linkedCalendarEvents)
+    }
+
+    @Test
+    fun `a task with no due date writes nothing`() = runTest {
+        val result = repository().addToCalendar(SavedItemFixtures.task("t1", dueDate = null, dueTime = null))
+
+        assertTrue(result is AppResult.Failure)
+        assertEquals(emptyList<Pair<String, Any>>(), calendars.createdEvents)
+    }
+
+    @Test
+    fun `the check removes the id of an event the user deleted, and keeps one that exists`() = runTest {
+        calendars.existingEvents += "77"
+        val repository = repository()
+
+        val kept = repository.checkCalendarEvent(SavedItemFixtures.task("t1", calendarEventId = "77"))
+        val cleared = repository.checkCalendarEvent(SavedItemFixtures.task("t2", calendarEventId = "78"))
+
+        assertEquals("77", ((kept as AppResult.Success).data as SavedItem.Task).calendarEventId)
+        assertEquals(null, ((cleared as AppResult.Success).data as SavedItem.Task).calendarEventId)
+    }
+
+    /** The same order as for a saved event: the event id lives only on the item. */
+    @Test
+    fun `deleting a task removes its calendar event before the item`() = runTest {
+        val repository = repository()
+
+        val result = repository.delete(SavedItemFixtures.task("t1", calendarEventId = "77"))
+
+        assertTrue(result is AppResult.Success)
+        assertEquals(listOf("77"), calendars.deletedEventIds)
+        assertTrue(journal.happenedInOrder("deleteEvent", "deleteItem"))
+    }
+
+    @Test
+    fun `deleting a reminder with no calendar event is one call`() = runTest {
+        val result = repository().delete(SavedItemFixtures.reminder("r1"))
+
+        assertTrue(result is AppResult.Success)
+        assertEquals(emptyList<String>(), calendars.deletedEventIds)
+        assertEquals(listOf("r1"), api.deletedItemIds)
     }
 }

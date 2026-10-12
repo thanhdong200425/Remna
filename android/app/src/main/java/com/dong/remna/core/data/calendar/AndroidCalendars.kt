@@ -52,4 +52,10 @@ interface AndroidCalendars {
      * already done would leave them stuck with a draft they cannot discard.
      */
     suspend fun deleteEvent(eventId: String): AppResult<Unit>
+
+    /**
+     * Whether the event is still in the calendar. False for an event the user deleted, also one the
+     * provider only marked as deleted and has not synced away yet.
+     */
+    suspend fun eventExists(eventId: String): AppResult<Boolean>
 }

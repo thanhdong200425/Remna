@@ -124,6 +124,20 @@ describe(LangChainAnalysisAgent.name, () => {
     );
   });
 
+  // The rules that pick an event first must not win over the kind the user
+  // asked for. Without this line the model answered "calendar" for a place.
+  it('lets the asked kind win over the rules that choose a kind', async () => {
+    const { agent, invoke } = stubbedAgent();
+
+    await agent.analyzeAs('reminder', Buffer.from('img'), 'image/png', context);
+
+    const forced = String(invoke.mock.calls[0][1]);
+    expect(forced).toContain('The user asked for a reminder.');
+    expect(forced).toContain(
+      'set kind to reminder, also when another kind fits',
+    );
+  });
+
   it('gives a forced extraction the same retry loop', async () => {
     const { agent, invoke } = stubbedAgent();
     const validate = jest.fn().mockImplementationOnce(() => {

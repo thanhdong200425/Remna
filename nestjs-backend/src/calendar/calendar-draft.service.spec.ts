@@ -27,6 +27,8 @@ const completeExtraction = (
   candidates: [],
   places: [],
   contacts: [],
+  tasks: [],
+  reminders: [],
   ...overrides,
 });
 
