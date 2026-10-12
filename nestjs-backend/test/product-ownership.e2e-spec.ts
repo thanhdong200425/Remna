@@ -29,6 +29,7 @@ const productRoutes: [Method, string][] = [
   ['get', `/api/items/${id}`],
   ['get', `/api/items/${id}/screenshot`],
   ['put', `/api/items/${id}/anki-note`],
+  ['put', `/api/items/${id}/calendar-event`],
   ['delete', `/api/items/${id}`],
 ];
 
@@ -56,6 +57,7 @@ describe('Product API ownership (e2e)', () => {
     get: jest.fn(),
     getScreenshot: jest.fn(),
     linkAnkiNote: jest.fn(),
+    linkCalendarEvent: jest.fn(),
     delete: jest.fn(),
   };
   const storage = { delete: jest.fn() };
@@ -223,6 +225,19 @@ describe('Product API ownership (e2e)', () => {
       expect(response.body).toEqual({});
       expect(items.linkAnkiNote).toHaveBeenCalledWith(userId, id, {
         noteId: '1728610000000',
+      });
+    });
+
+    it('links a calendar event for the user of the token, and answers no body', async () => {
+      const response = await request(httpServer)
+        .put(`/api/items/${id}/calendar-event`)
+        .set('Authorization', bearer)
+        .send({ eventId: '4021' })
+        .expect(204);
+
+      expect(response.body).toEqual({});
+      expect(items.linkCalendarEvent).toHaveBeenCalledWith(userId, id, {
+        eventId: '4021',
       });
     });
 

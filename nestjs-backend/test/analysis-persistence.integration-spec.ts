@@ -320,6 +320,75 @@ describe('Analysis persistence (integration)', () => {
     });
   });
 
+  // Step 4 added two enum values, with the same reason for these tests.
+  describe('task and reminder items', () => {
+    const timeZone = 'Asia/Ho_Chi_Minh';
+    const report = {
+      title: 'Send the report',
+      dueDate: '2026-10-16',
+      dueTime: null,
+      note: null,
+    };
+    const callMom = {
+      title: 'Call mom',
+      date: '2026-10-12',
+      time: '18:00',
+      note: null,
+    };
+
+    // The handler reads the time zone from the draft of the analysis.
+    async function finalize(
+      kind: AnalysisKind,
+      body: Record<string, string | null>,
+    ) {
+      const analysis = await createVocabularyAnalysis({ kind });
+      const handler = app.get(KindRegistry).forKind(kind);
+      const item = await repository.finalizeItem({
+        analysisId: analysis.id,
+        kind,
+        ...handler.buildItem(
+          { ...analysis, draft: { candidates: [body], timeZone } },
+          body,
+        ),
+      });
+      return { handler, item };
+    }
+
+    it('stores and reads a task, then links its calendar event', async () => {
+      const { handler, item } = await finalize(AnalysisKind.TASK, report);
+
+      await expect(
+        repository.linkExternalId({
+          userId: owner,
+          id: item.id,
+          kind: AnalysisKind.TASK,
+          externalId: '4021',
+        }),
+      ).resolves.toBe('linked');
+      const stored = await repository.findItem(owner, item.id);
+
+      expect(stored?.kind).toBe(AnalysisKind.TASK);
+      expect(stored && handler.itemFields(stored)).toEqual({
+        ...report,
+        timeZone,
+        calendarEventId: '4021',
+      });
+    });
+
+    it('stores and reads a reminder with no calendar event', async () => {
+      const { handler, item } = await finalize(AnalysisKind.REMINDER, callMom);
+
+      const stored = await repository.findItem(owner, item.id);
+
+      expect(stored?.kind).toBe(AnalysisKind.REMINDER);
+      expect(stored && handler.itemFields(stored)).toEqual({
+        ...callMom,
+        timeZone,
+        calendarEventId: null,
+      });
+    });
+  });
+
   describe('kind switch', () => {
     const eventDraft = { title: 'Team planning' };
 
@@ -628,6 +697,8 @@ describe('Analysis persistence (integration)', () => {
         candidates: [],
         places: [],
         contacts: [],
+        tasks: [],
+        reminders: [],
       } as unknown as AgentExtraction;
       // The agent answers only when the test lets it, so every request below
       // is in flight at the same time.

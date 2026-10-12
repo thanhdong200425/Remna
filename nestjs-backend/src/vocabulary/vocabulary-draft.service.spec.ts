@@ -37,6 +37,8 @@ const extraction = (
   candidates: [candidate],
   places: [],
   contacts: [],
+  tasks: [],
+  reminders: [],
   ...overrides,
 });
 

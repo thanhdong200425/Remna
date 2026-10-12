@@ -3,6 +3,11 @@ import { calendarExtractionSchema } from '../calendar/calendar.schemas';
 import { MAX_CONTACTS, contactCardSchema } from '../contact/contact.schemas';
 import { MAX_PLACES, placeCardSchema } from '../place/place.schemas';
 import {
+  MAX_REMINDERS,
+  reminderCardSchema,
+} from '../reminder/reminder.schemas';
+import { MAX_TASKS, taskCardSchema } from '../task/task.schemas';
+import {
   MAX_DETECTED_CANDIDATES,
   vocabularyCandidateSchema,
 } from '../vocabulary/vocabulary.schemas';
@@ -16,6 +21,8 @@ export const WIRE_KINDS = [
   'vocabulary',
   'place',
   'contact',
+  'task',
+  'reminder',
 ] as const;
 
 export const analysisKindSchema = z.enum(WIRE_KINDS);
@@ -55,6 +62,8 @@ export const agentExtractionSchema = z.object({
   // A list per kind, so no name here is the same as a calendar field above.
   places: z.array(placeCardSchema).max(MAX_PLACES),
   contacts: z.array(contactCardSchema).max(MAX_CONTACTS),
+  tasks: z.array(taskCardSchema).max(MAX_TASKS),
+  reminders: z.array(reminderCardSchema).max(MAX_REMINDERS),
 });
 
 /** The body of `POST /analyses/:id/kind`. `context` is checked like in `POST /analyses`. */

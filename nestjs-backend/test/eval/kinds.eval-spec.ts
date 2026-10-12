@@ -9,12 +9,16 @@ import {
 import { CalendarDraftService } from '../../src/calendar/calendar-draft.service';
 import { ContactDraftService } from '../../src/contact/contact-draft.service';
 import { PlaceDraftService } from '../../src/place/place-draft.service';
+import { ReminderDraftService } from '../../src/reminder/reminder-draft.service';
+import { TaskDraftService } from '../../src/task/task-draft.service';
 import { VocabularyDraftService } from '../../src/vocabulary/vocabulary-draft.service';
 import {
   type ContactExpectation,
   type EventExpectation,
   type KindCase,
   type PlaceExpectation,
+  type ReminderExpectation,
+  type TaskExpectation,
   type WordExpectation,
   kindCases,
 } from './kind-cases';
@@ -27,11 +31,12 @@ import { renderPng } from './render';
  * other kinds it sees, and what a forced extraction finds. Then the drafts:
  * the title, date, times and place of an event; the word, its definition and
  * its sentence; the name and address of a place; the name, phones, emails and
- * company of a contact. A draft is built with the same services as in the
- * app, so the check reads what the user would see.
+ * company of a contact; the title and the due date and time of a task; the
+ * title, date and time of a reminder. A draft is built with the same services
+ * as in the app, so the check reads what the user would see.
  *
  * Run it with `yarn eval:kinds`. It is not part of `yarn verify`: one run makes
- * about 70 Gemini calls with the API key of `.env`, and takes about 25 minutes. Run it before and after a
+ * about 90 Gemini calls with the API key of `.env`, and takes about 35 minutes. Run it before and after a
  * change to the extraction prompt or to the model, and compare the numbers.
  * The report ends with the text of every draft, because a number does not show
  * if a definition reads well.
@@ -61,6 +66,8 @@ const calendarDrafts = new CalendarDraftService();
 const vocabularyDrafts = new VocabularyDraftService();
 const placeDrafts = new PlaceDraftService();
 const contactDrafts = new ContactDraftService();
+const taskDrafts = new TaskDraftService();
+const reminderDrafts = new ReminderDraftService();
 
 let lastCallAt = 0;
 
@@ -297,6 +304,76 @@ function contactRow(
   };
 }
 
+/** `undefined`: not checked. `null`: the draft must have no value. */
+function optionalExact(
+  got: string | null,
+  expected: string | null | undefined,
+): Field | null {
+  if (expected === undefined) return null;
+  if (expected === null) return { ok: got === null, got: got ?? 'nothing' };
+  return exact(got, expected);
+}
+
+function taskRow(
+  name: string,
+  from: DraftRow['from'],
+  extraction: AgentExtraction,
+  expected: TaskExpectation,
+): DraftRow {
+  const draft = taskDrafts.fromExtraction(extraction, context);
+  const first = draft.candidates[0];
+
+  return {
+    name,
+    from,
+    text: draft.candidates.map(
+      (task) =>
+        `${task.title ?? '(no title)'} | due ${task.dueDate ?? '-'} ${task.dueTime ?? ''} | ${task.note ?? '(no note)'}`,
+    ),
+    fields: {
+      title: {
+        ok: containsOne(first.title, expected.title),
+        got: first.title ?? 'nothing',
+      },
+      dueDate: optionalExact(first.dueDate, expected.dueDate),
+      dueTime: optionalExact(first.dueTime, expected.dueTime),
+      count: expected.count
+        ? exact(String(draft.candidates.length), String(expected.count))
+        : null,
+    },
+  };
+}
+
+function reminderRow(
+  name: string,
+  from: DraftRow['from'],
+  extraction: AgentExtraction,
+  expected: ReminderExpectation,
+): DraftRow {
+  const draft = reminderDrafts.fromExtraction(extraction, context);
+  const first = draft.candidates[0];
+
+  return {
+    name,
+    from,
+    text: draft.candidates.map(
+      (reminder) =>
+        `${reminder.title ?? '(no title)'} | ${reminder.date ?? '?'} ${reminder.time ?? '?'} | ${reminder.note ?? '(no note)'}`,
+    ),
+    fields: {
+      title: {
+        ok: containsOne(first.title, expected.title),
+        got: first.title ?? 'nothing',
+      },
+      date: exact(first.date, expected.date),
+      time: exact(first.time, expected.time),
+      count: expected.count
+        ? exact(String(draft.candidates.length), String(expected.count))
+        : null,
+    },
+  };
+}
+
 /** A draft that could not be built at all: every expected field is wrong. */
 function failedRow(
   name: string,
@@ -320,6 +397,8 @@ const FIELDS: Record<AnalysisKind, string[]> = {
   vocabulary: ['word', 'definition', 'sentence'],
   place: ['name', 'address', 'count'],
   contact: ['name', 'phone', 'email', 'company', 'count'],
+  task: ['title', 'dueDate', 'dueTime', 'count'],
+  reminder: ['title', 'date', 'time', 'count'],
 };
 
 type Measured = { kind: KindRow; drafts: Record<AnalysisKind, DraftRow[]> };
@@ -330,7 +409,7 @@ function rowBuilder(
   kind: AnalysisKind,
   from: DraftRow['from'],
 ): ((extraction: AgentExtraction) => DraftRow) | null {
-  const { event, word, place, contact } = item;
+  const { event, word, place, contact, task, reminder } = item;
   if (kind === 'calendar' && event) {
     return (extraction) => eventRow(item.name, from, extraction, event);
   }
@@ -342,6 +421,12 @@ function rowBuilder(
   }
   if (kind === 'contact' && contact) {
     return (extraction) => contactRow(item.name, from, extraction, contact);
+  }
+  if (kind === 'task' && task) {
+    return (extraction) => taskRow(item.name, from, extraction, task);
+  }
+  if (kind === 'reminder' && reminder) {
+    return (extraction) => reminderRow(item.name, from, extraction, reminder);
   }
   return null;
 }
@@ -368,6 +453,8 @@ async function measure(
     vocabulary: [],
     place: [],
     contact: [],
+    task: [],
+    reminder: [],
   };
 
   const read = (
@@ -528,10 +615,14 @@ function report(model: string, measured: Measured[]): string {
     draftTable('Word drafts', FIELDS.vocabulary, rows('vocabulary')),
     draftTable('Place drafts', FIELDS.place, rows('place')),
     draftTable('Contact drafts', FIELDS.contact, rows('contact')),
+    draftTable('Task drafts', FIELDS.task, rows('task')),
+    draftTable('Reminder drafts', FIELDS.reminder, rows('reminder')),
     draftTexts('What the event drafts say', rows('calendar')),
     draftTexts('What the word drafts say', rows('vocabulary')),
     draftTexts('What the place drafts say', rows('place')),
     draftTexts('What the contact drafts say', rows('contact')),
+    draftTexts('What the task drafts say', rows('task')),
+    draftTexts('What the reminder drafts say', rows('reminder')),
   ].join('\n');
 }
 

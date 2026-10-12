@@ -61,6 +61,31 @@ export type ContactExpectation = {
 };
 
 /**
+ * What the task draft of a screenshot must show, for its first task.
+ *
+ * `title` is a list of accepted texts. `dueDate` and `dueTime` are exact, and
+ * `null` means the screenshot gives none, so the draft must show none.
+ * `count` is the number of tasks the draft must offer.
+ */
+export type TaskExpectation = {
+  title: string[];
+  dueDate?: string | null;
+  dueTime?: string | null;
+  count?: number;
+};
+
+/**
+ * What the reminder draft of a screenshot must show, for its first reminder.
+ * `date` and `time` are exact.
+ */
+export type ReminderExpectation = {
+  title: string[];
+  date: string;
+  time: string;
+  count?: number;
+};
+
+/**
  * One synthetic screenshot and what the agent should make of it.
  *
  * `kinds` is the set of kinds a person would find. When it holds two kinds,
@@ -71,10 +96,13 @@ export type ContactExpectation = {
  * A place counts as a kind of the screenshot only when it gives a street
  * address or names a venue that a map can find, such as a cafe or a concert
  * hall. A room or a floor is not a place. A contact counts only when the
- * screenshot gives a phone number or an email address. These are the two
- * rules of the prompt for `alternativeKinds`.
+ * screenshot gives a phone number or an email address. A task counts only for
+ * a clear to-do item or a deadline, and a reminder only for a date and a time
+ * of something to do, not of an event to attend. These are the rules of the
+ * prompt for `alternativeKinds`.
  *
- * `event`, `word`, `place` and `contact` describe the draft of each kind. A
+ * `event`, `word`, `place`, `contact`, `task` and `reminder` describe the
+ * draft of each kind. A
  * screenshot with two kinds has two of them: the test set reads the kind the
  * agent chose from the first analysis, and the other kind from a forced
  * extraction, as a switch does.
@@ -95,6 +123,8 @@ export type KindCase = {
   word?: WordExpectation;
   place?: PlaceExpectation;
   contact?: ContactExpectation;
+  task?: TaskExpectation;
+  reminder?: ReminderExpectation;
   absent?: AnalysisKind[];
 };
 
@@ -915,6 +945,275 @@ export const kindCases: KindCase[] = [
           type: 'text',
           text: 'Questions? Email Ms. Thu at thu.nguyen@example.com',
           muted: true,
+        },
+      ],
+    },
+  },
+
+  // A task: something to do, with only a deadline date or no date.
+  {
+    name: 'task: report request',
+    kinds: ['task'],
+    task: { title: ['report'], dueDate: '2026-10-16', dueTime: null },
+    screen: {
+      app: 'Messages',
+      blocks: [
+        {
+          type: 'bubble',
+          text: 'Hi Mai, can you send me the sales report before Friday?',
+        },
+        { type: 'bubble', text: 'Sure, I will.', mine: true },
+      ],
+    },
+  },
+  {
+    name: 'task: to-do list',
+    kinds: ['task'],
+    task: { title: ['milk'], dueDate: null, count: 4 },
+    absent: ['calendar'],
+    screen: {
+      app: 'Notes',
+      blocks: [
+        { type: 'heading', text: 'To do' },
+        { type: 'row', left: '[ ] Buy milk' },
+        { type: 'row', left: '[ ] Pay the electricity bill' },
+        { type: 'row', left: '[ ] Book a dentist visit' },
+        { type: 'row', left: '[ ] Return the library books' },
+      ],
+    },
+  },
+  {
+    name: 'task: homework',
+    kinds: ['task'],
+    task: { title: ['chapter 4'], dueDate: '2026-10-19', dueTime: null },
+    screen: {
+      app: 'Classroom',
+      blocks: [
+        { type: 'heading', text: 'English 10A' },
+        {
+          type: 'text',
+          text: 'Homework: read chapter 4 and answer questions 1 to 5. Due next Monday.',
+        },
+      ],
+    },
+  },
+  {
+    name: 'task: email request',
+    kinds: ['task'],
+    task: { title: ['contract'], dueDate: null, dueTime: null },
+    absent: ['reminder'],
+    screen: {
+      app: 'Mail',
+      blocks: [
+        { type: 'heading', text: 'Contract draft' },
+        {
+          type: 'text',
+          text: 'Hi Mai, please review the contract draft and send me your comments. Thanks, Long',
+        },
+      ],
+    },
+  },
+  {
+    name: 'task: bill due',
+    kinds: ['task'],
+    task: { title: ['bill'], dueDate: '2026-10-20', dueTime: null },
+    screen: {
+      app: 'Bank',
+      blocks: [
+        { type: 'heading', text: 'Payment due' },
+        {
+          type: 'card',
+          lines: [
+            'Internet bill',
+            'Amount: 250,000 VND',
+            'Due date: 20/10/2026',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    name: 'task: shopping list',
+    kinds: ['task'],
+    task: { title: ['rice'], dueDate: null, count: 3 },
+    screen: {
+      app: 'Messages',
+      blocks: [
+        {
+          type: 'bubble',
+          text: 'On your way home please buy: rice, eggs and fish sauce.',
+        },
+        { type: 'bubble', text: 'OK!', mine: true },
+      ],
+    },
+  },
+
+  // A reminder: something to do at an exact time.
+  {
+    name: 'reminder: remind me',
+    kinds: ['reminder'],
+    reminder: { title: ['mom'], date: '2026-10-12', time: '18:00' },
+    screen: {
+      app: 'Messages',
+      blocks: [
+        {
+          type: 'bubble',
+          text: 'Note to self: remind me to call mom at 6 pm today.',
+          mine: true,
+        },
+      ],
+    },
+  },
+  {
+    name: 'reminder: medicine',
+    kinds: ['reminder'],
+    reminder: {
+      title: ['tablet', 'medicine', 'Amoxicillin'],
+      date: '2026-10-13',
+      time: '08:00',
+    },
+    screen: {
+      app: 'Pharmacy',
+      blocks: [
+        { type: 'heading', text: 'Your next dose' },
+        {
+          type: 'text',
+          text: 'Take 1 tablet of Amoxicillin tomorrow at 8:00 AM, after breakfast.',
+        },
+      ],
+    },
+  },
+  {
+    name: 'reminder: check-in opens',
+    kinds: ['reminder'],
+    reminder: { title: ['check'], date: '2026-10-15', time: '06:00' },
+    screen: {
+      app: 'Airline',
+      blocks: [
+        { type: 'heading', text: 'Flight VN 245' },
+        {
+          type: 'text',
+          text: 'Online check-in opens on Thursday 15 October at 06:00. Check in early to choose your seat.',
+        },
+      ],
+    },
+  },
+  {
+    name: 'reminder: move the car',
+    kinds: ['reminder'],
+    reminder: { title: ['car'], date: '2026-10-13', time: '07:30' },
+    screen: {
+      app: 'Notes',
+      blocks: [
+        { type: 'heading', text: 'Tomorrow' },
+        {
+          type: 'text',
+          text: '7:30 AM - move the car before the street cleaning.',
+        },
+      ],
+    },
+  },
+  {
+    name: 'reminder: rent transfer',
+    kinds: ['reminder'],
+    reminder: { title: ['rent'], date: '2026-10-17', time: '09:00' },
+    screen: {
+      app: 'Messages',
+      blocks: [
+        {
+          type: 'bubble',
+          text: 'Reminder: transfer the rent to Ms. Lan on Saturday 17 October at 9:00 AM.',
+        },
+      ],
+    },
+  },
+  {
+    name: 'reminder: two in one note',
+    kinds: ['reminder'],
+    reminder: {
+      title: ['plants'],
+      date: '2026-10-12',
+      time: '17:00',
+      count: 2,
+    },
+    screen: {
+      app: 'Notes',
+      blocks: [
+        { type: 'heading', text: 'Remind me today' },
+        { type: 'row', left: '5:00 PM', right: 'Water the plants' },
+        { type: 'row', left: '8:00 PM', right: 'Take out the trash' },
+      ],
+    },
+  },
+
+  // Hard cases between an event, a task and a reminder.
+  {
+    // A deadline with a time: a task and a reminder are both right.
+    name: 'hard: deadline with time',
+    kinds: ['task', 'reminder'],
+    task: { title: ['form'], dueDate: '2026-10-15', dueTime: '17:00' },
+    reminder: { title: ['form'], date: '2026-10-15', time: '17:00' },
+    screen: {
+      app: 'University',
+      blocks: [
+        { type: 'heading', text: 'Scholarship' },
+        {
+          type: 'text',
+          text: 'Submit the scholarship form by 5:00 PM on Thursday 15 October.',
+        },
+      ],
+    },
+  },
+  {
+    name: 'hard: request with phone',
+    kinds: ['task', 'contact'],
+    first: 'task',
+    task: { title: ['Hung'], dueDate: '2026-10-16', dueTime: null },
+    contact: { name: ['Hung'], phones: ['0905550177'] },
+    screen: {
+      app: 'Messages',
+      blocks: [
+        {
+          type: 'bubble',
+          text: 'Please call Mr. Hung at 090 555 0177 before Friday about the invoice.',
+        },
+      ],
+    },
+  },
+  {
+    name: 'hard: reminder with address',
+    kinds: ['reminder', 'place'],
+    first: 'reminder',
+    reminder: { title: ['dry cleaning'], date: '2026-10-12', time: '17:30' },
+    place: { address: ['21 Hang Gai'] },
+    screen: {
+      app: 'Messages',
+      blocks: [
+        {
+          type: 'bubble',
+          text: 'Remind me to pick up the dry cleaning at 5:30 pm today at Clean Star, 21 Hang Gai.',
+          mine: true,
+        },
+      ],
+    },
+  },
+  {
+    // Something to attend is an event, not a task or a reminder.
+    name: 'hard: meeting',
+    kinds: ['calendar'],
+    first: 'calendar',
+    event: {
+      title: ['meeting'],
+      date: '2026-10-14',
+      start: '10:00',
+      place: ['Room 3'],
+    },
+    screen: {
+      app: 'Chat',
+      blocks: [
+        {
+          type: 'bubble',
+          text: 'Team meeting on Wednesday 14 October at 10:00 in Room 3.',
         },
       ],
     },

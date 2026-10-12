@@ -11,6 +11,10 @@ import { ContactHandler } from '../contact/contact.handler';
 import { AnalysisKind } from '../generated/prisma/client';
 import { PlaceDraftService } from '../place/place-draft.service';
 import { PlaceHandler } from '../place/place.handler';
+import { ReminderDraftService } from '../reminder/reminder-draft.service';
+import { ReminderHandler } from '../reminder/reminder.handler';
+import { TaskDraftService } from '../task/task-draft.service';
+import { TaskHandler } from '../task/task.handler';
 import { VocabularyDraftService } from '../vocabulary/vocabulary-draft.service';
 import { VocabularyHandler } from '../vocabulary/vocabulary.handler';
 import { ItemService } from './item.service';
@@ -104,6 +108,40 @@ const contact: ItemRecord = {
   screenshot: { ...screenshot, id: 'shot-4' },
 };
 
+const task: ItemRecord = {
+  ...word,
+  id: 'item-5',
+  kind: AnalysisKind.TASK,
+  analysisId: 'analysis-5',
+  screenshotId: 'shot-5',
+  payload: {
+    title: 'Send the report',
+    dueDate: '2026-10-16',
+    dueTime: null,
+    timeZone: 'Asia/Ho_Chi_Minh',
+    note: null,
+  },
+  createdAt: new Date('2026-09-02T07:00:00.000Z'),
+  screenshot: { ...screenshot, id: 'shot-5' },
+};
+
+const reminder: ItemRecord = {
+  ...word,
+  id: 'item-6',
+  kind: AnalysisKind.REMINDER,
+  analysisId: 'analysis-6',
+  screenshotId: 'shot-6',
+  payload: {
+    title: 'Call mom',
+    date: '2026-10-12',
+    time: '18:00',
+    timeZone: 'Asia/Ho_Chi_Minh',
+    note: null,
+  },
+  createdAt: new Date('2026-09-02T08:00:00.000Z'),
+  screenshot: { ...screenshot, id: 'shot-6' },
+};
+
 describe(ItemService.name, () => {
   const repository = {
     listItems: jest.fn(),
@@ -123,6 +161,8 @@ describe(ItemService.name, () => {
       new VocabularyHandler(new VocabularyDraftService()),
       new PlaceHandler(new PlaceDraftService()),
       new ContactHandler(new ContactDraftService()),
+      new TaskHandler(new TaskDraftService()),
+      new ReminderHandler(new ReminderDraftService()),
     ]),
     screenshots as unknown as ScreenshotAccessService,
   );
@@ -440,6 +480,132 @@ describe(ItemService.name, () => {
           code: 'ANKI_NOTE_ALREADY_LINKED',
           message: 'Anki already has this word from another saved word.',
         },
+      });
+    });
+  });
+
+  describe('linkCalendarEvent', () => {
+    const eventId = '4021';
+
+    it('links a calendar event to a task or a reminder of the caller', async () => {
+      for (const item of [task, reminder]) {
+        repository.findItem.mockResolvedValue(item);
+        repository.linkExternalId.mockResolvedValue('linked');
+
+        await expect(
+          service.linkCalendarEvent(userId, item.id, { eventId }),
+        ).resolves.toBeUndefined();
+
+        expect(repository.linkExternalId).toHaveBeenLastCalledWith({
+          userId,
+          id: item.id,
+          kind: item.kind,
+          externalId: eventId,
+        });
+      }
+      expect(screenshots.issue).not.toHaveBeenCalled();
+    });
+
+    // The Android DTOs of a task and of a reminder decode these keys.
+    it('lists a task and a reminder with their fields and the event id', async () => {
+      repository.listItems.mockResolvedValue([
+        reminder,
+        { ...task, externalId: eventId },
+      ]);
+
+      await expect(service.list(userId)).resolves.toEqual([
+        {
+          outcome: 'existing_item',
+          kind: 'reminder',
+          reused: true,
+          item: {
+            id: 'item-6',
+            title: 'Call mom',
+            date: '2026-10-12',
+            time: '18:00',
+            timeZone: 'Asia/Ho_Chi_Minh',
+            note: null,
+            calendarEventId: null,
+            createdAt: '2026-09-02T08:00:00.000Z',
+            screenshot: undefined,
+          },
+        },
+        {
+          outcome: 'existing_item',
+          kind: 'task',
+          reused: true,
+          item: {
+            id: 'item-5',
+            title: 'Send the report',
+            dueDate: '2026-10-16',
+            dueTime: null,
+            timeZone: 'Asia/Ho_Chi_Minh',
+            note: null,
+            calendarEventId: eventId,
+            createdAt: '2026-09-02T07:00:00.000Z',
+            screenshot: undefined,
+          },
+        },
+      ]);
+    });
+
+    it('writes nothing for the event the item has already', async () => {
+      repository.findItem.mockResolvedValue({ ...task, externalId: eventId });
+
+      await service.linkCalendarEvent(userId, 'item-5', { eventId });
+
+      expect(repository.linkExternalId).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['no body', undefined],
+      ['a number', { eventId: 4021 }],
+      ['text', { eventId: 'abc' }],
+      ['zero', { eventId: '0' }],
+    ])('rejects %s as an event id', async (_name, body) => {
+      await expect(
+        service.linkCalendarEvent(userId, 'item-5', body),
+      ).rejects.toMatchObject({
+        status: HttpStatus.BAD_REQUEST,
+        response: { code: 'INVALID_CALENDAR_EVENT' },
+      });
+
+      expect(repository.findItem).not.toHaveBeenCalled();
+    });
+
+    // A saved event has its own Android event id, set at finalize.
+    it('refuses every other kind', async () => {
+      for (const item of [event, word, place, contact]) {
+        repository.findItem.mockResolvedValue(item);
+
+        await expect(
+          service.linkCalendarEvent(userId, item.id, { eventId }),
+        ).rejects.toMatchObject({
+          status: HttpStatus.CONFLICT,
+          response: { code: 'CALENDAR_LINK_NOT_SUPPORTED' },
+        });
+      }
+
+      expect(repository.linkExternalId).not.toHaveBeenCalled();
+    });
+
+    it('answers ITEM_NOT_FOUND for an item of another user', async () => {
+      repository.findItem.mockResolvedValue(null);
+
+      await expect(
+        service.linkCalendarEvent(otherUserId, 'item-5', { eventId }),
+      ).rejects.toMatchObject({ response: { code: 'ITEM_NOT_FOUND' } });
+    });
+
+    it('answers CALENDAR_EVENT_ALREADY_LINKED when another item has the event', async () => {
+      repository.findItem.mockResolvedValue(task);
+      repository.linkExternalId.mockResolvedValue('taken');
+
+      await expect(
+        service.linkCalendarEvent(userId, 'item-5', { eventId }),
+      ).rejects.toMatchObject({
+        status: HttpStatus.CONFLICT,
+        response: { code: 'CALENDAR_EVENT_ALREADY_LINKED' },
       });
     });
   });
