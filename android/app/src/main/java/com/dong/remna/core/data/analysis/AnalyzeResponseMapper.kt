@@ -7,6 +7,8 @@ import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.analysis.AnalyzeOutcome
 import com.dong.remna.core.domain.analysis.DraftAnalysis
 import com.dong.remna.core.domain.calendar.CalendarDraft
+import com.dong.remna.core.domain.contact.ContactDraft
+import com.dong.remna.core.domain.place.PlaceDraft
 import com.dong.remna.core.domain.vocabulary.VocabularyCandidate
 import com.dong.remna.core.domain.vocabulary.VocabularyCard
 import com.dong.remna.core.domain.vocabulary.VocabularyDraft
@@ -16,6 +18,8 @@ private const val OUTCOME_DRAFT = "draft"
 private const val OUTCOME_EXISTING_ITEM = "existing_item"
 private const val KIND_CALENDAR = "calendar"
 private const val KIND_VOCABULARY = "vocabulary"
+private const val KIND_PLACE = "place"
+private const val KIND_CONTACT = "contact"
 
 /**
  * [AnalyzeResponseDto] to the domain, or a failure describing what the body was missing.
@@ -44,11 +48,15 @@ fun AnalyzeResponseDto.toDraftAnalysis(json: Json): AppResult<DraftAnalysis> = w
 fun AnalysisKind.wireName(): String = when (this) {
     AnalysisKind.Calendar -> KIND_CALENDAR
     AnalysisKind.Vocabulary -> KIND_VOCABULARY
+    AnalysisKind.Place -> KIND_PLACE
+    AnalysisKind.Contact -> KIND_CONTACT
 }
 
 private fun String.toAnalysisKind(): AnalysisKind? = when (this) {
     KIND_CALENDAR -> AnalysisKind.Calendar
     KIND_VOCABULARY -> AnalysisKind.Vocabulary
+    KIND_PLACE -> AnalysisKind.Place
+    KIND_CONTACT -> AnalysisKind.Contact
     else -> null
 }
 
@@ -76,6 +84,25 @@ private fun AnalyzeResponseDto.toDraft(json: Json): AppResult<AnalyzeOutcome.Dra
                 expiresAt = expiry,
                 alternativeKinds = alternatives,
                 draft = json.decodeFromJsonElement(VocabularyDraftDto.serializer(), body).toDomain(),
+            )
+
+            // The wire shape is the shape of the domain type, so it is decoded directly. A draft
+            // with no place fails in the constructor and is caught below, like any other shape
+            // that does not match.
+            KIND_PLACE -> DraftAnalysis.Place(
+                reused = reused,
+                analysisId = id,
+                expiresAt = expiry,
+                alternativeKinds = alternatives,
+                draft = json.decodeFromJsonElement(PlaceDraft.serializer(), body),
+            )
+
+            KIND_CONTACT -> DraftAnalysis.Contact(
+                reused = reused,
+                analysisId = id,
+                expiresAt = expiry,
+                alternativeKinds = alternatives,
+                draft = json.decodeFromJsonElement(ContactDraft.serializer(), body),
             )
 
             else -> return malformed("Unknown analysis kind '$kind'.")

@@ -1,6 +1,10 @@
 package com.dong.remna.core.domain.analysis
 
 import com.dong.remna.core.domain.calendar.CalendarDraft
+import com.dong.remna.core.domain.contact.ContactCard
+import com.dong.remna.core.domain.contact.ContactDraft
+import com.dong.remna.core.domain.place.PlaceCard
+import com.dong.remna.core.domain.place.PlaceDraft
 import com.dong.remna.core.domain.vocabulary.VocabularyCard
 import com.dong.remna.core.domain.vocabulary.VocabularyDraft
 import org.junit.Assert.assertEquals
@@ -42,6 +46,40 @@ class ResumePointTest {
     fun `a calendar analysis resumes at the draft form`() {
         val flow = PersistedFlow(pendingScreenshot = screenshot, analysis = calendar)
         assertEquals(ResumePoint.Draft, resumePointOf(flow))
+    }
+
+    /** A place draft has one screen. The chosen place and the edits are inside the draft. */
+    @Test
+    fun `a place analysis resumes at the place review`() {
+        val place = DraftAnalysis.Place(
+            analysisId = "analysis-3",
+            expiresAt = "2026-09-10T00:00:00.000Z",
+            draft = PlaceDraft(candidates = listOf(PlaceCard(name = "Cafe Lumen"))),
+        )
+
+        assertEquals(
+            ResumePoint.ReviewPlace,
+            resumePointOf(PersistedFlow(pendingScreenshot = screenshot, analysis = place)),
+        )
+        // A switch with no answer yet comes first for every kind.
+        assertEquals(
+            ResumePoint.SwitchKind,
+            resumePointOf(PersistedFlow(analysis = place, pendingKindSwitch = AnalysisKind.Calendar)),
+        )
+    }
+
+    @Test
+    fun `a contact analysis resumes at the contact review`() {
+        val contact = DraftAnalysis.Contact(
+            analysisId = "analysis-4",
+            expiresAt = "2026-09-10T00:00:00.000Z",
+            draft = ContactDraft(candidates = listOf(ContactCard(name = "Anna Tran", phones = listOf("090 555 0101")))),
+        )
+
+        assertEquals(
+            ResumePoint.ReviewContact,
+            resumePointOf(PersistedFlow(pendingScreenshot = screenshot, analysis = contact)),
+        )
     }
 
     @Test

@@ -44,11 +44,12 @@ com.dong.remna
 │   ├── domain          # models, repository interfaces
 │   └── ui              # shared composables: screenshot loading, the six kind stickers, Peek,
 │       │               #   the demo header
-│       └── anki        # the Anki switch, "Send to Anki", the deck sheet, and their one ViewModel
+│       ├── anki        # the Anki switch, "Send to Anki", the deck sheet, and their one ViewModel
+│       └── handoff     # turns a `HandOff` into an Intent and starts the other app
 ├── feature
 │   ├── intake          # Preview screen, photo picker, share-intent handling
-│   ├── draft           # Calendar draft, vocabulary card, word choice
-│   ├── library         # Home, Library, both detail screens, the Home checklist
+│   ├── draft           # Calendar draft, vocabulary card, word choice, place and contact review
+│   ├── library         # Home, Library, the four detail screens, the Home checklist
 │   └── onboarding      # intro, sample picker, share guide, the root OnboardingViewModel
 └── navigation          # Nav3 back stack, destinations
 ```
@@ -61,11 +62,15 @@ com.dong.remna
 | Expo route | Compose destination | Feature | Notes |
 |---|---|---|---|
 | `app/index.tsx` | `Home` | library | Resume affordance, picker entry, recent items |
-| `app/library.tsx` | `Library` | library | Search, all/calendar/vocabulary filter, day grouping |
+| `app/library.tsx` | `Library` | library | Search, one filter chip per kind in a row that scrolls sideways, day grouping |
 | `app/preview.tsx` | `Preview` | intake | Confirm before anything is uploaded |
 | `app/draft.tsx` | `Draft` | draft | Calendar card or vocabulary card by `analysis.kind` |
 | `app/choose-word.tsx` | `ChooseWord` | draft | Vocabulary only |
 | — | `SwitchKind` | draft | **No Expo route.** The wait while a draft moves to another kind. Added in step 1b. |
+| — | `ReviewPlace` | draft | **No Expo route.** Name, address, note. "Choose a different place" opens a sheet. Added in step 3. |
+| — | `ReviewContact` | draft | **No Expo route.** Name, company, job title, one field per phone and per email. Added in step 3. |
+| — | `PlaceItemDetail(id)` | library | "Open in Maps". Added in step 3. |
+| — | `ContactItemDetail(id)` | library | "Add to Contacts". Added in step 3. |
 | `app/calendar-item/[id].tsx` | `CalendarItemDetail(id)` | library | |
 | `app/vocabulary-item/[id].tsx` | `VocabularyItemDetail(id)` | library | |
 | `app/handle-share.tsx` | — | — | **No destination.** Intent handling in `MainActivity` resolves straight to `Preview`; `+native-intent.ts` and the redirect screen disappear. |
@@ -92,7 +97,15 @@ Direct ports of `expo/src/types/`, validated against the backend zod schemas in
   card plus `surfaceForm` and `origin`. Server caps detected candidates at 4, stored at 8.
 - `AnalyzeResponse` is a sealed interface: `Draft(kind, reused, analysisId, expiresAt, draft)` or
   `ExistingItem(kind, item)` — discriminated on the wire by `outcome`.
-- `PersistedFlow(pendingScreenshot, analysis, vocabularySelection, pendingFinalization)`.
+- `PlaceDraft(candidates, selected)` and `ContactDraft(candidates, selected)` — 1 to 5 `PlaceCard`
+  or `ContactCard`, the main one first. `selected` is the card on the review screen; the server
+  does not send it. An edit replaces the selected card, so the chosen card and the edits are
+  inside the draft and need no slot of their own in the flow.
+- `PersistedFlow(pendingScreenshot, analysis, vocabularySelection, pendingFinalization,
+  pendingKindSwitch, draftEdited, sample)`.
+- `HandOff` — what another app gets from a saved item, as plain values: `CalendarEvent(eventId)`,
+  `MapSearch(query)`, `NewContact(name, company, jobTitle, phones, emails)`. `SavedItem.handOff()`
+  builds it. A word has none: it goes to AnkiDroid with its own code.
 
 **Dates:** the draft keeps wall-clock strings plus an IANA zone, because that is the wire shape
 `calendar.schemas.ts` requires. **Every comparison and every span resolves through that zone first**
@@ -119,6 +132,8 @@ Base URL ends `/api`. One `RemnaApi` Retrofit interface, one file.
 | Reserve | `POST("analyses/{id}/reservation")` → `ReservationResponse(analysisId, kind, status, draft, startAt, endAt)` |
 | Finalize (calendar) | `POST("analyses/{id}/finalize")` with `{androidCalendarId, androidEventId}` |
 | Finalize (vocabulary) | same path, body is the reviewed card |
+| Finalize (place) | same path, body is `{name, address, note}` as the user reviewed them |
+| Finalize (contact) | same path, body is `{name, company, jobTitle, phones, emails}`. The rows go as the screen has them, also an emptied one: the server drops it, and names a wrong row as `phones.1`. |
 | Typed term | `POST("analyses/{id}/selection")` with `{term}` → draft with `selectedTerm` set |
 | Switch kind | `POST("analyses/{id}/kind")` with `{kind, context}` → the analyze draft envelope, on the new kind. Through the analyze client: the model can run. |
 | Cancel | `DELETE("analyses/{id}")` — treat 404 as success |
@@ -164,6 +179,12 @@ item's detail screen — identical bytes reuse the saved item.
 **Confirm vocabulary** — finalize with the reviewed card, clear, delete cached file. No device state,
 so no `pendingFinalization`.
 
+**Confirm a place or a contact** — one finalize with the card on the screen, clear, delete the
+cached file, like a word. The review screen stores the whole draft on every edit and on every
+choice of another candidate (`updatePlaceDraft`, `updateContactDraft`). The draft counts as edited
+only when a card changed: choosing another candidate is not an edit, so a kind switch after it asks
+no question.
+
 **Switch kind** — added in step 1b. The draft screens show kind chips (`KindSwitcher`): the kinds in
 `alternativeKinds` are chips, every other kind is behind "More". The chips are hidden once
 `pendingFinalization` exists. A tap asks first when `draftEdited` is true, because a switch throws
@@ -172,7 +193,8 @@ the edits away. Then:
 1. `requestKindSwitch(kind)` **writes `pendingKindSwitch` and awaits the write.** No request yet.
 2. The `SwitchKind` screen replaces the draft screen and calls `switchKind()`.
 3. A draft comes back → store it, clear `vocabularySelection`, `pendingKindSwitch` and `draftEdited`
-   in the same write → route to `Draft` or `ChooseWord`.
+   in the same write → route to the first screen of the new kind (`draftDestination()` in
+   `RemnaNavDisplay`).
 4. `KIND_NOT_FOUND` → clear `pendingKindSwitch` only. The server did not switch, so the old draft is
    still valid. Back to that draft's screen, with a message.
 5. `ANALYSIS_NOT_FOUND` → clear the flow, delete the cached file, Home with a message.
@@ -187,8 +209,10 @@ a lost answer cannot leave the app and the server on different kinds.
 reset.
 
 **Restore on launch** — read the flow from DataStore and resume: no analysis → `Preview`; calendar
-analysis → `Draft`; vocabulary analysis with a selection → `Draft`; without one → `ChooseWord`. An
-analysis with a `pendingKindSwitch` → `SwitchKind`, checked before the others.
+analysis → `Draft`; vocabulary analysis with a selection → `ReviewWord`; without one →
+`ChooseWord`; place analysis → `ReviewPlace`; contact analysis → `ReviewContact`. An analysis with
+a `pendingKindSwitch` → `SwitchKind`, checked before the others. `resumePointOf` reads the draft
+type in a `when` with no `else`, so a new kind does not compile until it has a resume point.
 
 ## Pure logic to port
 
@@ -217,7 +241,10 @@ Each of these is Kotlin-in, Kotlin-out with a JUnit suite ported from its Jest c
 | Calendar read | `CalendarContract.Calendars` — writable, visible, synced only; primary first. |
 | Calendar write | Insert event + reminder, keep the returned event id. |
 | Calendar delete | Delete by event id; a missing event is success, not an error. |
-| Open in calendar | `ACTION_VIEW` on the event uri. |
+| Open another app | One launcher, `Context.open(handOff)` in `core/ui/handoff`. It tries the intents of a `HandOff` in order and answers false when no app takes one; the item screen then shows "No app on this phone can open this." The start is inside `try`, so no `<queries>` entry is needed. The screen starts the app with the Activity, not with the application. |
+| Open in calendar | `HandOff.CalendarEvent`: `ACTION_VIEW` on the event uri, in a new task. |
+| Open in Maps | `HandOff.MapSearch`: `geo:0,0?q=<name, address>`, then a Google Maps web search for a phone with no map app. The query is percent-encoded with `%20` for a space. Both in a new task. |
+| Add to Contacts | `HandOff.NewContact`: the "new contact" form (`ContactsContract.Intents.Insert`), with up to three phones and three emails. No permission. No new task and `finishActivityOnSaveCompleted`, so the user is back in Remnas after Save. Remnas cannot know if the contact was saved. |
 | Permissions | `READ_CALENDAR`/`WRITE_CALENDAR` requested at confirm time, with a rationale. **Denial UX is undefined — see open questions.** |
 | AnkiDroid | Its content provider (`com.ichi2.anki.flashcards`), called from `core/data/anki/ContentProviderAnkiDroid.kt` with no library. Permission `com.ichi2.anki.permission.READ_WRITE_DATABASE`, asked at run time, and a `<queries>` entry for `com.ichi2.anki`. See "Anki" below. |
 | Export | `LocalClipboard` for Copy, `ACTION_SEND` with `text/plain` for Share. No manifest entry is needed. |
@@ -300,8 +327,8 @@ direction B: explain first, then let the user try a sample.
 |---|---|---|
 | Where does onboarding go? | Intro, then Sign in, then the demo | A new user sees what Remnas does before the sign-in wall. The analyze API needs a token, so the real-AI demo is after sign-in |
 | How does the intro look? | One full cobalt screen per page, lime button | The user did not want the two-part layout of the Sign in screen |
-| Which kinds does the intro show? | All six: event, word, place, contact, task, note | The user chose "six in the intro, two samples" on 2026-10-11, knowing that four kinds are not built |
-| Which samples can the user try? | Only the kinds that work: an event poster and a sentence with a new word | A sample must give a real result |
+| Which kinds does the intro show? | All six: event, word, place, contact, task, note | The user chose "six in the intro, two samples" on 2026-10-11, knowing that four kinds were not built then. Place and contact are built since step 3 |
+| Which samples can the user try? | An event poster and a sentence with a new word | A sample must give a real result. Step 3 added no sample for a place or a contact |
 | Is there a kind picker? | No | The user picks one sample, and that is the only choice |
 | How does the demo get its result? | The real AI, on a sample screenshot the app draws | The existing Save and Discard code works, with no backend change |
 | What does Save do for the event sample? | Creates a real Android event, on next week's Saturday | A calendar item always has an event behind it (the API requires it) |
@@ -379,9 +406,10 @@ Copy: the strings are the ones in the approved drawing. The user did not review 
 
 Known limits:
 
-- The intro names four kinds and five apps that this build cannot use yet (Anki, Maps, Contacts, a
-  to-do app, a notes app). Page 2 also says "you can switch", and the kind switch is on another
-  branch. The user chose to show all six. Update `intro_body_2` and `IntroKind` when this changes.
+- The intro names two kinds and two apps that this build cannot use yet: a task with a to-do app,
+  and a note with a notes app. The event, the word, the place and the contact work since step 3,
+  and the kind switch works since step 1b. The user chose to show all six. Update `intro_body_2`
+  and `IntroKind` when this changes.
 - The event sample asks for calendar permission in the first minute, because Save creates a real
   event.
 - No paywall step. The price is not decided.

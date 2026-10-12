@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      The contact kind, new in step 3. The user approved these texts on 2026-10-12, with the plan
+      of that step. They are in their own file, like the place texts.
+    -->
+
+    <!-- The name of the kind: on the badge, on a kind chip, and in the question of a switch. -->
+    <string name="kind_contact">Contact</string>
+
+    <!-- The switch screen, and the message when the screenshot holds no contact. -->
+    <string name="switch_kind_title_contact">Looking for a contact</string>
+    <string name="switch_kind_not_found_contact">Remnas found no contact in this screenshot.</string>
+
+    <!-- The review screen. A contact needs a name, and a phone number or an email. -->
+    <string name="contact_title">Review contact</string>
+    <string name="contact_field_name">Name</string>
+    <string name="contact_field_company">Company</string>
+    <string name="contact_field_job_title">Job title</string>
+    <string name="contact_field_phone">Phone</string>
+    <string name="contact_field_email">Email</string>
+    <string name="contact_invalid">Add a name, and a phone number or an email.</string>
+    <string name="contact_choose_different">Choose a different contact</string>
+    <string name="contact_choose_title">Contacts in this screenshot</string>
+    <string name="contact_save">Save contact</string>
+
+    <!-- The library. -->
+    <string name="library_filter_contacts">Contacts</string>
+    <string name="library_no_contacts">No contacts saved yet.</string>
+
+    <!--
+      The screen of a saved contact. "Add to Contacts" opens the "new contact" form of the phone
+      with the fields filled in. Remnas cannot know if the user saved it there, so the dialog of
+      Delete says that the contact of the phone stays.
+    -->
+    <string name="item_contact_title">Saved contact</string>
+    <string name="item_contact_loading">Loading contact…</string>
+    <string name="item_contact_screenshot_label">Original contact screenshot</string>
+    <string name="item_add_to_contacts">Add to Contacts</string>
+    <string name="item_delete_contact">Delete contact and screenshot</string>
+    <string name="item_delete_contact_title">Delete contact?</string>
+    <string name="item_delete_contact_body">Remnas will delete the saved contact and its screenshot. The contact in your Contacts app stays.</string>
+</resources>

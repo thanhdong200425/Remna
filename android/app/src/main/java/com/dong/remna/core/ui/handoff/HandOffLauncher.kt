@@ -5,7 +5,10 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.CalendarContract
+import android.provider.ContactsContract
 import com.dong.remna.core.domain.handoff.HandOff
+import com.dong.remna.core.domain.handoff.geoUri
+import com.dong.remna.core.domain.handoff.mapsWebUrl
 
 /**
  * The intents to try for a hand-off, in order. The first one that an app accepts is used.
@@ -19,7 +22,46 @@ internal fun HandOff.intents(): List<Intent> = when (this) {
         Intent(Intent.ACTION_VIEW, Uri.withAppendedPath(CalendarContract.Events.CONTENT_URI, eventId))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     )
+
+    // The map app first. The browser is the second try, for a phone with no map app. Both open as
+    // their own task, like the calendar app.
+    is HandOff.MapSearch -> listOf(geoUri(query), mapsWebUrl(query)).map { link ->
+        Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    // No `NEW_TASK` here: the form opens inside the task of Remnas, and with
+    // `finishActivityOnSaveCompleted` it closes after Save. The user is then back on the saved
+    // contact in Remnas, and not on a screen of the Contacts app.
+    is HandOff.NewContact -> listOf(
+        Intent(ContactsContract.Intents.Insert.ACTION).apply {
+            type = ContactsContract.RawContacts.CONTENT_TYPE
+            putExtra(ContactsContract.Intents.Insert.NAME, name)
+            company?.let { putExtra(ContactsContract.Intents.Insert.COMPANY, it) }
+            jobTitle?.let { putExtra(ContactsContract.Intents.Insert.JOB_TITLE, it) }
+            PHONE_SLOTS.zip(phones).forEach { (slot, phone) -> putExtra(slot, phone) }
+            EMAIL_SLOTS.zip(emails).forEach { (slot, email) -> putExtra(slot, email) }
+            putExtra(FINISH_ON_SAVE, true)
+        },
+    )
 }
+
+/** The three places the form has for a phone, and for an email. A fourth value has no place. */
+private val PHONE_SLOTS = listOf(
+    ContactsContract.Intents.Insert.PHONE,
+    ContactsContract.Intents.Insert.SECONDARY_PHONE,
+    ContactsContract.Intents.Insert.TERTIARY_PHONE,
+)
+private val EMAIL_SLOTS = listOf(
+    ContactsContract.Intents.Insert.EMAIL,
+    ContactsContract.Intents.Insert.SECONDARY_EMAIL,
+    ContactsContract.Intents.Insert.TERTIARY_EMAIL,
+)
+
+/**
+ * Tells the contact form to close after Save and return to the app that opened it. The Contacts
+ * apps of Android read this name; the platform has no constant for it.
+ */
+private const val FINISH_ON_SAVE = "finishActivityOnSaveCompleted"
 
 /**
  * Opens the app that takes [handOff]. Returns false when no app on the phone does.

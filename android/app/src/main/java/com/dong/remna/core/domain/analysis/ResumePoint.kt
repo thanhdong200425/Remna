@@ -30,6 +30,12 @@ enum class ResumePoint {
     /** A vocabulary analysis whose card is waiting to be reviewed and saved. */
     ReviewWord,
 
+    /** A place draft waiting to be reviewed and saved. */
+    ReviewPlace,
+
+    /** A contact draft waiting to be reviewed and saved. */
+    ReviewContact,
+
     /** A switch to another kind that has no clear answer yet. Resume sends the same request again. */
     SwitchKind,
 }
@@ -48,6 +54,10 @@ fun resumePointOf(flow: PersistedFlow): ResumePoint {
 
             is DraftAnalysis.Vocabulary ->
                 if (flow.vocabularySelection != null) ResumePoint.ReviewWord else ResumePoint.ChooseWord
+
+            is DraftAnalysis.Place -> ResumePoint.ReviewPlace
+
+            is DraftAnalysis.Contact -> ResumePoint.ReviewContact
         }
 
         flow.pendingScreenshot != null -> ResumePoint.Preview

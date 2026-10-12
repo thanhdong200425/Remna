@@ -4,6 +4,8 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.feature.draft.ui.calendar.DraftRoute
+import com.dong.remna.feature.draft.ui.contact.ReviewContactRoute
+import com.dong.remna.feature.draft.ui.place.ReviewPlaceRoute
 import com.dong.remna.feature.draft.ui.switchkind.SwitchKindRoute
 import com.dong.remna.feature.draft.ui.vocabulary.ChooseWordRoute
 import com.dong.remna.feature.draft.ui.vocabulary.ReviewWordRoute
@@ -26,6 +28,14 @@ data object ChooseWord : NavKey
  */
 @Serializable
 data object ReviewWord : NavKey
+
+/** The review screen of a place draft. New in step 3. */
+@Serializable
+data object ReviewPlace : NavKey
+
+/** The review screen of a contact draft. New in step 3. */
+@Serializable
+data object ReviewContact : NavKey
 
 /**
  * The wait while a draft moves to another kind. New in step 1b.
@@ -104,6 +114,24 @@ fun EntryProviderScope<NavKey>.draftEntries(
             onExpired = onDraftExpired,
             onLeft = onLeft,
             onBack = onBack,
+        )
+    }
+    entry<ReviewPlace> {
+        ReviewPlaceRoute(
+            onSaved = { itemId -> onItemSaved(AnalysisKind.Place, itemId) },
+            onLeft = onLeft,
+            onBack = onBack,
+            onOpenSwitchKind = onOpenSwitchKind,
+            onSampleFinished = onSampleFinished,
+        )
+    }
+    entry<ReviewContact> {
+        ReviewContactRoute(
+            onSaved = { itemId -> onItemSaved(AnalysisKind.Contact, itemId) },
+            onLeft = onLeft,
+            onBack = onBack,
+            onOpenSwitchKind = onOpenSwitchKind,
+            onSampleFinished = onSampleFinished,
         )
     }
     entry<ReviewWord> {

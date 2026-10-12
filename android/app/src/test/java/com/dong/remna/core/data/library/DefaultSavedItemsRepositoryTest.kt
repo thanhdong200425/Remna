@@ -126,6 +126,36 @@ class DefaultSavedItemsRepositoryTest {
         assertEquals(loaded, repository.items.value.map { it.id })
     }
 
+    @Test
+    fun `a saved place is in the list with the other kinds`() = runTest {
+        api.itemList = listOf(
+            SavedItemFixtures.envelope(SavedItemFixtures.placeDto("p1")),
+            event("e1"),
+            word("w1"),
+        )
+        val repository = repository()
+
+        assertTrue(repository.refresh() is AppResult.Success)
+
+        assertEquals(listOf("p1", "e1", "w1"), repository.items.value.map { it.id })
+        assertTrue(repository.items.value.first() is SavedItem.Place)
+    }
+
+    @Test
+    fun `a saved contact is in the list, and deleting it is one call`() = runTest {
+        api.itemList = listOf(SavedItemFixtures.envelope(SavedItemFixtures.contactDto("c1")), word("w1"))
+        val repository = repository()
+        repository.refresh()
+        val contact = repository.items.value.first()
+        assertTrue(contact is SavedItem.Contact)
+
+        // Remnas cannot know if the contact is in the Contacts app, so it removes nothing there.
+        assertTrue(repository.delete(contact) is AppResult.Success)
+
+        assertEquals(listOf("c1"), api.deletedItemIds)
+        assertEquals(listOf("w1"), repository.items.value.map { it.id })
+    }
+
     /** A backend that has gained a kind must still open in an app that predates it. */
     @Test
     fun `an item of an unknown kind is skipped`() = runTest {
@@ -279,6 +309,20 @@ class DefaultSavedItemsRepositoryTest {
         assertTrue(result is AppResult.Success)
         assertEquals(emptyList<String>(), calendars.deletedEventIds)
         assertEquals(listOf("w1"), api.deletedItemIds)
+    }
+
+    /** Remnas wrote nothing to the map app, so there is nothing to remove on the phone. */
+    @Test
+    fun `deleting a place is one call`() = runTest {
+        api.itemList = listOf(SavedItemFixtures.envelope(SavedItemFixtures.placeDto("p1")))
+        val repository = repository()
+        repository.refresh()
+
+        val result = repository.delete(repository.items.value.single())
+
+        assertTrue(result is AppResult.Success)
+        assertEquals(emptyList<String>(), calendars.deletedEventIds)
+        assertEquals(listOf("p1"), api.deletedItemIds)
     }
 
     /**

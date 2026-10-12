@@ -6,6 +6,8 @@ import com.dong.remna.core.domain.analysis.AnalyzeOutcome
 import com.dong.remna.core.domain.analysis.DraftAnalysis
 import com.dong.remna.core.domain.calendar.CalendarField
 import com.dong.remna.core.domain.calendar.CalendarWarning
+import com.dong.remna.core.domain.contact.ContactCard
+import com.dong.remna.core.domain.place.PlaceCard
 import com.dong.remna.core.domain.vocabulary.CandidateOrigin
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -263,5 +265,115 @@ class AnalyzeResponseMapperTest {
     fun `each kind has the name the server uses`() {
         assertEquals("calendar", AnalysisKind.Calendar.wireName())
         assertEquals("vocabulary", AnalysisKind.Vocabulary.wireName())
+        assertEquals("place", AnalysisKind.Place.wireName())
+        assertEquals("contact", AnalysisKind.Contact.wireName())
+    }
+
+    // --- place ----------------------------------------------------------------------------------
+
+    private fun placeDraftBody(candidates: String) = """
+        {
+          "outcome": "draft",
+          "kind": "place",
+          "analysisId": "an_5",
+          "expiresAt": "2026-09-10T03:00:00.000Z",
+          "draft": { "candidates": $candidates },
+          "alternativeKinds": ["calendar"]
+        }
+    """.trimIndent()
+
+    /** The first place is the main one of the server. The app starts on it. */
+    @Test
+    fun `a place draft maps its candidates, the main one first`() {
+        val outcome = outcomeOf(
+            placeDraftBody(
+                """[
+                  { "name": "Cafe Lumen", "address": "12 Hang Bac, Hanoi", "note": "Egg coffee" },
+                  { "name": null, "address": "27 Nguyen Trai Street", "note": null }
+                ]""",
+            ),
+        )
+
+        val analysis = (outcome as AnalyzeOutcome.Draft).analysis as DraftAnalysis.Place
+        assertEquals(AnalysisKind.Place, analysis.kind)
+        assertEquals("an_5", analysis.analysisId)
+        assertEquals(listOf(AnalysisKind.Calendar), analysis.alternativeKinds)
+        assertEquals(
+            listOf(
+                PlaceCard(name = "Cafe Lumen", address = "12 Hang Bac, Hanoi", note = "Egg coffee"),
+                PlaceCard(name = null, address = "27 Nguyen Trai Street", note = null),
+            ),
+            analysis.draft.candidates,
+        )
+        assertEquals(0, analysis.draft.selected)
+        assertEquals("Cafe Lumen", analysis.draft.card.name)
+    }
+
+    /** The review screen needs a place to show. The server never sends this, so it is a failure. */
+    @Test
+    fun `a place draft with no candidate is a failure`() {
+        assertTrue(decode(placeDraftBody("[]")) is AppResult.Failure)
+    }
+
+    @Test
+    fun `place is read from alternativeKinds`() {
+        val outcome = outcomeOf(calendarDraftBody(""", "alternativeKinds": ["place", "vocabulary"]"""))
+
+        val analysis = (outcome as AnalyzeOutcome.Draft).analysis
+        assertEquals(listOf(AnalysisKind.Place, AnalysisKind.Vocabulary), analysis.alternativeKinds)
+    }
+
+    // --- contact --------------------------------------------------------------------------------
+
+    private fun contactDraftBody(candidates: String) = """
+        {
+          "outcome": "draft",
+          "kind": "contact",
+          "analysisId": "an_6",
+          "expiresAt": "2026-09-10T03:00:00.000Z",
+          "draft": { "candidates": $candidates },
+          "alternativeKinds": ["place"]
+        }
+    """.trimIndent()
+
+    /** Invented values. The phone numbers are not real, and the domain is example.com. */
+    @Test
+    fun `a contact draft maps phones and emails, the main contact first`() {
+        val outcome = outcomeOf(
+            contactDraftBody(
+                """[
+                  { "name": "Anna Tran", "company": "Northwind Studio", "jobTitle": null,
+                    "phones": ["+84 90 555 0101", "+84 24 555 0102"], "emails": ["anna@example.com"] },
+                  { "name": "Minh Le", "company": null, "jobTitle": null, "phones": [], "emails": ["minh@example.com"] }
+                ]""",
+            ),
+        )
+
+        val analysis = (outcome as AnalyzeOutcome.Draft).analysis as DraftAnalysis.Contact
+        assertEquals(AnalysisKind.Contact, analysis.kind)
+        assertEquals(listOf(AnalysisKind.Place), analysis.alternativeKinds)
+        assertEquals(
+            ContactCard(
+                name = "Anna Tran",
+                company = "Northwind Studio",
+                phones = listOf("+84 90 555 0101", "+84 24 555 0102"),
+                emails = listOf("anna@example.com"),
+            ),
+            analysis.draft.card,
+        )
+        assertEquals(listOf("minh@example.com"), analysis.draft.candidates[1].emails)
+    }
+
+    @Test
+    fun `a contact draft with no candidate is a failure`() {
+        assertTrue(decode(contactDraftBody("[]")) is AppResult.Failure)
+    }
+
+    /** The same screenshot again: the server answers with the place that is saved already. */
+    @Test
+    fun `an existing place item keeps its id and its kind`() {
+        val outcome = outcomeOf("""{ "outcome": "existing_item", "kind": "place", "item": { "id": "place_1" } }""")
+
+        assertEquals(AnalyzeOutcome.ExistingItem(kind = AnalysisKind.Place, itemId = "place_1"), outcome)
     }
 }

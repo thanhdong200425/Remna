@@ -39,6 +39,17 @@ object RemnaColors {
     val WarningRing = Color(0xFFC79A00)
     val WarningFill = Color(0xFFFFF9E8)
 
+    /**
+     * The colours of the two kinds added in step 3: a soft fill and an ink on it, like
+     * [PrimarySoft] with [OnPrimarySoft] for an event and [SuccessSoft] with [Success] for a word.
+     * The user picked them on 2026-10-12 from three rendered sets ("moss and violet"). Both are far
+     * from [Warning] and [Error], which already have a meaning in the app.
+     */
+    val PlaceSoft = Color(0xFFE2EFD9)
+    val Place = Color(0xFF2F5220)
+    val ContactSoft = Color(0xFFE9E6F7)
+    val Contact = Color(0xFF36297A)
+
     val Outline = Color(0xFFC8CFDB)
     val Divider = Color(0xFFEAEEF3)
 

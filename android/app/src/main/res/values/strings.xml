@@ -19,13 +19,13 @@
     <string name="home_title">Remnas</string>
     <string name="home_search_label">Search saved items</string>
     <string name="home_hero_eyebrow">SCREENSHOTS</string>
-    <string name="home_hero_title">Turn a screenshot into an event or a word.</string>
+    <string name="home_hero_title">Turn a screenshot into an event, a word, a place or a contact.</string>
     <string name="home_hero_body">You review every field before anything is saved.</string>
     <string name="home_choose_screenshot">Choose screenshot</string>
     <string name="home_resume_draft">Resume draft</string>
     <string name="home_recent">Recent</string>
     <string name="home_see_all">See all</string>
-    <string name="home_empty">Your confirmed events and words will appear here.</string>
+    <string name="home_empty">Your saved items will appear here.</string>
 
     <!-- Shared controls -->
     <string name="nav_home">Home</string>
@@ -78,7 +78,7 @@
     <string name="preview_cancel">Cancel</string>
     <string name="preview_analyze">Analyze</string>
     <string name="preview_retry">Retry</string>
-    <string name="preview_unsupported_title">No event or word in this one</string>
+    <string name="preview_unsupported_title">Nothing to save in this one</string>
     <string name="preview_back_home">Back home</string>
     <string name="preview_try_another">Try another</string>
 
@@ -260,7 +260,7 @@
     <string name="library_group_this_week">This week</string>
     <string name="library_group_earlier">Earlier</string>
     <string name="library_empty_title">Nothing saved yet</string>
-    <string name="library_empty_body">Share a screenshot to Remnas, or choose one here. Confirmed events and words land in this list.</string>
+    <string name="library_empty_body">Share a screenshot to Remnas, or choose one here. Saved items land in this list.</string>
     <string name="library_no_match_search">Nothing here matches that search.</string>
     <string name="library_no_events">No events saved yet.</string>
     <string name="library_no_words">No words saved yet.</string>
@@ -386,9 +386,9 @@
       The strings here are the ones in that drawing. They were never reviewed word by word.
       choose-word and review-word were not in the drawing, so demo_word_help is new copy.
 
-      The intro names six kinds and six apps. Only Event and Word work in this build, and Word
-      goes to the Remnas library, not to Anki. The user chose to show all six in the intro
-      (2026-10-11). Update intro_body_2 and the intro lists when that changes.
+      The intro names six kinds and six apps. Four kinds work since step 3: Event, Word, Place and
+      Contact. Task and Note are not built. The user chose to show all six in the intro
+      (2026-10-11). Update intro_body_2 and the intro lists when the kinds change.
     -->
     <string name="onboarding_skip">Skip</string>
 

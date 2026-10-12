@@ -39,6 +39,8 @@ import com.dong.remna.core.domain.analysis.KindChoices
 internal fun AnalysisKind.labelRes(): Int = when (this) {
     AnalysisKind.Calendar -> R.string.kind_calendar
     AnalysisKind.Vocabulary -> R.string.kind_vocabulary
+    AnalysisKind.Place -> R.string.kind_place
+    AnalysisKind.Contact -> R.string.kind_contact
 }
 
 /**

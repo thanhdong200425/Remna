@@ -18,7 +18,13 @@ import kotlin.time.ExperimentalTime
  */
 fun savedItemTitle(item: SavedItem): String = when (item) {
     is SavedItem.Event -> item.title
+
     is SavedItem.Word -> item.term
+
+    // A place always has one of the two. The address is the title of a place with no name.
+    is SavedItem.Place -> item.name ?: item.address.orEmpty()
+
+    is SavedItem.Contact -> item.name
 }
 
 /**
@@ -27,7 +33,14 @@ fun savedItemTitle(item: SavedItem): String = when (item) {
  */
 fun savedItemSubtitle(item: SavedItem): String = when (item) {
     is SavedItem.Event -> CalendarLabels.instantMedium(item.startAt, item.timeZone)
+
     is SavedItem.Word -> listOfNotNull(item.partOfSpeech, item.definition).joinToString(" · ")
+
+    // The address, when it is not the title already. Else the note.
+    is SavedItem.Place -> (if (item.name != null) item.address else null) ?: item.note.orEmpty()
+
+    // The company, or the first way to reach the person. A contact always has a phone or an email.
+    is SavedItem.Contact -> item.company ?: item.phones.firstOrNull() ?: item.emails.firstOrNull().orEmpty()
 }
 
 @Composable

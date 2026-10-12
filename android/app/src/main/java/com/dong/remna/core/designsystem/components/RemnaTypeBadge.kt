@@ -45,6 +45,20 @@ fun kindTone(kind: AnalysisKind): RemnaKindTone = when (kind) {
         icon = RemnaIconName.Word,
         labelRes = R.string.kind_vocabulary,
     )
+
+    AnalysisKind.Place -> RemnaKindTone(
+        background = RemnaColors.PlaceSoft,
+        color = RemnaColors.Place,
+        icon = RemnaIconName.Pin,
+        labelRes = R.string.kind_place,
+    )
+
+    AnalysisKind.Contact -> RemnaKindTone(
+        background = RemnaColors.ContactSoft,
+        color = RemnaColors.Contact,
+        icon = RemnaIconName.Profile,
+        labelRes = R.string.kind_contact,
+    )
 }
 
 /** The small capsule that says what a saved item is. Port of `TypeBadge`. */

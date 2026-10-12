@@ -113,6 +113,8 @@ internal fun SwitchKindScreen(
             title = when (uiState.target) {
                 AnalysisKind.Calendar -> stringResource(R.string.switch_kind_title_calendar)
                 AnalysisKind.Vocabulary -> stringResource(R.string.switch_kind_title_vocabulary)
+                AnalysisKind.Place -> stringResource(R.string.switch_kind_title_place)
+                AnalysisKind.Contact -> stringResource(R.string.switch_kind_title_contact)
                 null -> null
             },
             onLeadingClick = onBack,
