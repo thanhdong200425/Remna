@@ -9,6 +9,8 @@ import com.dong.remna.core.domain.analysis.DraftAnalysis
 import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.domain.contact.ContactDraft
 import com.dong.remna.core.domain.place.PlaceDraft
+import com.dong.remna.core.domain.reminder.ReminderDraft
+import com.dong.remna.core.domain.task.TaskDraft
 import com.dong.remna.core.domain.vocabulary.VocabularyCandidate
 import com.dong.remna.core.domain.vocabulary.VocabularyCard
 import com.dong.remna.core.domain.vocabulary.VocabularyDraft
@@ -20,6 +22,8 @@ private const val KIND_CALENDAR = "calendar"
 private const val KIND_VOCABULARY = "vocabulary"
 private const val KIND_PLACE = "place"
 private const val KIND_CONTACT = "contact"
+private const val KIND_TASK = "task"
+private const val KIND_REMINDER = "reminder"
 
 /**
  * [AnalyzeResponseDto] to the domain, or a failure describing what the body was missing.
@@ -50,6 +54,8 @@ fun AnalysisKind.wireName(): String = when (this) {
     AnalysisKind.Vocabulary -> KIND_VOCABULARY
     AnalysisKind.Place -> KIND_PLACE
     AnalysisKind.Contact -> KIND_CONTACT
+    AnalysisKind.Task -> KIND_TASK
+    AnalysisKind.Reminder -> KIND_REMINDER
 }
 
 private fun String.toAnalysisKind(): AnalysisKind? = when (this) {
@@ -57,6 +63,8 @@ private fun String.toAnalysisKind(): AnalysisKind? = when (this) {
     KIND_VOCABULARY -> AnalysisKind.Vocabulary
     KIND_PLACE -> AnalysisKind.Place
     KIND_CONTACT -> AnalysisKind.Contact
+    KIND_TASK -> AnalysisKind.Task
+    KIND_REMINDER -> AnalysisKind.Reminder
     else -> null
 }
 
@@ -103,6 +111,23 @@ private fun AnalyzeResponseDto.toDraft(json: Json): AppResult<AnalyzeOutcome.Dra
                 expiresAt = expiry,
                 alternativeKinds = alternatives,
                 draft = json.decodeFromJsonElement(ContactDraft.serializer(), body),
+            )
+
+            // Like a place: the wire shape, with its time zone, is the shape of the domain type.
+            KIND_TASK -> DraftAnalysis.Task(
+                reused = reused,
+                analysisId = id,
+                expiresAt = expiry,
+                alternativeKinds = alternatives,
+                draft = json.decodeFromJsonElement(TaskDraft.serializer(), body),
+            )
+
+            KIND_REMINDER -> DraftAnalysis.Reminder(
+                reused = reused,
+                analysisId = id,
+                expiresAt = expiry,
+                alternativeKinds = alternatives,
+                draft = json.decodeFromJsonElement(ReminderDraft.serializer(), body),
             )
 
             else -> return malformed("Unknown analysis kind '$kind'.")

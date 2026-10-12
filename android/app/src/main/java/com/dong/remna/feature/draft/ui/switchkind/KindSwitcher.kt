@@ -41,6 +41,8 @@ internal fun AnalysisKind.labelRes(): Int = when (this) {
     AnalysisKind.Vocabulary -> R.string.kind_vocabulary
     AnalysisKind.Place -> R.string.kind_place
     AnalysisKind.Contact -> R.string.kind_contact
+    AnalysisKind.Task -> R.string.kind_task
+    AnalysisKind.Reminder -> R.string.kind_reminder
 }
 
 /**

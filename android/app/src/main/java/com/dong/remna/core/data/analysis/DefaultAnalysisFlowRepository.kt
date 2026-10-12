@@ -32,6 +32,10 @@ import com.dong.remna.core.domain.contact.ContactCard
 import com.dong.remna.core.domain.contact.ContactDraft
 import com.dong.remna.core.domain.place.PlaceCard
 import com.dong.remna.core.domain.place.PlaceDraft
+import com.dong.remna.core.domain.reminder.ReminderCard
+import com.dong.remna.core.domain.reminder.ReminderDraft
+import com.dong.remna.core.domain.task.TaskCard
+import com.dong.remna.core.domain.task.TaskDraft
 import com.dong.remna.core.domain.vocabulary.VocabularyCandidate
 import com.dong.remna.core.domain.vocabulary.VocabularyCard
 import kotlinx.coroutines.CoroutineDispatcher
@@ -402,6 +406,67 @@ constructor(
             // The flow is left exactly as it is, so the user can tap Save contact again.
             is AppResult.Failure -> return response
 
+            is AppResult.Success -> response.data
+        }
+        val itemId = envelope.item?.id
+            ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("Finalize returned no item.")))
+
+        screenshots.delete(current.pendingScreenshot?.uri)
+        return dataStore.clear().map { itemId }
+    }
+
+    /** The task twin of [updatePlaceDraft]. */
+    override suspend fun updateTaskDraft(draft: TaskDraft): AppResult<Unit> = writeLock.withLock {
+        val current = dataStore.read()
+        val analysis = current.analysis as? DraftAnalysis.Task ?: return AppResult.Success(Unit)
+        dataStore.write(
+            current.copy(
+                analysis = analysis.copy(draft = draft),
+                draftEdited = current.draftEdited || draft.candidates != analysis.draft.candidates,
+            ),
+        )
+    }
+
+    /** One call, then clear, like [confirmPlace]. The calendar is a button on the saved task. */
+    override suspend fun confirmTask(card: TaskCard): AppResult<String> = writeLock.withLock {
+        val current = dataStore.read()
+        val analysis = current.analysis as? DraftAnalysis.Task
+            ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("No task to confirm.")))
+        finalizeAndClear(current) { api.finalizeTask(analysis.analysisId, card.toBody()) }
+    }
+
+    /** The reminder twin of [updatePlaceDraft]. */
+    override suspend fun updateReminderDraft(draft: ReminderDraft): AppResult<Unit> = writeLock.withLock {
+        val current = dataStore.read()
+        val analysis = current.analysis as? DraftAnalysis.Reminder ?: return AppResult.Success(Unit)
+        dataStore.write(
+            current.copy(
+                analysis = analysis.copy(draft = draft),
+                draftEdited = current.draftEdited || draft.candidates != analysis.draft.candidates,
+            ),
+        )
+    }
+
+    /** One call, then clear, like [confirmTask]. */
+    override suspend fun confirmReminder(card: ReminderCard): AppResult<String> = writeLock.withLock {
+        val current = dataStore.read()
+        val analysis = current.analysis as? DraftAnalysis.Reminder
+            ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("No reminder to confirm.")))
+        finalizeAndClear(current) { api.finalizeReminder(analysis.analysisId, card.toBody()) }
+    }
+
+    /**
+     * The finalize of a kind that writes nothing to the device: one call, then the cached
+     * screenshot is deleted and the flow cleared. A failure leaves the flow as it is, so the user
+     * can tap Save again. Called with [writeLock] held.
+     */
+    private suspend fun finalizeAndClear(
+        current: PersistedFlow,
+        finalize: suspend () -> FinalizeEnvelopeDto,
+    ): AppResult<String> {
+        val response = withContext(ioDispatcher) { apiCall(connectivity) { finalize() } }
+        val envelope = when (response) {
+            is AppResult.Failure -> return response
             is AppResult.Success -> response.data
         }
         val itemId = envelope.item?.id

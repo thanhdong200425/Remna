@@ -3,6 +3,8 @@
 package com.dong.remna.core.domain.library
 
 import com.dong.remna.core.domain.analysis.AnalysisKind
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
@@ -116,4 +118,58 @@ sealed interface SavedItem {
     ) : SavedItem {
         override val kind: AnalysisKind get() = AnalysisKind.Contact
     }
+
+    /**
+     * A saved task. It has a [title], and a [dueTime] only together with a [dueDate]. The two are
+     * wall-clock values in [timeZone], the zone of the phone when the screenshot was analyzed.
+     *
+     * [calendarEventId] is the Android event that "Add to calendar" wrote, or null. Like the event
+     * of a saved [Event], it exists only here, so a delete removes that event first.
+     */
+    data class Task(
+        override val id: String,
+        val title: String,
+        val dueDate: LocalDate?,
+        val dueTime: LocalTime?,
+        val timeZone: TimeZone,
+        val note: String?,
+        override val createdAt: Instant,
+        override val screenshot: ScreenshotAccess? = null,
+        val calendarEventId: String? = null,
+    ) : SavedItem {
+        override val kind: AnalysisKind get() = AnalysisKind.Task
+    }
+
+    /**
+     * A saved reminder: something to do at [date] and [time], wall-clock values in [timeZone].
+     * [calendarEventId] works as in [Task].
+     */
+    data class Reminder(
+        override val id: String,
+        val title: String,
+        val date: LocalDate,
+        val time: LocalTime,
+        val timeZone: TimeZone,
+        val note: String?,
+        override val createdAt: Instant,
+        override val screenshot: ScreenshotAccess? = null,
+        val calendarEventId: String? = null,
+    ) : SavedItem {
+        override val kind: AnalysisKind get() = AnalysisKind.Reminder
+    }
 }
+
+/** A task or a reminder with [eventId] as its calendar event. Any other item comes back as it is. */
+fun SavedItem.withCalendarEvent(eventId: String?): SavedItem = when (this) {
+    is SavedItem.Task -> copy(calendarEventId = eventId)
+    is SavedItem.Reminder -> copy(calendarEventId = eventId)
+    is SavedItem.Event, is SavedItem.Word, is SavedItem.Place, is SavedItem.Contact -> this
+}
+
+/** The calendar event of a task or a reminder, or null for an item that has none. */
+val SavedItem.calendarEventIdOrNull: String?
+    get() = when (this) {
+        is SavedItem.Task -> calendarEventId
+        is SavedItem.Reminder -> calendarEventId
+        is SavedItem.Event, is SavedItem.Word, is SavedItem.Place, is SavedItem.Contact -> null
+    }

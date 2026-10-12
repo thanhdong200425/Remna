@@ -43,6 +43,18 @@ internal fun HandOff.intents(): List<Intent> = when (this) {
             putExtra(FINISH_ON_SAVE, true)
         },
     )
+
+    // The chooser always opens, also when the user once picked "always" for text: the right app
+    // differs from one task to the next.
+    is HandOff.ShareText -> listOf(
+        Intent.createChooser(
+            Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, text)
+            },
+            null,
+        ),
+    )
 }
 
 /** The three places the form has for a phone, and for an email. A fourth value has no place. */

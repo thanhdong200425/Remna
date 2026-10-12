@@ -4,6 +4,8 @@ package com.dong.remna.core.data.library
 
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.testing.SavedItemFixtures
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.serialization.SerializationException
 import org.junit.Assert.assertEquals
@@ -182,6 +184,68 @@ class SavedItemMapperTest {
         assertNull(item.jobTitle)
         assertEquals(listOf("+84 90 555 0101", "+84 24 555 0102"), item.phones)
         assertEquals(listOf("anna@example.com"), item.emails)
+    }
+
+    /** The body `task.handler.ts` builds. `calendarEventId` is `Item.externalId` on the server. */
+    @Test
+    fun `decodes a task envelope with its due date, zone and calendar event`() {
+        val envelope = SavedItemFixtures.JSON.decodeFromString(
+            SavedItemEnvelopeDto.serializer(),
+            """
+            {"outcome":"existing_item","kind":"task","reused":true,
+             "item":{"id":"task-1","title":"Send the report","dueDate":"2026-10-16","dueTime":"17:00",
+                     "timeZone":"Asia/Ho_Chi_Minh","note":null,"calendarEventId":"4021",
+                     "createdAt":"2026-10-12T02:00:00.000Z"}}
+            """.trimIndent(),
+        )
+
+        val item = mapper.toDomain(envelope) as SavedItem.Task
+
+        assertEquals("Send the report", item.title)
+        assertEquals(LocalDate(2026, 10, 16), item.dueDate)
+        assertEquals(LocalTime(17, 0), item.dueTime)
+        assertEquals(TimeZone.of("Asia/Ho_Chi_Minh"), item.timeZone)
+        assertEquals("4021", item.calendarEventId)
+    }
+
+    @Test
+    fun `a task with no due date and no calendar event decodes`() {
+        val envelope = SavedItemFixtures.JSON.decodeFromString(
+            SavedItemEnvelopeDto.serializer(),
+            """
+            {"kind":"task",
+             "item":{"id":"task-2","title":"Buy milk","dueDate":null,"dueTime":null,
+                     "timeZone":"Asia/Ho_Chi_Minh","note":"Two bottles","calendarEventId":null,
+                     "createdAt":"2026-10-12T02:00:00.000Z"}}
+            """.trimIndent(),
+        )
+
+        val item = mapper.toDomain(envelope) as SavedItem.Task
+
+        assertNull(item.dueDate)
+        assertNull(item.dueTime)
+        assertNull(item.calendarEventId)
+        assertEquals("Two bottles", item.note)
+    }
+
+    @Test
+    fun `decodes a reminder envelope`() {
+        val envelope = SavedItemFixtures.JSON.decodeFromString(
+            SavedItemEnvelopeDto.serializer(),
+            """
+            {"kind":"reminder",
+             "item":{"id":"reminder-1","title":"Call mom","date":"2026-10-12","time":"18:00",
+                     "timeZone":"Asia/Ho_Chi_Minh","note":null,"calendarEventId":null,
+                     "createdAt":"2026-10-12T02:00:00.000Z"}}
+            """.trimIndent(),
+        )
+
+        val item = mapper.toDomain(envelope) as SavedItem.Reminder
+
+        assertEquals("Call mom", item.title)
+        assertEquals(LocalDate(2026, 10, 12), item.date)
+        assertEquals(LocalTime(18, 0), item.time)
+        assertNull(item.calendarEventId)
     }
 
     /** `ankiNoteId` is `Item.externalId` on the server: the note that holds the word in AnkiDroid. */

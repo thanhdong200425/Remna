@@ -5,10 +5,14 @@ package com.dong.remna.core.testing
 import com.dong.remna.core.data.library.CalendarItemDto
 import com.dong.remna.core.data.library.ContactItemDto
 import com.dong.remna.core.data.library.PlaceItemDto
+import com.dong.remna.core.data.library.ReminderItemDto
 import com.dong.remna.core.data.library.SavedItemEnvelopeDto
+import com.dong.remna.core.data.library.TaskItemDto
 import com.dong.remna.core.data.library.VocabularyItemDto
 import com.dong.remna.core.data.network.NetworkModule
 import com.dong.remna.core.domain.library.SavedItem
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -98,6 +102,44 @@ object SavedItemFixtures {
         createdAt = Instant.parse(createdAt),
     )
 
+    fun task(
+        id: String,
+        title: String = "Task $id",
+        dueDate: LocalDate? = LocalDate(2026, 9, 11),
+        dueTime: LocalTime? = LocalTime(17, 0),
+        note: String? = null,
+        calendarEventId: String? = null,
+        createdAt: String = "2026-09-07T00:00:00.000Z",
+    ): SavedItem.Task = SavedItem.Task(
+        id = id,
+        title = title,
+        dueDate = dueDate,
+        dueTime = dueTime,
+        timeZone = ZONE,
+        note = note,
+        createdAt = Instant.parse(createdAt),
+        calendarEventId = calendarEventId,
+    )
+
+    fun reminder(
+        id: String,
+        title: String = "Reminder $id",
+        date: LocalDate = LocalDate(2026, 9, 8),
+        time: LocalTime = LocalTime(18, 0),
+        note: String? = null,
+        calendarEventId: String? = null,
+        createdAt: String = "2026-09-07T01:00:00.000Z",
+    ): SavedItem.Reminder = SavedItem.Reminder(
+        id = id,
+        title = title,
+        date = date,
+        time = time,
+        timeZone = ZONE,
+        note = note,
+        createdAt = Instant.parse(createdAt),
+        calendarEventId = calendarEventId,
+    )
+
     fun eventDto(
         id: String,
         title: String = "Event $id",
@@ -185,6 +227,16 @@ object SavedItemFixtures {
     fun envelope(dto: ContactItemDto): SavedItemEnvelopeDto = SavedItemEnvelopeDto(
         kind = "contact",
         item = JSON.encodeToJsonElement(ContactItemDto.serializer(), dto).jsonObject,
+    )
+
+    fun envelope(dto: TaskItemDto): SavedItemEnvelopeDto = SavedItemEnvelopeDto(
+        kind = "task",
+        item = JSON.encodeToJsonElement(TaskItemDto.serializer(), dto).jsonObject,
+    )
+
+    fun envelope(dto: ReminderItemDto): SavedItemEnvelopeDto = SavedItemEnvelopeDto(
+        kind = "reminder",
+        item = JSON.encodeToJsonElement(ReminderItemDto.serializer(), dto).jsonObject,
     )
 
     /** The same instance the app decodes responses with. */

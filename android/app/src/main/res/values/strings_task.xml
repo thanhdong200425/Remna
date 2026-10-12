@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      The task and reminder kinds, new in step 4. They follow the plan the user approved on
+      2026-10-12. They are in their own file, like the place and contact texts.
+    -->
+
+    <!-- The names of the kinds: on the badge, on a kind chip, and in the question of a switch. -->
+    <string name="kind_task">Task</string>
+    <string name="kind_reminder">Reminder</string>
+
+    <!-- The switch screen, and the message when the screenshot holds nothing of that kind. -->
+    <string name="switch_kind_title_task">Looking for a task</string>
+    <string name="switch_kind_not_found_task">Remnas found no task in this screenshot.</string>
+    <string name="switch_kind_title_reminder">Looking for a reminder</string>
+    <string name="switch_kind_not_found_reminder">Remnas found no reminder in this screenshot.</string>
+
+    <!-- The review screen of a task. A task needs a title. A due time needs a due date. -->
+    <string name="task_title">Review task</string>
+    <string name="task_field_title">Title</string>
+    <string name="task_field_due_date">Due date</string>
+    <string name="task_field_due_time">Due time</string>
+    <string name="task_field_note">Note</string>
+    <string name="task_clear_due">Remove the due date</string>
+    <string name="task_invalid">Add a title first.</string>
+    <string name="task_choose_different">Choose a different task</string>
+    <string name="task_choose_title">Tasks in this screenshot</string>
+    <string name="task_save">Save task</string>
+
+    <!-- The review screen of a reminder. A reminder needs a title, a date and a time. -->
+    <string name="reminder_title">Review reminder</string>
+    <string name="reminder_field_title">Title</string>
+    <string name="reminder_field_date">Date</string>
+    <string name="reminder_field_time">Time</string>
+    <string name="reminder_field_note">Note</string>
+    <string name="reminder_past">This time has passed.</string>
+    <string name="reminder_invalid">Add a title, a date and a time first.</string>
+    <string name="reminder_choose_different">Choose a different reminder</string>
+    <string name="reminder_choose_title">Reminders in this screenshot</string>
+    <string name="reminder_save">Save reminder</string>
+
+    <!-- The library. -->
+    <string name="library_filter_tasks">Tasks</string>
+    <string name="library_no_tasks">No tasks saved yet.</string>
+    <string name="library_filter_reminders">Reminders</string>
+    <string name="library_no_reminders">No reminders saved yet.</string>
+
+    <!--
+      The screens of a saved task and a saved reminder. "Add to calendar" writes an event into the
+      calendar that events use. After that, the button opens the event. The share buttons open the
+      share sheet of Android with plain text.
+    -->
+    <string name="item_task_title">Saved task</string>
+    <string name="item_task_loading">Loading task…</string>
+    <string name="item_task_screenshot_label">Original task screenshot</string>
+    <string name="item_task_no_due">No due date</string>
+    <string name="item_send_to_todo_app">Send to a to-do app</string>
+    <string name="item_delete_task">Delete task and screenshot</string>
+    <string name="item_delete_task_title">Delete task?</string>
+    <string name="item_delete_task_body">Remnas will delete the saved task and its screenshot. If you added it to your calendar, that event is deleted too.</string>
+
+    <string name="item_reminder_title">Saved reminder</string>
+    <string name="item_reminder_loading">Loading reminder…</string>
+    <string name="item_reminder_screenshot_label">Original reminder screenshot</string>
+    <string name="item_send_to_reminder_app">Send to a reminder app</string>
+    <string name="item_delete_reminder">Delete reminder and screenshot</string>
+    <string name="item_delete_reminder_title">Delete reminder?</string>
+    <string name="item_delete_reminder_body">Remnas will delete the saved reminder and its screenshot. If you added it to your calendar, that event is deleted too.</string>
+
+    <string name="item_add_to_calendar">Add to calendar</string>
+    <string name="item_open_event_in_calendar">Open in calendar</string>
+    <string name="item_in_calendar">In your calendar, with an alert at the time.</string>
+    <string name="item_in_calendar_all_day">In your calendar, as an all-day event.</string>
+    <string name="item_calendar_permission">Remnas needs calendar access to add this. Allow it, then tap Add to calendar again.</string>
+    <string name="item_calendar_permission_blocked">Calendar access is turned off for Remnas. Turn it on in Settings, then tap Add to calendar again.</string>
+    <string name="item_calendar_write_failed">Android would not add this to your calendar. Tap Add to calendar again.</string>
+
+    <!-- The text the share buttons send, one line each: the title, this line, and the note. -->
+    <string name="share_task_due">Due: %1$s</string>
+    <string name="share_reminder_at">When: %1$s</string>
+</resources>

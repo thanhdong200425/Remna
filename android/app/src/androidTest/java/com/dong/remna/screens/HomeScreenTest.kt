@@ -137,7 +137,9 @@ class HomeScreenTest {
         )
 
         compose.onNodeWithText("Choose screenshot").assertIsDisplayed()
-        compose.onNodeWithText("Turn a screenshot into an event, a word, a place or a contact.").assertIsDisplayed()
+        compose.onNodeWithText(
+            "Turn a screenshot into an event, a word, a place, a contact, a task or a reminder.",
+        ).assertIsDisplayed()
     }
 
     /** The account actions are on the Profile tab. Home only opens it, from the nav bar. */

@@ -25,6 +25,10 @@ import com.dong.remna.core.domain.contact.ContactCard
 import com.dong.remna.core.domain.contact.ContactDraft
 import com.dong.remna.core.domain.place.PlaceCard
 import com.dong.remna.core.domain.place.PlaceDraft
+import com.dong.remna.core.domain.reminder.ReminderCard
+import com.dong.remna.core.domain.reminder.ReminderDraft
+import com.dong.remna.core.domain.task.TaskCard
+import com.dong.remna.core.domain.task.TaskDraft
 import com.dong.remna.core.domain.vocabulary.CandidateOrigin
 import com.dong.remna.core.domain.vocabulary.VocabularyCandidate
 import com.dong.remna.core.domain.vocabulary.VocabularyCard
@@ -1138,6 +1142,97 @@ class DefaultAnalysisFlowRepositoryTest {
 
         assertTrue(repository.confirmPlace(lumen) is AppResult.Failure)
         assertTrue(api.finalizedPlaces.isEmpty())
+    }
+
+    // --- task and reminder ------------------------------------------------------------------------
+
+    private val report = TaskCard(title = "Send the report", dueDate = "2026-10-16")
+    private val milk = TaskCard(title = "Buy milk")
+
+    private val taskAnalysis = DraftAnalysis.Task(
+        analysisId = "an_task",
+        expiresAt = "2026-09-10T00:00:00.000Z",
+        draft = TaskDraft(candidates = listOf(report, milk), timeZone = "Asia/Ho_Chi_Minh"),
+    )
+
+    private val reminderAnalysis = DraftAnalysis.Reminder(
+        analysisId = "an_reminder",
+        expiresAt = "2026-09-10T00:00:00.000Z",
+        draft = ReminderDraft(
+            candidates = listOf(ReminderCard(title = "Call mom", date = "2026-10-12", time = "18:00")),
+            timeZone = "Asia/Ho_Chi_Minh",
+        ),
+    )
+
+    @Test
+    fun `an edit marks the task draft as edited, and choosing another task does not`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(analysis = taskAnalysis))
+        val repository = repository(store)
+
+        repository.updateTaskDraft(taskAnalysis.draft.select(1))
+        assertFalse(store.read().draftEdited)
+        assertEquals(1, (store.read().analysis as DraftAnalysis.Task).draft.selected)
+
+        repository.updateTaskDraft(taskAnalysis.draft.select(1).withCard(milk.copy(note = "Two bottles")))
+        assertTrue(store.read().draftEdited)
+    }
+
+    /** A task writes nothing to the calendar at Save: "Add to calendar" is a button on the item. */
+    @Test
+    fun `confirmTask sends the reviewed task, empties the flow and writes no calendar event`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(pendingScreenshot = staged, analysis = taskAnalysis))
+        val repository = repository(store)
+
+        assertEquals(AppResult.Success("task-1"), repository.confirmTask(report.copy(dueTime = "17:00")))
+
+        assertEquals(
+            listOf(TaskBodyDto(title = "Send the report", dueDate = "2026-10-16", dueTime = "17:00", note = null)),
+            api.finalizedTasks,
+        )
+        assertEquals(emptyFlow, store.read())
+        assertEquals(listOf(staged.uri), cache.deleted)
+        assertTrue(calendars.createdEvents.isEmpty())
+    }
+
+    @Test
+    fun `a failed confirmReminder keeps the flow so Save can be tapped again`() = runTest {
+        val store = store()
+        val before = PersistedFlow(pendingScreenshot = staged, analysis = reminderAnalysis)
+        store.write(before)
+        api.finalizeReminderFailure = FakeRemnaApi.httpError(
+            422,
+            """{"code":"INVALID_REMINDER_DRAFT","message":"Review the highlighted reminder fields."}""",
+        )
+        val repository = repository(store)
+
+        assertTrue(repository.confirmReminder(reminderAnalysis.draft.card) is AppResult.Failure)
+        assertEquals(before, store.read())
+        assertTrue(cache.deleted.isEmpty())
+    }
+
+    @Test
+    fun `confirmReminder sends the reviewed reminder`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(analysis = reminderAnalysis))
+        val repository = repository(store)
+
+        assertEquals(AppResult.Success("reminder-1"), repository.confirmReminder(reminderAnalysis.draft.card))
+        assertEquals(
+            listOf(ReminderBodyDto(title = "Call mom", date = "2026-10-12", time = "18:00", note = null)),
+            api.finalizedReminders,
+        )
+    }
+
+    @Test
+    fun `confirmTask fails with no request when the flow holds no task draft`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(analysis = reminderAnalysis))
+        val repository = repository(store)
+
+        assertTrue(repository.confirmTask(report) is AppResult.Failure)
+        assertTrue(api.finalizedTasks.isEmpty())
     }
 
     /** The server's answer to a switch from the calendar draft to a place draft. */

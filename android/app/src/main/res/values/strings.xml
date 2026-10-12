@@ -19,7 +19,7 @@
     <string name="home_title">Remnas</string>
     <string name="home_search_label">Search saved items</string>
     <string name="home_hero_eyebrow">SCREENSHOTS</string>
-    <string name="home_hero_title">Turn a screenshot into an event, a word, a place or a contact.</string>
+    <string name="home_hero_title">Turn a screenshot into an event, a word, a place, a contact, a task or a reminder.</string>
     <string name="home_hero_body">You review every field before anything is saved.</string>
     <string name="home_choose_screenshot">Choose screenshot</string>
     <string name="home_resume_draft">Resume draft</string>
@@ -386,9 +386,11 @@
       The strings here are the ones in that drawing. They were never reviewed word by word.
       choose-word and review-word were not in the drawing, so demo_word_help is new copy.
 
-      The intro names six kinds and six apps. Four kinds work since step 3: Event, Word, Place and
-      Contact. Task and Note are not built. The user chose to show all six in the intro
-      (2026-10-11). Update intro_body_2 and the intro lists when the kinds change.
+      The intro names six kinds and six apps. Five of them work since step 4: Event, Word, Place,
+      Contact and Task. Note is not built. Reminder works too, and the intro does not name it yet:
+      the intro and the landing page change in their own step (PLAN.md). The user chose to show
+      all six in the intro (2026-10-11). Update intro_body_2 and the intro lists when the kinds
+      change.
     -->
     <string name="onboarding_skip">Skip</string>
 

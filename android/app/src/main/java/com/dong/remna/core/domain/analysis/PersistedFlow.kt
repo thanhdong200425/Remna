@@ -3,6 +3,8 @@ package com.dong.remna.core.domain.analysis
 import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.domain.contact.ContactDraft
 import com.dong.remna.core.domain.place.PlaceDraft
+import com.dong.remna.core.domain.reminder.ReminderDraft
+import com.dong.remna.core.domain.task.TaskDraft
 import com.dong.remna.core.domain.vocabulary.VocabularyCard
 import com.dong.remna.core.domain.vocabulary.VocabularyDraft
 import kotlinx.serialization.SerialName
@@ -22,6 +24,12 @@ enum class AnalysisKind {
 
     @SerialName("contact")
     Contact,
+
+    @SerialName("task")
+    Task,
+
+    @SerialName("reminder")
+    Reminder,
 }
 
 /**
@@ -147,6 +155,32 @@ sealed interface DraftAnalysis {
         val draft: ContactDraft,
     ) : DraftAnalysis {
         override val kind: AnalysisKind get() = AnalysisKind.Contact
+    }
+
+    /** Like [Place]: the chosen task and the user's edits are inside [draft]. */
+    @Serializable
+    @SerialName("task")
+    data class Task(
+        override val reused: Boolean = false,
+        override val analysisId: String,
+        override val expiresAt: String,
+        override val alternativeKinds: List<AnalysisKind> = emptyList(),
+        val draft: TaskDraft,
+    ) : DraftAnalysis {
+        override val kind: AnalysisKind get() = AnalysisKind.Task
+    }
+
+    /** Like [Place]: the chosen reminder and the user's edits are inside [draft]. */
+    @Serializable
+    @SerialName("reminder")
+    data class Reminder(
+        override val reused: Boolean = false,
+        override val analysisId: String,
+        override val expiresAt: String,
+        override val alternativeKinds: List<AnalysisKind> = emptyList(),
+        val draft: ReminderDraft,
+    ) : DraftAnalysis {
+        override val kind: AnalysisKind get() = AnalysisKind.Reminder
     }
 }
 

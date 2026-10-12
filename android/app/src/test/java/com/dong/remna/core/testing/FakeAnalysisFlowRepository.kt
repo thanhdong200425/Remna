@@ -16,6 +16,10 @@ import com.dong.remna.core.domain.contact.ContactCard
 import com.dong.remna.core.domain.contact.ContactDraft
 import com.dong.remna.core.domain.place.PlaceCard
 import com.dong.remna.core.domain.place.PlaceDraft
+import com.dong.remna.core.domain.reminder.ReminderCard
+import com.dong.remna.core.domain.reminder.ReminderDraft
+import com.dong.remna.core.domain.task.TaskCard
+import com.dong.remna.core.domain.task.TaskDraft
 import com.dong.remna.core.domain.vocabulary.VocabularyCandidate
 import com.dong.remna.core.domain.vocabulary.VocabularyCard
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -185,6 +189,48 @@ class FakeAnalysisFlowRepository(initial: PersistedFlow = PersistedFlow()) : Ana
     override suspend fun confirmContact(card: ContactCard): AppResult<String> {
         confirmedContacts += card
         return confirmContactResult
+    }
+
+    // Task.
+
+    var confirmTaskResult: AppResult<String> = AppResult.Success("task-1")
+    val persistedTaskDrafts = mutableListOf<TaskDraft>()
+    val confirmedTasks = mutableListOf<TaskCard>()
+
+    override suspend fun updateTaskDraft(draft: TaskDraft): AppResult<Unit> {
+        persistedTaskDrafts += draft
+        val analysis = flow.value.analysis as? DraftAnalysis.Task ?: return AppResult.Success(Unit)
+        flow.value = flow.value.copy(
+            analysis = analysis.copy(draft = draft),
+            draftEdited = flow.value.draftEdited || draft.candidates != analysis.draft.candidates,
+        )
+        return AppResult.Success(Unit)
+    }
+
+    override suspend fun confirmTask(card: TaskCard): AppResult<String> {
+        confirmedTasks += card
+        return confirmTaskResult
+    }
+
+    // Reminder.
+
+    var confirmReminderResult: AppResult<String> = AppResult.Success("reminder-1")
+    val persistedReminderDrafts = mutableListOf<ReminderDraft>()
+    val confirmedReminders = mutableListOf<ReminderCard>()
+
+    override suspend fun updateReminderDraft(draft: ReminderDraft): AppResult<Unit> {
+        persistedReminderDrafts += draft
+        val analysis = flow.value.analysis as? DraftAnalysis.Reminder ?: return AppResult.Success(Unit)
+        flow.value = flow.value.copy(
+            analysis = analysis.copy(draft = draft),
+            draftEdited = flow.value.draftEdited || draft.candidates != analysis.draft.candidates,
+        )
+        return AppResult.Success(Unit)
+    }
+
+    override suspend fun confirmReminder(card: ReminderCard): AppResult<String> {
+        confirmedReminders += card
+        return confirmReminderResult
     }
 
     override suspend fun pruneExpiredFlow(): AppResult<PruneResult> {

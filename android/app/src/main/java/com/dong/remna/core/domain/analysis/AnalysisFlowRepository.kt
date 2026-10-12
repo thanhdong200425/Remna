@@ -8,6 +8,10 @@ import com.dong.remna.core.domain.contact.ContactCard
 import com.dong.remna.core.domain.contact.ContactDraft
 import com.dong.remna.core.domain.place.PlaceCard
 import com.dong.remna.core.domain.place.PlaceDraft
+import com.dong.remna.core.domain.reminder.ReminderCard
+import com.dong.remna.core.domain.reminder.ReminderDraft
+import com.dong.remna.core.domain.task.TaskCard
+import com.dong.remna.core.domain.task.TaskDraft
 import com.dong.remna.core.domain.vocabulary.VocabularyCandidate
 import com.dong.remna.core.domain.vocabulary.VocabularyCard
 import kotlinx.coroutines.flow.Flow
@@ -221,6 +225,23 @@ interface AnalysisFlowRepository {
      * @return the saved item's id.
      */
     suspend fun confirmContact(card: ContactCard): AppResult<String>
+
+    /** The task twin of [updatePlaceDraft], with the same rule for "edited". */
+    suspend fun updateTaskDraft(draft: TaskDraft): AppResult<Unit>
+
+    /**
+     * Saves the reviewed task and clears the flow, like [confirmPlace]. Nothing is written to the
+     * calendar here: "Add to calendar" is a button on the saved task.
+     *
+     * @return the saved item's id.
+     */
+    suspend fun confirmTask(card: TaskCard): AppResult<String>
+
+    /** The reminder twin of [updatePlaceDraft], with the same rule for "edited". */
+    suspend fun updateReminderDraft(draft: ReminderDraft): AppResult<Unit>
+
+    /** Saves the reviewed reminder and clears the flow, like [confirmTask]. */
+    suspend fun confirmReminder(card: ReminderCard): AppResult<String>
 
     /**
      * Drops a flow whose server-side draft has expired, and says what it had to throw away.

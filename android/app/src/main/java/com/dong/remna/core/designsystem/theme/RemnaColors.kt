@@ -50,6 +50,15 @@ object RemnaColors {
     val ContactSoft = Color(0xFFE9E6F7)
     val Contact = Color(0xFF36297A)
 
+    /**
+     * The colours of the two kinds added in step 4, made the same way as those of step 3. The user
+     * picked them on 2026-10-12 from three rendered sets ("terracotta and plum").
+     */
+    val TaskSoft = Color(0xFFFBE3D6)
+    val Task = Color(0xFF7A3412)
+    val ReminderSoft = Color(0xFFF6E1EC)
+    val Reminder = Color(0xFF6E1F4B)
+
     val Outline = Color(0xFFC8CFDB)
     val Divider = Color(0xFFEAEEF3)
 

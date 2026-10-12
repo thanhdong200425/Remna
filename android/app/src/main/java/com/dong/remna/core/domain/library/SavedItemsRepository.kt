@@ -37,7 +37,26 @@ interface SavedItemsRepository {
     suspend fun item(id: String): AppResult<SavedItem>
 
     /**
-     * Deletes an item, and for an event the Android calendar event with it.
+     * Writes a task or a reminder into the Android calendar, then tells the backend which event
+     * holds it. Returns the item with its event id.
+     *
+     * The calendar is the one events use: the calendar the user chose last, else the primary one.
+     * An item whose event still exists comes back as it is, with nothing written.
+     *
+     * If the backend call fails, the event that was just written is deleted again, so no event is
+     * left that Remnas cannot find. A task with no due date has no event and fails.
+     */
+    suspend fun addToCalendar(item: SavedItem): AppResult<SavedItem>
+
+    /**
+     * The item with its calendar event id removed, when the user deleted that event in the
+     * calendar app. Makes no request: the next "Add to calendar" replaces the id on the server.
+     * An item with no event, or whose event still exists, comes back as it is.
+     */
+    suspend fun checkCalendarEvent(item: SavedItem): AppResult<SavedItem>
+
+    /**
+     * Deletes an item, and for an event, a task or a reminder the Android calendar event with it.
      *
      * **The Android event goes first.** Its id lives only on the item being deleted, so removing
      * the item and then failing would strand the event in the user's calendar with nothing able to

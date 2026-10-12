@@ -3,6 +3,8 @@
 package com.dong.remna.feature.library.ui
 
 import com.dong.remna.core.domain.library.SavedItem
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
@@ -52,6 +54,27 @@ internal object SavedItemPreviews {
         phones = listOf("+84 90 555 0101", "+84 24 555 0102"),
         emails = listOf("anna@example.com"),
         createdAt = Instant.parse("2026-09-06T00:00:00.000Z"),
+    )
+
+    val task = SavedItem.Task(
+        id = "task-1",
+        title = "Send the sales report",
+        dueDate = LocalDate(2026, 9, 11),
+        dueTime = LocalTime(17, 0),
+        timeZone = TimeZone.of("Asia/Ho_Chi_Minh"),
+        note = "Ask Lan for the numbers first.",
+        createdAt = Instant.parse("2026-09-07T00:00:00.000Z"),
+    )
+
+    val reminder = SavedItem.Reminder(
+        id = "reminder-1",
+        title = "Call mom",
+        date = LocalDate(2026, 9, 8),
+        time = LocalTime(18, 0),
+        timeZone = TimeZone.of("Asia/Ho_Chi_Minh"),
+        note = null,
+        createdAt = Instant.parse("2026-09-07T01:00:00.000Z"),
+        calendarEventId = "88",
     )
 
     val items: List<SavedItem> = listOf(event, word)

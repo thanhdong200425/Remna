@@ -36,6 +36,12 @@ enum class ResumePoint {
     /** A contact draft waiting to be reviewed and saved. */
     ReviewContact,
 
+    /** A task draft waiting to be reviewed and saved. */
+    ReviewTask,
+
+    /** A reminder draft waiting to be reviewed and saved. */
+    ReviewReminder,
+
     /** A switch to another kind that has no clear answer yet. Resume sends the same request again. */
     SwitchKind,
 }
@@ -58,6 +64,10 @@ fun resumePointOf(flow: PersistedFlow): ResumePoint {
             is DraftAnalysis.Place -> ResumePoint.ReviewPlace
 
             is DraftAnalysis.Contact -> ResumePoint.ReviewContact
+
+            is DraftAnalysis.Task -> ResumePoint.ReviewTask
+
+            is DraftAnalysis.Reminder -> ResumePoint.ReviewReminder
         }
 
         flow.pendingScreenshot != null -> ResumePoint.Preview

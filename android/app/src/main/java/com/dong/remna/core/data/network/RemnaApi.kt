@@ -6,12 +6,15 @@ import com.dong.remna.core.data.analysis.ContactBodyDto
 import com.dong.remna.core.data.analysis.FinalizeCalendarDto
 import com.dong.remna.core.data.analysis.FinalizeEnvelopeDto
 import com.dong.remna.core.data.analysis.PlaceBodyDto
+import com.dong.remna.core.data.analysis.ReminderBodyDto
 import com.dong.remna.core.data.analysis.ReservationDraftDto
 import com.dong.remna.core.data.analysis.SelectTermDto
 import com.dong.remna.core.data.analysis.SelectionResponseDto
 import com.dong.remna.core.data.analysis.SwitchKindDto
+import com.dong.remna.core.data.analysis.TaskBodyDto
 import com.dong.remna.core.data.analysis.VocabularyCardDto
 import com.dong.remna.core.data.library.AnkiNoteLinkDto
+import com.dong.remna.core.data.library.CalendarEventLinkDto
 import com.dong.remna.core.data.library.SavedItemEnvelopeDto
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
@@ -164,6 +167,14 @@ interface RemnaApi {
     @POST("analyses/{id}/finalize")
     suspend fun finalizeContact(@Path("id") analysisId: String, @Body body: ContactBodyDto): FinalizeEnvelopeDto
 
+    /** Confirms a task draft, like [finalizePlace]. The server adds the time zone of its draft. */
+    @POST("analyses/{id}/finalize")
+    suspend fun finalizeTask(@Path("id") analysisId: String, @Body body: TaskBodyDto): FinalizeEnvelopeDto
+
+    /** Confirms a reminder draft, like [finalizeTask]. */
+    @POST("analyses/{id}/finalize")
+    suspend fun finalizeReminder(@Path("id") analysisId: String, @Body body: ReminderBodyDto): FinalizeEnvelopeDto
+
     /**
      * `GET /items` — the library, every kind in one call.
      *
@@ -213,4 +224,12 @@ interface RemnaApi {
      */
     @PUT("items/{id}/anki-note")
     suspend fun linkAnkiNote(@Path("id") id: String, @Body body: AnkiNoteLinkDto)
+
+    /**
+     * `PUT /items/{id}/calendar-event` — task and reminder only. Tells the backend which Android
+     * calendar event holds a saved task or reminder. Answers 204 with no body, for the reason of
+     * [linkAnkiNote]. Idempotent. A new event id replaces the old one.
+     */
+    @PUT("items/{id}/calendar-event")
+    suspend fun linkCalendarEvent(@Path("id") id: String, @Body body: CalendarEventLinkDto)
 }

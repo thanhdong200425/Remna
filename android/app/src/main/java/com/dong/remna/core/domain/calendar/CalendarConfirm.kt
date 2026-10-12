@@ -17,6 +17,9 @@ data class WritableCalendar(val id: String, val title: String, val accountName: 
  *
  * [reminderMinutesBeforeStart] null means no reminder at all. Zero means one **at** the start time,
  * which is a different thing and a real choice the model can return.
+ *
+ * An [allDay] event starts and ends at midnight UTC, and its [timeZone] is `UTC`: that is how
+ * `CalendarContract` stores a day that is the same day in every zone.
  */
 data class NewCalendarEvent(
     val title: String,
@@ -26,6 +29,7 @@ data class NewCalendarEvent(
     val location: String?,
     val notes: String?,
     val reminderMinutesBeforeStart: Int?,
+    val allDay: Boolean = false,
 )
 
 /**

@@ -2,8 +2,12 @@
 
 package com.dong.remna.core.common
 
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toJavaLocalDate
+import kotlinx.datetime.toJavaLocalDateTime
 import kotlinx.datetime.toJavaLocalTime
 import kotlinx.datetime.toJavaZoneId
 import java.time.ZonedDateTime
@@ -66,6 +70,17 @@ object CalendarLabels {
     fun dateLong(instant: Instant, zone: TimeZone, locale: Locale = Locale.getDefault()): String =
         LONG_DATE.withLocale(locale).format(instant.atZone(zone))
 
+    /**
+     * "Sep 8, 2026" — the due date of a task. A wall-clock day, so no zone is involved: it is the
+     * same day wherever the phone is.
+     */
+    fun localDate(date: LocalDate, locale: Locale = Locale.getDefault()): String =
+        MEDIUM_DATE.withLocale(locale).format(date.toJavaLocalDate())
+
+    /** "Sep 8, 2026, 9:00 AM" — the wall-clock moment of a task or a reminder, in its own zone. */
+    fun localDateTime(date: LocalDate, time: LocalTime, locale: Locale = Locale.getDefault()): String =
+        MEDIUM_DATE_TIME.withLocale(locale).format(LocalDateTime(date, time).toJavaLocalDateTime())
+
     private fun Instant.atZone(zone: TimeZone): ZonedDateTime = toJavaInstant().atZone(zone.toJavaZoneId())
 
     /**
@@ -83,4 +98,5 @@ object CalendarLabels {
     private val FULL_DATE_TIME: DateTimeFormatter =
         DateTimeFormatter.ofLocalizedDateTime(FormatStyle.FULL, FormatStyle.SHORT)
     private val LONG_DATE: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)
+    private val MEDIUM_DATE: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
 }

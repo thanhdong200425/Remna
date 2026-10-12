@@ -6,7 +6,9 @@ import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.feature.draft.ui.calendar.DraftRoute
 import com.dong.remna.feature.draft.ui.contact.ReviewContactRoute
 import com.dong.remna.feature.draft.ui.place.ReviewPlaceRoute
+import com.dong.remna.feature.draft.ui.reminder.ReviewReminderRoute
 import com.dong.remna.feature.draft.ui.switchkind.SwitchKindRoute
+import com.dong.remna.feature.draft.ui.task.ReviewTaskRoute
 import com.dong.remna.feature.draft.ui.vocabulary.ChooseWordRoute
 import com.dong.remna.feature.draft.ui.vocabulary.ReviewWordRoute
 import kotlinx.serialization.Serializable
@@ -36,6 +38,14 @@ data object ReviewPlace : NavKey
 /** The review screen of a contact draft. New in step 3. */
 @Serializable
 data object ReviewContact : NavKey
+
+/** The review screen of a task draft. New in step 4. */
+@Serializable
+data object ReviewTask : NavKey
+
+/** The review screen of a reminder draft. New in step 4. */
+@Serializable
+data object ReviewReminder : NavKey
 
 /**
  * The wait while a draft moves to another kind. New in step 1b.
@@ -128,6 +138,24 @@ fun EntryProviderScope<NavKey>.draftEntries(
     entry<ReviewContact> {
         ReviewContactRoute(
             onSaved = { itemId -> onItemSaved(AnalysisKind.Contact, itemId) },
+            onLeft = onLeft,
+            onBack = onBack,
+            onOpenSwitchKind = onOpenSwitchKind,
+            onSampleFinished = onSampleFinished,
+        )
+    }
+    entry<ReviewTask> {
+        ReviewTaskRoute(
+            onSaved = { itemId -> onItemSaved(AnalysisKind.Task, itemId) },
+            onLeft = onLeft,
+            onBack = onBack,
+            onOpenSwitchKind = onOpenSwitchKind,
+            onSampleFinished = onSampleFinished,
+        )
+    }
+    entry<ReviewReminder> {
+        ReviewReminderRoute(
+            onSaved = { itemId -> onItemSaved(AnalysisKind.Reminder, itemId) },
             onLeft = onLeft,
             onBack = onBack,
             onOpenSwitchKind = onOpenSwitchKind,

@@ -59,6 +59,20 @@ fun kindTone(kind: AnalysisKind): RemnaKindTone = when (kind) {
         icon = RemnaIconName.Profile,
         labelRes = R.string.kind_contact,
     )
+
+    AnalysisKind.Task -> RemnaKindTone(
+        background = RemnaColors.TaskSoft,
+        color = RemnaColors.Task,
+        icon = RemnaIconName.Check,
+        labelRes = R.string.kind_task,
+    )
+
+    AnalysisKind.Reminder -> RemnaKindTone(
+        background = RemnaColors.ReminderSoft,
+        color = RemnaColors.Reminder,
+        icon = RemnaIconName.Bell,
+        labelRes = R.string.kind_reminder,
+    )
 }
 
 /** The small capsule that says what a saved item is. Port of `TypeBadge`. */
