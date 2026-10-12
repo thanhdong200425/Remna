@@ -136,7 +136,7 @@ flowchart TD
 
 ## Planned for v2: more categories
 
-**Status:** Planned. Decided on 2026-10-10. Steps 1a, 1b and 2 are built.
+**Status:** Planned. Decided on 2026-10-10. Steps 1a, 1b, 2 and 3 are built.
 
 Everything above this section describes what the user sees in v1, and that has not changed. This section records product decisions for the next version.
 
@@ -161,6 +161,16 @@ Step 2 (built on 2026-10-11) sends saved words to other apps:
 - `PUT /items/:id/anki-note` stores the Anki note id of a word in `Item.externalId`. The item answer returns it as `ankiNoteId`.
 - The library has "Export". It gives every saved word as text, one line per word: the word, a tab, the definition. The user copies or shares it.
 - Checked on 2026-10-11 against AnkiDroid 2.25.1 on Android 17: the permission dialog (Remnas was installed before AnkiDroid), the deck list, the note type, a send, a second send of the same word, a deleted note, the API switch of AnkiDroid, and a filtered deck. `ContentProviderAnkiDroidTest` in `android/` repeats the provider part. It skips itself until AnkiDroid is installed on the test device and Remnas has the permission.
+
+Step 3 (built on 2026-10-12) adds two kinds, a place and a contact:
+
+- The AI reads four kinds now. A place draft and a contact draft hold up to 5 candidates, the main one first. The review screen shows the first one, and "Choose a different place" opens a list of the others.
+- Every field of the review screen can be changed. `finalize` stores the values of the request: `{ name, address, note }` for a place, and `{ name, company, jobTitle, phones, emails }` for a contact.
+- A saved place has "Open in Maps": a `geo:` search for the name and the address, and a Google Maps web search on a phone with no map app.
+- A saved contact has "Add to Contacts": the "new contact" form of the phone with the fields filled in. Remnas needs no permission for it, and it cannot know if the user saved the contact.
+- The Android app has a `HandOff` type in its `domain` layer: what another app gets from a saved item, as plain values. One launcher turns it into an Intent. "Open in Android Calendar" uses it too.
+- The library has one filter chip per kind, in a row that scrolls sideways.
+- `yarn eval:kinds` has 36 synthetic screenshots: 6 with a place, 6 with a contact and 4 with two of the new kinds are new.
 
 ### Direction
 
@@ -211,17 +221,30 @@ Step 2 (built on 2026-10-11) sends saved words to other apps:
 | Export size | At most 100,000 characters, about 1,000 words. Over that, Copy and Share are off and the sheet says why. Android limits the clipboard and a share to about 1 MB. |
 | Which app counts as AnkiDroid | Only the package `com.ichi2.anki`, signed with a key of AnkiDroid. Its provider and its permission must both belong to that package, and the permission must ask the user. Two keys are known: AnkiDroid's own key (Google Play, GitHub releases) and F-Droid's key for its build. Any other app or build is treated as "not installed", and Remnas sends it nothing. |
 | AnkiDroid library | Not used. Remnas calls the AnkiDroid content provider from its own code (`ContentProviderAnkiDroid.kt`). The library needs a second repository host, and its package file says GPL-3.0. |
+| Fields of a place | Name, address, note. A place needs a name or an address, because "an address in a chat" has no name. |
+| Fields of a contact | Name, company, job title, up to 3 phones, up to 3 emails. A contact needs a name and at least one phone or email. |
+| Phone and email check | A phone has at most 40 characters and at least 3 digits. An email has one `@` with text on both sides and no space. The app and the server use the same two rules. They are not strict, because formats differ by country. |
+| Several places or contacts on one screenshot | The user chooses from a list of up to 5. One saved item per screenshot. The list is a sheet on the review screen and needs no request: the draft holds every candidate. |
+| Edit before Save | Every field. The saved values are the ones of the `finalize` request, not the ones of the draft. An emptied phone or email field is dropped at Save. The review screen has one field per value the AI found, at least one phone field and one email field, and no "add" button. |
+| When the other app opens | From a button on the saved item: "Open in Maps", "Add to Contacts". Not by itself after Save. |
+| Hand-off of a place | A `geo:` search for "name, address". The browser opens a Google Maps search when the phone has no map app. No app can add a place to a list in a map app, so the user saves it there. |
+| Hand-off of a contact | The "new contact" form of the Contacts app, filled in. No permission. The form closes after Save and the user is back in Remnas. Remnas cannot know the result, so the button stays "Add to Contacts", and a delete in Remnas leaves the contact of the phone. |
+| No app can open it | The item screen shows "No app on this phone can open this." This also fixes "Open in Android Calendar", which made the app crash on a phone with no calendar app. |
+| Which kind the AI picks first | A date for something to attend is an event. A business card, a profile or a signature is a contact. A venue or an address with no date is a place. |
+| When "Place" and "Contact" are chips | "Place" when the screenshot gives a street address or names a venue that a map can find (a cafe, a concert hall; not a room). "Contact" when it gives a phone number or an email address. Every other kind is in the "More" sheet. |
+| Colours of the two kinds | Place: moss green (`#E2EFD9` with `#2F5220`). Contact: violet (`#E9E6F7` with `#36297A`). The user picked them from three rendered sets on 2026-10-12. |
+| Library filter | One chip per kind: All, Events, Words, Places, Contacts. The row scrolls sideways. |
 
 ### Categories
 
-The "Goes to" column is decided. The "Hand-off" column is a proposal and is not approved yet.
+The "Goes to" column is decided. The "Hand-off" column is decided for the four kinds that are built. For tasks and notes it is a proposal and is not approved yet.
 
-| Category | Example screenshot | Goes to | Hand-off (proposed) |
+| Category | Example screenshot | Goes to | Hand-off |
 | --- | --- | --- | --- |
 | Calendar (shipped) | Event invite, class schedule | Android calendar | Direct write, as in v1 |
 | Vocabulary (shipped) | Sentence with a new word | Anki, and a text export for Quizlet and other apps | AnkiDroid content provider, text export. Built in step 2. |
-| Places | Cafe from a social media post, address in a chat | Google Maps or any map app | `geo:` intent |
-| Contacts | Business card, email signature | Android Contacts | `ContactsContract.Intents.Insert` intent |
+| Places (shipped) | Cafe from a social media post, address in a chat | Google Maps or any map app | `geo:` search intent, and a Google Maps web search with no map app. Built in step 3. |
+| Contacts (shipped) | Business card, email signature | Android Contacts | `ContactsContract.Intents.Insert` intent: the filled "new contact" form. Built in step 3. |
 | Tasks and reminders | "Send the report before Friday" | A to-do app or the calendar | Share text first, Google Tasks API later |
 | Notes and links | Any useful text, link, or code | Any notes app | `ACTION_SEND` text intent |
 
@@ -233,15 +256,26 @@ These points come from the same discussion. They need approval before anyone bui
   - 1a: the `Item` table, the `/items` API, and one handler per kind. Built.
   - 1b: `alternativeKinds` in the AI output, the switch endpoint, and the chips. Built.
   - 2: vocabulary to Anki, and the text export. Built.
-  - 3: places and contacts. Also the `HandOff` interface in the Android `domain` layer. It moved here from step 2 on 2026-10-11: the calendar write and the Anki write have different inputs, and no screen uses both through one interface. Step 3 adds the first hand-offs that open another app with an intent.
+  - 3: places and contacts, and the `HandOff` type in the Android `domain` layer. Built.
   - 4: tasks and reminders.
   - 5: notes and links. It is last because it is the fallback kind.
 - AI calls: keep one call that classifies and extracts. Split it into two calls (classify, then extract) only if the test set shows lower accuracy.
 - Test set: 10–15 synthetic screenshots per category, to measure classification accuracy before and after each new kind. Step 1b built a first, smaller set: 20 screenshots for the two kinds that exist.
 
+### Later
+
+Decided on 2026-10-12. These two items are not part of a category step.
+
+- **Limit of AI calls per user: build it together with the subscription.** Today a signed-in user can start an AI call with every new screenshot, with no limit. The kind switch is limited to one AI call per kind. Not decided yet: the number of calls and the period, for a free user and for a paid user.
+- **Staging deploy: after all features of the app are built.** No deploy to staging and no Play internal testing before that.
+
 ### Open questions
 
+- The landing page FAQ says that only events and words work. Places and contacts work since step 3.
+- A sample for a place or a contact in the onboarding demo. Step 3 added none.
+- A list of several items from one screenshot ("save all 5 cafes"). Today the user saves one.
+- A wrong row that only the server refuses shows the server text under the form, not under the row. The app has the same two rules, so this is rare.
+
 - Tasks: which to-do apps accept shared text? This needs a test on a device.
-- A limit of AI calls per user. Today a signed-in user can start an AI call with every new screenshot, with no limit. The kind switch is limited to one AI call per kind.
 - "Send all to Anki" for many saved words at one time, and a file export for a library with more than about 1,000 words.
 - AnkiDroid builds with another signing key, for example a build a developer made from the source, are not accepted. Add the certificate to `ANKI_DROID_SIGNERS` to accept one.
