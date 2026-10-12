@@ -25,6 +25,8 @@ const completeExtraction = (
   recurrenceDetected: false,
   sourceSentence: null,
   candidates: [],
+  places: [],
+  contacts: [],
   ...overrides,
 });
 

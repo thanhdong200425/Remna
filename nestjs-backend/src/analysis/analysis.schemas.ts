@@ -1,11 +1,24 @@
 import { z } from 'zod';
 import { calendarExtractionSchema } from '../calendar/calendar.schemas';
+import { MAX_CONTACTS, contactCardSchema } from '../contact/contact.schemas';
+import { MAX_PLACES, placeCardSchema } from '../place/place.schemas';
 import {
   MAX_DETECTED_CANDIDATES,
   vocabularyCandidateSchema,
 } from '../vocabulary/vocabulary.schemas';
 
-export const analysisKindSchema = z.enum(['calendar', 'vocabulary']);
+/**
+ * The kind names the API and the agent use. This is the one list: the agent
+ * output and `WireKind` are made from it.
+ */
+export const WIRE_KINDS = [
+  'calendar',
+  'vocabulary',
+  'place',
+  'contact',
+] as const;
+
+export const analysisKindSchema = z.enum(WIRE_KINDS);
 
 export const analysisContextSchema = z.object({
   now: z.iso.datetime({ offset: true }),
@@ -23,7 +36,7 @@ export const analysisContextSchema = z.object({
  * structured output. `analysis.schemas.spec.ts` guards this.
  */
 export const agentExtractionSchema = z.object({
-  kind: z.enum(['calendar', 'vocabulary', 'unsupported']),
+  kind: z.enum([...WIRE_KINDS, 'unsupported']),
   /**
    * Other supported kinds in the same screenshot. The agent can repeat the
    * chosen kind here, so read this through `detectedKindsOf`.
@@ -38,6 +51,10 @@ export const agentExtractionSchema = z.object({
 
   sourceSentence: z.string().max(1_000).nullable(),
   candidates: z.array(vocabularyCandidateSchema).max(MAX_DETECTED_CANDIDATES),
+
+  // A list per kind, so no name here is the same as a calendar field above.
+  places: z.array(placeCardSchema).max(MAX_PLACES),
+  contacts: z.array(contactCardSchema).max(MAX_CONTACTS),
 });
 
 /** The body of `POST /analyses/:id/kind`. `context` is checked like in `POST /analyses`. */

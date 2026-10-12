@@ -1,8 +1,12 @@
 import { HttpStatus } from '@nestjs/common';
 import { CalendarDraftService } from '../calendar/calendar-draft.service';
 import { CalendarHandler } from '../calendar/calendar.handler';
+import { ContactDraftService } from '../contact/contact-draft.service';
+import { ContactHandler } from '../contact/contact.handler';
 import { AnalysisKind, AnalysisStatus } from '../generated/prisma/client';
 import { KindRegistry } from '../items/kind-registry';
+import { PlaceDraftService } from '../place/place-draft.service';
+import { PlaceHandler } from '../place/place.handler';
 import { VocabularyDraftService } from '../vocabulary/vocabulary-draft.service';
 import { VocabularyHandler } from '../vocabulary/vocabulary.handler';
 import {
@@ -74,6 +78,8 @@ const calendarExtraction = {
   recurrenceDetected: false,
   sourceSentence: null,
   candidates: [],
+  places: [],
+  contacts: [],
 } as unknown as AgentExtraction;
 
 const vocabularyExtraction = {
@@ -102,6 +108,17 @@ const unsupportedExtraction = {
   kind: 'unsupported',
   unsupportedReason: 'not_supported',
   title: null,
+} as unknown as AgentExtraction;
+
+const placeDraft = {
+  candidates: [{ name: 'Pho Garden', address: '12 Le Loi Street', note: null }],
+};
+
+const placeExtraction = {
+  ...calendarExtraction,
+  kind: 'place',
+  title: null,
+  places: placeDraft.candidates,
 } as unknown as AgentExtraction;
 
 function analysisRecord(
@@ -160,10 +177,12 @@ describe(KindSwitchService.name, () => {
     new CalendarDraftService(),
   );
   const vocabulary = new VocabularyHandler(new VocabularyDraftService());
+  const place = new PlaceHandler(new PlaceDraftService());
+  const contact = new ContactHandler(new ContactDraftService());
   const service = new KindSwitchService(
     repository as unknown as AnalysisRepository,
     storage as unknown as ImageStorageService,
-    new KindRegistry([calendar, vocabulary]),
+    new KindRegistry([calendar, vocabulary, place, contact]),
     agent as unknown as LangChainAnalysisAgent,
   );
 
@@ -214,6 +233,51 @@ describe(KindSwitchService.name, () => {
       draft: vocabularyDraft,
       otherDrafts: { calendar: calendarDraft },
     });
+  });
+
+  // An invitation with a street address: the chips offer "Place".
+  it('switches an event draft to a place', async () => {
+    agent.analyzeAs.mockResolvedValue({
+      extraction: placeExtraction,
+      attemptCount: 1,
+    });
+
+    await service.switchTo(analysisRecord(), place, context);
+
+    expect(agent.analyzeAs).toHaveBeenCalledWith(
+      'place',
+      Buffer.from('img'),
+      'image/png',
+      context,
+      expect.any(Function),
+    );
+    expect(repository.switchKind).toHaveBeenCalledWith({
+      userId,
+      id: 'analysis-1',
+      fromKind: AnalysisKind.CALENDAR,
+      kind: AnalysisKind.PLACE,
+      draft: placeDraft,
+      otherDrafts: { calendar: calendarDraft },
+    });
+  });
+
+  // "Contact" from the More sheet, on a screenshot with no phone and no email.
+  it('stores null when the screenshot holds no contact', async () => {
+    agent.analyzeAs.mockResolvedValue({
+      extraction: unsupportedExtraction,
+      attemptCount: 1,
+    });
+
+    await expect(
+      service.switchTo(analysisRecord(), contact, context),
+    ).rejects.toMatchObject({ response: { code: 'KIND_NOT_FOUND' } });
+
+    expect(repository.rememberMissingKind).toHaveBeenCalledWith(
+      userId,
+      'analysis-1',
+      { contact: null },
+    );
+    expect(repository.switchKind).not.toHaveBeenCalled();
   });
 
   it('uses the stored draft on a switch back, with no agent call', async () => {

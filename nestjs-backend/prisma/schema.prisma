@@ -11,6 +11,8 @@ datasource db {
 enum AnalysisKind {
   CALENDAR
   VOCABULARY
+  PLACE
+  CONTACT
 }
 
 enum AnalysisStatus {
@@ -84,7 +86,8 @@ model Item {
   payload        Json
   payloadVersion Int          @default(1)
   /// The id of this item in the other app. Calendar: the Android event id. Vocabulary: the Anki
-  /// note id, set after the item exists, and null for a word that is not in Anki.
+  /// note id, set after the item exists, and null for a word that is not in Anki. Place and
+  /// contact: always null, because Maps has no id and the Contacts form gives none back.
   externalId     String?
   createdAt      DateTime     @default(now()) @db.Timestamptz(3)
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)

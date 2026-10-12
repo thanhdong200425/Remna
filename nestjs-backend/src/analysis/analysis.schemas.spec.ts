@@ -26,6 +26,8 @@ const calendarPayload = {
   recurrenceDetected: false,
   sourceSentence: null,
   candidates: [],
+  places: [],
+  contacts: [],
 };
 
 const candidate = {
@@ -66,6 +68,74 @@ describe('agentExtractionSchema', () => {
     ).toBe(true);
   });
 
+  // Invented values. The phone number is not real.
+  it('accepts a place and a contact payload', () => {
+    const empty = {
+      ...calendarPayload,
+      title: null,
+      startDate: null,
+      startTime: null,
+    };
+
+    expect(
+      agentExtractionSchema.safeParse({
+        ...empty,
+        kind: 'place',
+        places: [{ name: 'Cafe Lumen', address: null, note: null }],
+      }).success,
+    ).toBe(true);
+    expect(
+      agentExtractionSchema.safeParse({
+        ...empty,
+        kind: 'contact',
+        contacts: [
+          {
+            name: 'Anna Tran',
+            company: null,
+            jobTitle: null,
+            phones: ['+84 90 555 0101'],
+            emails: [],
+          },
+        ],
+      }).success,
+    ).toBe(true);
+  });
+
+  it('caps places and contacts at five, and phones at three', () => {
+    const place = { name: 'Cafe Lumen', address: null, note: null };
+    const contact = {
+      name: 'Anna Tran',
+      company: null,
+      jobTitle: null,
+      phones: ['090 555 0101'],
+      emails: [],
+    };
+
+    expect(
+      agentExtractionSchema.safeParse({
+        ...calendarPayload,
+        places: Array.from({ length: 6 }, () => place),
+      }).success,
+    ).toBe(false);
+    expect(
+      agentExtractionSchema.safeParse({
+        ...calendarPayload,
+        contacts: Array.from({ length: 6 }, () => contact),
+      }).success,
+    ).toBe(false);
+    expect(
+      agentExtractionSchema.safeParse({
+        ...calendarPayload,
+        contacts: [
+          {
+            ...contact,
+            phones: Array.from({ length: 4 }, () => '090 555 0101'),
+          },
+        ],
+      }).success,
+    ).toBe(false);
+  });
+
   it('caps candidates at four and requires a complete card', () => {
     expect(
       agentExtractionSchema.safeParse({
@@ -86,13 +156,13 @@ describe('agentExtractionSchema', () => {
     expect(
       agentExtractionSchema.safeParse({
         ...calendarPayload,
-        alternativeKinds: ['vocabulary'],
+        alternativeKinds: ['vocabulary', 'place', 'contact'],
       }).success,
     ).toBe(true);
     expect(
       agentExtractionSchema.safeParse({
         ...calendarPayload,
-        alternativeKinds: ['places'],
+        alternativeKinds: ['recipe'],
       }).success,
     ).toBe(false);
     expect(

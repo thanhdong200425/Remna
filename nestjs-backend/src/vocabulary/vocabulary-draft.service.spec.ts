@@ -35,6 +35,8 @@ const extraction = (
   recurrenceDetected: false,
   sourceSentence: 'The proposal was met with considerable skepticism.',
   candidates: [candidate],
+  places: [],
+  contacts: [],
   ...overrides,
 });
 

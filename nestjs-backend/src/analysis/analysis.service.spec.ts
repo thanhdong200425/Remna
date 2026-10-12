@@ -1,9 +1,13 @@
 import { HttpStatus } from '@nestjs/common';
 import { CalendarDraftService } from '../calendar/calendar-draft.service';
 import { CalendarHandler } from '../calendar/calendar.handler';
+import { ContactDraftService } from '../contact/contact-draft.service';
+import { ContactHandler } from '../contact/contact.handler';
 import { AnalysisKind, AnalysisStatus } from '../generated/prisma/client';
 import type { ItemService } from '../items/item.service';
 import { KindRegistry } from '../items/kind-registry';
+import { PlaceDraftService } from '../place/place-draft.service';
+import { PlaceHandler } from '../place/place.handler';
 import { VocabularyDraftService } from '../vocabulary/vocabulary-draft.service';
 import { VocabularyHandler } from '../vocabulary/vocabulary.handler';
 import type { VocabularySelectionService } from '../vocabulary/vocabulary-selection.service';
@@ -131,6 +135,8 @@ const calendarExtraction = {
   recurrenceDetected: false,
   sourceSentence: null,
   candidates: [],
+  places: [],
+  contacts: [],
 };
 
 const vocabularyExtraction = {
@@ -160,6 +166,41 @@ const vocabularyExtraction = {
       example: null,
     },
   ],
+};
+
+const emptyExtraction = {
+  ...calendarExtraction,
+  title: null,
+  startDate: null,
+  startTime: null,
+  endDate: null,
+  endTime: null,
+};
+
+// Invented values. The phone number is not real, and the domain is example.com.
+const lumen = {
+  name: 'Cafe Lumen',
+  address: '12 Hang Bac, Hanoi',
+  note: 'Egg coffee',
+};
+const giang = { name: 'Giang Cafe', address: null, note: null };
+const placeExtraction = {
+  ...emptyExtraction,
+  kind: 'place',
+  places: [lumen, giang],
+};
+
+const anna = {
+  name: 'Anna Tran',
+  company: 'Northwind Studio',
+  jobTitle: 'Product designer',
+  phones: ['+84 90 555 0101'],
+  emails: ['anna@example.com'],
+};
+const contactExtraction = {
+  ...emptyExtraction,
+  kind: 'contact',
+  contacts: [anna],
 };
 
 function analysisRecord(
@@ -223,6 +264,8 @@ describe(AnalysisService.name, () => {
   const kinds = new KindRegistry([
     calendar,
     new VocabularyHandler(new VocabularyDraftService()),
+    new PlaceHandler(new PlaceDraftService()),
+    new ContactHandler(new ContactDraftService()),
   ]);
   const service = new AnalysisService(
     repository as unknown as AnalysisRepository,
@@ -427,6 +470,114 @@ describe(AnalysisService.name, () => {
     );
   });
 
+  it('stores a place analysis with every place the agent found', async () => {
+    agent.analyze.mockResolvedValue({
+      extraction: placeExtraction,
+      attemptCount: 1,
+    });
+    repository.createAnalysis.mockImplementation(
+      (input: { draft: unknown; kind: AnalysisKind }) =>
+        Promise.resolve(
+          analysisRecord({ kind: input.kind, draft: input.draft as object }),
+        ),
+    );
+
+    await expect(analyze()).resolves.toMatchObject({
+      outcome: 'draft',
+      kind: 'place',
+      draft: { candidates: [lumen, giang] },
+    });
+
+    expect(repository.createAnalysis).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: AnalysisKind.PLACE,
+        detectedKinds: [AnalysisKind.PLACE],
+      }),
+    );
+  });
+
+  it('stores a contact analysis, and the address on the card as another kind', async () => {
+    agent.analyze.mockResolvedValue({
+      extraction: { ...contactExtraction, alternativeKinds: ['place'] },
+      attemptCount: 1,
+    });
+    repository.createAnalysis.mockImplementation(
+      (input: {
+        draft: unknown;
+        kind: AnalysisKind;
+        detectedKinds: AnalysisKind[];
+      }) =>
+        Promise.resolve(
+          analysisRecord({
+            kind: input.kind,
+            draft: input.draft as object,
+            detectedKinds: input.detectedKinds,
+          }),
+        ),
+    );
+
+    await expect(analyze()).resolves.toMatchObject({
+      outcome: 'draft',
+      kind: 'contact',
+      draft: { candidates: [anna] },
+      alternativeKinds: ['place'],
+    });
+
+    expect(repository.createAnalysis).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: AnalysisKind.CONTACT,
+        detectedKinds: [AnalysisKind.CONTACT, AnalysisKind.PLACE],
+      }),
+    );
+  });
+
+  // A contact with a name only is nothing the Contacts form can use. The
+  // agent runs again for it, and the user does not see an empty draft.
+  it('lets the agent retry a place or a contact extraction with nothing usable', async () => {
+    let validate: ExtractionValidator | undefined;
+    agent.analyze.mockImplementation(
+      (
+        _bytes: Buffer,
+        _mimeType: string,
+        _context: unknown,
+        validator?: ExtractionValidator,
+      ) => {
+        validate = validator;
+        return Promise.resolve({
+          extraction: placeExtraction,
+          attemptCount: 1,
+        });
+      },
+    );
+    repository.createAnalysis.mockResolvedValue(
+      analysisRecord({
+        kind: AnalysisKind.PLACE,
+        draft: { candidates: [lumen] },
+      }),
+    );
+
+    await analyze();
+
+    expect(() =>
+      validate?.({
+        ...placeExtraction,
+        places: [],
+      } as unknown as AgentExtraction),
+    ).toThrow(InvalidAgentOutputError);
+    expect(() =>
+      validate?.({
+        ...contactExtraction,
+        contacts: [{ ...anna, phones: [], emails: [] }],
+      } as unknown as AgentExtraction),
+    ).toThrow(InvalidAgentOutputError);
+    expect(() =>
+      validate?.(placeExtraction as unknown as AgentExtraction),
+    ).not.toThrow();
+    expect(() =>
+      validate?.(contactExtraction as unknown as AgentExtraction),
+    ).not.toThrow();
+  });
+
   // The row created above owns the file. Deleting it on a later failure leaves
   // the analysis and screenshot rows pointing at nothing.
   it('keeps the screenshot of the analysis it just stored when mapping fails', async () => {
@@ -544,6 +695,31 @@ describe(AnalysisService.name, () => {
     expect(vocabularySelection.selectTerm).not.toHaveBeenCalled();
   });
 
+  it('keeps reservation and selection away from a place and a contact draft', async () => {
+    for (const kind of [AnalysisKind.PLACE, AnalysisKind.CONTACT]) {
+      repository.findAnalysis.mockResolvedValue(analysisRecord({ kind }));
+
+      await expect(
+        service.reserve(userId, 'analysis-1', reservation),
+      ).rejects.toMatchObject({
+        status: HttpStatus.CONFLICT,
+        response: {
+          code: 'RESERVATION_NOT_SUPPORTED',
+          message: 'Only calendar drafts are reserved.',
+        },
+      });
+      await expect(
+        service.selectTerm(userId, 'analysis-1', { term: 'cafe' }),
+      ).rejects.toMatchObject({
+        status: HttpStatus.CONFLICT,
+        response: { code: 'SELECTION_NOT_SUPPORTED' },
+      });
+    }
+
+    expect(repository.reserve).not.toHaveBeenCalled();
+    expect(vocabularySelection.selectTerm).not.toHaveBeenCalled();
+  });
+
   it('returns the saved item instead of finalizing a second time', async () => {
     repository.findAnalysis.mockResolvedValue(
       analysisRecord({ status: AnalysisStatus.CONFIRMED, item }),
@@ -588,6 +764,112 @@ describe(AnalysisService.name, () => {
       },
     });
     expect(items.envelopeWithFreshToken).toHaveBeenCalledWith(item);
+  });
+
+  // The user chose the second place of the draft and changed its address.
+  // The values of the request are stored, not the first place of the draft.
+  it('finalizes a place draft with the values of the request', async () => {
+    repository.findAnalysis.mockResolvedValue(
+      analysisRecord({
+        kind: AnalysisKind.PLACE,
+        draft: { candidates: [lumen, giang] },
+      }),
+    );
+    repository.finalizeItem.mockResolvedValue(item);
+
+    await service.finalize(userId, 'analysis-1', {
+      name: ' Giang Cafe ',
+      address: '39 Nguyen Huu Huan',
+      note: ' ',
+    });
+
+    expect(repository.finalizeItem).toHaveBeenCalledWith({
+      analysisId: 'analysis-1',
+      kind: AnalysisKind.PLACE,
+      externalId: null,
+      payload: {
+        name: 'Giang Cafe',
+        address: '39 Nguyen Huu Huan',
+        note: null,
+      },
+    });
+    expect(items.envelopeWithFreshToken).toHaveBeenCalledWith(item);
+  });
+
+  it('finalizes a contact draft with the values of the request', async () => {
+    repository.findAnalysis.mockResolvedValue(
+      analysisRecord({
+        kind: AnalysisKind.CONTACT,
+        draft: { candidates: [anna] },
+      }),
+    );
+    repository.finalizeItem.mockResolvedValue(item);
+
+    await service.finalize(userId, 'analysis-1', {
+      ...anna,
+      jobTitle: ' ',
+      phones: ['+84 90 555 0109', ''],
+    });
+
+    expect(repository.finalizeItem).toHaveBeenCalledWith({
+      analysisId: 'analysis-1',
+      kind: AnalysisKind.CONTACT,
+      externalId: null,
+      payload: { ...anna, jobTitle: null, phones: ['+84 90 555 0109'] },
+    });
+  });
+
+  it('stores nothing for a place or a contact body that is not valid', async () => {
+    repository.findAnalysis.mockResolvedValue(
+      analysisRecord({
+        kind: AnalysisKind.PLACE,
+        draft: { candidates: [lumen] },
+      }),
+    );
+    await expect(
+      service.finalize(userId, 'analysis-1', {
+        name: null,
+        address: ' ',
+        note: 'Egg coffee',
+      }),
+    ).rejects.toMatchObject({
+      status: HttpStatus.UNPROCESSABLE_ENTITY,
+      response: { code: 'INVALID_PLACE_DRAFT' },
+    });
+
+    repository.findAnalysis.mockResolvedValue(
+      analysisRecord({
+        kind: AnalysisKind.CONTACT,
+        draft: { candidates: [anna] },
+      }),
+    );
+    await expect(
+      service.finalize(userId, 'analysis-1', { ...anna, phones: ['call me'] }),
+    ).rejects.toMatchObject({
+      status: HttpStatus.UNPROCESSABLE_ENTITY,
+      response: {
+        code: 'INVALID_CONTACT_DRAFT',
+        fieldErrors: { 'phones.0': 'This is not a phone number.' },
+      },
+    });
+
+    expect(repository.finalizeItem).not.toHaveBeenCalled();
+  });
+
+  // The second request of a double tap. The first one stored the item.
+  it('returns the saved place for a second finalize', async () => {
+    repository.findAnalysis.mockResolvedValue(
+      analysisRecord({
+        kind: AnalysisKind.PLACE,
+        status: AnalysisStatus.CONFIRMED,
+        item,
+      }),
+    );
+
+    await service.finalize(userId, 'analysis-1', lumen);
+
+    expect(items.envelopeWithFreshToken).toHaveBeenCalledWith(item);
+    expect(repository.finalizeItem).not.toHaveBeenCalled();
   });
 
   it('stores the kinds the agent detected, its own choice first', async () => {
@@ -657,7 +939,7 @@ describe(AnalysisService.name, () => {
 
   it('rejects a switch to a kind Remnas does not have', async () => {
     for (const body of [
-      { kind: 'places', context: analysisContext },
+      { kind: 'recipe', context: analysisContext },
       { context: analysisContext },
       null,
     ]) {

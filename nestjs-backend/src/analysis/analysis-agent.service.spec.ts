@@ -110,6 +110,20 @@ describe(LangChainAnalysisAgent.name, () => {
     expect(open).not.toContain('The user asked for');
   });
 
+  it('names a place and a contact in the prompt of a forced extraction', async () => {
+    const { agent, invoke } = stubbedAgent();
+
+    await agent.analyzeAs('place', Buffer.from('img'), 'image/png', context);
+    await agent.analyzeAs('contact', Buffer.from('img'), 'image/png', context);
+
+    expect(String(invoke.mock.calls[0][1])).toContain(
+      'The user asked for a place.',
+    );
+    expect(String(invoke.mock.calls[1][1])).toContain(
+      'Set kind to unsupported when the screenshot does not hold a contact.',
+    );
+  });
+
   it('gives a forced extraction the same retry loop', async () => {
     const { agent, invoke } = stubbedAgent();
     const validate = jest.fn().mockImplementationOnce(() => {
