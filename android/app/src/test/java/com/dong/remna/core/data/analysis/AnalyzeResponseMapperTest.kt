@@ -231,7 +231,7 @@ class AnalyzeResponseMapperTest {
     /** A newer backend can name a kind this app version cannot draw. The draft is still usable. */
     @Test
     fun `a kind this app does not know is left out of the alternatives`() {
-        val outcome = outcomeOf(calendarDraftBody(""", "alternativeKinds": ["places", "vocabulary"]"""))
+        val outcome = outcomeOf(calendarDraftBody(""", "alternativeKinds": ["recipe", "vocabulary"]"""))
 
         val analysis = (outcome as AnalyzeOutcome.Draft).analysis
         assertEquals(listOf(AnalysisKind.Vocabulary), analysis.alternativeKinds)

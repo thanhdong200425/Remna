@@ -3,6 +3,7 @@ package com.dong.remna.feature.library.ui.navigation
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.dong.remna.core.designsystem.components.RemnaNavTab
+import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.analysis.ResumePoint
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.domain.onboarding.ChecklistStep
@@ -34,9 +35,15 @@ data class CalendarItemDetail(val id: String) : NavKey
 data class VocabularyItemDetail(val id: String) : NavKey
 
 /** The destination a saved item opens, whichever list it was tapped in. */
-fun SavedItem.destination(): NavKey = when (this) {
-    is SavedItem.Event -> CalendarItemDetail(id)
-    is SavedItem.Word -> VocabularyItemDetail(id)
+fun SavedItem.destination(): NavKey = savedItemDestination(kind, id)
+
+/**
+ * The screen of the saved item with this kind and id. The one map from a kind to its item screen:
+ * a tap in a list, a Save and an "already saved" answer all use it.
+ */
+fun savedItemDestination(kind: AnalysisKind, id: String): NavKey = when (kind) {
+    AnalysisKind.Calendar -> CalendarItemDetail(id)
+    AnalysisKind.Vocabulary -> VocabularyItemDetail(id)
 }
 
 fun EntryProviderScope<NavKey>.libraryEntries(

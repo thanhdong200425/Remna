@@ -84,6 +84,14 @@ constructor(
 
     fun toggleScreenshot() = _uiState.update { it.copy(showScreenshot = !it.showScreenshot) }
 
+    /**
+     * The screen tried to open the other app for this item. [opened] is false when no app on the
+     * phone took it. The screen starts the app itself, because only an Activity can do that inside
+     * the task of Remnas; this ViewModel only keeps what the user must read.
+     */
+    fun onHandOffResult(opened: Boolean) =
+        _uiState.update { it.copy(error = if (opened) null else DomainError.NoAppForHandOff) }
+
     fun delete() {
         val item = _uiState.value.item ?: return
         viewModelScope.launch {

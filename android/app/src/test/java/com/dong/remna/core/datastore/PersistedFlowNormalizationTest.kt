@@ -343,7 +343,7 @@ class PersistedFlowNormalizationTest {
 
         // A kind this app version does not have.
         val unknown = normalizePersistedFlow(
-            """{ "analysis": $calendarAnalysisJson, "pendingKindSwitch": "places" }""",
+            """{ "analysis": $calendarAnalysisJson, "pendingKindSwitch": "recipe" }""",
         )
         assertNull(unknown.pendingKindSwitch)
         assertEquals(calendarAnalysis, unknown.analysis)

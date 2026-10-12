@@ -166,7 +166,7 @@ class SavedItemMapperTest {
     /** A backend that has gained a kind must not break the library of an app that predates it. */
     @Test
     fun `an unknown kind is null, not a failure`() {
-        val envelope = SavedItemFixtures.envelope(SavedItemFixtures.wordDto("x")).copy(kind = "place")
+        val envelope = SavedItemFixtures.envelope(SavedItemFixtures.wordDto("x")).copy(kind = "recipe")
 
         assertNull(mapper.toDomain(envelope))
     }

@@ -34,17 +34,24 @@ enum class ResumePoint {
     SwitchKind,
 }
 
-fun resumePointOf(flow: PersistedFlow): ResumePoint = when {
-    // Checked first: until the switch has an answer, the app does not know which kind the server
-    // holds, so no draft screen can be trusted.
-    flow.analysis != null && flow.pendingKindSwitch != null -> ResumePoint.SwitchKind
+fun resumePointOf(flow: PersistedFlow): ResumePoint {
+    val analysis = flow.analysis
+    return when {
+        // Checked first: until the switch has an answer, the app does not know which kind the
+        // server holds, so no draft screen can be trusted.
+        analysis != null && flow.pendingKindSwitch != null -> ResumePoint.SwitchKind
 
-    flow.analysis is DraftAnalysis.Calendar -> ResumePoint.Draft
+        // No `else` here: a new kind of draft does not compile until it has its own branch. With
+        // an `else`, a draft of a new kind would open Preview again and nothing would warn.
+        analysis != null -> when (analysis) {
+            is DraftAnalysis.Calendar -> ResumePoint.Draft
 
-    flow.analysis is DraftAnalysis.Vocabulary ->
-        if (flow.vocabularySelection != null) ResumePoint.ReviewWord else ResumePoint.ChooseWord
+            is DraftAnalysis.Vocabulary ->
+                if (flow.vocabularySelection != null) ResumePoint.ReviewWord else ResumePoint.ChooseWord
+        }
 
-    flow.pendingScreenshot != null -> ResumePoint.Preview
+        flow.pendingScreenshot != null -> ResumePoint.Preview
 
-    else -> ResumePoint.None
+        else -> ResumePoint.None
+    }
 }

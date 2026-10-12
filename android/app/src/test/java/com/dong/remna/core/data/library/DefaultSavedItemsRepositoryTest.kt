@@ -129,7 +129,7 @@ class DefaultSavedItemsRepositoryTest {
     /** A backend that has gained a kind must still open in an app that predates it. */
     @Test
     fun `an item of an unknown kind is skipped`() = runTest {
-        api.itemList = listOf(event("e1"), word("p1").copy(kind = "place"), word("w1"))
+        api.itemList = listOf(event("e1"), word("p1").copy(kind = "recipe"), word("w1"))
         val repository = repository()
 
         assertTrue(repository.refresh() is AppResult.Success)
@@ -201,7 +201,7 @@ class DefaultSavedItemsRepositoryTest {
     /** There is no screen that could draw it, so the read fails instead of returning nothing. */
     @Test
     fun `reading an item of an unknown kind is a failure`() = runTest {
-        api.itemsById = mapOf("p1" to word("p1").copy(kind = "place"))
+        api.itemsById = mapOf("p1" to word("p1").copy(kind = "recipe"))
 
         val result = repository().item("p1")
 

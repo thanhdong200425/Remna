@@ -43,14 +43,13 @@ import com.dong.remna.feature.intake.ui.IntakeEvent
 import com.dong.remna.feature.intake.ui.IntakeViewModel
 import com.dong.remna.feature.intake.ui.navigation.Preview
 import com.dong.remna.feature.intake.ui.navigation.intakeEntries
-import com.dong.remna.feature.intake.ui.preview.PreviewEvent
 import com.dong.remna.feature.intake.ui.rememberScreenshotPicker
 import com.dong.remna.feature.library.ui.navigation.CalendarItemDetail
 import com.dong.remna.feature.library.ui.navigation.Home
 import com.dong.remna.feature.library.ui.navigation.Library
-import com.dong.remna.feature.library.ui.navigation.VocabularyItemDetail
 import com.dong.remna.feature.library.ui.navigation.destination
 import com.dong.remna.feature.library.ui.navigation.libraryEntries
+import com.dong.remna.feature.library.ui.navigation.savedItemDestination
 import com.dong.remna.feature.onboarding.ui.OnboardingViewModel
 import com.dong.remna.feature.onboarding.ui.navigation.DemoResult
 import com.dong.remna.feature.onboarding.ui.navigation.SamplePicker
@@ -240,9 +239,10 @@ private fun RemnaNavHost(
                     onChooseScreenshotClick = chooseScreenshot,
                 )
                 intakeEntries(
-                    onOpenDraft = { backStack.replaceTop(Draft) },
-                    onOpenChooseWord = { backStack.replaceTop(ChooseWord) },
-                    onOpenSavedItem = { event -> backStack.replaceTop(event.destination()) },
+                    onOpenDraft = { kind -> backStack.replaceTop(kind.draftDestination()) },
+                    onOpenSavedItem = { event ->
+                        backStack.replaceTop(savedItemDestination(event.kind, event.itemId))
+                    },
                     onGoHome = { backStack.popToHome() },
                     onChooseAnotherScreenshot = chooseScreenshot,
                     onSampleFinished = finishSample,
@@ -269,10 +269,10 @@ private fun RemnaNavHost(
                     // `add`, not `replaceTop`: Back from the review card belongs at word choice, so
                     // the user can pick a different word without losing the flow.
                     onOpenReview = { backStack.add(ReviewWord) },
-                    // No snackbar, as in Expo: the word's own screen opening is the confirmation.
-                    onWordSaved = { itemId ->
+                    // No snackbar, as in Expo: the item's own screen opening is the confirmation.
+                    onItemSaved = { kind, itemId ->
                         onboardingViewModel.mark(OnboardingMilestone.SavedOwnItem)
-                        backStack.openOnHome(VocabularyItemDetail(itemId))
+                        backStack.openOnHome(savedItemDestination(kind, itemId))
                     },
                     // Every step of a switch replaces the screen showing. The old draft is not
                     // something to go back to while the server may hold another kind, and Back
@@ -339,11 +339,6 @@ private fun ResumePoint.destination(): NavKey = when (this) {
 private fun AnalysisKind.draftDestination(): NavKey = when (this) {
     AnalysisKind.Calendar -> Draft
     AnalysisKind.Vocabulary -> ChooseWord
-}
-
-private fun PreviewEvent.OpenSavedItem.destination(): NavKey = when (kind) {
-    AnalysisKind.Calendar -> CalendarItemDetail(itemId)
-    AnalysisKind.Vocabulary -> VocabularyItemDetail(itemId)
 }
 
 /**

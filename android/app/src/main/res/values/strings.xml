@@ -285,6 +285,8 @@
     <string name="item_no_reminder">No reminder</string>
     <string name="item_reminder_minutes">%1$d minutes before</string>
     <string name="item_open_in_calendar">Open in Android Calendar</string>
+    <!-- The button that opens another app found no app for it. Shown under the item. -->
+    <string name="error_no_app_for_hand_off">No app on this phone can open this.</string>
 
     <string name="item_definition">Definition</string>
     <string name="item_example">Example</string>
