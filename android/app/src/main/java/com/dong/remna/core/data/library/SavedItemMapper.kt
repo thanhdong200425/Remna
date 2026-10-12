@@ -11,6 +11,8 @@ import kotlin.time.Instant
 
 private const val KIND_CALENDAR = "calendar"
 private const val KIND_VOCABULARY = "vocabulary"
+private const val KIND_PLACE = "place"
+private const val KIND_CONTACT = "contact"
 
 /**
  * Wire shapes to domain models.
@@ -36,6 +38,8 @@ class SavedItemMapper(private val baseUrl: String, private val json: Json) {
     fun toDomain(envelope: SavedItemEnvelopeDto): SavedItem? = when (envelope.kind) {
         KIND_CALENDAR -> toDomain(json.decodeFromJsonElement(CalendarItemDto.serializer(), envelope.item))
         KIND_VOCABULARY -> toDomain(json.decodeFromJsonElement(VocabularyItemDto.serializer(), envelope.item))
+        KIND_PLACE -> toDomain(json.decodeFromJsonElement(PlaceItemDto.serializer(), envelope.item))
+        KIND_CONTACT -> toDomain(json.decodeFromJsonElement(ContactItemDto.serializer(), envelope.item))
         else -> null
     }
 
@@ -65,6 +69,26 @@ class SavedItemMapper(private val baseUrl: String, private val json: Json) {
         createdAt = Instant.parse(dto.createdAt),
         screenshot = dto.screenshot?.toDomain(),
         ankiNoteId = dto.ankiNoteId,
+    )
+
+    fun toDomain(dto: PlaceItemDto): SavedItem.Place = SavedItem.Place(
+        id = dto.id,
+        name = dto.name,
+        address = dto.address,
+        note = dto.note,
+        createdAt = Instant.parse(dto.createdAt),
+        screenshot = dto.screenshot?.toDomain(),
+    )
+
+    fun toDomain(dto: ContactItemDto): SavedItem.Contact = SavedItem.Contact(
+        id = dto.id,
+        name = dto.name,
+        company = dto.company,
+        jobTitle = dto.jobTitle,
+        phones = dto.phones,
+        emails = dto.emails,
+        createdAt = Instant.parse(dto.createdAt),
+        screenshot = dto.screenshot?.toDomain(),
     )
 
     private fun ScreenshotAccessDto.toDomain(): ScreenshotAccess =

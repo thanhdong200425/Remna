@@ -4,6 +4,10 @@ import { KIND_HANDLERS, type KindHandler } from '../analysis/kind-handler';
 import { AuthModule } from '../auth/auth.module';
 import { CalendarHandler } from '../calendar/calendar.handler';
 import { CalendarModule } from '../calendar/calendar.module';
+import { ContactHandler } from '../contact/contact.handler';
+import { ContactModule } from '../contact/contact.module';
+import { PlaceHandler } from '../place/place.handler';
+import { PlaceModule } from '../place/place.module';
 import { VocabularyHandler } from '../vocabulary/vocabulary.handler';
 import { VocabularyModule } from '../vocabulary/vocabulary.module';
 import { ItemController } from './item.controller';
@@ -11,13 +15,21 @@ import { ItemService } from './item.service';
 import { KindRegistry } from './kind-registry';
 
 /**
- * The one place that knows every kind. A new kind is its own feature module
- * plus one entry in the `KIND_HANDLERS` list here. `AnalysisModule` imports
- * this module, so nothing cycles.
+ * The one module that knows every handler. A new kind is its own feature
+ * module plus one entry in the `KIND_HANDLERS` list here. `AnalysisModule`
+ * imports this module, so nothing cycles. The kind also needs a name in
+ * `WIRE_KINDS`, its fields in the agent output, and its rules in the prompt.
  */
 @Module({
   // AuthModule: the controller uses AccessTokenGuard.
-  imports: [AuthModule, AnalysisCoreModule, CalendarModule, VocabularyModule],
+  imports: [
+    AuthModule,
+    AnalysisCoreModule,
+    CalendarModule,
+    VocabularyModule,
+    PlaceModule,
+    ContactModule,
+  ],
   controllers: [ItemController],
   providers: [
     {
@@ -25,8 +37,15 @@ import { KindRegistry } from './kind-registry';
       useFactory: (
         calendar: CalendarHandler,
         vocabulary: VocabularyHandler,
-      ): KindHandler[] => [calendar, vocabulary],
-      inject: [CalendarHandler, VocabularyHandler],
+        place: PlaceHandler,
+        contact: ContactHandler,
+      ): KindHandler[] => [calendar, vocabulary, place, contact],
+      inject: [
+        CalendarHandler,
+        VocabularyHandler,
+        PlaceHandler,
+        ContactHandler,
+      ],
     },
     KindRegistry,
     ItemService,

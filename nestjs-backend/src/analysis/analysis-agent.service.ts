@@ -24,12 +24,16 @@ const MAX_ATTEMPTS = 2;
 export const MAX_AGENT_MS = MAX_ATTEMPTS * ATTEMPT_TIMEOUT_MS;
 
 const EXTRACTION_PROMPT = [
-  'You classify one screenshot for Remnas and extract exactly one action from it: a calendar event or a vocabulary entry.',
-  'Never return both kinds. Leave the fields of the kind you did not choose null or empty.',
+  'You classify one screenshot for Remnas and extract exactly one action from it: a calendar event, a vocabulary entry, a place, or a contact.',
+  'Never return more than one kind. Leave the fields of the kinds you did not choose null or empty.',
   'Never invent missing information. Use null and needsReviewFields.',
-  'Set kind to unsupported when the screenshot is neither a calendar event nor a vocabulary entry, or is unreadable.',
+  'Set kind to unsupported when the screenshot holds none of these kinds, or is unreadable.',
+  'An invitation or a notice with a date for something to attend is a calendar event, also when it names a venue.',
+  'A business card, a profile, or a signature of a person or a business is a contact, also when it shows an address.',
   'Set alternativeKinds to the other supported kinds that the screenshot also clearly contains, and leave it empty when there is none.',
   'List vocabulary as an alternative only when the screenshot shows language-learning content or a sentence with an uncommon word.',
+  'List place as an alternative only when the screenshot gives a street address or names a venue that a map can find, such as a cafe or a concert hall. A room or a floor is not a place.',
+  'List contact as an alternative only when the screenshot gives a phone number or an email address.',
   'Calendar rules.',
   'If several events exist, choose the most prominent or actionable one and set multipleEventsDetected.',
   'Preserve title, location, and notes in their source language.',
@@ -46,6 +50,17 @@ const EXTRACTION_PROMPT = [
   'Set pronunciation to the International Phonetic Alphabet form only when you are confident, otherwise null.',
   'Use an example sentence taken from the screenshot when one exists, otherwise null.',
   'Every candidate must carry a term, a surfaceForm, and a definition.',
+  'Place rules.',
+  'Return each place in places, the most prominent one first, at most five.',
+  'Copy name and address from the screenshot in their source language. Use null for the one the screenshot does not give.',
+  'Set note to one short line from the screenshot that says why the place is worth a visit, otherwise null.',
+  'Every place must carry a name or an address.',
+  'Contact rules.',
+  'Return each contact in contacts, the most prominent one first, at most five.',
+  'Set name to the name of the person, or of the business when no person is named.',
+  'Copy phones and emails exactly as the screenshot shows them, at most three of each.',
+  'Set company and jobTitle only when the screenshot shows them.',
+  'Every contact must carry a name and at least one phone or email.',
   'Do not include analysis, reasoning, or extra prose.',
 ].join(' ');
 
@@ -53,6 +68,8 @@ const EXTRACTION_PROMPT = [
 const KIND_LABEL: Record<WireKind, string> = {
   calendar: 'a calendar event',
   vocabulary: 'a vocabulary entry',
+  place: 'a place',
+  contact: 'a contact',
 };
 
 /** The prompt for a kind the user picked. The rules of that kind stay the same. */
@@ -60,7 +77,7 @@ function forcedKindPrompt(kind: WireKind): string {
   return [
     EXTRACTION_PROMPT,
     `The user asked for ${KIND_LABEL[kind]}. Extract that kind only.`,
-    `Set kind to unsupported when the screenshot holds no ${KIND_LABEL[kind]}.`,
+    `Set kind to unsupported when the screenshot does not hold ${KIND_LABEL[kind]}.`,
     'Leave alternativeKinds empty.',
   ].join(' ');
 }

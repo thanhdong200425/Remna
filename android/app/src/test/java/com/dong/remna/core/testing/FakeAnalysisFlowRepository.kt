@@ -12,6 +12,10 @@ import com.dong.remna.core.domain.analysis.VocabularySelection
 import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.domain.calendar.ConfirmOutcome
 import com.dong.remna.core.domain.calendar.PruneResult
+import com.dong.remna.core.domain.contact.ContactCard
+import com.dong.remna.core.domain.contact.ContactDraft
+import com.dong.remna.core.domain.place.PlaceCard
+import com.dong.remna.core.domain.place.PlaceDraft
 import com.dong.remna.core.domain.vocabulary.VocabularyCandidate
 import com.dong.remna.core.domain.vocabulary.VocabularyCard
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -139,6 +143,48 @@ class FakeAnalysisFlowRepository(initial: PersistedFlow = PersistedFlow()) : Ana
     override suspend fun confirmVocabulary(card: VocabularyCard): AppResult<String> {
         confirmedCards += card
         return confirmVocabularyResult
+    }
+
+    // Place.
+
+    var confirmPlaceResult: AppResult<String> = AppResult.Success("place-1")
+    val persistedPlaceDrafts = mutableListOf<PlaceDraft>()
+    val confirmedPlaces = mutableListOf<PlaceCard>()
+
+    override suspend fun updatePlaceDraft(draft: PlaceDraft): AppResult<Unit> {
+        persistedPlaceDrafts += draft
+        val analysis = flow.value.analysis as? DraftAnalysis.Place ?: return AppResult.Success(Unit)
+        flow.value = flow.value.copy(
+            analysis = analysis.copy(draft = draft),
+            draftEdited = flow.value.draftEdited || draft.candidates != analysis.draft.candidates,
+        )
+        return AppResult.Success(Unit)
+    }
+
+    override suspend fun confirmPlace(card: PlaceCard): AppResult<String> {
+        confirmedPlaces += card
+        return confirmPlaceResult
+    }
+
+    // Contact.
+
+    var confirmContactResult: AppResult<String> = AppResult.Success("contact-1")
+    val persistedContactDrafts = mutableListOf<ContactDraft>()
+    val confirmedContacts = mutableListOf<ContactCard>()
+
+    override suspend fun updateContactDraft(draft: ContactDraft): AppResult<Unit> {
+        persistedContactDrafts += draft
+        val analysis = flow.value.analysis as? DraftAnalysis.Contact ?: return AppResult.Success(Unit)
+        flow.value = flow.value.copy(
+            analysis = analysis.copy(draft = draft),
+            draftEdited = flow.value.draftEdited || draft.candidates != analysis.draft.candidates,
+        )
+        return AppResult.Success(Unit)
+    }
+
+    override suspend fun confirmContact(card: ContactCard): AppResult<String> {
+        confirmedContacts += card
+        return confirmContactResult
     }
 
     override suspend fun pruneExpiredFlow(): AppResult<PruneResult> {

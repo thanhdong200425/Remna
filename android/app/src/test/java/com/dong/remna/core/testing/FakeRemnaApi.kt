@@ -2,8 +2,10 @@ package com.dong.remna.core.testing
 
 import com.dong.remna.core.data.analysis.AnalyzeResponseDto
 import com.dong.remna.core.data.analysis.CalendarReserveResponseDto
+import com.dong.remna.core.data.analysis.ContactBodyDto
 import com.dong.remna.core.data.analysis.FinalizeCalendarDto
 import com.dong.remna.core.data.analysis.FinalizeEnvelopeDto
+import com.dong.remna.core.data.analysis.PlaceBodyDto
 import com.dong.remna.core.data.analysis.ReservationDraftDto
 import com.dong.remna.core.data.analysis.SavedItemRefDto
 import com.dong.remna.core.data.analysis.SelectTermDto
@@ -133,6 +135,38 @@ class FakeRemnaApi(private val journal: TestJournal? = null) : RemnaApi {
         finalizedCards += body
         finalizeVocabularyFailure?.let { throw it }
         return finalizeVocabularyResponse
+    }
+
+    // Place.
+
+    var finalizePlaceResponse: FinalizeEnvelopeDto = FinalizeEnvelopeDto(
+        outcome = "existing_item",
+        item = SavedItemRefDto(id = "place-1"),
+    )
+    var finalizePlaceFailure: Throwable? = null
+    val finalizedPlaces = mutableListOf<PlaceBodyDto>()
+
+    override suspend fun finalizePlace(analysisId: String, body: PlaceBodyDto): FinalizeEnvelopeDto {
+        journal?.record("finalizePlace")
+        finalizedPlaces += body
+        finalizePlaceFailure?.let { throw it }
+        return finalizePlaceResponse
+    }
+
+    // Contact.
+
+    var finalizeContactResponse: FinalizeEnvelopeDto = FinalizeEnvelopeDto(
+        outcome = "existing_item",
+        item = SavedItemRefDto(id = "contact-1"),
+    )
+    var finalizeContactFailure: Throwable? = null
+    val finalizedContacts = mutableListOf<ContactBodyDto>()
+
+    override suspend fun finalizeContact(analysisId: String, body: ContactBodyDto): FinalizeEnvelopeDto {
+        journal?.record("finalizeContact")
+        finalizedContacts += body
+        finalizeContactFailure?.let { throw it }
+        return finalizeContactResponse
     }
 
     // The library. The list defaults to empty, which is a fresh install.

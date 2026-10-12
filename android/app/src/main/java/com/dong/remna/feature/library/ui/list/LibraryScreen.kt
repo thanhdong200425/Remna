@@ -1,6 +1,7 @@
 package com.dong.remna.feature.library.ui.list
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,11 +68,13 @@ import com.dong.remna.feature.library.ui.libraryGroupLabel
 import com.dong.remna.feature.library.ui.savedItemSubtitle
 import com.dong.remna.feature.library.ui.savedItemTitle
 
-/** The three chips, in Expo's order. */
+/** The chips: All, then one per kind in the order the kinds were added. */
 private val FILTERS = listOf(
     LibraryFilter.All to R.string.library_filter_all,
     LibraryFilter.Calendar to R.string.library_filter_events,
     LibraryFilter.Vocabulary to R.string.library_filter_words,
+    LibraryFilter.Place to R.string.library_filter_places,
+    LibraryFilter.Contact to R.string.library_filter_contacts,
 )
 
 /**
@@ -164,7 +167,12 @@ internal fun LibraryScreen(
                     onQueryChange = onQueryChange,
                 )
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // The row scrolls sideways: with a chip per kind, the chips do not fit on a
+                // narrow phone, and a chip that is cut is worse than one that is off screen.
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                ) {
                     FILTERS.forEach { (filter, label) ->
                         RemnaChip(
                             label = stringResource(label),
@@ -235,8 +243,21 @@ internal fun LibraryScreen(
  */
 private fun LibraryUiState.noMatchMessage(): Int = when {
     query.isNotBlank() -> R.string.library_no_match_search
-    filter == LibraryFilter.Calendar -> R.string.library_no_events
-    else -> R.string.library_no_words
+
+    // One branch per filter and no `else`: a new filter does not compile until it has its own
+    // line. With an `else`, a new filter would say "No words saved yet."
+    else -> when (filter) {
+        LibraryFilter.Calendar -> R.string.library_no_events
+
+        LibraryFilter.Vocabulary -> R.string.library_no_words
+
+        LibraryFilter.Place -> R.string.library_no_places
+
+        LibraryFilter.Contact -> R.string.library_no_contacts
+
+        // Not reached: with no query and no kind filter, a library that holds anything shows it.
+        LibraryFilter.All -> R.string.library_no_match_search
+    }
 }
 
 /**

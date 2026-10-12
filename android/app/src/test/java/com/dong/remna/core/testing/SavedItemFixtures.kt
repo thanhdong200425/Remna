@@ -3,6 +3,8 @@
 package com.dong.remna.core.testing
 
 import com.dong.remna.core.data.library.CalendarItemDto
+import com.dong.remna.core.data.library.ContactItemDto
+import com.dong.remna.core.data.library.PlaceItemDto
 import com.dong.remna.core.data.library.SavedItemEnvelopeDto
 import com.dong.remna.core.data.library.VocabularyItemDto
 import com.dong.remna.core.data.network.NetworkModule
@@ -63,6 +65,39 @@ object SavedItemFixtures {
         createdAt = Instant.parse(createdAt),
     )
 
+    fun place(
+        id: String,
+        name: String? = "Place $id",
+        address: String? = "12 Hang Bac, Hanoi",
+        note: String? = null,
+        createdAt: String = "2026-09-05T00:00:00.000Z",
+    ): SavedItem.Place = SavedItem.Place(
+        id = id,
+        name = name,
+        address = address,
+        note = note,
+        createdAt = Instant.parse(createdAt),
+    )
+
+    /** Invented values. The phone number is not real, and the domain is example.com. */
+    fun contact(
+        id: String,
+        name: String = "Contact $id",
+        company: String? = "Northwind Studio",
+        jobTitle: String? = null,
+        phones: List<String> = listOf("+84 90 555 0101"),
+        emails: List<String> = listOf("anna@example.com"),
+        createdAt: String = "2026-09-06T00:00:00.000Z",
+    ): SavedItem.Contact = SavedItem.Contact(
+        id = id,
+        name = name,
+        company = company,
+        jobTitle = jobTitle,
+        phones = phones,
+        emails = emails,
+        createdAt = Instant.parse(createdAt),
+    )
+
     fun eventDto(
         id: String,
         title: String = "Event $id",
@@ -100,6 +135,34 @@ object SavedItemFixtures {
         screenshot = screenshot,
     )
 
+    fun placeDto(
+        id: String,
+        name: String? = "Place $id",
+        createdAt: String = "2026-09-05T00:00:00.000Z",
+    ): PlaceItemDto = PlaceItemDto(
+        id = id,
+        name = name,
+        address = "12 Hang Bac, Hanoi",
+        note = null,
+        createdAt = createdAt,
+        screenshot = null,
+    )
+
+    fun contactDto(
+        id: String,
+        name: String = "Contact $id",
+        createdAt: String = "2026-09-06T00:00:00.000Z",
+    ): ContactItemDto = ContactItemDto(
+        id = id,
+        name = name,
+        company = "Northwind Studio",
+        jobTitle = null,
+        phones = listOf("+84 90 555 0101"),
+        emails = emptyList(),
+        createdAt = createdAt,
+        screenshot = null,
+    )
+
     /**
      * A DTO wrapped the way every item route answers, encoded with the app's own [Json] so the
      * `item` object carries exactly the keys the backend would send.
@@ -112,6 +175,16 @@ object SavedItemFixtures {
     fun envelope(dto: VocabularyItemDto): SavedItemEnvelopeDto = SavedItemEnvelopeDto(
         kind = "vocabulary",
         item = JSON.encodeToJsonElement(VocabularyItemDto.serializer(), dto).jsonObject,
+    )
+
+    fun envelope(dto: PlaceItemDto): SavedItemEnvelopeDto = SavedItemEnvelopeDto(
+        kind = "place",
+        item = JSON.encodeToJsonElement(PlaceItemDto.serializer(), dto).jsonObject,
+    )
+
+    fun envelope(dto: ContactItemDto): SavedItemEnvelopeDto = SavedItemEnvelopeDto(
+        kind = "contact",
+        item = JSON.encodeToJsonElement(ContactItemDto.serializer(), dto).jsonObject,
     )
 
     /** The same instance the app decodes responses with. */

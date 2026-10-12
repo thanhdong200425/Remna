@@ -48,6 +48,15 @@ data class DemoStep(val number: Int, val total: Int) {
         const val EVENT_TOTAL = 3
         const val WORD_TOTAL = 4
 
+        /**
+         * Preview, Review place, share guide. No sample is a place. This is the demo of a sample
+         * that the AI reads as a place, which the review screen must still be able to finish.
+         */
+        const val PLACE_TOTAL = 3
+
+        /** Preview, Review contact, share guide. The same case as [PLACE_TOTAL], for a contact. */
+        const val CONTACT_TOTAL = 3
+
         /** Preview knows only which sample was picked, because nothing is analyzed yet. */
         fun preview(sample: SampleKind) = DemoStep(
             number = 1,
@@ -61,11 +70,15 @@ data class DemoStep(val number: Int, val total: Int) {
         fun totalFor(kind: AnalysisKind): Int = when (kind) {
             AnalysisKind.Calendar -> EVENT_TOTAL
             AnalysisKind.Vocabulary -> WORD_TOTAL
+            AnalysisKind.Place -> PLACE_TOTAL
+            AnalysisKind.Contact -> CONTACT_TOTAL
         }
 
         val EventDraft = DemoStep(number = 2, total = EVENT_TOTAL)
         val ChooseWord = DemoStep(number = 2, total = WORD_TOTAL)
         val ReviewWord = DemoStep(number = 3, total = WORD_TOTAL)
+        val ReviewPlace = DemoStep(number = 2, total = PLACE_TOTAL)
+        val ReviewContact = DemoStep(number = 2, total = CONTACT_TOTAL)
 
         /** The share guide is the last step of both demos. */
         fun shareGuide(total: Int) = DemoStep(number = total, total = total)

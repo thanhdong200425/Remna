@@ -248,6 +248,78 @@ describe('Analysis persistence (integration)', () => {
     expect(ids.indexOf(event.id)).toBeLessThan(ids.indexOf(word.id));
   });
 
+  // Step 3 added two enum values. These tests run against the real database,
+  // so they also show that the migration is applied and that the handlers of
+  // the two kinds are in the handler list of the real app.
+  describe('place and contact items', () => {
+    // Invented values. The phone number is not real, and the domain is example.com.
+    const lumen = {
+      name: 'Cafe Lumen',
+      address: '12 Hang Bac, Hanoi',
+      note: null,
+    };
+    const anna = {
+      name: 'Anna Tran',
+      company: 'Northwind Studio',
+      jobTitle: null,
+      phones: ['+84 90 555 0101'],
+      emails: ['anna@example.com'],
+    };
+
+    async function finalize(kind: AnalysisKind, body: unknown) {
+      const analysis = await createVocabularyAnalysis({ kind });
+      const handler = app.get(KindRegistry).forKind(kind);
+      const item = await repository.finalizeItem({
+        analysisId: analysis.id,
+        kind,
+        ...handler.buildItem(analysis, body),
+      });
+      return { handler, item };
+    }
+
+    it('stores and reads a place item', async () => {
+      const { handler, item } = await finalize(AnalysisKind.PLACE, lumen);
+
+      const stored = await repository.findItem(owner, item.id);
+
+      expect(stored?.kind).toBe(AnalysisKind.PLACE);
+      expect(stored?.externalId).toBeNull();
+      expect(stored && handler.itemFields(stored)).toEqual(lumen);
+    });
+
+    it('stores and reads a contact item', async () => {
+      const { handler, item } = await finalize(AnalysisKind.CONTACT, anna);
+
+      const stored = await repository.findItem(owner, item.id);
+
+      expect(stored?.kind).toBe(AnalysisKind.CONTACT);
+      expect(stored?.externalId).toBeNull();
+      expect(stored && handler.itemFields(stored)).toEqual(anna);
+    });
+
+    // The unique key is (user, kind, externalId), and a place has no external
+    // id. PostgreSQL counts each NULL as a value of its own, so the second
+    // place of a user is not refused.
+    it('stores two places of one user with no external id', async () => {
+      const first = await finalize(AnalysisKind.PLACE, lumen);
+      const second = await finalize(AnalysisKind.PLACE, {
+        ...lumen,
+        name: 'Giang Cafe',
+      });
+
+      const ids = (await repository.listItems(owner)).map((item) => item.id);
+
+      expect(ids).toContain(first.item.id);
+      expect(ids).toContain(second.item.id);
+    });
+
+    it('does not show a place to another user', async () => {
+      const { item } = await finalize(AnalysisKind.PLACE, lumen);
+
+      await expect(repository.findItem(other, item.id)).resolves.toBeNull();
+    });
+  });
+
   describe('kind switch', () => {
     const eventDraft = { title: 'Team planning' };
 
@@ -554,6 +626,8 @@ describe('Analysis persistence (integration)', () => {
         recurrenceDetected: false,
         sourceSentence: null,
         candidates: [],
+        places: [],
+        contacts: [],
       } as unknown as AgentExtraction;
       // The agent answers only when the test lets it, so every request below
       // is in flight at the same time.

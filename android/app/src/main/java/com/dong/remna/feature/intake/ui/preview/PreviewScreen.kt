@@ -45,6 +45,7 @@ import com.dong.remna.core.designsystem.theme.RemnaColors
 import com.dong.remna.core.designsystem.theme.RemnaRadii
 import com.dong.remna.core.designsystem.theme.RemnaTextStyles
 import com.dong.remna.core.designsystem.theme.RemnaTheme
+import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.analysis.SampleKind
 import com.dong.remna.core.ui.DemoHeader
 import com.dong.remna.core.ui.DemoStep
@@ -69,8 +70,7 @@ private val ImageHeight = 356.dp
  */
 @Composable
 fun PreviewRoute(
-    onOpenDraft: () -> Unit,
-    onOpenChooseWord: () -> Unit,
+    onOpenDraft: (AnalysisKind) -> Unit,
     onOpenSavedItem: (PreviewEvent.OpenSavedItem) -> Unit,
     onGoHome: () -> Unit,
     onChooseAnotherScreenshot: () -> Unit,
@@ -83,8 +83,7 @@ fun PreviewRoute(
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
-                PreviewEvent.OpenDraft -> onOpenDraft()
-                PreviewEvent.OpenChooseWord -> onOpenChooseWord()
+                is PreviewEvent.OpenDraft -> onOpenDraft(event.kind)
                 is PreviewEvent.OpenSavedItem -> onOpenSavedItem(event)
                 PreviewEvent.GoHome -> onGoHome()
                 is PreviewEvent.SampleAlreadySaved -> onSampleFinished(true, DemoStep.totalFor(event.kind))

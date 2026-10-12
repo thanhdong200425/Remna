@@ -35,5 +35,24 @@ internal object SavedItemPreviews {
         createdAt = Instant.parse("2026-09-03T00:00:00.000Z"),
     )
 
+    val place = SavedItem.Place(
+        id = "place-1",
+        name = "Cafe Lumen",
+        address = "12 Hang Bac, Hoan Kiem, Hanoi",
+        note = "The best egg coffee in the Old Quarter.",
+        createdAt = Instant.parse("2026-09-05T00:00:00.000Z"),
+    )
+
+    // Invented values. The phone numbers are not real, and the domain is example.com.
+    val contact = SavedItem.Contact(
+        id = "contact-1",
+        name = "Anna Tran",
+        company = "Northwind Studio",
+        jobTitle = "Product designer",
+        phones = listOf("+84 90 555 0101", "+84 24 555 0102"),
+        emails = listOf("anna@example.com"),
+        createdAt = Instant.parse("2026-09-06T00:00:00.000Z"),
+    )
+
     val items: List<SavedItem> = listOf(event, word)
 }

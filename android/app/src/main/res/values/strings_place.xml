@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      The place kind, new in step 3. The user approved these texts on 2026-10-12, with the plan of
+      that step. They are in their own file, like the Anki texts, so that work on other screens
+      does not edit the same lines.
+    -->
+
+    <!-- The name of the kind: on the badge, on a kind chip, and in the question of a switch. -->
+    <string name="kind_place">Place</string>
+
+    <!-- The switch screen, and the message when the screenshot holds no place. -->
+    <string name="switch_kind_title_place">Looking for a place</string>
+    <string name="switch_kind_not_found_place">Remnas found no place in this screenshot.</string>
+
+    <!-- The review screen. A place needs a name or an address. -->
+    <string name="place_title">Review place</string>
+    <string name="place_field_name">Name</string>
+    <string name="place_field_address">Address</string>
+    <string name="place_field_note">Note</string>
+    <string name="place_invalid">Add a name or an address first.</string>
+    <string name="place_choose_different">Choose a different place</string>
+    <string name="place_choose_title">Places in this screenshot</string>
+    <string name="place_save">Save place</string>
+
+    <!-- The library. -->
+    <string name="library_filter_places">Places</string>
+    <string name="library_no_places">No places saved yet.</string>
+
+    <!-- The screen of a saved place. "Open in Maps" opens a search in the map app of the phone. -->
+    <string name="item_place_title">Saved place</string>
+    <string name="item_place_loading">Loading place…</string>
+    <string name="item_place_screenshot_label">Original place screenshot</string>
+    <string name="item_open_in_maps">Open in Maps</string>
+    <string name="item_delete_place">Delete place and screenshot</string>
+    <string name="item_delete_place_title">Delete place?</string>
+    <string name="item_delete_place_body">Remnas will delete the saved place and its screenshot.</string>
+</resources>

@@ -21,6 +21,10 @@ import com.dong.remna.core.domain.analysis.isNothingToExtract
 import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.domain.calendar.ConfirmOutcome
 import com.dong.remna.core.domain.calendar.PruneResult
+import com.dong.remna.core.domain.contact.ContactCard
+import com.dong.remna.core.domain.contact.ContactDraft
+import com.dong.remna.core.domain.place.PlaceCard
+import com.dong.remna.core.domain.place.PlaceDraft
 import com.dong.remna.core.domain.vocabulary.CandidateOrigin
 import com.dong.remna.core.domain.vocabulary.VocabularyCandidate
 import com.dong.remna.core.domain.vocabulary.VocabularyCard
@@ -1028,6 +1032,235 @@ class DefaultAnalysisFlowRepositoryTest {
         val repository = repository(store)
 
         assertTrue(repository.confirmVocabulary(skepticism.card) is AppResult.Failure)
+        assertEquals(before, store.read())
+        assertTrue(cache.deleted.isEmpty())
+    }
+
+    // --- place ----------------------------------------------------------------------------------
+
+    private val lumen = PlaceCard(name = "Cafe Lumen", address = "12 Hang Bac, Hanoi", note = "Egg coffee")
+    private val giang = PlaceCard(name = "Giang Cafe")
+
+    private val placeAnalysis = DraftAnalysis.Place(
+        analysisId = "an_place",
+        expiresAt = "2026-09-10T00:00:00.000Z",
+        alternativeKinds = listOf(AnalysisKind.Calendar),
+        draft = PlaceDraft(candidates = listOf(lumen, giang)),
+    )
+
+    /** One write holds both: the place on the screen, and what the user typed. */
+    @Test
+    fun `updatePlaceDraft stores the edits and the chosen candidate`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(pendingScreenshot = staged, analysis = placeAnalysis))
+        val repository = repository(store)
+
+        val edited = placeAnalysis.draft.select(1).withCard(giang.copy(address = "39 Nguyen Huu Huan"))
+        assertEquals(AppResult.Success(Unit), repository.updatePlaceDraft(edited))
+
+        val stored = store.read().analysis as DraftAnalysis.Place
+        assertEquals(edited, stored.draft)
+        assertEquals(giang.copy(address = "39 Nguyen Huu Huan"), stored.draft.card)
+        // The rest of the analysis is not touched.
+        assertEquals(placeAnalysis.copy(draft = edited), stored)
+    }
+
+    /** A look at another place changes nothing the user typed, so a switch must not ask. */
+    @Test
+    fun `an edit marks the place draft as edited, and choosing another place does not`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(analysis = placeAnalysis))
+        val repository = repository(store)
+
+        repository.updatePlaceDraft(placeAnalysis.draft.select(1))
+        assertFalse(store.read().draftEdited)
+
+        repository.updatePlaceDraft(placeAnalysis.draft.select(1).withCard(giang.copy(note = "Go early")))
+        assertTrue(store.read().draftEdited)
+
+        // The flag says "the user touched this". Another look does not take it back.
+        repository.updatePlaceDraft((store.read().analysis as DraftAnalysis.Place).draft.select(0))
+        assertTrue(store.read().draftEdited)
+    }
+
+    /** The flow can hold a draft of another kind by then, for example after a switch. */
+    @Test
+    fun `updatePlaceDraft does nothing when the flow holds no place draft`() = runTest {
+        val store = store()
+        val before = PersistedFlow(analysis = vocabularyAnalysis)
+        store.write(before)
+        val repository = repository(store)
+
+        assertEquals(AppResult.Success(Unit), repository.updatePlaceDraft(placeAnalysis.draft))
+
+        assertEquals(before, store.read())
+    }
+
+    /** The server needs every key, also a null one, and it gets what the user reviewed. */
+    @Test
+    fun `confirmPlace sends the reviewed place, empties the flow and deletes the cached file`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(pendingScreenshot = staged, analysis = placeAnalysis, draftEdited = true))
+        val repository = repository(store)
+
+        val reviewed = giang.copy(address = "39 Nguyen Huu Huan")
+        assertEquals(AppResult.Success("place-1"), repository.confirmPlace(reviewed))
+
+        assertEquals(
+            listOf(PlaceBodyDto(name = "Giang Cafe", address = "39 Nguyen Huu Huan", note = null)),
+            api.finalizedPlaces,
+        )
+        assertEquals(emptyFlow, store.read())
+        assertEquals(listOf(staged.uri), cache.deleted)
+    }
+
+    @Test
+    fun `a failed confirmPlace keeps the flow so Save place can be tapped again`() = runTest {
+        val store = store()
+        val before = PersistedFlow(pendingScreenshot = staged, analysis = placeAnalysis)
+        store.write(before)
+        api.finalizePlaceFailure = FakeRemnaApi.httpError(
+            422,
+            """{"code":"INVALID_PLACE_DRAFT","message":"Review the highlighted place fields."}""",
+        )
+        val repository = repository(store)
+
+        assertTrue(repository.confirmPlace(lumen) is AppResult.Failure)
+        assertEquals(before, store.read())
+        assertTrue(cache.deleted.isEmpty())
+    }
+
+    @Test
+    fun `confirmPlace fails with no request when the flow holds no place draft`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(analysis = vocabularyAnalysis))
+        val repository = repository(store)
+
+        assertTrue(repository.confirmPlace(lumen) is AppResult.Failure)
+        assertTrue(api.finalizedPlaces.isEmpty())
+    }
+
+    /** The server's answer to a switch from the calendar draft to a place draft. */
+    private val switchedToPlaceResponse = AnalyzeResponseDto(
+        outcome = "draft",
+        kind = "place",
+        analysisId = "an_old",
+        expiresAt = "2026-09-10T00:00:00.000Z",
+        draft = Json.parseToJsonElement(
+            """{ "candidates": [{ "name": "Pho Garden", "address": "12 Le Loi Street", "note": null }] }""",
+        ) as kotlinx.serialization.json.JsonObject,
+        alternativeKinds = listOf("calendar"),
+    )
+
+    @Test
+    fun `a switch to a place stores the place draft of the server`() = runTest {
+        val store = store()
+        store.write(
+            PersistedFlow(
+                pendingScreenshot = staged,
+                analysis = existingAnalysis,
+                pendingKindSwitch = AnalysisKind.Place,
+            ),
+        )
+        api.switchKindResponse = switchedToPlaceResponse
+        val repository = repository(store)
+
+        val switched = (repository.switchKind() as AppResult.Success).data as DraftAnalysis.Place
+
+        assertEquals(listOf("place"), api.switchedKinds.map { it.kind })
+        assertEquals(PlaceCard(name = "Pho Garden", address = "12 Le Loi Street"), switched.draft.card)
+        assertEquals(switched, store.read().analysis)
+        assertNull(store.read().pendingKindSwitch)
+    }
+
+    // --- contact --------------------------------------------------------------------------------
+    // Invented values. The phone numbers are not real, and the domain is example.com.
+
+    private val anna = ContactCard(
+        name = "Anna Tran",
+        company = "Northwind Studio",
+        phones = listOf("+84 90 555 0101"),
+        emails = listOf("anna@example.com"),
+    )
+    private val minh = ContactCard(name = "Minh Le", phones = listOf("090 555 0102"))
+
+    private val contactAnalysis = DraftAnalysis.Contact(
+        analysisId = "an_contact",
+        expiresAt = "2026-09-10T00:00:00.000Z",
+        draft = ContactDraft(candidates = listOf(anna, minh)),
+    )
+
+    @Test
+    fun `updateContactDraft stores the edits and the chosen candidate`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(pendingScreenshot = staged, analysis = contactAnalysis))
+        val repository = repository(store)
+
+        val edited = contactAnalysis.draft.select(1).withCard(minh.copy(phones = listOf("090 555 0109")))
+        assertEquals(AppResult.Success(Unit), repository.updateContactDraft(edited))
+
+        assertEquals(contactAnalysis.copy(draft = edited), store.read().analysis)
+        assertTrue(store.read().draftEdited)
+    }
+
+    @Test
+    fun `choosing another contact does not mark the draft as edited`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(analysis = contactAnalysis))
+        val repository = repository(store)
+
+        repository.updateContactDraft(contactAnalysis.draft.select(1))
+
+        assertFalse(store.read().draftEdited)
+        assertEquals(minh, (store.read().analysis as DraftAnalysis.Contact).draft.card)
+    }
+
+    /**
+     * The rows go to the server as the screen has them, with an emptied row. The server drops the
+     * empty row, and it names a wrong row by its place in this list.
+     */
+    @Test
+    fun `confirmContact sends the rows of the screen, empties the flow and deletes the cached file`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(pendingScreenshot = staged, analysis = contactAnalysis))
+        val repository = repository(store)
+
+        val reviewed = anna.copy(jobTitle = "Designer", phones = listOf("", "+84 90 555 0101"))
+        assertEquals(AppResult.Success("contact-1"), repository.confirmContact(reviewed))
+
+        assertEquals(
+            listOf(
+                ContactBodyDto(
+                    name = "Anna Tran",
+                    company = "Northwind Studio",
+                    jobTitle = "Designer",
+                    phones = listOf("", "+84 90 555 0101"),
+                    emails = listOf("anna@example.com"),
+                ),
+            ),
+            api.finalizedContacts,
+        )
+        assertEquals(emptyFlow, store.read())
+        assertEquals(listOf(staged.uri), cache.deleted)
+    }
+
+    /** The server refused a row. Its message names the row, and the user can fix it and save. */
+    @Test
+    fun `a failed confirmContact keeps the flow and returns the field errors of the server`() = runTest {
+        val store = store()
+        val before = PersistedFlow(pendingScreenshot = staged, analysis = contactAnalysis)
+        store.write(before)
+        api.finalizeContactFailure = FakeRemnaApi.httpError(
+            422,
+            """{"code":"INVALID_CONTACT_DRAFT","message":"Review the highlighted contact fields.",
+               "fieldErrors":{"phones.0":"This is not a phone number."}}""",
+        )
+        val repository = repository(store)
+
+        val result = repository.confirmContact(anna.copy(phones = listOf("call me")))
+
+        val error = (result as AppResult.Failure).error as DomainError.Api
+        assertEquals("INVALID_CONTACT_DRAFT", error.code)
         assertEquals(before, store.read())
         assertTrue(cache.deleted.isEmpty())
     }

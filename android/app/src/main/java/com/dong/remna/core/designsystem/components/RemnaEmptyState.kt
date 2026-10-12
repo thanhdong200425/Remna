@@ -190,8 +190,7 @@ private fun RemnaEmptyStateLibraryPreview() {
         RemnaEmptyState(
             art = RemnaEmptyArt.Library,
             title = "Nothing saved yet",
-            body = "Share a screenshot to Remnas, or choose one here. Confirmed events and words " +
-                "land in this list.",
+            body = "Share a screenshot to Remnas, or choose one here. Saved items land in this list.",
             modifier = Modifier.padding(16.dp),
         )
     }
@@ -203,7 +202,7 @@ private fun RemnaEmptyStateUnsupportedPreview() {
     RemnaTheme {
         RemnaEmptyState(
             art = RemnaEmptyArt.Unsupported,
-            title = "No event or word in this one",
+            title = "Nothing to save in this one",
             body = "The backend explains why; this preview stands in for that message.",
             modifier = Modifier.padding(16.dp),
         )

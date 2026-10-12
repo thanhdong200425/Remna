@@ -2,8 +2,10 @@ package com.dong.remna.core.data.network
 
 import com.dong.remna.core.data.analysis.AnalyzeResponseDto
 import com.dong.remna.core.data.analysis.CalendarReserveResponseDto
+import com.dong.remna.core.data.analysis.ContactBodyDto
 import com.dong.remna.core.data.analysis.FinalizeCalendarDto
 import com.dong.remna.core.data.analysis.FinalizeEnvelopeDto
+import com.dong.remna.core.data.analysis.PlaceBodyDto
 import com.dong.remna.core.data.analysis.ReservationDraftDto
 import com.dong.remna.core.data.analysis.SelectTermDto
 import com.dong.remna.core.data.analysis.SelectionResponseDto
@@ -143,6 +145,24 @@ interface RemnaApi {
      */
     @POST("analyses/{id}/finalize")
     suspend fun finalizeVocabulary(@Path("id") analysisId: String, @Body body: VocabularyCardDto): FinalizeEnvelopeDto
+
+    /**
+     * Confirms a place draft. The same path as the two calls above: the server reads the kind of
+     * the draft and expects the body of that kind.
+     *
+     * The body is the place as the user reviewed it. The server stores those values and does not
+     * read its own draft, because the user can change every field and can choose another place.
+     * It is idempotent like the others: an analysis that already has an item answers with it.
+     */
+    @POST("analyses/{id}/finalize")
+    suspend fun finalizePlace(@Path("id") analysisId: String, @Body body: PlaceBodyDto): FinalizeEnvelopeDto
+
+    /**
+     * Confirms a contact draft, like [finalizePlace]. A phone or an email the server refuses comes
+     * back in `fieldErrors` under the number of its row, for example `phones.1`.
+     */
+    @POST("analyses/{id}/finalize")
+    suspend fun finalizeContact(@Path("id") analysisId: String, @Body body: ContactBodyDto): FinalizeEnvelopeDto
 
     /**
      * `GET /items` — the library, every kind in one call.

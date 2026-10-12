@@ -47,7 +47,7 @@ class KindSwitcherViewModelTest {
         assertTrue(state.visible)
         assertEquals(AnalysisKind.Calendar, state.choices?.current)
         assertEquals(listOf(AnalysisKind.Vocabulary), state.choices?.chips)
-        assertEquals(emptyList<AnalysisKind>(), state.choices?.more)
+        assertEquals(AnalysisKind.entries - AnalysisKind.Calendar - AnalysisKind.Vocabulary, state.choices?.more)
     }
 
     @Test
@@ -57,7 +57,7 @@ class KindSwitcherViewModelTest {
 
         val state = viewModel.uiState.value
         assertEquals(emptyList<AnalysisKind>(), state.choices?.chips)
-        assertEquals(listOf(AnalysisKind.Vocabulary), state.choices?.more)
+        assertEquals(AnalysisKind.entries - AnalysisKind.Calendar, state.choices?.more)
 
         viewModel.onMoreClick()
         assertTrue(viewModel.uiState.value.showMore)

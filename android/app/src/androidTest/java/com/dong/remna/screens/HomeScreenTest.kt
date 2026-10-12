@@ -41,14 +41,14 @@ class HomeScreenTest {
     fun aLoadStillRunningSaysNothingAboutAnEmptyLibrary() {
         setHome(HomeUiState(loading = true))
 
-        compose.onNodeWithText("Your confirmed events and words will appear here.").assertDoesNotExist()
+        compose.onNodeWithText("Your saved items will appear here.").assertDoesNotExist()
     }
 
     @Test
     fun anEmptyLibrarySaysSoOnceTheLoadHasFinished() {
         setHome(HomeUiState(loading = false))
 
-        compose.onNodeWithText("Your confirmed events and words will appear here.").assertIsDisplayed()
+        compose.onNodeWithText("Your saved items will appear here.").assertIsDisplayed()
     }
 
     @Test
@@ -137,7 +137,7 @@ class HomeScreenTest {
         )
 
         compose.onNodeWithText("Choose screenshot").assertIsDisplayed()
-        compose.onNodeWithText("Turn a screenshot into an event or a word.").assertIsDisplayed()
+        compose.onNodeWithText("Turn a screenshot into an event, a word, a place or a contact.").assertIsDisplayed()
     }
 
     /** The account actions are on the Profile tab. Home only opens it, from the nav bar. */

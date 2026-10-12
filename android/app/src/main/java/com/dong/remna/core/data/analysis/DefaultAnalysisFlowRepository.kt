@@ -28,6 +28,10 @@ import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.domain.calendar.ConfirmOutcome
 import com.dong.remna.core.domain.calendar.NewCalendarEvent
 import com.dong.remna.core.domain.calendar.PruneResult
+import com.dong.remna.core.domain.contact.ContactCard
+import com.dong.remna.core.domain.contact.ContactDraft
+import com.dong.remna.core.domain.place.PlaceCard
+import com.dong.remna.core.domain.place.PlaceDraft
 import com.dong.remna.core.domain.vocabulary.VocabularyCandidate
 import com.dong.remna.core.domain.vocabulary.VocabularyCard
 import kotlinx.coroutines.CoroutineDispatcher
@@ -326,6 +330,76 @@ constructor(
         }
         val envelope = when (response) {
             // The flow is left exactly as it is, so the user can tap Save word again.
+            is AppResult.Failure -> return response
+
+            is AppResult.Success -> response.data
+        }
+        val itemId = envelope.item?.id
+            ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("Finalize returned no item.")))
+
+        screenshots.delete(current.pendingScreenshot?.uri)
+        return dataStore.clear().map { itemId }
+    }
+
+    /** The place twin of [updateCalendarDraft], written straight through for the same reason. */
+    override suspend fun updatePlaceDraft(draft: PlaceDraft): AppResult<Unit> = writeLock.withLock {
+        val current = dataStore.read()
+        val analysis = current.analysis as? DraftAnalysis.Place ?: return AppResult.Success(Unit)
+        dataStore.write(
+            current.copy(
+                analysis = analysis.copy(draft = draft),
+                // Only the places are compared: another `selected` is a look at another place, not
+                // an edit, and a kind switch must not ask about it.
+                draftEdited = current.draftEdited || draft.candidates != analysis.draft.candidates,
+            ),
+        )
+    }
+
+    /** One call, then clear, like [confirmVocabulary]: a place writes nothing to the device. */
+    override suspend fun confirmPlace(card: PlaceCard): AppResult<String> = writeLock.withLock {
+        val current = dataStore.read()
+        val analysis = current.analysis as? DraftAnalysis.Place
+            ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("No place to confirm.")))
+
+        val response = withContext(ioDispatcher) {
+            apiCall(connectivity) { api.finalizePlace(analysis.analysisId, card.toBody()) }
+        }
+        val envelope = when (response) {
+            // The flow is left exactly as it is, so the user can tap Save place again.
+            is AppResult.Failure -> return response
+
+            is AppResult.Success -> response.data
+        }
+        val itemId = envelope.item?.id
+            ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("Finalize returned no item.")))
+
+        screenshots.delete(current.pendingScreenshot?.uri)
+        return dataStore.clear().map { itemId }
+    }
+
+    /** The contact twin of [updatePlaceDraft]. */
+    override suspend fun updateContactDraft(draft: ContactDraft): AppResult<Unit> = writeLock.withLock {
+        val current = dataStore.read()
+        val analysis = current.analysis as? DraftAnalysis.Contact ?: return AppResult.Success(Unit)
+        dataStore.write(
+            current.copy(
+                analysis = analysis.copy(draft = draft),
+                draftEdited = current.draftEdited || draft.candidates != analysis.draft.candidates,
+            ),
+        )
+    }
+
+    /** One call, then clear, like [confirmPlace]. */
+    override suspend fun confirmContact(card: ContactCard): AppResult<String> = writeLock.withLock {
+        val current = dataStore.read()
+        val analysis = current.analysis as? DraftAnalysis.Contact
+            ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("No contact to confirm.")))
+
+        val response = withContext(ioDispatcher) {
+            apiCall(connectivity) { api.finalizeContact(analysis.analysisId, card.toBody()) }
+        }
+        val envelope = when (response) {
+            // The flow is left exactly as it is, so the user can tap Save contact again.
             is AppResult.Failure -> return response
 
             is AppResult.Success -> response.data

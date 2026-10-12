@@ -35,6 +35,30 @@ class KindSwitcherTest {
         compose.onAllNodesWithText("More").assertCountEquals(0)
     }
 
+    /** An invitation with a street address: the event draft offers "Place". */
+    @Test
+    fun aPlaceTheModelSawIsAChipWithItsOwnName() {
+        var chosen: AnalysisKind? = null
+        setContent(
+            state(chips = listOf(AnalysisKind.Place), more = listOf(AnalysisKind.Vocabulary)),
+            onKindClick = { chosen = it },
+        )
+
+        compose.onNodeWithText("Place").assertIsDisplayed().performClick()
+
+        assertEquals(AnalysisKind.Place, chosen)
+        compose.onNodeWithText("More").assertIsDisplayed()
+    }
+
+    /** A business card with an office address: the contact draft offers "Place", and the reverse. */
+    @Test
+    fun aContactChipHasItsOwnName() {
+        setContent(state(chips = listOf(AnalysisKind.Contact, AnalysisKind.Place)))
+
+        compose.onNodeWithText("Contact").assertIsDisplayed()
+        compose.onNodeWithText("Place").assertIsDisplayed()
+    }
+
     @Test
     fun aKindTheModelDidNotSeeIsBehindMore() {
         setContent(state(more = listOf(AnalysisKind.Vocabulary)))

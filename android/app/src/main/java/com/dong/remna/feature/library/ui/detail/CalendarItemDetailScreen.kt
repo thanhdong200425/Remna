@@ -2,9 +2,6 @@
 
 package com.dong.remna.feature.library.ui.detail
 
-import android.content.Intent
-import android.net.Uri
-import android.provider.CalendarContract
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,7 +32,10 @@ import com.dong.remna.core.designsystem.theme.RemnaColors
 import com.dong.remna.core.designsystem.theme.RemnaTextStyles
 import com.dong.remna.core.designsystem.theme.RemnaTheme
 import com.dong.remna.core.domain.analysis.AnalysisKind
+import com.dong.remna.core.domain.handoff.HandOff
+import com.dong.remna.core.domain.handoff.handOff
 import com.dong.remna.core.domain.library.SavedItem
+import com.dong.remna.core.ui.handoff.open
 import com.dong.remna.feature.library.ui.SavedItemPreviews
 import kotlin.time.ExperimentalTime
 
@@ -57,7 +57,7 @@ fun CalendarItemDetailRoute(itemId: String, onBack: () -> Unit, onDeleted: () ->
         onRetry = viewModel::reload,
         onToggleScreenshot = viewModel::toggleScreenshot,
         onDelete = viewModel::delete,
-        onOpenInCalendar = { eventId -> context.startActivity(viewEventIntent(eventId)) },
+        onHandOff = { handOff -> viewModel.onHandOffResult(opened = context.open(handOff)) },
         modifier = modifier,
     )
 }
@@ -69,7 +69,7 @@ internal fun CalendarItemDetailScreen(
     onRetry: () -> Unit = {},
     onToggleScreenshot: () -> Unit = {},
     onDelete: () -> Unit = {},
-    onOpenInCalendar: (String) -> Unit = {},
+    onHandOff: (HandOff) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var confirming by remember { mutableStateOf(false) }
@@ -89,7 +89,7 @@ internal fun CalendarItemDetailScreen(
         secondaryAction = {
             RemnaButton(
                 label = stringResource(R.string.item_open_in_calendar),
-                onClick = { event?.let { onOpenInCalendar(it.androidEventId) } },
+                onClick = { event?.handOff()?.let(onHandOff) },
                 variant = RemnaButtonVariant.Tonal,
                 enabled = !uiState.busy,
                 modifier = Modifier.fillMaxWidth(),
@@ -137,16 +137,6 @@ internal fun CalendarItemDetailScreen(
             onDismiss = { confirming = false },
         )
     }
-}
-
-/**
- * `ACTION_VIEW` on the event's own content URI, which is what `openInCalendar()` does in
- * `expo/src/integrations/android-calendar.ts`. `NEW_TASK` because the calendar app opens as its own
- * task, not inside Remna's.
- */
-private fun viewEventIntent(eventId: String): Intent = Intent(Intent.ACTION_VIEW).apply {
-    data = Uri.withAppendedPath(CalendarContract.Events.CONTENT_URI, eventId)
-    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 }
 
 @Preview(showBackground = true, widthDp = 360, heightDp = 760)

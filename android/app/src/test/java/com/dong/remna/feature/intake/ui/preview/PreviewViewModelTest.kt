@@ -77,14 +77,14 @@ class PreviewViewModelTest {
         viewModel.events.test {
             viewModel.analyze()
             advanceUntilIdle()
-            assertEquals(PreviewEvent.OpenDraft, awaitItem())
+            assertEquals(PreviewEvent.OpenDraft(AnalysisKind.Calendar), awaitItem())
         }
         assertFalse(viewModel.uiState.value.analyzing)
     }
 
-    /** A vocabulary screenshot has no card until a word is picked, so it stops at word choice. */
+    /** The event carries the kind. The nav host opens the first screen of that kind. */
     @Test
-    fun `a vocabulary draft goes to word choice, not to the card`() = runTest {
+    fun `a vocabulary draft opens the screen of its own kind`() = runTest {
         val repository = repository()
         repository.analyzeResult = AppResult.Success(
             AnalyzeOutcome.Draft(
@@ -100,7 +100,7 @@ class PreviewViewModelTest {
         viewModel.events.test {
             viewModel.analyze()
             advanceUntilIdle()
-            assertEquals(PreviewEvent.OpenChooseWord, awaitItem())
+            assertEquals(PreviewEvent.OpenDraft(AnalysisKind.Vocabulary), awaitItem())
         }
     }
 

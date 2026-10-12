@@ -9,6 +9,7 @@ import com.dong.remna.core.domain.analysis.SampleKind
 import com.dong.remna.core.domain.analysis.ScreenshotMimeType
 import com.dong.remna.core.domain.analysis.VocabularySelection
 import com.dong.remna.core.domain.calendar.CalendarDraft
+import com.dong.remna.core.domain.place.PlaceCard
 import com.dong.remna.core.domain.vocabulary.VocabularyCard
 import com.dong.remna.core.domain.vocabulary.VocabularyDraft
 import org.junit.Assert.assertEquals
@@ -191,6 +192,111 @@ class PersistedFlowNormalizationTest {
         )
     }
 
+    private val placeAnalysisJson = """
+        {
+          "kind": "place",
+          "reused": false,
+          "analysisId": "analysis-3",
+          "expiresAt": "2026-09-05T00:00:00.000Z",
+          "draft": {
+            "candidates": [
+              { "name": "Cafe Lumen", "address": "12 Hang Bac, Hanoi", "note": "Go early" },
+              { "name": "Giang Cafe" }
+            ],
+            "selected": 1
+          }
+        }
+    """.trimIndent()
+
+    /** The chosen place and the edits are inside the draft, so they come back with it. */
+    @Test
+    fun `round-trips a place flow with its chosen candidate and its edits`() {
+        val flow = normalizePersistedFlow(
+            """{ "pendingScreenshot": $screenshotJson, "analysis": $placeAnalysisJson, "draftEdited": true }""",
+        )
+
+        val analysis = flow.analysis as DraftAnalysis.Place
+        assertEquals(1, analysis.draft.selected)
+        assertEquals(PlaceCard(name = "Giang Cafe"), analysis.draft.card)
+        assertEquals("Go early", analysis.draft.candidates[0].note)
+        assertTrue(flow.draftEdited)
+        assertEquals(screenshot, flow.pendingScreenshot)
+    }
+
+    @Test
+    fun `a place flow carries no Android event and no word selection`() {
+        val flow = normalizePersistedFlow(
+            """
+            {
+              "analysis": $placeAnalysisJson,
+              "vocabularySelection": $selectionJson,
+              "pendingFinalization": $finalizationJson
+            }
+            """.trimIndent(),
+        )
+
+        assertTrue(flow.analysis is DraftAnalysis.Place)
+        assertNull(flow.vocabularySelection)
+        assertNull(flow.pendingFinalization)
+    }
+
+    /** A place draft needs a place. One with none is dropped, and the rest of the flow stays. */
+    @Test
+    fun `drops a place analysis with no candidate, and only that slot`() {
+        val empty = placeAnalysisJson.substringBefore("\"draft\"") + "\"draft\": { \"candidates\": [] } }"
+
+        val flow = normalizePersistedFlow("""{ "pendingScreenshot": $screenshotJson, "analysis": $empty }""")
+
+        assertNull(flow.analysis)
+        assertEquals(screenshot, flow.pendingScreenshot)
+    }
+
+    /** Invented values. The phone number is not real, and the domain is example.com. */
+    @Test
+    fun `round-trips a contact flow with its chosen candidate and its edits`() {
+        val flow = normalizePersistedFlow(
+            """
+            {
+              "pendingScreenshot": $screenshotJson,
+              "analysis": {
+                "kind": "contact",
+                "analysisId": "analysis-4",
+                "expiresAt": "2026-09-05T00:00:00.000Z",
+                "draft": {
+                  "candidates": [
+                    { "name": "Anna Tran", "phones": ["+84 90 555 0101", ""], "emails": ["anna@example.com"] },
+                    { "name": "Minh Le", "phones": ["090 555 0102"] }
+                  ],
+                  "selected": 1
+                }
+              }
+            }
+            """.trimIndent(),
+        )
+
+        val analysis = flow.analysis as DraftAnalysis.Contact
+        assertEquals("Minh Le", analysis.draft.card.name)
+        // An emptied row is kept as the screen had it.
+        assertEquals(listOf("+84 90 555 0101", ""), analysis.draft.candidates[0].phones)
+        assertNull(flow.vocabularySelection)
+        assertNull(flow.pendingFinalization)
+    }
+
+    @Test
+    fun `drops a contact analysis with no candidate`() {
+        val flow = normalizePersistedFlow(
+            """
+            {
+              "pendingScreenshot": $screenshotJson,
+              "analysis": { "kind": "contact", "analysisId": "a", "expiresAt": "b", "draft": { "candidates": [] } }
+            }
+            """.trimIndent(),
+        )
+
+        assertNull(flow.analysis)
+        assertEquals(screenshot, flow.pendingScreenshot)
+    }
+
     @Test
     fun `keeps each kind from carrying the other kind's state`() {
         val calendarWithSelection = normalizePersistedFlow(
@@ -343,7 +449,7 @@ class PersistedFlowNormalizationTest {
 
         // A kind this app version does not have.
         val unknown = normalizePersistedFlow(
-            """{ "analysis": $calendarAnalysisJson, "pendingKindSwitch": "places" }""",
+            """{ "analysis": $calendarAnalysisJson, "pendingKindSwitch": "recipe" }""",
         )
         assertNull(unknown.pendingKindSwitch)
         assertEquals(calendarAnalysis, unknown.analysis)

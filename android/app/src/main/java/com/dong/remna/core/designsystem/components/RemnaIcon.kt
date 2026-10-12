@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
@@ -78,6 +80,10 @@ enum class RemnaIconName {
     // list of apps. Not in the Expo icon set.
     Share,
     Forward,
+
+    // Added for the screen of a saved contact (step 3): one icon per phone row and email row.
+    Phone,
+    Mail,
 }
 
 /**
@@ -137,6 +143,8 @@ private fun glyphOf(name: RemnaIconName): Painter = when (name) {
     RemnaIconName.VisibilityOff -> painterResource(R.drawable.ic_visibility_off)
     RemnaIconName.Share -> rememberVectorPainter(Icons.Outlined.Share)
     RemnaIconName.Forward -> rememberVectorPainter(Icons.AutoMirrored.Outlined.ArrowForward)
+    RemnaIconName.Phone -> rememberVectorPainter(Icons.Outlined.Phone)
+    RemnaIconName.Mail -> rememberVectorPainter(Icons.Outlined.Email)
 }
 
 @Preview(showBackground = true, backgroundColor = 0xFFF3F5F8, widthDp = 360)

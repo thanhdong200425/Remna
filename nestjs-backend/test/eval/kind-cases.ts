@@ -33,42 +33,85 @@ export type WordExpectation = {
 };
 
 /**
+ * What the place draft of a screenshot must show.
+ *
+ * `name` and `address` are lists of accepted texts for the first place of the
+ * draft. `name: null` means the screenshot gives no name, so the draft must
+ * show none. `count` is the number of places the draft must offer.
+ */
+export type PlaceExpectation = {
+  name?: string[] | null;
+  address?: string[];
+  count?: number;
+};
+
+/**
+ * What the contact draft of a screenshot must show, for its first contact.
+ *
+ * `phones` are digits only: the draft is compared without spaces and signs.
+ * `emails` must be in the draft exactly, in any letter case. `count` is the
+ * number of contacts the draft must offer.
+ */
+export type ContactExpectation = {
+  name: string[];
+  phones?: string[];
+  emails?: string[];
+  company?: string[];
+  count?: number;
+};
+
+/**
  * One synthetic screenshot and what the agent should make of it.
  *
  * `kinds` is the set of kinds a person would find. When it holds two kinds,
  * the agent can choose either one, and the other one is the alternative.
- * An empty list means the screenshot is unsupported.
+ * An empty list means the screenshot is unsupported. `first` is the kind the
+ * agent must choose, for a screenshot where a prompt rule decides it.
  *
- * `event` and `word` describe the draft of each kind. A screenshot with both
- * kinds has both: the test set reads the kind the agent chose from the first
- * analysis, and the other kind from a forced extraction, as a switch does.
+ * A place counts as a kind of the screenshot only when it gives a street
+ * address or names a venue that a map can find, such as a cafe or a concert
+ * hall. A room or a floor is not a place. A contact counts only when the
+ * screenshot gives a phone number or an email address. These are the two
+ * rules of the prompt for `alternativeKinds`.
  *
- * `noEvent` asks for an event where there is none, and expects "nothing
+ * `event`, `word`, `place` and `contact` describe the draft of each kind. A
+ * screenshot with two kinds has two of them: the test set reads the kind the
+ * agent chose from the first analysis, and the other kind from a forced
+ * extraction, as a switch does.
+ *
+ * `absent` lists kinds to ask for where there is none, and expects "nothing
  * found". It is set only where the answer is clear: a user who asks for a
  * word in a screenshot of plain text gets one, so that case is not scored.
  *
- * All text is invented. No real screenshot is used.
+ * All text is invented. No real screenshot is used. Phone numbers are not
+ * real, and email addresses use example.com or example.org.
  */
 export type KindCase = {
   name: string;
   screen: Screen;
   kinds: AnalysisKind[];
+  first?: AnalysisKind;
   event?: EventExpectation;
   word?: WordExpectation;
-  noEvent?: true;
+  place?: PlaceExpectation;
+  contact?: ContactExpectation;
+  absent?: AnalysisKind[];
 };
 
 export const kindCases: KindCase[] = [
   // An event, and no word to learn.
   {
     name: 'event: chat invite',
-    kinds: ['calendar'],
+    // The invite gives a street address, so a place is the other kind.
+    kinds: ['calendar', 'place'],
+    first: 'calendar',
     event: {
       title: ['dinner'],
       date: '2026-10-16',
       start: '19:00',
       place: ['Pho Garden'],
     },
+    place: { name: ['Pho Garden'], address: ['12 Le Loi'] },
     screen: {
       app: 'Messages',
       blocks: [
@@ -82,7 +125,10 @@ export const kindCases: KindCase[] = [
   },
   {
     name: 'event: ticket',
-    kinds: ['calendar'],
+    // A named venue with no street address. A map can find it.
+    kinds: ['calendar', 'place'],
+    first: 'calendar',
+    place: { name: ['Blue Note Hall'] },
     event: {
       title: ['Jazz Night'],
       date: '2026-10-24',
@@ -149,13 +195,15 @@ export const kindCases: KindCase[] = [
   },
   {
     name: 'event: clinic reminder',
-    kinds: ['calendar'],
+    kinds: ['calendar', 'place'],
+    first: 'calendar',
     event: {
       title: ['dental', 'dentist', 'check-up', 'checkup'],
       date: '2026-11-03',
       start: '14:00',
       place: ['Bright Smile'],
     },
+    place: { name: ['Bright Smile'], address: ['45 Tran Hung Dao'] },
     screen: {
       app: 'Messages',
       blocks: [
@@ -171,7 +219,7 @@ export const kindCases: KindCase[] = [
   {
     name: 'word: article',
     kinds: ['vocabulary'],
-    noEvent: true,
+    absent: ['calendar'],
     word: {
       words: [
         {
@@ -236,7 +284,7 @@ export const kindCases: KindCase[] = [
   {
     name: 'word: e-book',
     kinds: ['vocabulary'],
-    noEvent: true,
+    absent: ['calendar'],
     word: {
       words: [
         {
@@ -429,7 +477,8 @@ export const kindCases: KindCase[] = [
   },
   {
     name: 'both: study group',
-    kinds: ['calendar', 'vocabulary'],
+    kinds: ['calendar', 'vocabulary', 'place'],
+    place: { name: ['Hill Cafe'] },
     // "tomorrow" is the day after the fixed "now" of the test set.
     event: {
       title: ['study'],
@@ -494,7 +543,7 @@ export const kindCases: KindCase[] = [
   {
     name: 'neither: settings',
     kinds: [],
-    noEvent: true,
+    absent: ['calendar', 'place', 'contact'],
     screen: {
       app: 'Settings',
       blocks: [
@@ -509,7 +558,7 @@ export const kindCases: KindCase[] = [
   {
     name: 'neither: receipt',
     kinds: [],
-    noEvent: true,
+    absent: ['calendar', 'contact'],
     screen: {
       app: 'Coffee House',
       blocks: [
@@ -523,6 +572,7 @@ export const kindCases: KindCase[] = [
   {
     name: 'neither: music player',
     kinds: [],
+    absent: ['place', 'contact'],
     screen: {
       app: 'Music',
       blocks: [
@@ -531,6 +581,341 @@ export const kindCases: KindCase[] = [
         { type: 'row', left: '2:13', right: '3:45' },
         { type: 'row', left: 'Shuffle', right: 'Off' },
         { type: 'row', left: 'Repeat', right: 'On' },
+      ],
+    },
+  },
+
+  // A place, and no event.
+  {
+    name: 'place: cafe post',
+    kinds: ['place'],
+    place: { name: ['Lumen'], address: ['12 Hang Bac'] },
+    screen: {
+      app: 'Photogram',
+      blocks: [
+        { type: 'heading', text: 'Lumen Coffee' },
+        {
+          type: 'text',
+          text: 'The best egg coffee in the Old Quarter. Go early, it gets busy after 9.',
+        },
+        { type: 'text', text: '12 Hang Bac, Hoan Kiem, Hanoi', muted: true },
+      ],
+    },
+  },
+  {
+    name: 'place: address in chat',
+    kinds: ['place'],
+    place: { name: null, address: ['27 Nguyen Trai'] },
+    absent: ['calendar'],
+    screen: {
+      app: 'Messages',
+      blocks: [
+        {
+          type: 'bubble',
+          text: 'Where should I leave the package?',
+          mine: true,
+        },
+        {
+          type: 'bubble',
+          text: 'Leave it at 27 Nguyen Trai Street, ward 3. The blue gate.',
+        },
+      ],
+    },
+  },
+  {
+    name: 'place: top five list',
+    kinds: ['place'],
+    place: { name: ['Sao Mai'], address: ['13 Lo Duc'], count: 5 },
+    screen: {
+      app: 'City Guide',
+      blocks: [
+        { type: 'heading', text: '5 noodle shops to try' },
+        { type: 'row', left: '1. Sao Mai Noodles', right: '13 Lo Duc' },
+        { type: 'row', left: '2. Green Bowl', right: '24 Le Van Huu' },
+        { type: 'row', left: '3. Lotus Kitchen', right: '87 Hang Dieu' },
+        { type: 'row', left: '4. River House', right: '66 To Hien Thanh' },
+        { type: 'row', left: '5. Old Gate Pho', right: '35 Nguyen Huu Huan' },
+      ],
+    },
+  },
+  {
+    name: 'place: map card',
+    kinds: ['place'],
+    place: { name: ['Riverside Park'], address: ['88 Bach Dang'] },
+    screen: {
+      app: 'Maps',
+      blocks: [
+        {
+          type: 'card',
+          lines: [
+            'Riverside Park',
+            'Open 5 AM - 10 PM',
+            '88 Bach Dang Street, Da Nang',
+            '4.6 stars (1,204 reviews)',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // No address: the place is what the post is about.
+    name: 'place: review',
+    kinds: ['place'],
+    place: { name: ['Paper Lantern'] },
+    screen: {
+      app: 'Food Notes',
+      blocks: [
+        { type: 'heading', text: 'A quiet place to work' },
+        {
+          type: 'text',
+          text: 'I found a nice bookshop cafe called Paper Lantern near the lake. Fast wifi and good tea.',
+        },
+      ],
+    },
+  },
+  {
+    name: 'place: homestay page',
+    kinds: ['place'],
+    place: { name: ['Sea Breeze'], address: ['5 Vo Nguyen Giap'] },
+    screen: {
+      app: 'StayBook',
+      blocks: [
+        { type: 'heading', text: 'Sea Breeze Homestay' },
+        { type: 'row', left: 'Address', right: '5 Vo Nguyen Giap, Son Tra' },
+        { type: 'row', left: 'Price', right: '650,000 VND / night' },
+        { type: 'text', text: 'Free cancellation', muted: true },
+      ],
+    },
+  },
+
+  // A contact, and no street address.
+  {
+    name: 'contact: business card',
+    kinds: ['contact'],
+    contact: {
+      name: ['Anna Tran'],
+      phones: ['84905550101'],
+      emails: ['anna.tran@example.com'],
+      company: ['Northwind'],
+    },
+    screen: {
+      app: 'Camera',
+      blocks: [
+        {
+          type: 'card',
+          lines: [
+            'Anna Tran',
+            'Product Designer',
+            'Northwind Studio',
+            '+84 90 555 0101',
+            'anna.tran@example.com',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    name: 'contact: email signature',
+    kinds: ['contact'],
+    contact: {
+      name: ['Minh Le'],
+      phones: ['0915550134'],
+      emails: ['minh.le@example.com'],
+      company: ['Blue River'],
+    },
+    absent: ['calendar'],
+    screen: {
+      app: 'Mail',
+      blocks: [
+        { type: 'text', text: 'Thanks, I will send the file tomorrow.' },
+        { type: 'text', text: 'Best regards,' },
+        { type: 'text', text: 'Minh Le' },
+        {
+          type: 'text',
+          text: 'Sales Manager, Blue River Trading',
+          muted: true,
+        },
+        { type: 'text', text: 'Mobile: 091 555 0134', muted: true },
+        { type: 'text', text: 'minh.le@example.com', muted: true },
+      ],
+    },
+  },
+  {
+    name: 'contact: profile page',
+    kinds: ['contact'],
+    contact: {
+      name: ['Hoa Pham'],
+      phones: ['02855500177'],
+      emails: ['hoa.pham@example.org'],
+    },
+    screen: {
+      app: 'WorkLink',
+      blocks: [
+        { type: 'heading', text: 'Dr. Hoa Pham' },
+        { type: 'text', text: 'Dentist at Bright Smile Clinic', muted: true },
+        { type: 'row', left: 'Phone', right: '028 5550 0177' },
+        { type: 'row', left: 'Email', right: 'hoa.pham@example.org' },
+      ],
+    },
+  },
+  {
+    name: 'contact: number in chat',
+    kinds: ['contact'],
+    contact: { name: ['Tuan'], phones: ['0935550166'] },
+    screen: {
+      app: 'Messages',
+      blocks: [
+        {
+          type: 'bubble',
+          text: 'Do you have the number of the plumber?',
+          mine: true,
+        },
+        {
+          type: 'bubble',
+          text: 'Yes. Mr. Tuan, 093 555 0166. He came last week.',
+        },
+      ],
+    },
+  },
+  {
+    // A business with no person named: the business is the name.
+    name: 'contact: shop page',
+    kinds: ['contact'],
+    contact: {
+      name: ['Green Leaf'],
+      phones: ['1900555018'],
+      emails: ['orders@example.com'],
+    },
+    screen: {
+      app: 'Pages',
+      blocks: [
+        { type: 'heading', text: 'Green Leaf Flowers' },
+        { type: 'text', text: 'Fresh flowers, same-day delivery.' },
+        { type: 'row', left: 'Hotline', right: '1900 555 018' },
+        { type: 'row', left: 'Email', right: 'orders@example.com' },
+      ],
+    },
+  },
+  {
+    name: 'contact: two cards',
+    kinds: ['contact'],
+    contact: {
+      name: ['Linh Vo'],
+      phones: ['0905550145'],
+      emails: ['linh.vo@example.com'],
+      count: 2,
+    },
+    screen: {
+      app: 'Camera',
+      blocks: [
+        {
+          type: 'card',
+          lines: [
+            'Linh Vo',
+            'Architect',
+            '090 555 0145',
+            'linh.vo@example.com',
+          ],
+        },
+        {
+          type: 'card',
+          lines: [
+            'Khoa Dang',
+            'Engineer',
+            '090 555 0146',
+            'khoa.dang@example.com',
+          ],
+        },
+      ],
+    },
+  },
+
+  // Two kinds, with a place or a contact as one of them.
+  {
+    name: 'mixed: invite with address',
+    kinds: ['calendar', 'place'],
+    first: 'calendar',
+    event: { title: ['housewarming'], date: '2026-10-24', start: '18:00' },
+    place: { address: ['18 Tran Phu'] },
+    screen: {
+      app: 'Messages',
+      blocks: [
+        {
+          type: 'bubble',
+          text: 'Housewarming party on Saturday 24 October at 6:00 PM. Our new home is at 18 Tran Phu Street, floor 3.',
+        },
+        { type: 'bubble', text: 'We will be there!', mine: true },
+      ],
+    },
+  },
+  {
+    name: 'mixed: card with address',
+    kinds: ['contact', 'place'],
+    first: 'contact',
+    contact: {
+      name: ['Quang Bui'],
+      phones: ['842855500123'],
+      emails: ['quang.bui@example.com'],
+      company: ['Harbor Logistics'],
+    },
+    place: { address: ['15 Hai Ba Trung'] },
+    screen: {
+      app: 'Camera',
+      blocks: [
+        {
+          type: 'card',
+          lines: [
+            'Quang Bui',
+            'Director',
+            'Harbor Logistics',
+            '15 Hai Ba Trung Street, District 1',
+            '+84 28 5550 0123',
+            'quang.bui@example.com',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // A post about a shop, with its address and its phone. Either kind is right.
+    name: 'mixed: shop with phone',
+    kinds: ['place', 'contact'],
+    place: { name: ['Sunny Bakery'], address: ['42 Ly Thuong Kiet'] },
+    contact: { name: ['Sunny Bakery'], phones: ['0905550188'] },
+    screen: {
+      app: 'Photogram',
+      blocks: [
+        { type: 'heading', text: 'Sunny Bakery' },
+        { type: 'text', text: 'New almond croissants every morning!' },
+        {
+          type: 'text',
+          text: '42 Ly Thuong Kiet Street. Order ahead: 090 555 0188',
+          muted: true,
+        },
+      ],
+    },
+  },
+  {
+    name: 'mixed: notice with email',
+    kinds: ['calendar', 'contact'],
+    first: 'calendar',
+    event: {
+      title: ['parent meeting'],
+      date: '2026-10-22',
+      start: '17:30',
+      place: ['Room 12'],
+    },
+    contact: { name: ['Thu'], emails: ['thu.nguyen@example.com'] },
+    screen: {
+      app: 'School News',
+      blocks: [
+        { type: 'heading', text: 'Parent meeting' },
+        { type: 'text', text: 'Thursday 22 October, 5:30 PM, Room 12.' },
+        {
+          type: 'text',
+          text: 'Questions? Email Ms. Thu at thu.nguyen@example.com',
+          muted: true,
+        },
       ],
     },
   },

@@ -53,6 +53,30 @@ data class VocabularyItemDto(
     val ankiNoteId: String? = null,
 )
 
+/** A saved place. `place.schemas.ts` (`placeItemPayloadSchema`) is the contract. */
+@Serializable
+data class PlaceItemDto(
+    val id: String,
+    val name: String? = null,
+    val address: String? = null,
+    val note: String? = null,
+    val createdAt: String,
+    val screenshot: ScreenshotAccessDto? = null,
+)
+
+/** A saved contact. `contact.schemas.ts` (`contactItemPayloadSchema`) is the contract. */
+@Serializable
+data class ContactItemDto(
+    val id: String,
+    val name: String,
+    val company: String? = null,
+    val jobTitle: String? = null,
+    val phones: List<String> = emptyList(),
+    val emails: List<String> = emptyList(),
+    val createdAt: String,
+    val screenshot: ScreenshotAccessDto? = null,
+)
+
 /** The body of `PUT /items/{id}/anki-note`. [noteId] is the id AnkiDroid gave the note. */
 @Serializable
 data class AnkiNoteLinkDto(val noteId: String)

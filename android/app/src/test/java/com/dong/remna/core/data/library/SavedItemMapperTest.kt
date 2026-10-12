@@ -130,6 +130,60 @@ class SavedItemMapperTest {
         assertEquals("ubiquitous", item.term)
     }
 
+    /** The body the backend sends for a place, with keys this app does not model. */
+    @Test
+    fun `decodes a place envelope`() {
+        val envelope = SavedItemFixtures.JSON.decodeFromString(
+            SavedItemEnvelopeDto.serializer(),
+            """
+            {"outcome":"existing_item","kind":"place","reused":true,
+             "item":{"id":"place-1","name":"Cafe Lumen","address":"12 Hang Bac, Hanoi","note":null,
+                     "createdAt":"2026-09-05T00:00:00.000Z"}}
+            """.trimIndent(),
+        )
+
+        val item = mapper.toDomain(envelope) as SavedItem.Place
+
+        assertEquals("place-1", item.id)
+        assertEquals("Cafe Lumen", item.name)
+        assertEquals("12 Hang Bac, Hanoi", item.address)
+        assertNull(item.note)
+        assertEquals(Instant.parse("2026-09-05T00:00:00.000Z"), item.createdAt)
+        assertNull(item.screenshot)
+    }
+
+    /** "Meet me at 12 Hang Bac": a place can have no name. */
+    @Test
+    fun `a place with no name keeps its address`() {
+        val item = mapper.toDomain(SavedItemFixtures.placeDto("place-2", name = null))
+
+        assertNull(item.name)
+        assertEquals("12 Hang Bac, Hanoi", item.address)
+    }
+
+    /** Invented values. The phone numbers are not real, and the domain is example.com. */
+    @Test
+    fun `decodes a contact envelope`() {
+        val envelope = SavedItemFixtures.JSON.decodeFromString(
+            SavedItemEnvelopeDto.serializer(),
+            """
+            {"outcome":"existing_item","kind":"contact","reused":true,
+             "item":{"id":"contact-1","name":"Anna Tran","company":"Northwind Studio","jobTitle":null,
+                     "phones":["+84 90 555 0101","+84 24 555 0102"],"emails":["anna@example.com"],
+                     "createdAt":"2026-09-06T00:00:00.000Z"}}
+            """.trimIndent(),
+        )
+
+        val item = mapper.toDomain(envelope) as SavedItem.Contact
+
+        assertEquals("contact-1", item.id)
+        assertEquals("Anna Tran", item.name)
+        assertEquals("Northwind Studio", item.company)
+        assertNull(item.jobTitle)
+        assertEquals(listOf("+84 90 555 0101", "+84 24 555 0102"), item.phones)
+        assertEquals(listOf("anna@example.com"), item.emails)
+    }
+
     /** `ankiNoteId` is `Item.externalId` on the server: the note that holds the word in AnkiDroid. */
     @Test
     fun `a word carries its Anki note id`() {
@@ -166,7 +220,7 @@ class SavedItemMapperTest {
     /** A backend that has gained a kind must not break the library of an app that predates it. */
     @Test
     fun `an unknown kind is null, not a failure`() {
-        val envelope = SavedItemFixtures.envelope(SavedItemFixtures.wordDto("x")).copy(kind = "place")
+        val envelope = SavedItemFixtures.envelope(SavedItemFixtures.wordDto("x")).copy(kind = "recipe")
 
         assertNull(mapper.toDomain(envelope))
     }

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.DpSize
 import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.domain.handoff.HandOff
 import com.dong.remna.feature.library.ui.SavedItemPreviews
 import com.dong.remna.feature.library.ui.detail.CalendarItemDetailScreen
 import com.dong.remna.feature.library.ui.detail.SavedItemDetailUiState
@@ -49,6 +50,26 @@ class CalendarItemDetailScreenTest {
 
         compose.onNodeWithText("Meeting room 2").assertDoesNotExist()
         compose.onNodeWithText("Bring the roadmap deck.").assertDoesNotExist()
+        compose.onNodeWithText("Team planning").assertIsDisplayed()
+    }
+
+    /** The button hands back what to open. The route gives it to the launcher. */
+    @Test
+    fun openInAndroidCalendarHandsBackTheEvent() {
+        val handOffs = mutableListOf<HandOff>()
+        compose.setRemnaContent { CalendarItemDetailScreen(uiState = loaded, onHandOff = { handOffs += it }) }
+
+        compose.onNodeWithText("Open in Android Calendar").performClick()
+
+        assertEquals(listOf<HandOff>(HandOff.CalendarEvent(eventId = "77")), handOffs)
+    }
+
+    /** A phone with no calendar app. Before step 3 this was a crash. */
+    @Test
+    fun theNoAppMessageShowsUnderTheEvent() {
+        setDetail(loaded.copy(error = DomainError.NoAppForHandOff))
+
+        compose.onNodeWithText("No app on this phone can open this.").assertIsDisplayed()
         compose.onNodeWithText("Team planning").assertIsDisplayed()
     }
 

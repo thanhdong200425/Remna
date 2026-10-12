@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.DpSize
 import com.dong.remna.core.common.LibraryFilter
@@ -22,6 +23,7 @@ import com.dong.remna.feature.library.ui.list.LibraryScreen
 import com.dong.remna.feature.library.ui.list.LibraryUiState
 import com.dong.remna.support.LARGE_FONT_SCALE
 import com.dong.remna.support.Screen
+import com.dong.remna.support.assertTextNotCut
 import com.dong.remna.support.setRemnaContent
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -133,17 +135,20 @@ class LibraryScreenTest {
         assertEquals(listOf(RemnaNavTab.Profile), tabs)
     }
 
+    /** One chip per kind does not fit on a narrow phone. The row scrolls sideways. */
     @Test
-    fun theThreeFiltersFitOnANarrowPhone() {
+    fun theFirstFiltersShowOnANarrowPhoneAndTheRowScrollsToTheLastOne() {
         setLibrary(LibraryUiState(groups = groups, savedCount = 2, loading = false), size = Screen.Compact)
 
         compose.onNodeWithText("All").assertIsDisplayed()
         compose.onNodeWithText("Events").assertIsDisplayed()
         compose.onNodeWithText("Words").assertIsDisplayed()
+        compose.onNodeWithText("Places").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Contacts").performScrollTo().assertIsDisplayed()
     }
 
     @Test
-    fun theThreeFiltersFitAtTheLargeFontSize() {
+    fun everyFilterCanBeReachedAtTheLargeFontSize() {
         setLibrary(
             LibraryUiState(groups = groups, savedCount = 2, loading = false),
             size = Screen.Compact,
@@ -152,7 +157,36 @@ class LibraryScreenTest {
 
         compose.onNodeWithText("All").assertIsDisplayed()
         compose.onNodeWithText("Events").assertIsDisplayed()
-        compose.onNodeWithText("Words").assertIsDisplayed()
+        compose.onNodeWithText("Places").performScrollTo().assertIsDisplayed()
+        // The label of a chip is whole when the chip is on the screen.
+        compose.onNodeWithText("Places", useUnmergedTree = true).assertTextNotCut()
+        compose.onNodeWithText("Contacts").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Contacts", useUnmergedTree = true).assertTextNotCut()
+    }
+
+    @Test
+    fun theContactsFilterHasItsOwnEmptyLine() {
+        setLibrary(LibraryUiState(filter = LibraryFilter.Contact, savedCount = 2, loading = false))
+
+        compose.onNodeWithText("No contacts saved yet.").assertIsDisplayed()
+        compose.onNodeWithText("Contacts").performScrollTo().assertIsSelected()
+    }
+
+    @Test
+    fun thePlacesFilterHandsBackItsValueAndHasItsOwnEmptyLine() {
+        val chosen = mutableListOf<LibraryFilter>()
+        compose.setRemnaContent {
+            LibraryScreen(
+                uiState = LibraryUiState(filter = LibraryFilter.Place, savedCount = 2, loading = false),
+                onFilterChange = { chosen += it },
+            )
+        }
+
+        compose.onNodeWithText("No places saved yet.").assertIsDisplayed()
+        compose.onNodeWithText("Places").assertIsSelected()
+        compose.onNodeWithText("Events").performClick()
+
+        assertEquals(listOf(LibraryFilter.Calendar), chosen)
     }
 
     // Export (step 2)

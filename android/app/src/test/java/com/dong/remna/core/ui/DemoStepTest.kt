@@ -23,4 +23,17 @@ class DemoStepTest {
         assertEquals(DemoStep(3, 4), DemoStep.ReviewWord)
         assertEquals(DemoStep(4, 4), DemoStep.shareGuide(DemoStep.totalFor(AnalysisKind.Vocabulary)))
     }
+
+    /** No sample is a place. This is the demo of a sample that the AI reads as a place. */
+    @Test
+    fun `a demo that ends with a place has three steps`() {
+        assertEquals(DemoStep(2, 3), DemoStep.ReviewPlace)
+        assertEquals(DemoStep(3, 3), DemoStep.shareGuide(DemoStep.totalFor(AnalysisKind.Place)))
+    }
+
+    @Test
+    fun `a demo that ends with a contact has three steps`() {
+        assertEquals(DemoStep(2, 3), DemoStep.ReviewContact)
+        assertEquals(DemoStep(3, 3), DemoStep.shareGuide(DemoStep.totalFor(AnalysisKind.Contact)))
+    }
 }

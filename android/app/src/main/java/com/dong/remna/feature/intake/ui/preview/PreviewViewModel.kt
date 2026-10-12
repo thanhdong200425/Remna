@@ -7,7 +7,6 @@ import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.domain.analysis.AnalysisFlowRepository
 import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.analysis.AnalyzeOutcome
-import com.dong.remna.core.domain.analysis.DraftAnalysis
 import com.dong.remna.core.domain.analysis.SampleKind
 import com.dong.remna.core.domain.analysis.isNothingToExtract
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -41,9 +40,8 @@ data class PreviewUiState(
 
 /** Where Preview can send the user next. Every one of these replaces Preview rather than stacking. */
 sealed interface PreviewEvent {
-    data object OpenDraft : PreviewEvent
-
-    data object OpenChooseWord : PreviewEvent
+    /** A draft is ready. The host opens the first screen of that kind. */
+    data class OpenDraft(val kind: AnalysisKind) : PreviewEvent
 
     data class OpenSavedItem(val kind: AnalysisKind, val itemId: String) : PreviewEvent
 
@@ -113,12 +111,7 @@ constructor(private val repository: AnalysisFlowRepository) : ViewModel() {
     }
 
     private fun AnalyzeOutcome.toEvent(isSample: Boolean): PreviewEvent = when (this) {
-        // A vocabulary screenshot has no card until a word is picked, so it stops at word choice
-        // first; a calendar one goes straight to the form.
-        is AnalyzeOutcome.Draft -> when (analysis) {
-            is DraftAnalysis.Calendar -> PreviewEvent.OpenDraft
-            is DraftAnalysis.Vocabulary -> PreviewEvent.OpenChooseWord
-        }
+        is AnalyzeOutcome.Draft -> PreviewEvent.OpenDraft(analysis.kind)
 
         is AnalyzeOutcome.ExistingItem -> if (isSample) {
             PreviewEvent.SampleAlreadySaved(kind)

@@ -79,4 +79,41 @@ sealed interface SavedItem {
     ) : SavedItem {
         override val kind: AnalysisKind get() = AnalysisKind.Vocabulary
     }
+
+    /**
+     * A saved place. It has a [name] or an [address], and the server checks that.
+     *
+     * Remnas does not know if the place is in the user's map app: "Open in Maps" only opens a
+     * search there. Deleting the place in Remnas is one call.
+     */
+    data class Place(
+        override val id: String,
+        val name: String?,
+        val address: String?,
+        val note: String?,
+        override val createdAt: Instant,
+        override val screenshot: ScreenshotAccess? = null,
+    ) : SavedItem {
+        override val kind: AnalysisKind get() = AnalysisKind.Place
+    }
+
+    /**
+     * A saved contact. It has a [name] and one phone or one email, and the server checks that.
+     *
+     * Remnas does not know if the contact is in the Contacts app of the phone: "Add to Contacts"
+     * opens the form there, and the user saves it. So deleting it in Remnas is one call, and the
+     * contact of the phone stays.
+     */
+    data class Contact(
+        override val id: String,
+        val name: String,
+        val company: String?,
+        val jobTitle: String?,
+        val phones: List<String>,
+        val emails: List<String>,
+        override val createdAt: Instant,
+        override val screenshot: ScreenshotAccess? = null,
+    ) : SavedItem {
+        override val kind: AnalysisKind get() = AnalysisKind.Contact
+    }
 }

@@ -1,12 +1,14 @@
 package com.dong.remna.core.domain.analysis
 
 import com.dong.remna.core.domain.calendar.CalendarDraft
+import com.dong.remna.core.domain.contact.ContactDraft
+import com.dong.remna.core.domain.place.PlaceDraft
 import com.dong.remna.core.domain.vocabulary.VocabularyCard
 import com.dong.remna.core.domain.vocabulary.VocabularyDraft
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** The two things a screenshot can turn into. */
+/** The things a screenshot can turn into. The names are the ones the server uses. */
 @Serializable
 enum class AnalysisKind {
     @SerialName("calendar")
@@ -14,6 +16,12 @@ enum class AnalysisKind {
 
     @SerialName("vocabulary")
     Vocabulary,
+
+    @SerialName("place")
+    Place,
+
+    @SerialName("contact")
+    Contact,
 }
 
 /**
@@ -110,6 +118,35 @@ sealed interface DraftAnalysis {
         val draft: VocabularyDraft,
     ) : DraftAnalysis {
         override val kind: AnalysisKind get() = AnalysisKind.Vocabulary
+    }
+
+    /**
+     * The chosen place and the user's edits are inside [draft], as for an event. So this kind
+     * needs no slot of its own in [PersistedFlow].
+     */
+    @Serializable
+    @SerialName("place")
+    data class Place(
+        override val reused: Boolean = false,
+        override val analysisId: String,
+        override val expiresAt: String,
+        override val alternativeKinds: List<AnalysisKind> = emptyList(),
+        val draft: PlaceDraft,
+    ) : DraftAnalysis {
+        override val kind: AnalysisKind get() = AnalysisKind.Place
+    }
+
+    /** Like [Place]: the chosen contact and the user's edits are inside [draft]. */
+    @Serializable
+    @SerialName("contact")
+    data class Contact(
+        override val reused: Boolean = false,
+        override val analysisId: String,
+        override val expiresAt: String,
+        override val alternativeKinds: List<AnalysisKind> = emptyList(),
+        val draft: ContactDraft,
+    ) : DraftAnalysis {
+        override val kind: AnalysisKind get() = AnalysisKind.Contact
     }
 }
 

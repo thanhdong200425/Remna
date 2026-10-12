@@ -62,7 +62,7 @@ class PreviewScreenTest {
             )
         }
 
-        compose.onNodeWithText("No event or word in this one").assertIsDisplayed()
+        compose.onNodeWithText("Nothing to save in this one").assertIsDisplayed()
         compose.onNodeWithText("Nothing to extract.").assertIsDisplayed()
         compose.onNodeWithText("Try another").assertIsDisplayed()
         compose.onNodeWithText("Back home").assertIsDisplayed()

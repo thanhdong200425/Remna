@@ -6,7 +6,11 @@ import type {
 import type { ScreenshotAccessService } from '../analysis/screenshot-access.service';
 import { CalendarDraftService } from '../calendar/calendar-draft.service';
 import { CalendarHandler } from '../calendar/calendar.handler';
+import { ContactDraftService } from '../contact/contact-draft.service';
+import { ContactHandler } from '../contact/contact.handler';
 import { AnalysisKind } from '../generated/prisma/client';
+import { PlaceDraftService } from '../place/place-draft.service';
+import { PlaceHandler } from '../place/place.handler';
 import { VocabularyDraftService } from '../vocabulary/vocabulary-draft.service';
 import { VocabularyHandler } from '../vocabulary/vocabulary.handler';
 import { ItemService } from './item.service';
@@ -71,6 +75,35 @@ const word: ItemRecord = {
   screenshot: { ...screenshot, id: 'shot-2' },
 };
 
+const place: ItemRecord = {
+  ...word,
+  id: 'item-3',
+  kind: AnalysisKind.PLACE,
+  analysisId: 'analysis-3',
+  screenshotId: 'shot-3',
+  payload: { name: 'Cafe Lumen', address: '12 Hang Bac, Hanoi', note: null },
+  createdAt: new Date('2026-09-02T05:00:00.000Z'),
+  screenshot: { ...screenshot, id: 'shot-3' },
+};
+
+// Invented values. The phone number is not real, and the domain is example.com.
+const contact: ItemRecord = {
+  ...word,
+  id: 'item-4',
+  kind: AnalysisKind.CONTACT,
+  analysisId: 'analysis-4',
+  screenshotId: 'shot-4',
+  payload: {
+    name: 'Anna Tran',
+    company: 'Northwind Studio',
+    jobTitle: null,
+    phones: ['+84 90 555 0101'],
+    emails: ['anna@example.com'],
+  },
+  createdAt: new Date('2026-09-02T06:00:00.000Z'),
+  screenshot: { ...screenshot, id: 'shot-4' },
+};
+
 describe(ItemService.name, () => {
   const repository = {
     listItems: jest.fn(),
@@ -88,12 +121,50 @@ describe(ItemService.name, () => {
         new CalendarDraftService(),
       ),
       new VocabularyHandler(new VocabularyDraftService()),
+      new PlaceHandler(new PlaceDraftService()),
+      new ContactHandler(new ContactDraftService()),
     ]),
     screenshots as unknown as ScreenshotAccessService,
   );
 
   beforeEach(() => {
     jest.resetAllMocks();
+  });
+
+  // The Android DTOs of a place and of a contact decode these keys.
+  it('lists a saved place and a saved contact with their own fields', async () => {
+    repository.listItems.mockResolvedValue([contact, place]);
+
+    await expect(service.list(userId)).resolves.toEqual([
+      {
+        outcome: 'existing_item',
+        kind: 'contact',
+        reused: true,
+        item: {
+          id: 'item-4',
+          name: 'Anna Tran',
+          company: 'Northwind Studio',
+          jobTitle: null,
+          phones: ['+84 90 555 0101'],
+          emails: ['anna@example.com'],
+          createdAt: '2026-09-02T06:00:00.000Z',
+          screenshot: undefined,
+        },
+      },
+      {
+        outcome: 'existing_item',
+        kind: 'place',
+        reused: true,
+        item: {
+          id: 'item-3',
+          name: 'Cafe Lumen',
+          address: '12 Hang Bac, Hanoi',
+          note: null,
+          createdAt: '2026-09-02T05:00:00.000Z',
+          screenshot: undefined,
+        },
+      },
+    ]);
   });
 
   // The exact bodies v1 returned from `/calendar-items` and
@@ -338,6 +409,21 @@ describe(ItemService.name, () => {
         status: HttpStatus.CONFLICT,
         response: { code: 'ANKI_LINK_NOT_SUPPORTED' },
       });
+
+      expect(repository.linkExternalId).not.toHaveBeenCalled();
+    });
+
+    it('refuses to link an Anki note to a place or a contact', async () => {
+      for (const item of [place, contact]) {
+        repository.findItem.mockResolvedValue(item);
+
+        await expect(
+          service.linkAnkiNote(userId, item.id, { noteId }),
+        ).rejects.toMatchObject({
+          status: HttpStatus.CONFLICT,
+          response: { code: 'ANKI_LINK_NOT_SUPPORTED' },
+        });
+      }
 
       expect(repository.linkExternalId).not.toHaveBeenCalled();
     });

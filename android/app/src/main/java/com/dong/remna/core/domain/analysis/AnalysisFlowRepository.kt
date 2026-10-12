@@ -4,6 +4,10 @@ import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.domain.calendar.ConfirmOutcome
 import com.dong.remna.core.domain.calendar.PruneResult
+import com.dong.remna.core.domain.contact.ContactCard
+import com.dong.remna.core.domain.contact.ContactDraft
+import com.dong.remna.core.domain.place.PlaceCard
+import com.dong.remna.core.domain.place.PlaceDraft
 import com.dong.remna.core.domain.vocabulary.VocabularyCandidate
 import com.dong.remna.core.domain.vocabulary.VocabularyCard
 import kotlinx.coroutines.flow.Flow
@@ -23,7 +27,7 @@ import kotlinx.coroutines.flow.Flow
 data class ScreenshotSource(val uri: String, val declaredMimeType: String? = null, val sample: SampleKind? = null)
 
 /**
- * The in-flight analysis flow: one screenshot on its way to becoming an event or a word.
+ * The in-flight analysis flow: one screenshot on its way to becoming a saved item of one kind.
  *
  * Replaces `AnalysisFlowProvider` in `expo/src/components/analysis-flow-provider.tsx`. It is a
  * `@Singleton` rather than a composition local because Home (its Resume affordance), intake and the
@@ -187,6 +191,36 @@ interface AnalysisFlowRepository {
      * @return the saved item's id.
      */
     suspend fun confirmVocabulary(card: VocabularyCard): AppResult<String>
+
+    /**
+     * Stores the place draft as the review screen has it: the chosen place, and the user's edits.
+     * The place twin of [updateCalendarDraft], and needed for the same reason.
+     *
+     * The draft counts as edited only when a place changed. Choosing another place of the draft is
+     * not an edit, so a kind switch after it asks no question.
+     *
+     * A no-op when the flow holds no place analysis.
+     */
+    suspend fun updatePlaceDraft(draft: PlaceDraft): AppResult<Unit>
+
+    /**
+     * Saves the reviewed place and clears the flow. One finalize, as for a word: a place creates
+     * nothing on the device. A failure leaves the flow as it is, so the user can try again.
+     *
+     * @return the saved item's id.
+     */
+    suspend fun confirmPlace(card: PlaceCard): AppResult<String>
+
+    /** The contact twin of [updatePlaceDraft], with the same rule for "edited". */
+    suspend fun updateContactDraft(draft: ContactDraft): AppResult<Unit>
+
+    /**
+     * Saves the reviewed contact and clears the flow, like [confirmPlace]. The rows of phones and
+     * emails go to the server as the screen has them, so the server can name a wrong row.
+     *
+     * @return the saved item's id.
+     */
+    suspend fun confirmContact(card: ContactCard): AppResult<String>
 
     /**
      * Drops a flow whose server-side draft has expired, and says what it had to throw away.

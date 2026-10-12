@@ -35,6 +35,8 @@ import com.dong.remna.feature.draft.ui.FlowMaintenanceMessage
 import com.dong.remna.feature.draft.ui.FlowMaintenanceViewModel
 import com.dong.remna.feature.draft.ui.navigation.ChooseWord
 import com.dong.remna.feature.draft.ui.navigation.Draft
+import com.dong.remna.feature.draft.ui.navigation.ReviewContact
+import com.dong.remna.feature.draft.ui.navigation.ReviewPlace
 import com.dong.remna.feature.draft.ui.navigation.ReviewWord
 import com.dong.remna.feature.draft.ui.navigation.SwitchKind
 import com.dong.remna.feature.draft.ui.navigation.draftEntries
@@ -43,14 +45,13 @@ import com.dong.remna.feature.intake.ui.IntakeEvent
 import com.dong.remna.feature.intake.ui.IntakeViewModel
 import com.dong.remna.feature.intake.ui.navigation.Preview
 import com.dong.remna.feature.intake.ui.navigation.intakeEntries
-import com.dong.remna.feature.intake.ui.preview.PreviewEvent
 import com.dong.remna.feature.intake.ui.rememberScreenshotPicker
 import com.dong.remna.feature.library.ui.navigation.CalendarItemDetail
 import com.dong.remna.feature.library.ui.navigation.Home
 import com.dong.remna.feature.library.ui.navigation.Library
-import com.dong.remna.feature.library.ui.navigation.VocabularyItemDetail
 import com.dong.remna.feature.library.ui.navigation.destination
 import com.dong.remna.feature.library.ui.navigation.libraryEntries
+import com.dong.remna.feature.library.ui.navigation.savedItemDestination
 import com.dong.remna.feature.onboarding.ui.OnboardingViewModel
 import com.dong.remna.feature.onboarding.ui.navigation.DemoResult
 import com.dong.remna.feature.onboarding.ui.navigation.SamplePicker
@@ -147,6 +148,8 @@ private fun RemnaNavHost(
     val pendingEventSaved = stringResource(R.string.snackbar_pending_event_saved)
     val noEventFound = stringResource(R.string.switch_kind_not_found_calendar)
     val noWordFound = stringResource(R.string.switch_kind_not_found_vocabulary)
+    val noPlaceFound = stringResource(R.string.switch_kind_not_found_place)
+    val noContactFound = stringResource(R.string.switch_kind_not_found_contact)
     val draftExpired = stringResource(R.string.switch_kind_expired)
 
     LaunchedEffect(maintenanceViewModel) {
@@ -240,9 +243,10 @@ private fun RemnaNavHost(
                     onChooseScreenshotClick = chooseScreenshot,
                 )
                 intakeEntries(
-                    onOpenDraft = { backStack.replaceTop(Draft) },
-                    onOpenChooseWord = { backStack.replaceTop(ChooseWord) },
-                    onOpenSavedItem = { event -> backStack.replaceTop(event.destination()) },
+                    onOpenDraft = { kind -> backStack.replaceTop(kind.draftDestination()) },
+                    onOpenSavedItem = { event ->
+                        backStack.replaceTop(savedItemDestination(event.kind, event.itemId))
+                    },
                     onGoHome = { backStack.popToHome() },
                     onChooseAnotherScreenshot = chooseScreenshot,
                     onSampleFinished = finishSample,
@@ -269,10 +273,10 @@ private fun RemnaNavHost(
                     // `add`, not `replaceTop`: Back from the review card belongs at word choice, so
                     // the user can pick a different word without losing the flow.
                     onOpenReview = { backStack.add(ReviewWord) },
-                    // No snackbar, as in Expo: the word's own screen opening is the confirmation.
-                    onWordSaved = { itemId ->
+                    // No snackbar, as in Expo: the item's own screen opening is the confirmation.
+                    onItemSaved = { kind, itemId ->
                         onboardingViewModel.mark(OnboardingMilestone.SavedOwnItem)
-                        backStack.openOnHome(VocabularyItemDetail(itemId))
+                        backStack.openOnHome(savedItemDestination(kind, itemId))
                     },
                     // Every step of a switch replaces the screen showing. The old draft is not
                     // something to go back to while the server may hold another kind, and Back
@@ -284,6 +288,8 @@ private fun RemnaNavHost(
                         val message = when (asked) {
                             AnalysisKind.Calendar -> noEventFound
                             AnalysisKind.Vocabulary -> noWordFound
+                            AnalysisKind.Place -> noPlaceFound
+                            AnalysisKind.Contact -> noContactFound
                         }
                         scope.launch { snackbarHostState.showSnackbar(message) }
                     },
@@ -331,19 +337,22 @@ private fun ResumePoint.destination(): NavKey = when (this) {
     ResumePoint.Draft -> Draft
     ResumePoint.ChooseWord -> ChooseWord
     ResumePoint.ReviewWord -> ReviewWord
+    ResumePoint.ReviewPlace -> ReviewPlace
+    ResumePoint.ReviewContact -> ReviewContact
     ResumePoint.SwitchKind -> SwitchKind
     ResumePoint.Preview, ResumePoint.None -> Preview
 }
 
-/** The first screen of a draft of this kind: the form for an event, word choice for a word. */
+/**
+ * The first screen of a draft of this kind: the form for an event, word choice for a word, and the
+ * review screen for a place and for a contact. A word has no card until a word is picked, so it
+ * stops at word choice.
+ */
 private fun AnalysisKind.draftDestination(): NavKey = when (this) {
     AnalysisKind.Calendar -> Draft
     AnalysisKind.Vocabulary -> ChooseWord
-}
-
-private fun PreviewEvent.OpenSavedItem.destination(): NavKey = when (kind) {
-    AnalysisKind.Calendar -> CalendarItemDetail(itemId)
-    AnalysisKind.Vocabulary -> VocabularyItemDetail(itemId)
+    AnalysisKind.Place -> ReviewPlace
+    AnalysisKind.Contact -> ReviewContact
 }
 
 /**

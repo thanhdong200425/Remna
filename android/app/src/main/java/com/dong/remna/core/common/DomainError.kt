@@ -135,6 +135,14 @@ sealed interface DomainError {
     data object AnkiWriteFailed : DomainError
 
     /**
+     * No app on the phone can open what Remnas hands off: no calendar app for an event, for
+     * example.
+     *
+     * Local, never from HTTP. The item screen shows it under the item, and the item stays.
+     */
+    data object NoAppForHandOff : DomainError
+
+    /**
      * Google sign-in was tapped and `BuildConfig.GOOGLE_WEB_CLIENT_ID` is empty.
      *
      * Local, never from HTTP. The button stays on screen and says so, rather than calling

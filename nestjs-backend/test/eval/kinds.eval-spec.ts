@@ -7,10 +7,14 @@ import {
   detectedKindsOf,
 } from '../../src/analysis/analysis.schemas';
 import { CalendarDraftService } from '../../src/calendar/calendar-draft.service';
+import { ContactDraftService } from '../../src/contact/contact-draft.service';
+import { PlaceDraftService } from '../../src/place/place-draft.service';
 import { VocabularyDraftService } from '../../src/vocabulary/vocabulary-draft.service';
 import {
+  type ContactExpectation,
   type EventExpectation,
   type KindCase,
+  type PlaceExpectation,
   type WordExpectation,
   kindCases,
 } from './kind-cases';
@@ -21,12 +25,13 @@ import { renderPng } from './render';
  *
  * It checks two things. First the kinds: which kind the model chooses, which
  * other kinds it sees, and what a forced extraction finds. Then the drafts:
- * the title, date, times and place of an event, and the word, its definition
- * and its sentence. A draft is built with the same services as in the app, so
- * the check reads what the user would see.
+ * the title, date, times and place of an event; the word, its definition and
+ * its sentence; the name and address of a place; the name, phones, emails and
+ * company of a contact. A draft is built with the same services as in the
+ * app, so the check reads what the user would see.
  *
  * Run it with `yarn eval:kinds`. It is not part of `yarn verify`: one run makes
- * about 36 Gemini calls with the API key of `.env`. Run it before and after a
+ * about 70 Gemini calls with the API key of `.env`, and takes about 25 minutes. Run it before and after a
  * change to the extraction prompt or to the model, and compare the numbers.
  * The report ends with the text of every draft, because a number does not show
  * if a definition reads well.
@@ -54,6 +59,8 @@ const CALL_GAP_MS = 60_000 / CALLS_PER_MINUTE;
 
 const calendarDrafts = new CalendarDraftService();
 const vocabularyDrafts = new VocabularyDraftService();
+const placeDrafts = new PlaceDraftService();
+const contactDrafts = new ContactDraftService();
 
 let lastCallAt = 0;
 
@@ -195,6 +202,101 @@ function wordRow(
   };
 }
 
+function placeRow(
+  name: string,
+  from: DraftRow['from'],
+  extraction: AgentExtraction,
+  expected: PlaceExpectation,
+): DraftRow {
+  const draft = placeDrafts.fromExtraction(extraction);
+  const first = draft.candidates[0];
+  const nameField = (): Field | null => {
+    if (expected.name === undefined) return null;
+    // `null`: the screenshot gives no name, and the agent must not make one.
+    if (expected.name === null) {
+      return { ok: first.name === null, got: first.name ?? 'nothing' };
+    }
+    return {
+      ok: containsOne(first.name, expected.name),
+      got: first.name ?? 'nothing',
+    };
+  };
+
+  return {
+    name,
+    from,
+    text: draft.candidates.map(
+      (place) =>
+        `${place.name ?? '(no name)'} | ${place.address ?? '(no address)'} | ${place.note ?? '(no note)'}`,
+    ),
+    fields: {
+      name: nameField(),
+      address: expected.address
+        ? {
+            ok: containsOne(first.address, expected.address),
+            got: first.address ?? 'nothing',
+          }
+        : null,
+      count: expected.count
+        ? exact(String(draft.candidates.length), String(expected.count))
+        : null,
+    },
+  };
+}
+
+function digits(text: string): string {
+  return text.replace(/\D/g, '');
+}
+
+function contactRow(
+  name: string,
+  from: DraftRow['from'],
+  extraction: AgentExtraction,
+  expected: ContactExpectation,
+): DraftRow {
+  const draft = contactDrafts.fromExtraction(extraction);
+  const first = draft.candidates[0];
+  const phones = first.phones.map(digits);
+  const emails = first.emails.map((email) => email.toLocaleLowerCase());
+
+  return {
+    name,
+    from,
+    text: draft.candidates.map(
+      (contact) =>
+        `${contact.name} | ${contact.company ?? '(no company)'} | ${contact.jobTitle ?? '(no job title)'} | ${contact.phones.join(', ') || '(no phone)'} | ${contact.emails.join(', ') || '(no email)'}`,
+    ),
+    fields: {
+      name: {
+        ok: containsOne(first.name, expected.name),
+        got: first.name ?? 'nothing',
+      },
+      // One wrong digit makes the number useless, so every digit must match.
+      phone: expected.phones
+        ? {
+            ok: expected.phones.every((phone) => phones.includes(phone)),
+            got: first.phones.join(', ') || 'nothing',
+          }
+        : null,
+      email: expected.emails
+        ? {
+            ok: expected.emails.every((email) => emails.includes(email)),
+            got: first.emails.join(', ') || 'nothing',
+          }
+        : null,
+      company: expected.company
+        ? {
+            ok: containsOne(first.company, expected.company),
+            got: first.company ?? 'nothing',
+          }
+        : null,
+      count: expected.count
+        ? exact(String(draft.candidates.length), String(expected.count))
+        : null,
+    },
+  };
+}
+
 /** A draft that could not be built at all: every expected field is wrong. */
 function failedRow(
   name: string,
@@ -212,10 +314,37 @@ function failedRow(
   };
 }
 
-const EVENT_FIELDS = ['title', 'date', 'start', 'end', 'place'];
-const WORD_FIELDS = ['word', 'definition', 'sentence'];
+/** The fields the report shows for a draft of each kind. */
+const FIELDS: Record<AnalysisKind, string[]> = {
+  calendar: ['title', 'date', 'start', 'end', 'place'],
+  vocabulary: ['word', 'definition', 'sentence'],
+  place: ['name', 'address', 'count'],
+  contact: ['name', 'phone', 'email', 'company', 'count'],
+};
 
-type Measured = { kind: KindRow; events: DraftRow[]; words: DraftRow[] };
+type Measured = { kind: KindRow; drafts: Record<AnalysisKind, DraftRow[]> };
+
+/** Builds the draft row of one kind, or null when the case expects no draft of it. */
+function rowBuilder(
+  item: KindCase,
+  kind: AnalysisKind,
+  from: DraftRow['from'],
+): ((extraction: AgentExtraction) => DraftRow) | null {
+  const { event, word, place, contact } = item;
+  if (kind === 'calendar' && event) {
+    return (extraction) => eventRow(item.name, from, extraction, event);
+  }
+  if (kind === 'vocabulary' && word) {
+    return (extraction) => wordRow(item.name, from, extraction, word);
+  }
+  if (kind === 'place' && place) {
+    return (extraction) => placeRow(item.name, from, extraction, place);
+  }
+  if (kind === 'contact' && contact) {
+    return (extraction) => contactRow(item.name, from, extraction, contact);
+  }
+  return null;
+}
 
 async function measure(
   agent: LangChainAnalysisAgent,
@@ -224,7 +353,9 @@ async function measure(
   const bytes = await renderPng(item.screen);
   const kind: KindRow = {
     name: item.name,
-    expected: show(item.kinds),
+    expected: item.first
+      ? `${show(item.kinds)}, first ${item.first}`
+      : show(item.kinds),
     chose: 'error',
     detected: 'error',
     kindOk: false,
@@ -232,34 +363,28 @@ async function measure(
     forced: '',
     forcedOk: null,
   };
-  const events: DraftRow[] = [];
-  const words: DraftRow[] = [];
+  const drafts: Measured['drafts'] = {
+    calendar: [],
+    vocabulary: [],
+    place: [],
+    contact: [],
+  };
 
   const read = (
     from: DraftRow['from'],
     wanted: AnalysisKind,
     extraction: AgentExtraction | null,
   ): void => {
+    const build = rowBuilder(item, wanted, from);
+    if (!build) return;
     const got = extraction?.kind ?? 'error';
-    if (wanted === 'calendar' && item.event) {
-      try {
-        if (!extraction || got !== 'calendar') throw new Error(`got ${got}`);
-        events.push(eventRow(item.name, from, extraction, item.event));
-      } catch (error) {
-        events.push(
-          failedRow(item.name, from, EVENT_FIELDS, (error as Error).message),
-        );
-      }
-    }
-    if (wanted === 'vocabulary' && item.word) {
-      try {
-        if (!extraction || got !== 'vocabulary') throw new Error(`got ${got}`);
-        words.push(wordRow(item.name, from, extraction, item.word));
-      } catch (error) {
-        words.push(
-          failedRow(item.name, from, WORD_FIELDS, (error as Error).message),
-        );
-      }
+    try {
+      if (!extraction || got !== wanted) throw new Error(`got ${got}`);
+      drafts[wanted].push(build(extraction));
+    } catch (error) {
+      drafts[wanted].push(
+        failedRow(item.name, from, FIELDS[wanted], (error as Error).message),
+      );
     }
   };
 
@@ -271,10 +396,13 @@ async function measure(
     const detected: AnalysisKind[] = detectedKindsOf(first);
     kind.chose = first.kind;
     kind.detected = show(detected);
-    kind.kindOk =
-      item.kinds.length === 0
-        ? first.kind === 'unsupported'
-        : item.kinds.some((expected) => expected === first?.kind);
+    if (item.kinds.length === 0) {
+      kind.kindOk = first.kind === 'unsupported';
+    } else if (item.first) {
+      kind.kindOk = first.kind === item.first;
+    } else {
+      kind.kindOk = item.kinds.some((expected) => expected === first?.kind);
+    }
     kind.detectedOk = show(detected) === show(item.kinds);
   } catch {
     // Counted as a wrong answer. The row keeps `error`.
@@ -284,13 +412,15 @@ async function measure(
 
   // 2. Forced extractions, as a switch does. A screenshot with two kinds is
   //    read once for each kind, so both directions of a switch are checked,
-  //    also the one the model did not need this time. A screenshot with no
-  //    event is asked for an event, and must answer "nothing found".
-  const forcedKinds: AnalysisKind[] =
-    item.kinds.length === 2 ? item.kinds : item.noEvent ? ['calendar'] : [];
-  const wantFound = !item.noEvent;
+  //    also the one the model did not need this time. A kind in `absent` is
+  //    asked for where there is none, and must answer "nothing found".
+  const forcedKinds: AnalysisKind[] = [
+    ...(item.kinds.length >= 2 ? item.kinds : []),
+    ...(item.absent ?? []),
+  ];
   const answers: string[] = [];
   for (const forcedKind of forcedKinds) {
+    const wantFound = item.kinds.includes(forcedKind);
     let forced: AgentExtraction | null = null;
     try {
       await nextCallSlot();
@@ -311,7 +441,7 @@ async function measure(
   }
   kind.forced = answers.join('; ');
 
-  return { kind, events, words };
+  return { kind, drafts };
 }
 
 function mark(ok: boolean | null): string {
@@ -332,7 +462,7 @@ function draftTable(title: string, fields: string[], rows: DraftRow[]): string {
     title,
     ...rows.map((row) =>
       [
-        row.name.padEnd(24),
+        row.name.padEnd(28),
         row.from.padEnd(6),
         ...fields.map((field) => `${field}: ${cell(row.fields[field])}`),
       ].join(' | '),
@@ -365,8 +495,8 @@ function draftTexts(title: string, rows: DraftRow[]): string {
 function report(model: string, measured: Measured[]): string {
   const kinds = measured.map((entry) => entry.kind);
   const forced = kinds.filter((row) => row.forcedOk !== null);
-  const events = measured.flatMap((entry) => entry.events);
-  const words = measured.flatMap((entry) => entry.words);
+  const rows = (wanted: AnalysisKind): DraftRow[] =>
+    measured.flatMap((entry) => entry.drafts[wanted]);
 
   return [
     '',
@@ -374,16 +504,16 @@ function report(model: string, measured: Measured[]): string {
     '',
     'Kinds',
     [
-      'case'.padEnd(24),
-      'expected'.padEnd(20),
+      'case'.padEnd(28),
+      'expected'.padEnd(34),
       'chosen kind'.padEnd(16),
       'all kinds seen'.padEnd(24),
       'forced kind',
     ].join(' | '),
     ...kinds.map((row) =>
       [
-        row.name.padEnd(24),
-        row.expected.padEnd(20),
+        row.name.padEnd(28),
+        row.expected.padEnd(34),
         `${row.chose} ${mark(row.kindOk)}`.padEnd(16),
         `${row.detected} ${mark(row.detectedOk)}`.padEnd(24),
         `${row.forced} ${mark(row.forcedOk)}`,
@@ -394,15 +524,20 @@ function report(model: string, measured: Measured[]): string {
     `Correct kinds seen:   ${count(kinds, (row) => row.detectedOk)}`,
     `Correct forced kind:  ${count(forced, (row) => row.forcedOk === true)}`,
     '',
-    draftTable('Event drafts', EVENT_FIELDS, events),
-    draftTable('Word drafts', WORD_FIELDS, words),
-    draftTexts('What the event drafts say', events),
-    draftTexts('What the word drafts say', words),
+    draftTable('Event drafts', FIELDS.calendar, rows('calendar')),
+    draftTable('Word drafts', FIELDS.vocabulary, rows('vocabulary')),
+    draftTable('Place drafts', FIELDS.place, rows('place')),
+    draftTable('Contact drafts', FIELDS.contact, rows('contact')),
+    draftTexts('What the event drafts say', rows('calendar')),
+    draftTexts('What the word drafts say', rows('vocabulary')),
+    draftTexts('What the place drafts say', rows('place')),
+    draftTexts('What the contact drafts say', rows('contact')),
   ].join('\n');
 }
 
 describe('Kind detection and drafts (real model)', () => {
-  jest.setTimeout(20 * 60 * 1_000);
+  // One call takes about 20 seconds, and a run makes about 70 calls.
+  jest.setTimeout(45 * 60 * 1_000);
 
   it('reports what the model finds in a screenshot and how good the drafts are', async () => {
     const agent = new LangChainAnalysisAgent({

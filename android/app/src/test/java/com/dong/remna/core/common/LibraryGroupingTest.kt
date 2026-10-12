@@ -2,7 +2,9 @@
 
 package com.dong.remna.core.common
 
+import com.dong.remna.core.testing.SavedItemFixtures.contact
 import com.dong.remna.core.testing.SavedItemFixtures.event
+import com.dong.remna.core.testing.SavedItemFixtures.place
 import com.dong.remna.core.testing.SavedItemFixtures.word
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -41,6 +43,39 @@ class LibraryGroupingTest {
     fun `searches case-insensitively across secondary fields`() {
         assertEquals(listOf(items[0]), filterSavedItems(items, LibraryFilter.All, "SMILE"))
         assertEquals(listOf(items[1]), filterSavedItems(items, LibraryFilter.All, "everywhere"))
+    }
+
+    @Test
+    fun `filters places, and searches a place by name, address and note`() {
+        val lumen = place("3", name = "Cafe Lumen", address = "12 Hang Bac, Hanoi", note = "Egg coffee")
+        val all = items + lumen
+
+        assertEquals(listOf(lumen), filterSavedItems(all, LibraryFilter.Place, ""))
+        assertEquals(listOf(lumen), filterSavedItems(all, LibraryFilter.All, "lumen"))
+        assertEquals(listOf(lumen), filterSavedItems(all, LibraryFilter.All, "HANG BAC"))
+        assertEquals(listOf(lumen), filterSavedItems(all, LibraryFilter.All, "egg"))
+        assertEquals(emptyList<Any>(), filterSavedItems(all, LibraryFilter.Calendar, "lumen"))
+    }
+
+    /** A phone number is how a person often remembers a contact, so it is searchable. */
+    @Test
+    fun `filters contacts, and searches a contact by name, company, phone and email`() {
+        val anna = contact(
+            "4",
+            name = "Anna Tran",
+            company = "Northwind Studio",
+            jobTitle = "Product designer",
+            phones = listOf("+84 90 555 0101"),
+            emails = listOf("anna@example.com"),
+        )
+        val all = items + anna
+
+        assertEquals(listOf(anna), filterSavedItems(all, LibraryFilter.Contact, ""))
+        assertEquals(listOf(anna), filterSavedItems(all, LibraryFilter.All, "anna tran"))
+        assertEquals(listOf(anna), filterSavedItems(all, LibraryFilter.All, "northwind"))
+        assertEquals(listOf(anna), filterSavedItems(all, LibraryFilter.All, "designer"))
+        assertEquals(listOf(anna), filterSavedItems(all, LibraryFilter.All, "555 0101"))
+        assertEquals(listOf(anna), filterSavedItems(all, LibraryFilter.All, "ANNA@EXAMPLE"))
     }
 
     @Test

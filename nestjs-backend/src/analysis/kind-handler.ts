@@ -1,9 +1,13 @@
 import type { AnalysisKind, Prisma } from '../generated/prisma/client';
 import type { AnalysisRecord, ItemRecord } from './analysis.repository';
-import type { AgentExtraction, AnalysisContext } from './analysis.schemas';
+import type {
+  AgentExtraction,
+  AnalysisContext,
+  WIRE_KINDS,
+} from './analysis.schemas';
 
 /** The kind names the API and the agent use. */
-export type WireKind = 'calendar' | 'vocabulary';
+export type WireKind = (typeof WIRE_KINDS)[number];
 
 /** What a kind hands back for the shared write in `AnalysisRepository.finalizeItem`. */
 export type NewItem = {

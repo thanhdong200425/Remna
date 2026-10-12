@@ -54,6 +54,32 @@ class SavedItemDetailViewModelTest {
         assertEquals("w1", viewModel.uiState.value.item?.id)
     }
 
+    /** The screen starts the other app and reports the result. No app is a message, not a crash. */
+    @Test
+    fun `a hand-off no app can take shows the reason and keeps the item`() = runTest {
+        repository.itemResult = AppResult.Success(SavedItemFixtures.event("e1"))
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.onHandOffResult(opened = false)
+
+        assertEquals(DomainError.NoAppForHandOff, viewModel.uiState.value.error)
+        assertEquals("e1", viewModel.uiState.value.item?.id)
+        assertFalse(viewModel.uiState.value.busy)
+    }
+
+    @Test
+    fun `a hand-off that works clears an earlier error`() = runTest {
+        repository.itemResult = AppResult.Success(SavedItemFixtures.event("e1"))
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        viewModel.onHandOffResult(opened = false)
+
+        viewModel.onHandOffResult(opened = true)
+
+        assertEquals(null, viewModel.uiState.value.error)
+    }
+
     /**
      * Every read rotates the screenshot token, so a screen that reloaded on its own would kill the
      * token the image it is already showing was loaded with. Retry is the only second read.

@@ -37,6 +37,20 @@ class SwitchKindScreenTest {
         compose.onNodeWithText("Looking for an event").assertIsDisplayed()
     }
 
+    @Test
+    fun theTitleForAPlace() {
+        setScreen(SwitchKindUiState(target = AnalysisKind.Place, switching = true))
+
+        compose.onNodeWithText("Looking for a place").assertIsDisplayed()
+    }
+
+    @Test
+    fun theTitleForAContact() {
+        setScreen(SwitchKindUiState(target = AnalysisKind.Contact, switching = true))
+
+        compose.onNodeWithText("Looking for a contact").assertIsDisplayed()
+    }
+
     /** While the model reads the screenshot there is nothing to choose, so there are no buttons. */
     @Test
     fun noButtonsWhileTheSwitchRuns() {

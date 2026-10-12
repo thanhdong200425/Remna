@@ -4,6 +4,8 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.feature.draft.ui.calendar.DraftRoute
+import com.dong.remna.feature.draft.ui.contact.ReviewContactRoute
+import com.dong.remna.feature.draft.ui.place.ReviewPlaceRoute
 import com.dong.remna.feature.draft.ui.switchkind.SwitchKindRoute
 import com.dong.remna.feature.draft.ui.vocabulary.ChooseWordRoute
 import com.dong.remna.feature.draft.ui.vocabulary.ReviewWordRoute
@@ -27,6 +29,14 @@ data object ChooseWord : NavKey
 @Serializable
 data object ReviewWord : NavKey
 
+/** The review screen of a place draft. New in step 3. */
+@Serializable
+data object ReviewPlace : NavKey
+
+/** The review screen of a contact draft. New in step 3. */
+@Serializable
+data object ReviewContact : NavKey
+
 /**
  * The wait while a draft moves to another kind. New in step 1b.
  *
@@ -49,7 +59,8 @@ data object SwitchKind : NavKey
  * @param onLeft discarded, or there was nothing here to show. Quietly.
  * @param onOpenChooseWord word choice comes next, or comes first.
  * @param onOpenReview a word is chosen; the review card is next.
- * @param onWordSaved the vocabulary item was created, with its id.
+ * @param onItemSaved an item of this kind was saved, with its id. An event uses [onSaved], because
+ *   its message names the calendar.
  * @param onOpenSwitchKind the user chose another kind; the switch screen replaces the draft.
  * @param onKindSwitched the draft is on this kind now; open its first screen.
  * @param onKindNotFound the screenshot holds nothing of the first kind. Back to the draft of the
@@ -68,7 +79,7 @@ fun EntryProviderScope<NavKey>.draftEntries(
     onLeft: () -> Unit,
     onOpenChooseWord: () -> Unit,
     onOpenReview: () -> Unit,
-    onWordSaved: (String) -> Unit,
+    onItemSaved: (kind: AnalysisKind, itemId: String) -> Unit,
     onOpenSwitchKind: () -> Unit,
     onKindSwitched: (AnalysisKind) -> Unit,
     onKindNotFound: (asked: AnalysisKind, backTo: AnalysisKind) -> Unit,
@@ -105,9 +116,27 @@ fun EntryProviderScope<NavKey>.draftEntries(
             onBack = onBack,
         )
     }
+    entry<ReviewPlace> {
+        ReviewPlaceRoute(
+            onSaved = { itemId -> onItemSaved(AnalysisKind.Place, itemId) },
+            onLeft = onLeft,
+            onBack = onBack,
+            onOpenSwitchKind = onOpenSwitchKind,
+            onSampleFinished = onSampleFinished,
+        )
+    }
+    entry<ReviewContact> {
+        ReviewContactRoute(
+            onSaved = { itemId -> onItemSaved(AnalysisKind.Contact, itemId) },
+            onLeft = onLeft,
+            onBack = onBack,
+            onOpenSwitchKind = onOpenSwitchKind,
+            onSampleFinished = onSampleFinished,
+        )
+    }
     entry<ReviewWord> {
         ReviewWordRoute(
-            onSaved = onWordSaved,
+            onSaved = { itemId -> onItemSaved(AnalysisKind.Vocabulary, itemId) },
             onOpenChooseWord = onOpenChooseWord,
             onLeft = onLeft,
             onBack = onBack,

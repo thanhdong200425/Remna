@@ -93,7 +93,7 @@ export class AnalysisService {
             ? 'UNREADABLE_SCREENSHOT'
             : 'UNSUPPORTED_SCREENSHOT',
           extraction.unsupportedMessage ??
-            'Remnas can only create calendar events and vocabulary items in this first version.',
+            'Remnas found nothing to save in this screenshot.',
         );
       }
 
@@ -146,7 +146,7 @@ export class AnalysisService {
     if (analysis.item) return this.items.envelopeWithFreshToken(analysis.item);
     this.assertKind(analysis, AnalysisKind.CALENDAR, {
       code: 'RESERVATION_NOT_SUPPORTED',
-      message: 'Vocabulary drafts are confirmed directly.',
+      message: 'Only calendar drafts are reserved.',
     });
     this.assertDraftActive(analysis);
     return this.calendar.reserve(analysis, input);
