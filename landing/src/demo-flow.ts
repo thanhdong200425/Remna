@@ -1,3 +1,5 @@
+import type { Kind } from "./kinds";
+
 export const DEMO_PHASES = [
   "screenshot",
   "analysis",
@@ -6,6 +8,12 @@ export const DEMO_PHASES = [
 ] as const;
 
 export type DemoPhase = 0 | 1 | 2 | 3;
+
+// The last step of a demo. The word demo has one more step than the others, because the visitor
+// chooses the word before the result is ready.
+export function finalDemoPhase(kind: Kind): DemoPhase {
+  return kind === "word" ? 3 : 2;
+}
 
 export type DemoPlayback = {
   phase: DemoPhase;

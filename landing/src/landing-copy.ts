@@ -11,32 +11,133 @@ export const landingCopy = {
     hero: {
       eyebrow: "Your screenshots, finally useful.",
       title: "Turn screenshots into actions, not clutter.",
-      body: "Share any screenshot with Remnas. AI extracts what matters and turns it into calendar events or vocabulary you can actually use.",
-      calendar: "Calendar event",
-      vocabulary: "Vocabulary",
+      body: "Share any screenshot with Remnas. AI finds the event, word, place, contact, task, reminder or note inside, and sends it to an app you already use.",
+      kinds: "What Remnas finds in a screenshot",
       watch: "Watch how it works",
       early: "Want early access?",
       join: "Join the waitlist",
     },
+    // One entry per kind in kinds.ts. `app` is where the result goes. `action` is the button of
+    // the draft. The labels and the apps are the ones of the Android intro.
+    kinds: {
+      event: { label: "Event", app: "Calendar", action: "Add to Calendar" },
+      word: { label: "Word", app: "Anki", action: "Add to Vocabulary" },
+      place: { label: "Place", app: "Maps", action: "Open in Maps" },
+      contact: {
+        label: "Contact",
+        app: "Contacts",
+        action: "Add to Contacts",
+      },
+      task: {
+        label: "Task",
+        app: "To-do app",
+        action: "Send to a to-do app",
+      },
+      reminder: {
+        label: "Reminder",
+        app: "Reminder app",
+        action: "Send to a reminder app",
+      },
+      note: {
+        label: "Note",
+        app: "Notes app",
+        action: "Send to a notes app",
+      },
+    },
+    // The made-up screenshot of each kind, and what Remnas reads from it. Every name, number and
+    // address here is invented.
     demo: {
-      photo: "Photos · Screenshot",
-      invite: "YOU'RE INVITED",
-      event: "Northside Design Meetup",
-      date: "Fri, Sep 12 · 6:30 – 9:00 PM",
-      place: "The Foundry, 44 Bridge St",
-      details: "Talks · Drinks · Portfolio night",
-      note: "Notes",
-      sentenceBefore: "The proposal was met with considerable ",
-      sentenceAfter: " from the board.",
-      wordLabel: "Word",
-      extracting: "Extracting what matters",
       ready: "Ready to save",
-      addCalendar: "Add to Calendar",
-      addVocabulary: "Add to Vocabulary",
       added: "Added to your calendar",
-      definition:
-        "An attitude of doubting whether something is true or useful.",
-      noun: "noun",
+      event: {
+        source: "Photos · Screenshot",
+        invite: "YOU'RE INVITED",
+        title: "Northside Design Meetup",
+        date: "Fri, Sep 12 · 6:30 – 9:00 PM",
+        location: "The Foundry, 44 Bridge St",
+        details: "Talks · Drinks · Portfolio night",
+      },
+      word: {
+        source: "Reader · Article",
+        sentenceBefore: "The proposal was met with considerable ",
+        sentenceAfter: " from the board.",
+        label: "Word",
+        definition:
+          "An attitude of doubting whether something is true or useful.",
+        noun: "noun",
+        anki: "Also save to Anki",
+      },
+      place: {
+        source: "Social · Post",
+        author: "northside.eats",
+        caption: "New favorite for slow mornings. Flat white, window seat.",
+        name: "Tiny Roast",
+        address: "12 Lake Street, Northside",
+      },
+      contact: {
+        source: "Mail · Signature",
+        subject: "Re: Portfolio night",
+        message: "Thanks for today. I attached the files.",
+        closing: "Talk soon,",
+        name: "Mai Tran",
+        role: "Product Designer · Northside Studio",
+        phone: "+1 555 0142",
+        email: "mai.tran@example.com",
+      },
+      task: {
+        source: "Messages · Chat",
+        sender: "Linh",
+        thanks: "Thanks for the draft!",
+        ask: "Can you send the report before Friday?",
+        reply: "Sure, will do.",
+        title: "Send the report to Linh",
+        due: "Friday",
+      },
+      reminder: {
+        source: "Notes · Note",
+        line: "Remind me to call mom at 6 pm.",
+        title: "Call mom",
+        date: "Today",
+        time: "6:00 PM",
+      },
+      note: {
+        source: "Browser · Page",
+        title: "Overnight oats",
+        lines: ["½ cup oats", "½ cup milk", "1 tbsp chia seeds"],
+        method: "Mix, then chill overnight.",
+        link: "example.com/overnight-oats",
+      },
+    },
+    // The pinned story after the hero. One screenshot, from the picture to the app it goes to.
+    // Each entry is one step of the scroll: a title and one sentence.
+    story: {
+      title: "Follow one screenshot",
+      steps: [
+        [
+          "You share a screenshot",
+          "Tap Share on any screenshot and pick Remnas, in the same menu you use to send a photo. Here it is a note you wrote to yourself.",
+        ],
+        [
+          "Remnas reads it",
+          "It reads the text in the picture, the way you would.",
+        ],
+        [
+          "It finds what matters",
+          "A time and the words “remind me” make this a reminder. Picked the wrong kind? You can switch.",
+        ],
+        [
+          "It fills in the draft",
+          "The title, the date and the time are ready. You check them, and you can change any of them.",
+        ],
+        [
+          "It goes to your app",
+          "One tap sends it to an app you already use. Nothing to type again.",
+        ],
+      ],
+      // The other apps in the drawn Share menu of the first step. The Android share guide shows
+      // the same three.
+      shareApps: ["Messages", "Mail", "Notes"],
+      added: "Added",
     },
     problem: {
       title: "You saw it. You saved it. Then it slipped away.",
@@ -59,50 +160,56 @@ export const landingCopy = {
       count: "1,248 screenshots",
       unopened: "Most never opened again",
     },
-    how: {
-      title: "It fits the habit you already have.",
-      body: "There's nothing new to learn. The next time a screenshot matters, you simply send it on its way — and a moment later it comes back as something you can actually use.",
-      steps: [
-        [
-          "The screenshot",
-          "You take the screenshot",
-          "The poster, the message, the sentence you want to keep — the same tap you already make without thinking.",
-        ],
-        [
-          "Share Sheet",
-          "You pass it to Remnas",
-          "Open the shot, tap share, and choose Remnas from the very menu you'd use to text or email it.",
-        ],
-        [
-          "Ready to save",
-          "It hands back something useful",
-          "The screenshot returns as a ready calendar event or vocabulary card. One tap, and it's saved for good.",
-        ],
-      ],
-      shareApps: ["Messages", "Mail", "Notes"],
-    },
     cases: {
       title: "Once you see it work, you start seeing it everywhere.",
-      body: "A poster you'd have forgotten becomes an event on your calendar. A word you didn't know becomes one you'll remember. Here are a few of the everyday moments where a screenshot quietly turns into something useful.",
+      body: "One screenshot goes in. Remnas finds one of seven things in it, you check the draft, and it goes to an app you already use.",
       source: "Screenshot of",
-      calendar: "Calendar event",
-      vocabulary: "Vocabulary",
-      calendarItems: [
-        [
-          "An event poster",
-          "Northside Design Meetup · Fri Sep 12, 6:30 PM · The Foundry",
-        ],
-        [
-          "A concert ticket",
-          "The Paper Kites · Sat Oct 4, 8:00 PM · City Hall",
-        ],
-        ["A booking confirmation", "Dentist appointment · Tue Sep 23, 9:15 AM"],
-      ],
-      vocabularyItems: [
-        ["A word in an article", "skepticism · /ˈskɛp.tɪ.sɪ.zəm/ · noun"],
-        ["A subtitle in a video", "meticulous · /məˈtɪk.jə.ləs/ · adjective"],
-        ["A phrase in a post", "for the time being · idiom"],
-      ],
+      makes: "Remnas makes",
+      goesTo: "Goes to",
+      rows: {
+        event: {
+          source: "An event poster",
+          also: "Also a concert ticket or a booking confirmation",
+          title: "Northside Design Meetup",
+          detail: "Fri, Sep 12 · 6:30 PM · The Foundry",
+        },
+        word: {
+          source: "A word in an article",
+          also: "Also a subtitle in a video or a flashcard",
+          title: "skepticism",
+          detail: "/ˈskɛp.tɪ.sɪ.zəm/ · noun",
+        },
+        place: {
+          source: "A cafe in a social post",
+          also: "Also an address in a chat",
+          title: "Tiny Roast",
+          detail: "12 Lake Street, Northside",
+        },
+        contact: {
+          source: "An email signature",
+          also: "Also a business card",
+          title: "Mai Tran",
+          detail: "+1 555 0142 · mai.tran@example.com",
+        },
+        task: {
+          source: "A message that asks for something",
+          also: "Also a to-do in an email",
+          title: "Send the report to Linh",
+          detail: "Due Friday",
+        },
+        reminder: {
+          source: "A note that says remind me",
+          also: "Also a message with a time",
+          title: "Call mom",
+          detail: "Today · 6:00 PM",
+        },
+        note: {
+          source: "A recipe on a web page",
+          also: "Also any useful text, link or code",
+          title: "Overnight oats",
+          detail: "3 ingredients · example.com/overnight-oats",
+        },
+      },
     },
     privacy: {
       eyebrow: "Privacy",
@@ -132,7 +239,11 @@ export const landingCopy = {
         ],
         [
           "Which actions are supported?",
-          "The MVP is focused on calendar events and vocabulary cards.",
+          "Remnas is built for seven kinds: events, words, places, contacts, tasks, reminders and notes. Events, words, places, contacts, tasks and reminders work in the current build. Notes are in development.",
+        ],
+        [
+          "What if a screenshot has more than one thing in it?",
+          "Remnas picks one and shows that draft. You can switch to another kind before you save.",
         ],
         [
           "Does it read my whole photo library?",
@@ -169,11 +280,9 @@ export const landingCopy = {
     },
     modal: {
       close: "Close",
-      eyebrow: "Live demo",
       title: "How Remnas works",
-      body: "Screenshot → AI analysis → Useful action",
-      calendarSteps: ["Screenshot", "AI analysis", "Ready to save"],
-      vocabularySteps: [
+      steps: ["Screenshot", "AI analysis", "Ready to save"],
+      wordSteps: [
         "Screenshot",
         "AI analysis",
         "Choose your word",
@@ -181,8 +290,17 @@ export const landingCopy = {
       ],
       progress: "Demo progress",
       detected: "What Remnas found",
-      calendarFields: ["Event title", "Date and time", "Location"],
-      vocabularyFields: ["Text detected", "Possible words", "Selection status"],
+      // The labels of the values in the analysis step. The note fields are a proposal: that kind
+      // has no screen in the app yet. The other kinds use the fields of the app.
+      fields: {
+        event: ["Event title", "Date and time", "Location"],
+        word: ["Text detected", "Possible words", "Selection status"],
+        place: ["Place name", "Address"],
+        contact: ["Name", "Phone", "Email"],
+        task: ["Task", "Due date"],
+        reminder: ["Title", "Date", "Time"],
+        note: ["Title", "Text", "Link"],
+      },
       vocabularyAnalysis: [
         "Sentence found",
         "4 words highlighted",
@@ -199,9 +317,9 @@ export const landingCopy = {
       missingWord: "Don't see your word?",
       retryWord: "Enter it and Remnas will look again",
       wordPlaceholder: "Type another word",
-      play: "Play overview",
-      pause: "Pause overview",
-      replay: "Replay overview",
+      play: "Play",
+      pause: "Pause",
+      replay: "Play again",
       step: "Step",
     },
   },
@@ -216,32 +334,127 @@ export const landingCopy = {
       eyebrow: "Screenshot của bạn, giờ đã thực sự hữu ích.",
       title:
         "Biến screenshot thành hành động, không còn nằm quên trong thư viện.",
-      body: "Chia sẻ bất kỳ screenshot nào với Remnas. AI sẽ trích xuất thông tin quan trọng và biến chúng thành sự kiện lịch hoặc từ vựng bạn có thể sử dụng.",
-      calendar: "Sự kiện lịch",
-      vocabulary: "Từ vựng",
+      body: "Chia sẻ bất kỳ screenshot nào với Remnas. AI tìm ra sự kiện, từ vựng, địa điểm, liên hệ, việc cần làm, nhắc nhở hoặc ghi chú trong đó, rồi gửi sang ứng dụng bạn vẫn dùng.",
+      kinds: "Những thứ Remnas tìm thấy trong screenshot",
       watch: "Xem cách hoạt động",
       early: "Muốn trải nghiệm sớm?",
       join: "Tham gia danh sách chờ",
     },
+    kinds: {
+      event: { label: "Sự kiện", app: "Lịch", action: "Thêm vào Lịch" },
+      word: { label: "Từ vựng", app: "Anki", action: "Thêm vào Từ vựng" },
+      place: { label: "Địa điểm", app: "Bản đồ", action: "Mở trong Bản đồ" },
+      contact: {
+        label: "Liên hệ",
+        app: "Danh bạ",
+        action: "Thêm vào Danh bạ",
+      },
+      task: {
+        label: "Việc cần làm",
+        app: "App to-do",
+        action: "Gửi sang app to-do",
+      },
+      reminder: {
+        label: "Nhắc nhở",
+        app: "App nhắc nhở",
+        action: "Gửi sang app nhắc nhở",
+      },
+      note: {
+        label: "Ghi chú",
+        app: "App ghi chú",
+        action: "Gửi sang app ghi chú",
+      },
+    },
+    // The text inside the four new screenshots stays in English, like the article sentence,
+    // because the app reads English first.
     demo: {
-      photo: "Ảnh · Screenshot",
-      invite: "THƯ MỜI",
-      event: "Northside Design Meetup",
-      date: "Thứ 6, 12 thg 9 · 18:30 – 21:00",
-      place: "The Foundry, 44 Bridge St",
-      details: "Chia sẻ · Đồ uống · Đêm portfolio",
-      note: "Notes",
-      sentenceBefore: "The proposal was met with considerable ",
-      sentenceAfter: " from the board.",
-      wordLabel: "Từ",
-      extracting: "Đang trích xuất thông tin",
       ready: "Sẵn sàng lưu",
-      addCalendar: "Thêm vào Lịch",
-      addVocabulary: "Thêm vào Từ vựng",
       added: "Đã thêm vào lịch",
-      definition:
-        "Thái độ nghi ngờ liệu một điều có đúng hoặc hữu ích hay không.",
-      noun: "danh từ",
+      event: {
+        source: "Ảnh · Screenshot",
+        invite: "THƯ MỜI",
+        title: "Northside Design Meetup",
+        date: "Thứ 6, 12 thg 9 · 18:30 – 21:00",
+        location: "The Foundry, 44 Bridge St",
+        details: "Chia sẻ · Đồ uống · Đêm portfolio",
+      },
+      word: {
+        source: "Trình đọc · Bài viết",
+        sentenceBefore: "The proposal was met with considerable ",
+        sentenceAfter: " from the board.",
+        label: "Từ",
+        definition:
+          "Thái độ nghi ngờ liệu một điều có đúng hoặc hữu ích hay không.",
+        noun: "danh từ",
+        anki: "Lưu cả vào Anki",
+      },
+      place: {
+        source: "Mạng xã hội · Bài đăng",
+        author: "northside.eats",
+        caption: "New favorite for slow mornings. Flat white, window seat.",
+        name: "Tiny Roast",
+        address: "12 Lake Street, Northside",
+      },
+      contact: {
+        source: "Mail · Chữ ký",
+        subject: "Re: Portfolio night",
+        message: "Thanks for today. I attached the files.",
+        closing: "Talk soon,",
+        name: "Mai Tran",
+        role: "Product Designer · Northside Studio",
+        phone: "+1 555 0142",
+        email: "mai.tran@example.com",
+      },
+      task: {
+        source: "Tin nhắn · Chat",
+        sender: "Linh",
+        thanks: "Thanks for the draft!",
+        ask: "Can you send the report before Friday?",
+        reply: "Sure, will do.",
+        title: "Send the report to Linh",
+        due: "Thứ 6",
+      },
+      reminder: {
+        source: "Ghi chú · Nhắc nhở",
+        line: "Remind me to call mom at 6 pm.",
+        title: "Call mom",
+        date: "Hôm nay",
+        time: "18:00",
+      },
+      note: {
+        source: "Trình duyệt · Trang web",
+        title: "Overnight oats",
+        lines: ["½ cup oats", "½ cup milk", "1 tbsp chia seeds"],
+        method: "Mix, then chill overnight.",
+        link: "example.com/overnight-oats",
+      },
+    },
+    story: {
+      title: "Theo chân một screenshot",
+      steps: [
+        [
+          "Bạn chia sẻ một screenshot",
+          "Chạm Chia sẻ trên bất kỳ screenshot nào rồi chọn Remnas, ngay trong bảng chọn bạn dùng để gửi ảnh. Ở đây là ghi chú bạn tự viết cho mình.",
+        ],
+        [
+          "Remnas đọc nó",
+          "Remnas đọc chữ trong ảnh, giống như cách bạn đọc.",
+        ],
+        [
+          "Nó tìm ra điều quan trọng",
+          "Có giờ và có chữ “remind me”, nên đây là một nhắc nhở. Chọn sai loại? Bạn đổi được.",
+        ],
+        [
+          "Nó điền sẵn bản nháp",
+          "Tiêu đề, ngày và giờ đã sẵn sàng. Bạn xem lại, và sửa được bất kỳ mục nào.",
+        ],
+        [
+          "Nó đi tới app của bạn",
+          "Một chạm là nó được gửi sang app bạn vẫn dùng. Không phải gõ lại gì cả.",
+        ],
+      ],
+      shareApps: ["Tin nhắn", "Mail", "Ghi chú"],
+      added: "Đã thêm",
     },
     problem: {
       title: "Bạn đã thấy nó. Đã lưu lại. Rồi để nó trôi đi.",
@@ -264,47 +477,56 @@ export const landingCopy = {
       count: "1.248 screenshot",
       unopened: "Hầu hết không bao giờ mở lại",
     },
-    how: {
-      title: "Nó vừa khít với thói quen bạn đã có.",
-      body: "Chẳng có gì mới để học. Lần tới khi một screenshot trở nên quan trọng, bạn chỉ cần gửi nó đi — và một lát sau nó quay lại thành thứ bạn thực sự dùng được.",
-      steps: [
-        [
-          "Screenshot",
-          "Bạn chụp screenshot",
-          "Tấm poster, tin nhắn, câu chữ bạn muốn giữ — vẫn cú chạm bạn vốn làm mà chẳng cần nghĩ.",
-        ],
-        [
-          "Share Sheet",
-          "Bạn chuyển nó cho Remnas",
-          "Mở tấm ảnh, chạm chia sẻ, rồi chọn Remnas ngay trong bảng chọn bạn dùng để nhắn tin hay gửi mail.",
-        ],
-        [
-          "Sẵn sàng lưu",
-          "Nó trả lại thứ hữu ích",
-          "Screenshot quay lại thành sự kiện lịch hoặc thẻ từ vựng sẵn sàng. Một chạm là lưu xong xuôi.",
-        ],
-      ],
-      shareApps: ["Tin nhắn", "Mail", "Ghi chú"],
-    },
     cases: {
       title: "Một khi thấy nó hoạt động, bạn sẽ thấy nó ở khắp nơi.",
-      body: "Một tấm poster lẽ ra bị quên trở thành sự kiện trên lịch. Một từ bạn chưa biết trở thành từ bạn sẽ nhớ. Dưới đây là vài khoảnh khắc thường ngày khi một screenshot lặng lẽ biến thành thứ hữu ích.",
+      body: "Một screenshot đi vào. Remnas tìm ra một trong bảy thứ, bạn xem lại bản nháp, rồi nó đi tới ứng dụng bạn vẫn dùng.",
       source: "Screenshot về",
-      calendar: "Sự kiện lịch",
-      vocabulary: "Từ vựng",
-      calendarItems: [
-        [
-          "Poster sự kiện",
-          "Northside Design Meetup · Thứ 6, 12/9, 18:30 · The Foundry",
-        ],
-        ["Vé concert", "The Paper Kites · Thứ 7, 4/10, 20:00 · City Hall"],
-        ["Xác nhận đặt lịch", "Lịch hẹn nha khoa · Thứ 3, 23/9, 9:15"],
-      ],
-      vocabularyItems: [
-        ["Một từ trong bài viết", "skepticism · /ˈskɛp.tɪ.sɪ.zəm/ · danh từ"],
-        ["Phụ đề trong video", "meticulous · /məˈtɪk.jə.ləs/ · tính từ"],
-        ["Cụm từ trong bài đăng", "for the time being · thành ngữ"],
-      ],
+      makes: "Remnas tạo ra",
+      goesTo: "Chuyển tới",
+      rows: {
+        event: {
+          source: "Poster sự kiện",
+          also: "Cả vé concert hay xác nhận đặt lịch",
+          title: "Northside Design Meetup",
+          detail: "Thứ 6, 12/9 · 18:30 · The Foundry",
+        },
+        word: {
+          source: "Một từ trong bài viết",
+          also: "Cả phụ đề video hay flashcard",
+          title: "skepticism",
+          detail: "/ˈskɛp.tɪ.sɪ.zəm/ · danh từ",
+        },
+        place: {
+          source: "Quán cà phê trong bài đăng",
+          also: "Cả địa chỉ trong đoạn chat",
+          title: "Tiny Roast",
+          detail: "12 Lake Street, Northside",
+        },
+        contact: {
+          source: "Chữ ký email",
+          also: "Cả danh thiếp",
+          title: "Mai Tran",
+          detail: "+1 555 0142 · mai.tran@example.com",
+        },
+        task: {
+          source: "Tin nhắn nhờ làm một việc",
+          also: "Cả việc cần làm trong email",
+          title: "Send the report to Linh",
+          detail: "Hạn: Thứ 6",
+        },
+        reminder: {
+          source: "Ghi chú nhắc một việc",
+          also: "Cả tin nhắn có giờ",
+          title: "Call mom",
+          detail: "Hôm nay · 18:00",
+        },
+        note: {
+          source: "Công thức trên trang web",
+          also: "Cả đoạn văn bản, đường link hay code hữu ích",
+          title: "Overnight oats",
+          detail: "3 nguyên liệu · example.com/overnight-oats",
+        },
+      },
     },
     privacy: {
       eyebrow: "Bảo mật",
@@ -334,7 +556,11 @@ export const landingCopy = {
         ],
         [
           "App hỗ trợ những hành động nào?",
-          "MVP tập trung vào sự kiện lịch và thẻ từ vựng.",
+          "Remnas được xây cho bảy loại: sự kiện, từ vựng, địa điểm, liên hệ, việc cần làm, nhắc nhở và ghi chú. Bản hiện tại đã chạy được sự kiện, từ vựng, địa điểm, liên hệ, việc cần làm và nhắc nhở. Ghi chú đang được phát triển.",
+        ],
+        [
+          "Nếu một screenshot có nhiều thứ thì sao?",
+          "Remnas chọn một thứ và đưa ra bản nháp đó. Bạn có thể đổi sang loại khác trước khi lưu.",
         ],
         [
           "App có đọc toàn bộ thư viện ảnh của tôi không?",
@@ -371,11 +597,9 @@ export const landingCopy = {
     },
     modal: {
       close: "Đóng",
-      eyebrow: "Live demo",
       title: "Remnas hoạt động thế nào",
-      body: "Screenshot → AI phân tích → Hành động hữu ích",
-      calendarSteps: ["Screenshot", "AI phân tích", "Sẵn sàng lưu"],
-      vocabularySteps: [
+      steps: ["Screenshot", "AI phân tích", "Sẵn sàng lưu"],
+      wordSteps: [
         "Screenshot",
         "AI phân tích",
         "Chọn từ của bạn",
@@ -383,12 +607,19 @@ export const landingCopy = {
       ],
       progress: "Tiến trình demo",
       detected: "Thông tin Remnas tìm thấy",
-      calendarFields: ["Tên sự kiện", "Ngày và giờ", "Địa điểm"],
-      vocabularyFields: [
-        "Văn bản được nhận diện",
-        "Các từ có thể chọn",
-        "Trạng thái lựa chọn",
-      ],
+      fields: {
+        event: ["Tên sự kiện", "Ngày và giờ", "Địa điểm"],
+        word: [
+          "Văn bản được nhận diện",
+          "Các từ có thể chọn",
+          "Trạng thái lựa chọn",
+        ],
+        place: ["Tên địa điểm", "Địa chỉ"],
+        contact: ["Tên", "Số điện thoại", "Email"],
+        task: ["Việc cần làm", "Hạn"],
+        reminder: ["Tiêu đề", "Ngày", "Giờ"],
+        note: ["Tiêu đề", "Nội dung", "Đường link"],
+      },
       vocabularyAnalysis: [
         "Đã tìm thấy câu",
         "4 từ được tô sáng",
@@ -405,9 +636,9 @@ export const landingCopy = {
       missingWord: "Không thấy từ bạn muốn?",
       retryWord: "Nhập từ đó để Remnas tìm lại",
       wordPlaceholder: "Nhập một từ khác",
-      play: "Phát tổng quan",
-      pause: "Tạm dừng tổng quan",
-      replay: "Phát lại tổng quan",
+      play: "Phát",
+      pause: "Tạm dừng",
+      replay: "Phát lại",
       step: "Bước",
     },
   },
