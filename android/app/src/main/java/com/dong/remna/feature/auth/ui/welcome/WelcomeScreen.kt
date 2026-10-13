@@ -69,7 +69,7 @@ internal fun WelcomeScreen(
     val fieldText = missing ?: fieldError
     AuthScaffold(
         modifier = modifier,
-        hero = { WelcomeArt() },
+        hero = { maxHeight -> WelcomeArt(heightLimit = maxHeight) },
         heroColor = colorResource(R.color.brand_cobalt),
     ) {
         if (uiState.accountDeleted) AuthNotice(stringResource(R.string.auth_account_deleted))
