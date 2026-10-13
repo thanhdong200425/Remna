@@ -3,7 +3,6 @@ package com.dong.remna.feature.library.ui.navigation
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.dong.remna.core.common.LibraryFilter
-import com.dong.remna.core.designsystem.components.RemnaNavTab
 import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.analysis.ResumePoint
 import com.dong.remna.core.domain.library.SavedItem
@@ -86,7 +85,6 @@ fun savedItemDestination(kind: AnalysisKind, id: String): NavKey = when (kind) {
 
 fun EntryProviderScope<NavKey>.libraryEntries(
     onSearchClick: () -> Unit,
-    onTabClick: (RemnaNavTab) -> Unit,
     onChooseScreenshotClick: () -> Unit,
     onResumeClick: (ResumePoint) -> Unit,
     onItemClick: (SavedItem) -> Unit,
@@ -98,7 +96,6 @@ fun EntryProviderScope<NavKey>.libraryEntries(
     entry<Home> {
         HomeRoute(
             onSearchClick = onSearchClick,
-            onTabClick = onTabClick,
             onChooseScreenshotClick = onChooseScreenshotClick,
             onResumeClick = onResumeClick,
             onItemClick = onItemClick,

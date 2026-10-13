@@ -40,7 +40,6 @@ import com.dong.remna.core.designsystem.components.RemnaIconButton
 import com.dong.remna.core.designsystem.components.RemnaIconName
 import com.dong.remna.core.designsystem.components.RemnaListRow
 import com.dong.remna.core.designsystem.components.RemnaNavBarClearance
-import com.dong.remna.core.designsystem.components.RemnaNavTab
 import com.dong.remna.core.designsystem.theme.RemnaColors
 import com.dong.remna.core.designsystem.theme.RemnaControlHeight
 import com.dong.remna.core.designsystem.theme.RemnaRadii
@@ -69,7 +68,6 @@ import kotlinx.datetime.LocalTime
 @Composable
 fun HomeRoute(
     onSearchClick: () -> Unit,
-    onTabClick: (RemnaNavTab) -> Unit,
     onChooseScreenshotClick: () -> Unit,
     onResumeClick: (ResumePoint) -> Unit,
     onItemClick: (SavedItem) -> Unit,
@@ -88,7 +86,6 @@ fun HomeRoute(
     HomeScreen(
         uiState = uiState,
         onSearchClick = onSearchClick,
-        onTabClick = onTabClick,
         onChooseScreenshotClick = onChooseScreenshotClick,
         onResumeClick = { onResumeClick(uiState.resumePoint) },
         onItemClick = onItemClick,
@@ -105,7 +102,6 @@ fun HomeRoute(
 internal fun HomeScreen(
     uiState: HomeUiState,
     onSearchClick: () -> Unit,
-    onTabClick: (RemnaNavTab) -> Unit,
     onChooseScreenshotClick: () -> Unit,
     onResumeClick: () -> Unit,
     onItemClick: (SavedItem) -> Unit,
@@ -331,7 +327,6 @@ private fun HomeScreen(uiState: HomeUiState) {
     HomeScreen(
         uiState = uiState,
         onSearchClick = {},
-        onTabClick = {},
         onChooseScreenshotClick = {},
         onResumeClick = {},
         onItemClick = {},

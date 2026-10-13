@@ -246,7 +246,6 @@ private fun RemnaNavHost(
                 libraryEntries(
                     // Search is Library with its search field focused — `/library?focus=search`.
                     onSearchClick = { backStack.openOnHome(Library(focusSearch = true)) },
-                    onTabClick = { tab -> backStack.openTab(tab) },
                     onChooseScreenshotClick = chooseScreenshot,
                     onResumeClick = { resumePoint -> backStack.add(resumePoint.destination()) },
                     onItemClick = { item -> backStack.add(item.destination()) },

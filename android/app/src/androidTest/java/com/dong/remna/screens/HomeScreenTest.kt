@@ -134,7 +134,6 @@ class HomeScreenTest {
                     loading = false,
                 ),
                 onSearchClick = {},
-                onTabClick = {},
                 onChooseScreenshotClick = {},
                 onResumeClick = {},
                 onItemClick = {},
@@ -187,7 +186,6 @@ class HomeScreenTest {
             HomeScreen(
                 uiState = HomeUiState(resumePoint = ResumePoint.ReviewWord, loading = false),
                 onSearchClick = {},
-                onTabClick = {},
                 onChooseScreenshotClick = {},
                 onResumeClick = { resumed++ },
                 onItemClick = {},
@@ -208,7 +206,6 @@ class HomeScreenTest {
             HomeScreen(
                 uiState = HomeUiState(recent = SavedItemPreviews.items, loading = false),
                 onSearchClick = { searches++ },
-                onTabClick = {},
                 onChooseScreenshotClick = {},
                 onResumeClick = {},
                 onItemClick = {},
@@ -229,7 +226,6 @@ class HomeScreenTest {
             HomeScreen(
                 uiState = HomeUiState(recent = SavedItemPreviews.items, loading = false),
                 onSearchClick = {},
-                onTabClick = {},
                 onChooseScreenshotClick = {},
                 onResumeClick = {},
                 onItemClick = { clicked = it },
@@ -249,7 +245,6 @@ class HomeScreenTest {
             HomeScreen(
                 uiState = HomeUiState(upNext = listOf(dueTomorrow), loading = false),
                 onSearchClick = {},
-                onTabClick = {},
                 onChooseScreenshotClick = {},
                 onResumeClick = {},
                 onItemClick = { clicked = it },
@@ -337,7 +332,6 @@ class HomeScreenTest {
             HomeScreen(
                 uiState = HomeUiState(loading = false, checklist = emptySet()),
                 onSearchClick = {},
-                onTabClick = {},
                 onChooseScreenshotClick = {},
                 onResumeClick = {},
                 onItemClick = {},
@@ -372,7 +366,6 @@ class HomeScreenTest {
             HomeScreen(
                 uiState = uiState,
                 onSearchClick = {},
-                onTabClick = {},
                 onChooseScreenshotClick = {},
                 onResumeClick = {},
                 onItemClick = {},
