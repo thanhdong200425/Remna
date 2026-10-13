@@ -42,7 +42,7 @@ com.dong.remna
 │   ├── datastore       # AnalysisFlowDataStore, SelectedCalendarDataStore, OnboardingDataStore
 │   ├── designsystem    # theme/ + components/ (the ported ui/ primitives)
 │   ├── domain          # models, repository interfaces
-│   └── ui              # shared composables: screenshot loading, the six kind stickers, Peek,
+│   └── ui              # shared composables: screenshot loading, the kind stickers, Peek,
 │       │               #   the demo header
 │       ├── anki        # the Anki switch, "Send to Anki", the deck sheet, and their one ViewModel
 │       ├── calendar    # the calendar permission request: the event draft and the item screens
@@ -355,7 +355,7 @@ direction B: explain first, then let the user try a sample.
 |---|---|---|
 | Where does onboarding go? | Intro, then Sign in, then the demo | A new user sees what Remnas does before the sign-in wall. The analyze API needs a token, so the real-AI demo is after sign-in |
 | How does the intro look? | One full cobalt screen per page, lime button | The user did not want the two-part layout of the Sign in screen |
-| Which kinds does the intro show? | All six: event, word, place, contact, task, note | The user chose "six in the intro, two samples" on 2026-10-11, knowing that four kinds were not built then. Place and contact are built since step 3, task and reminder since step 4 |
+| Which kinds does the intro show? | All seven: event, word, place, contact, task, reminder, note | The user chose "six in the intro, two samples" on 2026-10-11. The reminder was added on 2026-10-12. Note is the one this build cannot make yet |
 | Which samples can the user try? | An event poster and a sentence with a new word | A sample must give a real result. Step 3 added no sample for a place or a contact |
 | Is there a kind picker? | No | The user picks one sample, and that is the only choice |
 | How does the demo get its result? | The real AI, on a sample screenshot the app draws | The existing Save and Discard code works, with no backend change |
@@ -395,8 +395,8 @@ The intro and the gate:
   splash to end for the same reason as the Sign in screen: see `SessionGate`.
 - Each picture is laid out at the size of the drawing (360dp wide) and scaled to the free space,
   so nothing is cut on a small phone at the large font size.
-- The six kind stickers are in `core/ui/KindStickers.kt`. The Sign in picture, the intro and the
-  sample picker use the same drawings.
+- The kind stickers are in `core/ui/KindStickers.kt`. The intro uses all seven. The Sign in picture
+  keeps the six from its drawing, and the sample picker uses the ones that have a sample.
 
 The demo:
 
@@ -435,10 +435,8 @@ Copy: the strings are the ones in the approved drawing. The user did not review 
 Known limits:
 
 - The intro names one kind and one app that this build cannot use yet: a note with a notes app.
-  The event, the word, the place and the contact work since step 3, the task since step 4, and the
-  kind switch since step 1b. The reminder works since step 4, and the intro does not name it: the
-  intro and the landing page change in their own step (root `PLAN.md`). The user chose to show all
-  six. Update `intro_body_2` and `IntroKind` when this changes.
+  The event, the word, the place, the contact, the task and the reminder work. The kind switch
+  works since step 1b. The intro and the landing page name all seven since 2026-10-12.
 - The event sample asks for calendar permission in the first minute, because Save creates a real
   event.
 - No paywall step. The price is not decided.

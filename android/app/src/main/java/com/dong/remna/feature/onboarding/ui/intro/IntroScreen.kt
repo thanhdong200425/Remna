@@ -53,10 +53,10 @@ import com.dong.remna.core.ui.KindSticker
 import kotlinx.coroutines.launch
 
 /**
- * The six kinds the intro shows, in the order of the drawing, each with the app its result goes to.
+ * The seven kinds the intro shows, in order, each with the app its result goes to.
  *
- * The intro shows all six, also the ones this build cannot make yet (user decision, 2026-10-11).
- * The sample picker is different: it lists only the kinds that work.
+ * The intro names every kind, including the note, which this build cannot make yet. The reminder
+ * was added on 2026-10-12. The sample picker is different: it lists only the kinds that work.
  */
 internal enum class IntroKind(val sticker: KindSticker, @StringRes val label: Int, @StringRes val goesTo: Int) {
     Event(KindSticker.Event, R.string.intro_kind_event, R.string.intro_to_calendar),
@@ -64,13 +64,14 @@ internal enum class IntroKind(val sticker: KindSticker, @StringRes val label: In
     Place(KindSticker.Place, R.string.intro_kind_place, R.string.intro_to_maps),
     Contact(KindSticker.Contact, R.string.intro_kind_contact, R.string.intro_to_contacts),
     Task(KindSticker.Task, R.string.intro_kind_task, R.string.intro_to_todo),
+    Reminder(KindSticker.Reminder, R.string.intro_kind_reminder, R.string.intro_to_reminder),
     Note(KindSticker.Note, R.string.intro_kind_note, R.string.intro_to_notes),
 }
 
 /** The three intro pages: what goes in, what Remnas finds, and where the result goes. */
 private enum class IntroPage(@StringRes val title: Int, @StringRes val body: Int) {
     ScreenshotToResult(R.string.intro_title_1, R.string.intro_body_1),
-    SixKinds(R.string.intro_title_2, R.string.intro_body_2),
+    Kinds(R.string.intro_title_2, R.string.intro_body_2),
     KindToApp(R.string.intro_title_3, R.string.intro_body_3),
 }
 
@@ -144,7 +145,7 @@ private fun IntroPageContent(page: IntroPage) {
         val art = Modifier.weight(1f).fillMaxWidth().padding(top = 44.dp, bottom = 12.dp)
         when (page) {
             IntroPage.ScreenshotToResult -> ScreenshotToResultArt(art)
-            IntroPage.SixKinds -> SixKindsArt(art)
+            IntroPage.Kinds -> KindsArt(art)
             IntroPage.KindToApp -> KindToAppArt(art)
         }
         Column(
