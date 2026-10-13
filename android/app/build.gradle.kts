@@ -1,5 +1,7 @@
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.TaskAction
 import org.gradle.work.DisableCachingByDefault
@@ -94,6 +96,12 @@ androidComponents {
                 outputDirectory.set(
                     layout.buildDirectory.dir("generated/source/apiBaseUrl/${variant.name}"),
                 )
+                // `backend.port` in local.properties replaces 3001 on this machine only, for when
+                // another program already uses that port.
+                backendPort.set(
+                    localProperty("backend.port").toIntOrNull()
+                        ?: GenerateLanApiBaseUrlTask.DEFAULT_BACKEND_PORT,
+                )
                 outputs.upToDateWhen { false }
             }
         val sources =
@@ -120,10 +128,13 @@ abstract class GenerateLanApiBaseUrlTask : DefaultTask() {
     @get:OutputDirectory
     abstract val outputDirectory: DirectoryProperty
 
+    @get:Input
+    abstract val backendPort: Property<Int>
+
     @TaskAction
     fun generate() {
         val ip = detectLocalIpv4() ?: FALLBACK_HOST
-        val url = "http://$ip:$BACKEND_PORT$BACKEND_PATH"
+        val url = "http://$ip:${backendPort.get()}$BACKEND_PATH"
         val file = outputDirectory.get().asFile.resolve("com/dong/remna/ApiBaseUrl.kt")
         file.parentFile.mkdirs()
         file.writeText(
@@ -185,13 +196,13 @@ abstract class GenerateLanApiBaseUrlTask : DefaultTask() {
             .firstOrNull()
     }
 
-    private companion object {
+    companion object {
         /** NestJS local development port, from `nestjs-backend/.env`. */
-        const val BACKEND_PORT = 3001
-        const val BACKEND_PATH = "/api/"
-        const val FALLBACK_HOST = "10.0.2.2"
-        val IPV4_REGEX = Regex("""\d{1,3}(\.\d{1,3}){3}""")
-        val PREFERRED_INTERFACES = listOf("en0", "en1", "wlan0", "Wi-Fi", "Ethernet")
+        const val DEFAULT_BACKEND_PORT = 3001
+        private const val BACKEND_PATH = "/api/"
+        private const val FALLBACK_HOST = "10.0.2.2"
+        private val IPV4_REGEX = Regex("""\d{1,3}(\.\d{1,3}){3}""")
+        private val PREFERRED_INTERFACES = listOf("en0", "en1", "wlan0", "Wi-Fi", "Ethernet")
     }
 }
 
