@@ -239,7 +239,7 @@ export const landingCopy = {
         ],
         [
           "Which actions are supported?",
-          "Remnas is built for seven kinds: events, words, places, contacts, tasks, reminders and notes. Events, words, places, contacts, tasks and reminders work in the current build. Notes are in development.",
+          "Remnas is built for seven kinds: events, words, places, contacts, tasks, reminders and notes. All seven work in the current build.",
         ],
         [
           "What if a screenshot has more than one thing in it?",
@@ -290,8 +290,8 @@ export const landingCopy = {
       ],
       progress: "Demo progress",
       detected: "What Remnas found",
-      // The labels of the values in the analysis step. The note fields are a proposal: that kind
-      // has no screen in the app yet. The other kinds use the fields of the app.
+      // The labels of the values in the analysis step. The note uses the fields of the app: a
+      // title, the text and a link.
       fields: {
         event: ["Event title", "Date and time", "Location"],
         word: ["Text detected", "Possible words", "Selection status"],
@@ -556,7 +556,7 @@ export const landingCopy = {
         ],
         [
           "App hỗ trợ những hành động nào?",
-          "Remnas được xây cho bảy loại: sự kiện, từ vựng, địa điểm, liên hệ, việc cần làm, nhắc nhở và ghi chú. Bản hiện tại đã chạy được sự kiện, từ vựng, địa điểm, liên hệ, việc cần làm và nhắc nhở. Ghi chú đang được phát triển.",
+          "Remnas được xây cho bảy loại: sự kiện, từ vựng, địa điểm, liên hệ, việc cần làm, nhắc nhở và ghi chú. Bản hiện tại đã chạy được cả bảy loại.",
         ],
         [
           "Nếu một screenshot có nhiều thứ thì sao?",

@@ -59,6 +59,14 @@ object RemnaColors {
     val ReminderSoft = Color(0xFFF6E1EC)
     val Reminder = Color(0xFF6E1F4B)
 
+    /**
+     * The colours of the kind added in step 5, made the same way. The user picked them on
+     * 2026-10-13 from three rendered sets ("olive"). On the page it was the set that differs most
+     * from the six kinds above.
+     */
+    val NoteSoft = Color(0xFFEEF0C4)
+    val Note = Color(0xFF454A0C)
+
     val Outline = Color(0xFFC8CFDB)
     val Divider = Color(0xFFEAEEF3)
 

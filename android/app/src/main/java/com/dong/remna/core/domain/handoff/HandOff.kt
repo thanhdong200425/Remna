@@ -1,6 +1,8 @@
 package com.dong.remna.core.domain.handoff
 
 import com.dong.remna.core.domain.library.SavedItem
+import com.dong.remna.core.domain.note.isLink
+import com.dong.remna.core.domain.note.withScheme
 import java.net.URLEncoder
 
 /**
@@ -42,7 +44,40 @@ sealed interface HandOff {
      * app, a notes app. Remnas cannot know which one, or if it read the date in the text.
      */
     data class ShareText(val text: String) : HandOff
+
+    /**
+     * A web link for the browser. Build it with [openLinkOf]: the link comes from a screenshot,
+     * and only a web link may start another app.
+     */
+    data class OpenLink(val url: String) : HandOff
 }
+
+/**
+ * [link] for the browser, or null when it is not a web link. The server stores only web links,
+ * and this checks again: the app must never open a `javascript:`, `intent:` or `file:` value, also
+ * when a wrong value is in the database.
+ */
+fun openLinkOf(link: String): HandOff.OpenLink? = if (isLink(link)) HandOff.OpenLink(withScheme(link)) else null
+
+/**
+ * The text a note shares: the title, the text, and the links, with an empty line between them.
+ * A link that the text already shows is not written a second time.
+ */
+fun noteShareText(title: String?, text: String?, links: List<String>): HandOff.ShareText {
+    val body = text?.trim().orEmpty()
+    // Whole words of the text, so `example.com` does not count as shown by `example.com/menu`.
+    val shown = body.split(WHITE_SPACE).map { it.trimEnd(*SENTENCE_END).withoutScheme().lowercase() }.toSet()
+    val missing = links.filterNot { link -> link.withoutScheme().lowercase() in shown }
+    val parts = listOf(title?.trim().orEmpty(), body, missing.joinToString("\n"))
+    return HandOff.ShareText(parts.filter { it.isNotEmpty() }.joinToString("\n\n"))
+}
+
+/** The link as a person writes it in a text: `example.com/a` for `https://example.com/a`. */
+private fun String.withoutScheme(): String = replace(SCHEME, "")
+
+private val SCHEME = Regex("^https?://", RegexOption.IGNORE_CASE)
+private val WHITE_SPACE = Regex("\\s+")
+private val SENTENCE_END = charArrayOf('.', ',', ';', ':', '!', '?', ')')
 
 /**
  * The text a task or a reminder shares: the title, the line that says when, and the note, one per
@@ -56,6 +91,9 @@ fun shareText(title: String, whenLine: String?, note: String?): HandOff.ShareTex
  *
  * For a task and a reminder it is the calendar event that "Add to calendar" wrote. Their text for
  * the share sheet comes from [shareText], because it needs words from the screen.
+ *
+ * For a note it is its text for the share sheet. Each link has its own hand-off, from
+ * [openLinkOf].
  */
 fun SavedItem.handOff(): HandOff? = when (this) {
     is SavedItem.Event -> HandOff.CalendarEvent(androidEventId)
@@ -75,6 +113,8 @@ fun SavedItem.handOff(): HandOff? = when (this) {
     is SavedItem.Task -> calendarEventId?.let(HandOff::CalendarEvent)
 
     is SavedItem.Reminder -> calendarEventId?.let(HandOff::CalendarEvent)
+
+    is SavedItem.Note -> noteShareText(title, text, links)
 }
 
 /**

@@ -6,6 +6,8 @@ import { CalendarHandler } from '../calendar/calendar.handler';
 import { CalendarModule } from '../calendar/calendar.module';
 import { ContactHandler } from '../contact/contact.handler';
 import { ContactModule } from '../contact/contact.module';
+import { NoteHandler } from '../note/note.handler';
+import { NoteModule } from '../note/note.module';
 import { PlaceHandler } from '../place/place.handler';
 import { PlaceModule } from '../place/place.module';
 import { ReminderHandler } from '../reminder/reminder.handler';
@@ -35,6 +37,7 @@ import { KindRegistry } from './kind-registry';
     ContactModule,
     TaskModule,
     ReminderModule,
+    NoteModule,
   ],
   controllers: [ItemController],
   providers: [
@@ -47,6 +50,7 @@ import { KindRegistry } from './kind-registry';
         contact: ContactHandler,
         task: TaskHandler,
         reminder: ReminderHandler,
+        note: NoteHandler,
       ): KindHandler[] => [
         calendar,
         vocabulary,
@@ -54,6 +58,7 @@ import { KindRegistry } from './kind-registry';
         contact,
         task,
         reminder,
+        note,
       ],
       inject: [
         CalendarHandler,
@@ -62,6 +67,7 @@ import { KindRegistry } from './kind-registry';
         ContactHandler,
         TaskHandler,
         ReminderHandler,
+        NoteHandler,
       ],
     },
     KindRegistry,

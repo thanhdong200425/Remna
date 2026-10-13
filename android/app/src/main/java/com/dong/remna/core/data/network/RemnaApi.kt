@@ -5,6 +5,7 @@ import com.dong.remna.core.data.analysis.CalendarReserveResponseDto
 import com.dong.remna.core.data.analysis.ContactBodyDto
 import com.dong.remna.core.data.analysis.FinalizeCalendarDto
 import com.dong.remna.core.data.analysis.FinalizeEnvelopeDto
+import com.dong.remna.core.data.analysis.NoteBodyDto
 import com.dong.remna.core.data.analysis.PlaceBodyDto
 import com.dong.remna.core.data.analysis.ReminderBodyDto
 import com.dong.remna.core.data.analysis.ReservationDraftDto
@@ -174,6 +175,13 @@ interface RemnaApi {
     /** Confirms a reminder draft, like [finalizeTask]. */
     @POST("analyses/{id}/finalize")
     suspend fun finalizeReminder(@Path("id") analysisId: String, @Body body: ReminderBodyDto): FinalizeEnvelopeDto
+
+    /**
+     * Confirms a note draft, like [finalizePlace]. A link the server refuses comes back in
+     * `fieldErrors` under the number of its row, for example `links.1`.
+     */
+    @POST("analyses/{id}/finalize")
+    suspend fun finalizeNote(@Path("id") analysisId: String, @Body body: NoteBodyDto): FinalizeEnvelopeDto
 
     /**
      * `GET /items` — the library, every kind in one call.

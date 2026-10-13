@@ -9,6 +9,8 @@ import { CalendarHandler } from '../calendar/calendar.handler';
 import { ContactDraftService } from '../contact/contact-draft.service';
 import { ContactHandler } from '../contact/contact.handler';
 import { AnalysisKind } from '../generated/prisma/client';
+import { NoteDraftService } from '../note/note-draft.service';
+import { NoteHandler } from '../note/note.handler';
 import { PlaceDraftService } from '../place/place-draft.service';
 import { PlaceHandler } from '../place/place.handler';
 import { ReminderDraftService } from '../reminder/reminder-draft.service';
@@ -142,6 +144,21 @@ const reminder: ItemRecord = {
   screenshot: { ...screenshot, id: 'shot-6' },
 };
 
+const note: ItemRecord = {
+  ...word,
+  id: 'item-7',
+  kind: AnalysisKind.NOTE,
+  analysisId: 'analysis-7',
+  screenshotId: 'shot-7',
+  payload: {
+    title: 'Overnight oats',
+    text: '½ cup oats\n½ cup milk',
+    links: ['https://example.com/overnight-oats'],
+  },
+  createdAt: new Date('2026-09-02T09:00:00.000Z'),
+  screenshot: { ...screenshot, id: 'shot-7' },
+};
+
 describe(ItemService.name, () => {
   const repository = {
     listItems: jest.fn(),
@@ -163,6 +180,7 @@ describe(ItemService.name, () => {
       new ContactHandler(new ContactDraftService()),
       new TaskHandler(new TaskDraftService()),
       new ReminderHandler(new ReminderDraftService()),
+      new NoteHandler(new NoteDraftService()),
     ]),
     screenshots as unknown as ScreenshotAccessService,
   );
@@ -201,6 +219,27 @@ describe(ItemService.name, () => {
           address: '12 Hang Bac, Hanoi',
           note: null,
           createdAt: '2026-09-02T05:00:00.000Z',
+          screenshot: undefined,
+        },
+      },
+    ]);
+  });
+
+  // The Android DTO of a note decodes these keys.
+  it('lists a saved note with its title, its text and its links', async () => {
+    repository.listItems.mockResolvedValue([note]);
+
+    await expect(service.list(userId)).resolves.toEqual([
+      {
+        outcome: 'existing_item',
+        kind: 'note',
+        reused: true,
+        item: {
+          id: 'item-7',
+          title: 'Overnight oats',
+          text: '½ cup oats\n½ cup milk',
+          links: ['https://example.com/overnight-oats'],
+          createdAt: '2026-09-02T09:00:00.000Z',
           screenshot: undefined,
         },
       },
@@ -453,8 +492,8 @@ describe(ItemService.name, () => {
       expect(repository.linkExternalId).not.toHaveBeenCalled();
     });
 
-    it('refuses to link an Anki note to a place or a contact', async () => {
-      for (const item of [place, contact]) {
+    it('refuses to link an Anki note to a place, a contact or a note', async () => {
+      for (const item of [place, contact, note]) {
         repository.findItem.mockResolvedValue(item);
 
         await expect(
@@ -575,7 +614,7 @@ describe(ItemService.name, () => {
 
     // A saved event has its own Android event id, set at finalize.
     it('refuses every other kind', async () => {
-      for (const item of [event, word, place, contact]) {
+      for (const item of [event, word, place, contact, note]) {
         repository.findItem.mockResolvedValue(item);
 
         await expect(

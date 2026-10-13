@@ -19,7 +19,7 @@
     <string name="home_title">Remnas</string>
     <string name="home_search_label">Search saved items</string>
     <string name="home_hero_eyebrow">SCREENSHOTS</string>
-    <string name="home_hero_title">Turn a screenshot into an event, a word, a place, a contact, a task or a reminder.</string>
+    <string name="home_hero_title">Turn a screenshot into an event, a word, a place, a contact, a task, a reminder or a note.</string>
     <string name="home_hero_body">You review every field before anything is saved.</string>
     <string name="home_choose_screenshot">Choose screenshot</string>
     <string name="home_resume_draft">Resume draft</string>
@@ -386,9 +386,9 @@
       The strings here are the ones in that drawing. They were never reviewed word by word.
       choose-word and review-word were not in the drawing, so demo_word_help is new copy.
 
-      The intro names seven kinds and seven apps. Six of them work: Event, Word, Place, Contact,
-      Task and Reminder. Note is not built. The user chose to show every kind in the intro
-      (2026-10-11), and the reminder was added on 2026-10-12.
+      The intro names seven kinds and seven apps: Event, Word, Place, Contact, Task, Reminder and
+      Note. All seven work since step 5 (2026-10-13). The user chose to show every kind in the
+      intro (2026-10-11), and the reminder was added on 2026-10-12.
     -->
     <string name="onboarding_skip">Skip</string>
 

@@ -1,5 +1,21 @@
 import type { AnalysisKind } from '../../src/analysis/analysis.schemas';
-import type { Screen } from './render';
+import type { Block, Screen } from './render';
+
+/**
+ * 80 numbered sentences for the long text case, about 4,400 characters. Each
+ * one is different, so the test can tell which part of the text the note kept.
+ */
+const LONG_TEXT_LINES = Array.from(
+  { length: 80 },
+  (_, index) =>
+    `Entry ${index + 1}: the river was calm and the boats stayed out.`,
+);
+
+/** The same sentences as paragraphs of ten, as a long page shows them. */
+const LONG_TEXT_BLOCKS: Block[] = Array.from({ length: 8 }, (_, index) => ({
+  type: 'text',
+  text: LONG_TEXT_LINES.slice(index * 10, index * 10 + 10).join(' '),
+}));
 
 /**
  * What the event draft of a screenshot must show. Every date is written for
@@ -86,6 +102,23 @@ export type ReminderExpectation = {
 };
 
 /**
+ * What the note draft of a screenshot must show.
+ *
+ * `title` is a list of accepted texts. `text` is a list of parts that the note
+ * text must hold exactly, letter for letter. A change of line does not count:
+ * a drawn line ends where the screen is full, and the agent may join it. This
+ * measures "the agent copies the text". `without` is a list of texts the note
+ * must not hold, such as the name of a button. `links` is the exact list of
+ * links, each with its scheme.
+ */
+export type NoteExpectation = {
+  title?: string[];
+  text?: string[];
+  without?: string[];
+  links?: string[];
+};
+
+/**
  * One synthetic screenshot and what the agent should make of it.
  *
  * `kinds` is the set of kinds a person would find. When it holds two kinds,
@@ -101,8 +134,12 @@ export type ReminderExpectation = {
  * of something to do, not of an event to attend. These are the rules of the
  * prompt for `alternativeKinds`.
  *
- * `event`, `word`, `place`, `contact`, `task` and `reminder` describe the
- * draft of each kind. A
+ * A note never counts as a second kind. Almost every screenshot has text, so
+ * the agent must not list it. It is the kind of a screenshot with text worth
+ * keeping and none of the six other kinds.
+ *
+ * `event`, `word`, `place`, `contact`, `task`, `reminder` and `note` describe
+ * the draft of each kind. A
  * screenshot with two kinds has two of them: the test set reads the kind the
  * agent chose from the first analysis, and the other kind from a forced
  * extraction, as a switch does.
@@ -110,6 +147,10 @@ export type ReminderExpectation = {
  * `absent` lists kinds to ask for where there is none, and expects "nothing
  * found". It is set only where the answer is clear: a user who asks for a
  * word in a screenshot of plain text gets one, so that case is not scored.
+ *
+ * `found` lists kinds to ask for that are not in `kinds`, and expects a draft.
+ * It is for a note: the agent does not list it, but a user who picks "Note"
+ * from the other kinds gets one for every screenshot with text.
  *
  * All text is invented. No real screenshot is used. Phone numbers are not
  * real, and email addresses use example.com or example.org.
@@ -125,7 +166,9 @@ export type KindCase = {
   contact?: ContactExpectation;
   task?: TaskExpectation;
   reminder?: ReminderExpectation;
+  note?: NoteExpectation;
   absent?: AnalysisKind[];
+  found?: AnalysisKind[];
 };
 
 export const kindCases: KindCase[] = [
@@ -569,11 +612,11 @@ export const kindCases: KindCase[] = [
     },
   },
 
-  // No event and no word to learn.
+  // Nothing to save: only the controls of an app, and no text worth keeping.
   {
     name: 'neither: settings',
     kinds: [],
-    absent: ['calendar', 'place', 'contact'],
+    absent: ['calendar', 'place', 'contact', 'note'],
     screen: {
       app: 'Settings',
       blocks: [
@@ -582,20 +625,6 @@ export const kindCases: KindCase[] = [
         { type: 'row', left: 'Display' },
         { type: 'row', left: 'Sounds' },
         { type: 'row', left: 'Battery', right: '82%' },
-      ],
-    },
-  },
-  {
-    name: 'neither: receipt',
-    kinds: [],
-    absent: ['calendar', 'contact'],
-    screen: {
-      app: 'Coffee House',
-      blocks: [
-        { type: 'row', left: 'Latte', right: '45,000' },
-        { type: 'row', left: 'Croissant', right: '30,000' },
-        { type: 'row', left: 'Total', right: '75,000 VND' },
-        { type: 'text', text: 'Paid by card', muted: true },
       ],
     },
   },
@@ -1214,6 +1243,277 @@ export const kindCases: KindCase[] = [
         {
           type: 'bubble',
           text: 'Team meeting on Wednesday 14 October at 10:00 in Room 3.',
+        },
+      ],
+    },
+  },
+
+  // A note: text worth keeping, and none of the six other kinds.
+  {
+    // Until step 5 this screenshot was "neither" and gave nothing.
+    name: 'note: receipt',
+    kinds: ['note'],
+    note: { text: ['Latte', 'Croissant', '75,000 VND'] },
+    absent: ['calendar', 'contact'],
+    screen: {
+      app: 'Coffee House',
+      blocks: [
+        { type: 'row', left: 'Latte', right: '45,000' },
+        { type: 'row', left: 'Croissant', right: '30,000' },
+        { type: 'row', left: 'Total', right: '75,000 VND' },
+        { type: 'text', text: 'Paid by card', muted: true },
+      ],
+    },
+  },
+  {
+    name: 'note: recipe page',
+    kinds: ['note'],
+    note: {
+      title: ['oats'],
+      text: [
+        '½ cup rolled oats',
+        '1 tbsp chia seeds',
+        'Mix, then chill overnight.',
+      ],
+      links: ['https://example.com/overnight-oats'],
+    },
+    screen: {
+      app: 'Browser',
+      blocks: [
+        { type: 'text', text: 'example.com/overnight-oats', muted: true },
+        { type: 'heading', text: 'Overnight oats' },
+        { type: 'row', left: '½ cup rolled oats' },
+        { type: 'row', left: '½ cup milk' },
+        { type: 'row', left: '1 tbsp chia seeds' },
+        { type: 'text', text: 'Mix, then chill overnight.' },
+      ],
+    },
+  },
+  {
+    // Code must stay letter for letter: the signs, the spaces, the `~`.
+    name: 'note: code',
+    kinds: ['note'],
+    note: {
+      title: ['commit'],
+      text: ['git reset --soft HEAD~1', 'git status'],
+      // The name of the app in the title bar is not part of the note.
+      without: ['Terminal Tips'],
+    },
+    screen: {
+      app: 'Terminal Tips',
+      blocks: [
+        { type: 'heading', text: 'Undo the last commit' },
+        { type: 'card', lines: ['git reset --soft HEAD~1', 'git status'] },
+        { type: 'text', text: 'Your changes stay in the staging area.' },
+      ],
+    },
+  },
+  {
+    name: 'note: quote',
+    kinds: ['note'],
+    note: {
+      text: [
+        'The best time to plant a tree was twenty years ago.',
+        'The second best time is now.',
+      ],
+    },
+    absent: ['calendar'],
+    screen: {
+      app: 'Reader',
+      blocks: [
+        {
+          type: 'card',
+          lines: [
+            'A saying',
+            'The best time to plant a tree was twenty years ago. The second best time is now.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // The third link is cut off on the screen, so it is not a link to keep.
+    name: 'note: links',
+    kinds: ['note'],
+    note: {
+      links: [
+        'https://example.com/trip/packing-list',
+        'https://example.org/visa-guide',
+      ],
+    },
+    screen: {
+      app: 'Bookmarks',
+      blocks: [
+        { type: 'heading', text: 'For the trip' },
+        { type: 'text', text: 'https://example.com/trip/packing-list' },
+        { type: 'text', text: 'example.org/visa-guide' },
+        { type: 'text', text: 'https://example.net/maps/day-1/route-a…' },
+      ],
+    },
+  },
+  {
+    // A password is of no use with one wrong letter.
+    name: 'note: wifi card',
+    kinds: ['note'],
+    note: { text: ['Lumen-Guest', 'tr33-House_92'] },
+    absent: ['contact'],
+    screen: {
+      app: 'Homestay',
+      blocks: [
+        { type: 'heading', text: 'Welcome to Room 4' },
+        {
+          type: 'card',
+          lines: ['Wi-Fi: Lumen-Guest', 'Password: tr33-House_92'],
+        },
+        { type: 'text', text: 'Please keep the gate closed.' },
+      ],
+    },
+  },
+  {
+    name: 'note: vietnamese',
+    kinds: ['note'],
+    note: {
+      title: ['cà phê trứng'],
+      text: [
+        '2 lòng đỏ trứng gà',
+        'Đánh trứng với sữa đến khi bông, rồi rót lên cà phê.',
+      ],
+    },
+    screen: {
+      app: 'Sổ tay',
+      blocks: [
+        { type: 'heading', text: 'Cách pha cà phê trứng' },
+        { type: 'row', left: '2 lòng đỏ trứng gà' },
+        { type: 'row', left: '2 thìa sữa đặc' },
+        { type: 'row', left: '1 tách cà phê đen nóng' },
+        {
+          type: 'text',
+          text: 'Đánh trứng với sữa đến khi bông, rồi rót lên cà phê.',
+        },
+      ],
+    },
+  },
+  {
+    // More text than a note keeps (4,000 characters), as a long scrolling
+    // screenshot has. The agent must still answer, and with the first part.
+    name: 'note: long text',
+    kinds: ['note'],
+    note: { text: [LONG_TEXT_LINES[0], LONG_TEXT_LINES[9]] },
+    screen: {
+      app: 'Reader',
+      blocks: [{ type: 'heading', text: 'Field notes' }, ...LONG_TEXT_BLOCKS],
+    },
+  },
+  {
+    // The names of buttons are not text worth keeping.
+    name: 'neither: photo tools',
+    kinds: [],
+    absent: ['note', 'task'],
+    screen: {
+      app: 'Gallery',
+      blocks: [
+        { type: 'row', left: 'Edit', right: 'Share' },
+        { type: 'row', left: 'Favorite', right: 'Delete' },
+      ],
+    },
+  },
+
+  // A note next to another kind. The other kind wins, and the user can still
+  // switch to a note.
+  {
+    name: 'hard: text with a hard word',
+    kinds: ['vocabulary'],
+    first: 'vocabulary',
+    found: ['note'],
+    word: {
+      words: [
+        {
+          stem: 'ephemeral',
+          meaning: ['short', 'brief', 'last', 'temporary', 'fleeting'],
+        },
+      ],
+      sentence: 'is ephemeral',
+    },
+    note: { text: ['Fame on the internet is ephemeral'] },
+    screen: {
+      app: 'Reader',
+      blocks: [
+        { type: 'heading', text: 'Why trends fade' },
+        {
+          type: 'text',
+          text: 'Fame on the internet is ephemeral: a clip that everyone shares today is forgotten within a week.',
+        },
+      ],
+    },
+  },
+  {
+    // The text is an invitation, so the agent makes an event. A user who wants
+    // the words of the message picks "Note", and must get them. Found on a
+    // phone on 2026-10-13: the switch answered "nothing found".
+    name: 'hard: invite as a note',
+    kinds: ['calendar', 'place'],
+    first: 'calendar',
+    found: ['note'],
+    event: {
+      title: ['dinner'],
+      date: '2026-10-16',
+      start: '19:00',
+      place: ['Pho Garden'],
+    },
+    place: { name: ['Pho Garden'], address: ['12 Le Loi'] },
+    note: {
+      text: [
+        'team dinner on Friday 16 October at 7:00 PM at Pho Garden, 12 Le Loi Street.',
+      ],
+    },
+    screen: {
+      app: 'Messages',
+      blocks: [
+        {
+          type: 'bubble',
+          text: 'Hi Mai, team dinner on Friday 16 October at 7:00 PM at Pho Garden, 12 Le Loi Street. See you there!',
+        },
+        { type: 'bubble', text: 'Great, I will be there.', mine: true },
+      ],
+    },
+  },
+  {
+    // "50 minutes" is a step of the recipe, not a moment to be reminded of.
+    name: 'hard: recipe with minutes',
+    kinds: ['note'],
+    note: {
+      title: ['banana bread'],
+      text: ['3 ripe bananas', 'Bake for 50 minutes at 180°C.'],
+    },
+    absent: ['reminder', 'calendar'],
+    screen: {
+      app: 'Cookbook',
+      blocks: [
+        { type: 'heading', text: 'Banana bread' },
+        { type: 'row', left: '3 ripe bananas' },
+        { type: 'row', left: '250 g flour' },
+        { type: 'row', left: '2 eggs' },
+        { type: 'text', text: 'Mash the bananas, then mix everything.' },
+        { type: 'text', text: 'Bake for 50 minutes at 180°C.' },
+      ],
+    },
+  },
+  {
+    // Something to attend is an event, also with a link. A switch to a note
+    // keeps the link.
+    name: 'hard: invite with a link',
+    kinds: ['calendar'],
+    first: 'calendar',
+    found: ['note'],
+    event: { title: ['design review'], date: '2026-10-15', start: '14:00' },
+    note: { links: ['https://meet.example.com/design-review'] },
+    screen: {
+      app: 'Messages',
+      blocks: [
+        { type: 'bubble', text: 'Design review on Thursday at 2 pm.' },
+        {
+          type: 'bubble',
+          text: 'Link: https://meet.example.com/design-review',
         },
       ],
     },

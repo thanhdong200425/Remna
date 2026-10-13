@@ -20,18 +20,18 @@ without approval.
 
 ## Product API
 
-| Endpoint                         | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /analyses`                 | multipart `screenshot` + `context` JSON string, header `Idempotency-Key`. Answers `outcome: "draft"` or `outcome: "existing_item"`; an unsupported screenshot is an error with code `UNSUPPORTED_SCREENSHOT`. A draft answer has `alternativeKinds`: the other kinds the user can switch to.                                                                                                                                                                                                                            |
-| `POST /analyses/:id/reservation` | Calendar only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `POST /analyses/:id/finalize`    | Calendar sends `androidCalendarId` + `androidEventId`; vocabulary sends the card; a place sends `{ name, address, note }`; a contact sends `{ name, company, jobTitle, phones, emails }`; a task sends `{ title, dueDate, dueTime, note }`; a reminder sends `{ title, date, time, note }`. Every key is needed, also one with `null` or an empty list. A body that is not valid answers `422` with `INVALID_PLACE_DRAFT`, `INVALID_CONTACT_DRAFT`, `INVALID_TASK_DRAFT` or `INVALID_REMINDER_DRAFT` and `fieldErrors`. |
-| `POST /analyses/:id/selection`   | Vocabulary typed-word fallback only — tapping a listed candidate makes no request                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `POST /analyses/:id/kind`        | Body `{ kind, context }`. Moves the draft to another kind and answers the same draft envelope as `POST /analyses`. `KIND_NOT_FOUND` when the screenshot has nothing of that kind; the draft does not change. `KIND_SWITCH_IN_PROGRESS` (409) while another request runs the agent for this draft.                                                                                                                                                                                                                       |
-| `DELETE /analyses/:id`           | Reject / discard                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `GET`, `DELETE /items[/:id]`     | Every kind in one list, newest first. A missing item is `ITEM_NOT_FOUND`.                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `GET /items/:id/screenshot`      | See below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `PUT /items/:id/anki-note`       | Vocabulary only. Body `{ noteId }`, answer `204`. Remembers the Anki note of a saved word in `Item.externalId`; the item answer returns it as `ankiNoteId`. A new `noteId` replaces the old one. `ANKI_NOTE_ALREADY_LINKED` (409) when another word of the user has that note.                                                                                                                                                                                                                                          |
-| `PUT /items/:id/calendar-event`  | Task and reminder only. Body `{ eventId }`, answer `204`. Remembers the Android calendar event of a saved task or reminder in `Item.externalId`; the item answer returns it as `calendarEventId`. A new `eventId` replaces the old one. `CALENDAR_LINK_NOT_SUPPORTED` (409) for another kind, `CALENDAR_EVENT_ALREADY_LINKED` (409) when another item has that event.                                                                                                                                                   |
+| Endpoint                         | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /analyses`                 | multipart `screenshot` + `context` JSON string, header `Idempotency-Key`. Answers `outcome: "draft"` or `outcome: "existing_item"`; a screenshot with no text worth keeping is an error with code `UNSUPPORTED_SCREENSHOT`, and one the agent cannot read is `UNREADABLE_SCREENSHOT`. A draft answer has `alternativeKinds`: the other kinds the user can switch to.                                                                                                                                                                                                                 |
+| `POST /analyses/:id/reservation` | Calendar only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `POST /analyses/:id/finalize`    | Calendar sends `androidCalendarId` + `androidEventId`; vocabulary sends the card; a place sends `{ name, address, note }`; a contact sends `{ name, company, jobTitle, phones, emails }`; a task sends `{ title, dueDate, dueTime, note }`; a reminder sends `{ title, date, time, note }`; a note sends `{ title, text, links }`. Every key is needed, also one with `null` or an empty list. A body that is not valid answers `422` with `INVALID_PLACE_DRAFT`, `INVALID_CONTACT_DRAFT`, `INVALID_TASK_DRAFT`, `INVALID_REMINDER_DRAFT` or `INVALID_NOTE_DRAFT` and `fieldErrors`. |
+| `POST /analyses/:id/selection`   | Vocabulary typed-word fallback only — tapping a listed candidate makes no request                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `POST /analyses/:id/kind`        | Body `{ kind, context }`. Moves the draft to another kind and answers the same draft envelope as `POST /analyses`. `KIND_NOT_FOUND` when the screenshot has nothing of that kind; the draft does not change. `KIND_SWITCH_IN_PROGRESS` (409) while another request runs the agent for this draft.                                                                                                                                                                                                                                                                                    |
+| `DELETE /analyses/:id`           | Reject / discard                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `GET`, `DELETE /items[/:id]`     | Every kind in one list, newest first. A missing item is `ITEM_NOT_FOUND`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `GET /items/:id/screenshot`      | See below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `PUT /items/:id/anki-note`       | Vocabulary only. Body `{ noteId }`, answer `204`. Remembers the Anki note of a saved word in `Item.externalId`; the item answer returns it as `ankiNoteId`. A new `noteId` replaces the old one. `ANKI_NOTE_ALREADY_LINKED` (409) when another word of the user has that note.                                                                                                                                                                                                                                                                                                       |
+| `PUT /items/:id/calendar-event`  | Task and reminder only. Body `{ eventId }`, answer `204`. Remembers the Android calendar event of a saved task or reminder in `Item.externalId`; the item answer returns it as `calendarEventId`. A new `eventId` replaces the old one. `CALENDAR_LINK_NOT_SUPPORTED` (409) for another kind, `CALENDAR_EVENT_ALREADY_LINKED` (409) when another item has that event.                                                                                                                                                                                                                |
 
 Error envelope on non-2xx: `{ code, message, fieldErrors? }`. Map `code` to typed client errors.
 
@@ -44,11 +44,11 @@ by design. List reads issue no token, so the library list cannot show thumbnails
 `Item.payload` (JSON). PostgreSQL does not check them, so each kind validates the payload with zod
 on every write and every read. `Item.externalId` is the id of the item in the other app: the
 Android event id of an event, set at finalize, the Anki note id of a word and the Android event id
-of a task or a reminder, both set later by the app, or null. A place and a contact have none: Maps
-has no id, and the Contacts form of the phone gives none back.
+of a task or a reminder, both set later by the app, or null. A place, a contact and a note have
+none: Maps and a notes app have no id, and the Contacts form of the phone gives none back.
 
-**Six kinds exist: `calendar`, `vocabulary`, `place`, `contact`, `task`, `reminder`.** A new kind
-needs all of this:
+**Seven kinds exist: `calendar`, `vocabulary`, `place`, `contact`, `task`, `reminder`, `note`.** A
+new kind needs all of this:
 
 - its name in `WIRE_KINDS` (`src/analysis/analysis.schemas.ts`) and in the `AnalysisKind` enum, with
   a migration that only adds the enum value;
@@ -73,6 +73,16 @@ stores the zone. A task needs a title; a due time needs a due date. A reminder n
 and a time; a time that has passed is allowed. A reminder draft can miss the date or the time, so
 the user adds them before `finalize`.
 
+**A note draft is one note, with no candidates:** `{ title, text, links }`. The agent copies the
+text of the screenshot and writes only the title. Its fields in the agent output are `noteTitle`,
+`noteText` and `noteLinks`, with wider limits than a note has: `NoteDraftService` cuts the text at
+4,000 characters and the title at 200, so a long screenshot still gives a draft. A note needs a text
+or a link, and the title can be null. A link is `http://`, `https://` or no scheme, then a host with
+a dot, with no space and no `user@host` form (`isLink` in `src/note/note.schemas.ts`; the Android
+app has the same rule). The app opens a saved link in the browser, so no other scheme may pass. A
+link with no scheme is stored with `https://`. A bad link of the agent is dropped; a bad link of the
+user answers `422` with the key of its row, for example `links.1`. At most 5 links.
+
 **The agent picks one kind and lists the others.** A date for something to attend is a calendar
 event. A business card, a profile or a signature is a contact. `alternativeKinds` has `place` only
 when the screenshot gives a street address or names a venue that a map can find (a cafe, a concert
@@ -80,6 +90,25 @@ hall; not a room or a floor), and `contact` only when it gives a phone number or
 Something to do at an exact time, or "remind me", is a reminder; something to do with only a
 deadline date or no date is a task. `task` is an alternative only for a clear to-do item or a
 deadline, and `reminder` only for a date and a time of something to do, never for an event.
+
+**A note is the last choice.** The agent picks `note` only when none of the six other kinds fits and
+the screenshot has text worth keeping: a recipe, a list, a quote, code, a link, a receipt. So every
+screenshot that gave a kind before step 5 still gives that kind. `note` is never in
+`alternativeKinds`, because almost every screenshot has text; the app offers it in its list of other
+kinds, and `POST /analyses/:id/kind` then makes a note from every screenshot with text. The answer
+is `unsupported` only for a screenshot with no text worth keeping (a photo, a game, a screen with
+only the controls of an app), or one the agent cannot read. A text that names a venue and says
+something about it is a place and not a note.
+
+**The prompt of a switch says the asked kind first and last** (`forcedKindPrompt`). With seven kinds
+the prompt is long, and with the request only in its last lines a switch to a place answered
+`calendar` in 4 of 13 cases of the test set. For a switch to `note` it also says that every
+screenshot with readable text holds a note (`FORCED_KIND_MEANING`): without that line the agent
+read "this is an event" as "this holds no note".
+
+**The agent logs only the kind of an error**, and its message only for the names in
+`SAFE_ERROR_NAMES`. The message of an answer that could not be parsed can hold text from the
+screenshot.
 
 **A draft can switch to another kind.** `Analysis.kind` is the kind of `Analysis.draft`, and
 `POST /analyses/:id/kind` can change it. The agent runs at most once per kind for one screenshot:
@@ -93,8 +122,13 @@ in the first analysis, its own choice first. `yarn eval:kinds` measures the agen
 screenshots (`test/eval/`): the kinds it finds, and the drafts it makes (title, date, times and
 place of an event; the word, its definition and its sentence; the name and address of a place; the
 name, phones, emails and company of a contact; the title and due date and time of a task; the
-title, date and time of a reminder). It calls the real model about 90 times, at most 10 times per
-minute, takes about 35 minutes, and is not part of `yarn verify`.
+title, date and time of a reminder; the title, the copied text and the links of a note). It calls
+the real model about 125 times, at most 10 times per minute, takes about 13 minutes, and is not part
+of `yarn verify`.
+
+**One model call answers at most 4,096 output tokens** (`maxOutputTokens` in
+`analysis-agent.service.ts`). A note is the kind that needs them: the prompt asks for about 3,000
+characters of copied text at most.
 
 **The model is a setting.** `GOOGLE_AI_MODEL` names the Gemini model (default
 `gemini-3.5-flash-lite`), and `Analysis.model` stores the id that answered each analysis. Run

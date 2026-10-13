@@ -9,6 +9,7 @@ import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.domain.onboarding.ChecklistStep
 import com.dong.remna.feature.library.ui.detail.CalendarItemDetailRoute
 import com.dong.remna.feature.library.ui.detail.ContactItemDetailRoute
+import com.dong.remna.feature.library.ui.detail.NoteItemDetailRoute
 import com.dong.remna.feature.library.ui.detail.PlaceItemDetailRoute
 import com.dong.remna.feature.library.ui.detail.ReminderItemDetailRoute
 import com.dong.remna.feature.library.ui.detail.TaskItemDetailRoute
@@ -54,6 +55,10 @@ data class TaskItemDetail(val id: String) : NavKey
 @Serializable
 data class ReminderItemDetail(val id: String) : NavKey
 
+/** The screen of a saved note. New in step 5. */
+@Serializable
+data class NoteItemDetail(val id: String) : NavKey
+
 /** The destination a saved item opens, whichever list it was tapped in. */
 fun SavedItem.destination(): NavKey = savedItemDestination(kind, id)
 
@@ -68,6 +73,7 @@ fun savedItemDestination(kind: AnalysisKind, id: String): NavKey = when (kind) {
     AnalysisKind.Contact -> ContactItemDetail(id)
     AnalysisKind.Task -> TaskItemDetail(id)
     AnalysisKind.Reminder -> ReminderItemDetail(id)
+    AnalysisKind.Note -> NoteItemDetail(id)
 }
 
 fun EntryProviderScope<NavKey>.libraryEntries(
@@ -115,5 +121,8 @@ fun EntryProviderScope<NavKey>.libraryEntries(
     }
     entry<ReminderItemDetail> { key ->
         ReminderItemDetailRoute(itemId = key.id, onBack = onBack, onDeleted = onItemDeleted)
+    }
+    entry<NoteItemDetail> { key ->
+        NoteItemDetailRoute(itemId = key.id, onBack = onBack, onDeleted = onItemDeleted)
     }
 }

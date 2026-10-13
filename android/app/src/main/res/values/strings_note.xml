@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      The note kind, new in step 5. The user approved these texts on 2026-10-13, with the plan of
+      that step. They are in their own file, like the texts of the other kinds, so that work on
+      other screens does not edit the same lines.
+    -->
+
+    <!-- The name of the kind: on the badge, in the "More" sheet, and in the question of a switch. -->
+    <string name="kind_note">Note</string>
+
+    <!-- The switch screen, and the message when the screenshot holds no text worth keeping. -->
+    <string name="switch_kind_title_note">Looking for a note</string>
+    <string name="switch_kind_not_found_note">Remnas found no text to keep in this screenshot.</string>
+
+    <!-- The review screen. -->
+    <string name="note_title">Review note</string>
+    <string name="note_field_title">Title</string>
+    <string name="note_field_text">Text</string>
+    <string name="note_field_link">Link</string>
+    <string name="note_invalid">Add text or a link, and check each link.</string>
+    <string name="note_save">Save note</string>
+
+    <!-- The library. -->
+    <string name="library_filter_notes">Notes</string>
+    <string name="library_no_notes">No notes saved yet.</string>
+
+    <!-- The screen of a saved note. -->
+    <string name="item_note_title">Saved note</string>
+    <string name="item_note_loading">Loading note…</string>
+    <string name="item_note_screenshot_label">Original note screenshot</string>
+    <string name="item_send_to_notes_app">Send to a notes app</string>
+    <!-- What TalkBack says a tap on a link row does: "Double tap to open link". -->
+    <string name="item_open_link">open link</string>
+    <string name="item_delete_note">Delete note and screenshot</string>
+    <string name="item_delete_note_title">Delete note?</string>
+    <string name="item_delete_note_body">Remnas will delete the saved note and its screenshot.</string>
+</resources>

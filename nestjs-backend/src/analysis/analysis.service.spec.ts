@@ -139,6 +139,9 @@ const calendarExtraction = {
   contacts: [],
   tasks: [],
   reminders: [],
+  noteTitle: null,
+  noteText: null,
+  noteLinks: [],
 };
 
 const vocabularyExtraction = {

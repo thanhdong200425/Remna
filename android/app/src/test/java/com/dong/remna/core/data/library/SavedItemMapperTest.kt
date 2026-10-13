@@ -163,6 +163,47 @@ class SavedItemMapperTest {
         assertEquals("12 Hang Bac, Hanoi", item.address)
     }
 
+    /** The body the backend sends for a note. The line break of the text stays. */
+    @Test
+    fun `decodes a note envelope`() {
+        val envelope = SavedItemFixtures.JSON.decodeFromString(
+            SavedItemEnvelopeDto.serializer(),
+            """
+            {"outcome":"existing_item","kind":"note","reused":true,
+             "item":{"id":"note-1","title":"Overnight oats","text":"½ cup oats\n½ cup milk",
+                     "links":["https://example.com/overnight-oats"],
+                     "createdAt":"2026-09-08T00:00:00.000Z"}}
+            """.trimIndent(),
+        )
+
+        val item = mapper.toDomain(envelope) as SavedItem.Note
+
+        assertEquals("note-1", item.id)
+        assertEquals("Overnight oats", item.title)
+        assertEquals("½ cup oats\n½ cup milk", item.text)
+        assertEquals(listOf("https://example.com/overnight-oats"), item.links)
+        assertEquals(Instant.parse("2026-09-08T00:00:00.000Z"), item.createdAt)
+        assertNull(item.screenshot)
+    }
+
+    /** A note needs a text or a link. The title, and one of the two, can be missing. */
+    @Test
+    fun `a note with no title and no link keeps its text`() {
+        val envelope = SavedItemFixtures.JSON.decodeFromString(
+            SavedItemEnvelopeDto.serializer(),
+            """
+            {"kind":"note","item":{"id":"note-2","title":null,"text":"Wi-Fi: lumen2026","links":[],
+                                   "createdAt":"2026-09-08T00:00:00.000Z"}}
+            """.trimIndent(),
+        )
+
+        val item = mapper.toDomain(envelope) as SavedItem.Note
+
+        assertNull(item.title)
+        assertEquals("Wi-Fi: lumen2026", item.text)
+        assertEquals(emptyList<String>(), item.links)
+    }
+
     /** Invented values. The phone numbers are not real, and the domain is example.com. */
     @Test
     fun `decodes a contact envelope`() {

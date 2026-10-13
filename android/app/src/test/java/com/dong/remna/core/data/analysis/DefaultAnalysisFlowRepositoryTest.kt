@@ -23,6 +23,7 @@ import com.dong.remna.core.domain.calendar.ConfirmOutcome
 import com.dong.remna.core.domain.calendar.PruneResult
 import com.dong.remna.core.domain.contact.ContactCard
 import com.dong.remna.core.domain.contact.ContactDraft
+import com.dong.remna.core.domain.note.NoteDraft
 import com.dong.remna.core.domain.place.PlaceCard
 import com.dong.remna.core.domain.place.PlaceDraft
 import com.dong.remna.core.domain.reminder.ReminderCard
@@ -1264,6 +1265,125 @@ class DefaultAnalysisFlowRepositoryTest {
 
         assertEquals(listOf("place"), api.switchedKinds.map { it.kind })
         assertEquals(PlaceCard(name = "Pho Garden", address = "12 Le Loi Street"), switched.draft.card)
+        assertEquals(switched, store.read().analysis)
+        assertNull(store.read().pendingKindSwitch)
+    }
+
+    // --- note -----------------------------------------------------------------------------------
+    // Invented values. The domain is example.com.
+
+    private val oats = NoteDraft(
+        title = "Overnight oats",
+        text = "½ cup oats\n½ cup milk",
+        links = listOf("https://example.com/overnight-oats"),
+    )
+
+    private val noteAnalysis = DraftAnalysis.Note(
+        analysisId = "an_note",
+        expiresAt = "2026-09-10T00:00:00.000Z",
+        draft = oats,
+    )
+
+    /** A note has one card, so every change of the draft is an edit, and a switch then asks. */
+    @Test
+    fun `updateNoteDraft stores the edits and marks the draft as edited`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(pendingScreenshot = staged, analysis = noteAnalysis))
+        val repository = repository(store)
+
+        assertEquals(AppResult.Success(Unit), repository.updateNoteDraft(oats))
+        assertFalse(store.read().draftEdited)
+
+        val edited = oats.copy(title = "Breakfast", links = listOf("https://example.com/overnight-oats", ""))
+        assertEquals(AppResult.Success(Unit), repository.updateNoteDraft(edited))
+
+        assertEquals(noteAnalysis.copy(draft = edited), store.read().analysis)
+        assertTrue(store.read().draftEdited)
+    }
+
+    @Test
+    fun `updateNoteDraft does nothing when the flow holds another kind`() = runTest {
+        val store = store()
+        val before = PersistedFlow(analysis = placeAnalysis)
+        store.write(before)
+        val repository = repository(store)
+
+        assertEquals(AppResult.Success(Unit), repository.updateNoteDraft(oats))
+        assertEquals(before, store.read())
+    }
+
+    /** The rows go as the screen has them. The server drops the empty one and adds `https://`. */
+    @Test
+    fun `confirmNote sends the reviewed note and empties the flow`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(pendingScreenshot = staged, analysis = noteAnalysis))
+        val repository = repository(store)
+
+        val reviewed = oats.copy(title = null, links = listOf("", "example.org/chia"))
+        assertEquals(AppResult.Success("note-1"), repository.confirmNote(reviewed))
+
+        assertEquals(
+            listOf(NoteBodyDto(title = null, text = "½ cup oats\n½ cup milk", links = listOf("", "example.org/chia"))),
+            api.finalizedNotes,
+        )
+        assertEquals(emptyFlow, store.read())
+        assertEquals(listOf(staged.uri), cache.deleted)
+        assertTrue(calendars.createdEvents.isEmpty())
+    }
+
+    @Test
+    fun `a failed confirmNote keeps the flow so Save can be tapped again`() = runTest {
+        val store = store()
+        val before = PersistedFlow(pendingScreenshot = staged, analysis = noteAnalysis)
+        store.write(before)
+        api.finalizeNoteFailure = FakeRemnaApi.httpError(
+            422,
+            """{"code":"INVALID_NOTE_DRAFT","message":"Review the highlighted note fields."}""",
+        )
+        val repository = repository(store)
+
+        assertTrue(repository.confirmNote(oats) is AppResult.Failure)
+        assertEquals(before, store.read())
+        assertTrue(cache.deleted.isEmpty())
+    }
+
+    @Test
+    fun `confirmNote fails with no request when the flow holds no note draft`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(analysis = placeAnalysis))
+        val repository = repository(store)
+
+        assertTrue(repository.confirmNote(oats) is AppResult.Failure)
+        assertTrue(api.finalizedNotes.isEmpty())
+    }
+
+    /** "Note" is in the "More" sheet of every draft. The server's answer has no list of candidates. */
+    @Test
+    fun `a switch to a note stores the note draft of the server`() = runTest {
+        val store = store()
+        store.write(
+            PersistedFlow(
+                pendingScreenshot = staged,
+                analysis = existingAnalysis,
+                pendingKindSwitch = AnalysisKind.Note,
+            ),
+        )
+        api.switchKindResponse = AnalyzeResponseDto(
+            outcome = "draft",
+            kind = "note",
+            analysisId = "an_old",
+            expiresAt = "2026-09-10T00:00:00.000Z",
+            draft = Json.parseToJsonElement(
+                """{ "title": "Team dinner", "text": "Friday 7 pm at Pho Garden", "links": [] }""",
+            ) as kotlinx.serialization.json.JsonObject,
+            alternativeKinds = listOf("calendar"),
+        )
+        val repository = repository(store)
+
+        val switched = (repository.switchKind() as AppResult.Success).data as DraftAnalysis.Note
+
+        assertEquals(listOf("note"), api.switchedKinds.map { it.kind })
+        assertEquals(NoteDraft(title = "Team dinner", text = "Friday 7 pm at Pho Garden"), switched.draft)
         assertEquals(switched, store.read().analysis)
         assertNull(store.read().pendingKindSwitch)
     }

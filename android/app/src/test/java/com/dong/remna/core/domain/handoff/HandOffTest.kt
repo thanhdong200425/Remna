@@ -107,4 +107,77 @@ class HandOffTest {
         )
         assertEquals(HandOff.ShareText("Buy milk"), shareText("Buy milk", whenLine = null, note = null))
     }
+
+    @Test
+    fun `a note shares its title, its text and its links, with an empty line between them`() {
+        val note = SavedItemFixtures.note(
+            "n1",
+            title = "Overnight oats",
+            text = "½ cup oats\n½ cup milk",
+            links = listOf("https://example.com/overnight-oats", "https://example.org/chia"),
+        )
+
+        assertEquals(
+            HandOff.ShareText(
+                "Overnight oats\n\n½ cup oats\n½ cup milk\n\nhttps://example.com/overnight-oats\nhttps://example.org/chia",
+            ),
+            note.handOff(),
+        )
+    }
+
+    /** The text of a screenshot often shows the link. The notes app must not get it twice. */
+    @Test
+    fun `a link that the text of a note shows is not written a second time`() {
+        assertEquals(
+            HandOff.ShareText("See example.com/overnight-oats for the steps.\n\nhttps://example.org/chia"),
+            noteShareText(
+                title = null,
+                text = "See example.com/overnight-oats for the steps.",
+                links = listOf("https://example.com/overnight-oats", "https://example.org/chia"),
+            ),
+        )
+    }
+
+    /** `example.com` is not on the screen because `example.com/menu` is. Both links are kept. */
+    @Test
+    fun `a link is shown by the text only as a whole word`() {
+        assertEquals(
+            HandOff.ShareText("Menu: example.com/menu\n\nhttps://example.com"),
+            noteShareText(
+                title = null,
+                text = "Menu: example.com/menu",
+                links = listOf("https://example.com/menu", "https://example.com"),
+            ),
+        )
+    }
+
+    @Test
+    fun `a note with only a link, or only a text, shares that`() {
+        assertEquals(
+            HandOff.ShareText("https://example.com/a"),
+            noteShareText(title = null, text = null, links = listOf("https://example.com/a")),
+        )
+        assertEquals(
+            HandOff.ShareText("Wi-Fi: lumen2026"),
+            noteShareText(title = " ", text = "Wi-Fi: lumen2026", links = emptyList()),
+        )
+    }
+
+    @Test
+    fun `a web link of a note opens with its scheme`() {
+        assertEquals(HandOff.OpenLink("https://example.com/a"), openLinkOf("https://example.com/a"))
+        assertEquals(HandOff.OpenLink("https://example.com/a"), openLinkOf("example.com/a"))
+    }
+
+    /**
+     * The server stores only web links. The app checks again, so a wrong value in the database can
+     * never start another app.
+     */
+    @Test
+    fun `a value that is not a web link opens nothing`() {
+        assertNull(openLinkOf("javascript:alert(1)"))
+        assertNull(openLinkOf("intent://scan/#Intent;scheme=zxing;end"))
+        assertNull(openLinkOf("file:///sdcard/a.html"))
+        assertNull(openLinkOf("https://google.com@evil.example/login"))
+    }
 }

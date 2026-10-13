@@ -29,6 +29,9 @@ fun savedItemTitle(item: SavedItem): String = when (item) {
     is SavedItem.Task -> item.title
 
     is SavedItem.Reminder -> item.title
+
+    // A note always has a text or a link. With no title, the first line of the text is the title.
+    is SavedItem.Note -> item.title ?: item.text?.firstLine() ?: item.links.firstOrNull().orEmpty()
 }
 
 /**
@@ -50,7 +53,18 @@ fun savedItemSubtitle(item: SavedItem): String = when (item) {
     is SavedItem.Task -> item.dueLabel() ?: item.note.orEmpty()
 
     is SavedItem.Reminder -> CalendarLabels.localDateTime(item.date, item.time)
+
+    // The next thing the note has after its title: the first line of the text, or a link. With
+    // no title, the title is that first line, or the first link, so it is not shown again.
+    is SavedItem.Note -> when {
+        item.title != null -> item.text?.firstLine() ?: item.links.firstOrNull()
+        item.text != null -> item.links.firstOrNull()
+        else -> item.links.getOrNull(1)
+    }.orEmpty()
 }
+
+/** The first line with something in it. A row of a list shows one line. */
+private fun String.firstLine(): String? = lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }
 
 /** "Sep 11, 2026, 5:00 PM", or the date alone for a task with no due time. Null with no due date. */
 fun SavedItem.Task.dueLabel(): String? {

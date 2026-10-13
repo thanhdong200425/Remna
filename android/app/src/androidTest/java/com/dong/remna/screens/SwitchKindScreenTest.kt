@@ -45,6 +45,13 @@ class SwitchKindScreenTest {
     }
 
     @Test
+    fun theTitleForANote() {
+        setScreen(SwitchKindUiState(target = AnalysisKind.Note, switching = true))
+
+        compose.onNodeWithText("Looking for a note").assertIsDisplayed()
+    }
+
+    @Test
     fun theTitleForAContact() {
         setScreen(SwitchKindUiState(target = AnalysisKind.Contact, switching = true))
 

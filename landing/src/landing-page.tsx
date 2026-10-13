@@ -748,8 +748,8 @@ function VocabularyChoiceScene({
 
 type ReadyLine = { accent?: boolean; icon?: "clock" | "pin"; text: string };
 
-// The draft of the last demo step. Event, word, place, contact, task and reminder copy the draft
-// of the app. The note has no screen in the app yet, so its fields here are a proposal.
+// The draft of the last demo step. Event, word, place, contact, task, reminder and note copy the
+// draft of the app.
 function readyDraft(
   kind: Kind,
   copy: LandingCopy,

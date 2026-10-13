@@ -20,25 +20,39 @@ import type { WireKind } from './kind-handler';
 const ATTEMPT_TIMEOUT_MS = 60_000;
 const MAX_ATTEMPTS = 2;
 
+/**
+ * Errors whose message holds no text of a screenshot: a request the provider
+ * refused, a timeout, and our own errors, which have fixed texts.
+ */
+const SAFE_ERROR_NAMES = new Set([
+  'RequestError',
+  'TimeoutError',
+  'AbortError',
+  'InvalidAgentOutputError',
+]);
+
 /** The longest time one `analyze` or `analyzeAs` call can take. */
 export const MAX_AGENT_MS = MAX_ATTEMPTS * ATTEMPT_TIMEOUT_MS;
 
 const EXTRACTION_PROMPT = [
-  'You classify one screenshot for Remnas and extract exactly one action from it: a calendar event, a vocabulary entry, a place, a contact, a task, or a reminder.',
+  'You classify one screenshot for Remnas and extract exactly one action from it: a calendar event, a vocabulary entry, a place, a contact, a task, a reminder, or a note.',
   'Never return more than one kind. Leave the fields of the kinds you did not choose null or empty.',
   'Never invent missing information. Use null and needsReviewFields.',
-  'Set kind to unsupported when the screenshot holds none of these kinds, or is unreadable.',
+  'Choose a note only when none of the six other kinds fits and the screenshot has text worth keeping, such as a recipe, a list, a quote, an article, code, a link, or a receipt.',
+  'Set kind to unsupported when the screenshot has no text worth keeping, such as a photo, a game, or a screen with only the controls of an app, or when it is unreadable.',
   'An invitation or a notice with a date for something to attend is a calendar event, also when it names a venue.',
   'A business card, a profile, or a signature of a person or a business is a contact, also when it shows an address.',
   'Something the user must do at an exact time, or a text that asks to be reminded, is a reminder.',
   'Something the user must do with only a deadline date or with no date, such as a to-do item or a request in a message, is a task.',
   'Something to attend, such as a meeting, a class, or a concert, is a calendar event and not a task or a reminder.',
+  'A text that names a venue that a map can find, such as a cafe, a restaurant, a shop, or a hotel, and says something about it is a place and not a note.',
   'Set alternativeKinds to the other supported kinds that the screenshot also clearly contains, and leave it empty when there is none.',
   'List vocabulary as an alternative only when the screenshot shows language-learning content or a sentence with an uncommon word.',
   'List place as an alternative only when the screenshot gives a street address or names a venue that a map can find, such as a cafe or a concert hall. A room or a floor is not a place.',
   'List contact as an alternative only when the screenshot gives a phone number or an email address.',
   'List task as an alternative only when the screenshot gives a clear to-do item or a deadline for the reader, such as "Submit the form by Friday". Something the writer promises to do is not a task for the reader.',
   'List reminder as an alternative only when the screenshot gives a date and a time for something the user must do. An event to attend is not a reminder.',
+  'Never list note as an alternative.',
   'Calendar rules.',
   'If several events exist, choose the most prominent or actionable one and set multipleEventsDetected.',
   'Preserve title, location, and notes in their source language.',
@@ -78,6 +92,13 @@ const EXTRACTION_PROMPT = [
   'Set date and time to the moment the user must act. Use null for the one the screenshot does not give.',
   'Set note to one short line from the screenshot with useful detail, otherwise null.',
   'Every reminder must carry a title.',
+  'Note rules.',
+  'Set noteText to the text of the content, copied exactly from the screenshot in reading order. Keep the line breaks. Do not translate, correct, or shorten it.',
+  'Leave out the parts of the app around the content: the status bar, the title bar with the name of the app, menus, buttons, tab names, and ads.',
+  'Copy at most about 3,000 characters. When the screenshot has more text, copy the first part and stop at the end of a line.',
+  'Set noteTitle to the heading of the content when it has one. Otherwise write a short title in the language of the text that says what the text is about. Keep it under 60 characters. The title bar at the top names the app: do not use it as noteTitle.',
+  'Set noteLinks to every web link of the content, at most five: each link that starts with "http://" or "https://", and each web address with no scheme, such as "example.org/page". Copy each one exactly. Leave out only a link that is cut off, such as one that ends with "…".',
+  'Every note must carry a noteText or a link.',
   'Do not include analysis, reasoning, or extra prose.',
 ].join(' ');
 
@@ -89,14 +110,32 @@ const KIND_LABEL: Record<WireKind, string> = {
   contact: 'a contact',
   task: 'a task',
   reminder: 'a reminder',
+  note: 'a note',
+};
+
+/**
+ * What "the screenshot holds that kind" means, for a kind where the rules of
+ * the open prompt do not say it.
+ *
+ * A note is the last choice of the open prompt. So for an invitation the model
+ * read "this is an event" as "this holds no note", and a switch to a note
+ * answered "nothing found". The user who picks "Note" wants the words of the
+ * screenshot, whatever else it holds.
+ */
+const FORCED_KIND_MEANING: Partial<Record<WireKind, string>> = {
+  note: 'For this request every screenshot with readable text holds a note, also when the text is an invitation, a contact, a place, a task, or a reminder: the note is that text, copied by the note rules.',
 };
 
 /** The prompt for a kind the user picked. The rules of that kind stay the same. */
 function forcedKindPrompt(kind: WireKind): string {
   return [
+    // Said first and last. With seven kinds the prompt is long, and the model
+    // followed the rules that choose a kind when the request came only last.
+    `The user asked for ${KIND_LABEL[kind]}.`,
     EXTRACTION_PROMPT,
     `The user asked for ${KIND_LABEL[kind]}. Extract that kind only.`,
     `This request overrides the rules above that choose one kind over another: when the screenshot holds ${KIND_LABEL[kind]}, set kind to ${kind}, also when another kind fits the screenshot better.`,
+    ...(FORCED_KIND_MEANING[kind] ? [FORCED_KIND_MEANING[kind]] : []),
     `Set kind to unsupported when the screenshot does not hold ${KIND_LABEL[kind]}.`,
     'Leave alternativeKinds empty.',
   ].join(' ');
@@ -300,7 +339,9 @@ export class LangChainAnalysisAgent implements AnalysisAgent {
       const model = new ChatGoogle(this.model, {
         apiKey: this.apiKey,
         temperature: 0,
-        maxOutputTokens: 2_048,
+        // A note copies the text of the screenshot: up to about 3,000
+        // characters, which is more than the fields of every other kind.
+        maxOutputTokens: 4_096,
       });
       const agent = createAgent({
         model,
@@ -320,7 +361,16 @@ export class LangChainAnalysisAgent implements AnalysisAgent {
       }
       return parsed.data;
     } catch (error) {
-      console.error({ error: error as Error });
+      // Not the whole error: the message of an answer that could not be parsed
+      // can hold text the model read from the screenshot, and that is private
+      // user data. So the message is logged only for the errors in
+      // `SAFE_ERROR_NAMES`.
+      const { name, message } = error as Error;
+      console.error({
+        agentError: name,
+        status: this.readStatus(error) ?? this.readStatusCode(error),
+        message: SAFE_ERROR_NAMES.has(name) ? message : undefined,
+      });
       throw error;
     }
   }
@@ -341,6 +391,15 @@ export class LangChainAnalysisAgent implements AnalysisAgent {
       error instanceof Error &&
       (error.name === 'AbortError' || error.name === 'TimeoutError')
     );
+  }
+
+  /** `RequestError` of `@langchain/google` names its HTTP status `statusCode`. For the log only. */
+  private readStatusCode(error: unknown): number | null {
+    if (!error || typeof error !== 'object' || !('statusCode' in error)) {
+      return null;
+    }
+    const status = (error as { statusCode?: unknown }).statusCode;
+    return typeof status === 'number' ? status : null;
   }
 
   private readStatus(error: unknown): number | null {

@@ -4,6 +4,7 @@ package com.dong.remna.core.common
 
 import com.dong.remna.core.testing.SavedItemFixtures.contact
 import com.dong.remna.core.testing.SavedItemFixtures.event
+import com.dong.remna.core.testing.SavedItemFixtures.note
 import com.dong.remna.core.testing.SavedItemFixtures.place
 import com.dong.remna.core.testing.SavedItemFixtures.word
 import org.junit.Assert.assertEquals
@@ -55,6 +56,24 @@ class LibraryGroupingTest {
         assertEquals(listOf(lumen), filterSavedItems(all, LibraryFilter.All, "HANG BAC"))
         assertEquals(listOf(lumen), filterSavedItems(all, LibraryFilter.All, "egg"))
         assertEquals(emptyList<Any>(), filterSavedItems(all, LibraryFilter.Calendar, "lumen"))
+    }
+
+    /** A person often remembers a word of the text or the name of the website. */
+    @Test
+    fun `filters notes, and searches a note by title, text and link`() {
+        val oats = note(
+            "9",
+            title = "Overnight oats",
+            text = "½ cup rolled oats\nMix, then chill.",
+            links = listOf("https://example.com/breakfast"),
+        )
+        val all = items + oats
+
+        assertEquals(listOf(oats), filterSavedItems(all, LibraryFilter.Note, ""))
+        assertEquals(listOf(oats), filterSavedItems(all, LibraryFilter.All, "overnight"))
+        assertEquals(listOf(oats), filterSavedItems(all, LibraryFilter.All, "CHILL"))
+        assertEquals(listOf(oats), filterSavedItems(all, LibraryFilter.All, "example.com"))
+        assertEquals(emptyList<Any>(), filterSavedItems(all, LibraryFilter.Place, "oats"))
     }
 
     /** A phone number is how a person often remembers a contact, so it is searchable. */

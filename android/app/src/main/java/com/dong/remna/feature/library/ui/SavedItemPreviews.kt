@@ -77,5 +77,14 @@ internal object SavedItemPreviews {
         calendarEventId = "88",
     )
 
+    // Invented values. The domain is example.com.
+    val note = SavedItem.Note(
+        id = "note-1",
+        title = "Overnight oats",
+        text = "½ cup rolled oats\n½ cup milk\n1 tbsp chia seeds\nMix, then chill overnight.",
+        links = listOf("https://example.com/overnight-oats"),
+        createdAt = Instant.parse("2026-09-08T00:00:00.000Z"),
+    )
+
     val items: List<SavedItem> = listOf(event, word)
 }

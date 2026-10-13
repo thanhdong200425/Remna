@@ -77,6 +77,7 @@ private val FILTERS = listOf(
     LibraryFilter.Contact to R.string.library_filter_contacts,
     LibraryFilter.Task to R.string.library_filter_tasks,
     LibraryFilter.Reminder to R.string.library_filter_reminders,
+    LibraryFilter.Note to R.string.library_filter_notes,
 )
 
 /**
@@ -260,6 +261,8 @@ private fun LibraryUiState.noMatchMessage(): Int = when {
         LibraryFilter.Task -> R.string.library_no_tasks
 
         LibraryFilter.Reminder -> R.string.library_no_reminders
+
+        LibraryFilter.Note -> R.string.library_no_notes
 
         // Not reached: with no query and no kind filter, a library that holds anything shows it.
         LibraryFilter.All -> R.string.library_no_match_search

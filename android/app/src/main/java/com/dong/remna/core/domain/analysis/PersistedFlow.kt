@@ -2,6 +2,7 @@ package com.dong.remna.core.domain.analysis
 
 import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.domain.contact.ContactDraft
+import com.dong.remna.core.domain.note.NoteDraft
 import com.dong.remna.core.domain.place.PlaceDraft
 import com.dong.remna.core.domain.reminder.ReminderDraft
 import com.dong.remna.core.domain.task.TaskDraft
@@ -30,6 +31,9 @@ enum class AnalysisKind {
 
     @SerialName("reminder")
     Reminder,
+
+    @SerialName("note")
+    Note,
 }
 
 /**
@@ -181,6 +185,19 @@ sealed interface DraftAnalysis {
         val draft: ReminderDraft,
     ) : DraftAnalysis {
         override val kind: AnalysisKind get() = AnalysisKind.Reminder
+    }
+
+    /** Like [Place]: the user's edits are inside [draft]. A note has one card and no list. */
+    @Serializable
+    @SerialName("note")
+    data class Note(
+        override val reused: Boolean = false,
+        override val analysisId: String,
+        override val expiresAt: String,
+        override val alternativeKinds: List<AnalysisKind> = emptyList(),
+        val draft: NoteDraft,
+    ) : DraftAnalysis {
+        override val kind: AnalysisKind get() = AnalysisKind.Note
     }
 }
 

@@ -31,6 +31,13 @@ class DemoStepTest {
         assertEquals(DemoStep(3, 3), DemoStep.shareGuide(DemoStep.totalFor(AnalysisKind.Place)))
     }
 
+    /** No sample is a note. This is the demo of a sample that the AI reads as a note. */
+    @Test
+    fun `a demo that ends with a note has three steps`() {
+        assertEquals(DemoStep(2, 3), DemoStep.ReviewItem)
+        assertEquals(DemoStep(3, 3), DemoStep.shareGuide(DemoStep.totalFor(AnalysisKind.Note)))
+    }
+
     @Test
     fun `a demo that ends with a contact has three steps`() {
         assertEquals(DemoStep(2, 3), DemoStep.ReviewContact)

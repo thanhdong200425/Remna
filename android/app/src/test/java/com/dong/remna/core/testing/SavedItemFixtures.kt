@@ -4,6 +4,7 @@ package com.dong.remna.core.testing
 
 import com.dong.remna.core.data.library.CalendarItemDto
 import com.dong.remna.core.data.library.ContactItemDto
+import com.dong.remna.core.data.library.NoteItemDto
 import com.dong.remna.core.data.library.PlaceItemDto
 import com.dong.remna.core.data.library.ReminderItemDto
 import com.dong.remna.core.data.library.SavedItemEnvelopeDto
@@ -177,6 +178,31 @@ object SavedItemFixtures {
         screenshot = screenshot,
     )
 
+    /** Invented values. The domain is example.com. */
+    fun note(
+        id: String,
+        title: String? = "Note $id",
+        text: String? = "½ cup oats\n½ cup milk",
+        links: List<String> = listOf("https://example.com/overnight-oats"),
+        createdAt: String = "2026-09-08T00:00:00.000Z",
+    ): SavedItem.Note = SavedItem.Note(
+        id = id,
+        title = title,
+        text = text,
+        links = links,
+        createdAt = Instant.parse(createdAt),
+    )
+
+    fun noteDto(id: String, title: String? = "Note $id", createdAt: String = "2026-09-08T00:00:00.000Z"): NoteItemDto =
+        NoteItemDto(
+            id = id,
+            title = title,
+            text = "½ cup oats\n½ cup milk",
+            links = listOf("https://example.com/overnight-oats"),
+            createdAt = createdAt,
+            screenshot = null,
+        )
+
     fun placeDto(
         id: String,
         name: String? = "Place $id",
@@ -237,6 +263,11 @@ object SavedItemFixtures {
     fun envelope(dto: ReminderItemDto): SavedItemEnvelopeDto = SavedItemEnvelopeDto(
         kind = "reminder",
         item = JSON.encodeToJsonElement(ReminderItemDto.serializer(), dto).jsonObject,
+    )
+
+    fun envelope(dto: NoteItemDto): SavedItemEnvelopeDto = SavedItemEnvelopeDto(
+        kind = "note",
+        item = JSON.encodeToJsonElement(NoteItemDto.serializer(), dto).jsonObject,
     )
 
     /** The same instance the app decodes responses with. */

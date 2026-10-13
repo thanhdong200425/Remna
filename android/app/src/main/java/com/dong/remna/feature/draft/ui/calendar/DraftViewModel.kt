@@ -164,6 +164,7 @@ constructor(
                     is DraftAnalysis.Contact,
                     is DraftAnalysis.Task,
                     is DraftAnalysis.Reminder,
+                    is DraftAnalysis.Note,
                     -> finish(DraftEvent.Left)
 
                     is DraftAnalysis.Calendar -> _uiState.update { state ->

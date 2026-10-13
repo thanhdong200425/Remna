@@ -138,7 +138,7 @@ class HomeScreenTest {
 
         compose.onNodeWithText("Choose screenshot").assertIsDisplayed()
         compose.onNodeWithText(
-            "Turn a screenshot into an event, a word, a place, a contact, a task or a reminder.",
+            "Turn a screenshot into an event, a word, a place, a contact, a task, a reminder or a note.",
         ).assertIsDisplayed()
     }
 

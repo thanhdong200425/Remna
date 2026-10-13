@@ -30,6 +30,7 @@ import com.dong.remna.core.domain.calendar.NewCalendarEvent
 import com.dong.remna.core.domain.calendar.PruneResult
 import com.dong.remna.core.domain.contact.ContactCard
 import com.dong.remna.core.domain.contact.ContactDraft
+import com.dong.remna.core.domain.note.NoteDraft
 import com.dong.remna.core.domain.place.PlaceCard
 import com.dong.remna.core.domain.place.PlaceDraft
 import com.dong.remna.core.domain.reminder.ReminderCard
@@ -453,6 +454,26 @@ constructor(
         val analysis = current.analysis as? DraftAnalysis.Reminder
             ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("No reminder to confirm.")))
         finalizeAndClear(current) { api.finalizeReminder(analysis.analysisId, card.toBody()) }
+    }
+
+    /** The note twin of [updatePlaceDraft]. A note has one card, so a changed draft is an edit. */
+    override suspend fun updateNoteDraft(draft: NoteDraft): AppResult<Unit> = writeLock.withLock {
+        val current = dataStore.read()
+        val analysis = current.analysis as? DraftAnalysis.Note ?: return AppResult.Success(Unit)
+        dataStore.write(
+            current.copy(
+                analysis = analysis.copy(draft = draft),
+                draftEdited = current.draftEdited || draft != analysis.draft,
+            ),
+        )
+    }
+
+    /** One call, then clear, like [confirmTask]. */
+    override suspend fun confirmNote(draft: NoteDraft): AppResult<String> = writeLock.withLock {
+        val current = dataStore.read()
+        val analysis = current.analysis as? DraftAnalysis.Note
+            ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("No note to confirm.")))
+        finalizeAndClear(current) { api.finalizeNote(analysis.analysisId, draft.toBody()) }
     }
 
     /**

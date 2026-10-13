@@ -30,7 +30,8 @@ class ReviewTaskScreenTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val report = TaskCard(title = "Send the report", dueDate = "2026-10-16", dueTime = "17:00", note = "Ask Lan")
+    private val report =
+        TaskCard(title = "Send the report", dueDate = "2026-10-16", dueTime = "17:00", note = "Ask Lan")
     private val milk = TaskCard(title = "Buy milk")
     private val loaded = ReviewTaskUiState(draft = TaskDraft(listOf(report, milk), timeZone = "Asia/Ho_Chi_Minh"))
 

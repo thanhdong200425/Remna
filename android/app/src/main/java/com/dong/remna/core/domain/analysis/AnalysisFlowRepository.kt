@@ -6,6 +6,7 @@ import com.dong.remna.core.domain.calendar.ConfirmOutcome
 import com.dong.remna.core.domain.calendar.PruneResult
 import com.dong.remna.core.domain.contact.ContactCard
 import com.dong.remna.core.domain.contact.ContactDraft
+import com.dong.remna.core.domain.note.NoteDraft
 import com.dong.remna.core.domain.place.PlaceCard
 import com.dong.remna.core.domain.place.PlaceDraft
 import com.dong.remna.core.domain.reminder.ReminderCard
@@ -242,6 +243,22 @@ interface AnalysisFlowRepository {
 
     /** Saves the reviewed reminder and clears the flow, like [confirmTask]. */
     suspend fun confirmReminder(card: ReminderCard): AppResult<String>
+
+    /**
+     * Stores the note draft as the review screen has it. The note twin of [updatePlaceDraft]. A
+     * note has one card, so every change of the draft is an edit.
+     *
+     * A no-op when the flow holds no note analysis.
+     */
+    suspend fun updateNoteDraft(draft: NoteDraft): AppResult<Unit>
+
+    /**
+     * Saves the reviewed note and clears the flow, like [confirmPlace]. The link rows go to the
+     * server as the screen has them, so the server can name a wrong row.
+     *
+     * @return the saved item's id.
+     */
+    suspend fun confirmNote(draft: NoteDraft): AppResult<String>
 
     /**
      * Drops a flow whose server-side draft has expired, and says what it had to throw away.

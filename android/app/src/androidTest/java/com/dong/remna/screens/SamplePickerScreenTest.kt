@@ -44,7 +44,7 @@ class SamplePickerScreenTest {
         compose.onNodeWithText("Skip").assertDoesNotExist()
     }
 
-    /** The picker lists only the kinds that work in this build. The intro shows all six. */
+    /** The picker lists only the kinds that have a sample. The intro shows all seven. */
     @Test
     fun aKindWithNoSampleHasNoTile() {
         setScreen(fromChecklist = false)

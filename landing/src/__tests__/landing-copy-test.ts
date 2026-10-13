@@ -47,17 +47,19 @@ describe("landing page product boundaries", () => {
     );
   });
 
-  it("says which kinds work in the current build", () => {
+  // Every kind the page shows works in the app since step 5. No answer may still say that
+  // notes are in development.
+  it("says that all seven kinds work in the current build", () => {
     const answers = landingCopy.en.privacy.faq.map(([, answer]) => answer);
 
     expect(
       answers.some(
         (answer) =>
-          answer.includes(
-            "Events, words, places, contacts, tasks and reminders work in the current build",
-          ) && answer.includes("Notes are in development"),
+          answer.includes("events, words, places, contacts, tasks, reminders and notes") &&
+          answer.includes("All seven work in the current build"),
       ),
     ).toBe(true);
+    expect(answers.some((answer) => answer.includes("Notes are in development"))).toBe(false);
   });
 
   it("has the same entries in both languages", () => {

@@ -5,6 +5,7 @@ import com.dong.remna.core.data.analysis.CalendarReserveResponseDto
 import com.dong.remna.core.data.analysis.ContactBodyDto
 import com.dong.remna.core.data.analysis.FinalizeCalendarDto
 import com.dong.remna.core.data.analysis.FinalizeEnvelopeDto
+import com.dong.remna.core.data.analysis.NoteBodyDto
 import com.dong.remna.core.data.analysis.PlaceBodyDto
 import com.dong.remna.core.data.analysis.ReminderBodyDto
 import com.dong.remna.core.data.analysis.ReservationDraftDto
@@ -200,6 +201,20 @@ class FakeRemnaApi(private val journal: TestJournal? = null) : RemnaApi {
         finalizedReminders += body
         finalizeReminderFailure?.let { throw it }
         return finalizeReminderResponse
+    }
+
+    var finalizeNoteResponse: FinalizeEnvelopeDto = FinalizeEnvelopeDto(
+        outcome = "existing_item",
+        item = SavedItemRefDto(id = "note-1"),
+    )
+    var finalizeNoteFailure: Throwable? = null
+    val finalizedNotes = mutableListOf<NoteBodyDto>()
+
+    override suspend fun finalizeNote(analysisId: String, body: NoteBodyDto): FinalizeEnvelopeDto {
+        journal?.record("finalizeNote")
+        finalizedNotes += body
+        finalizeNoteFailure?.let { throw it }
+        return finalizeNoteResponse
     }
 
     // The library. The list defaults to empty, which is a fresh install.

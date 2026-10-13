@@ -35,7 +35,7 @@ kotlinx.serialization, OkHttp 5, DataStore Preferences, Coil 3, Spotless/ktlint,
 
 ## Scope
 
-In: Calendar, Vocabulary, Place, Contact, Task and Reminder flows on Android, authentication UX
+In: Calendar, Vocabulary, Place, Contact, Task, Reminder and Note flows on Android, authentication UX
 (email, email code, Google), and onboarding (the intro before Sign in, a sample demo, the share
 guide, the Home checklist).
 Out, unless the user expands it: analytics, crash reporting, CI for this app, backend deployment,

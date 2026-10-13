@@ -152,8 +152,15 @@ constructor(
                 }
                 val event = when (item) {
                     is SavedItem.Task -> item.calendarEvent()
+
                     is SavedItem.Reminder -> item.calendarEvent()
-                    is SavedItem.Event, is SavedItem.Word, is SavedItem.Place, is SavedItem.Contact -> null
+
+                    is SavedItem.Event,
+                    is SavedItem.Word,
+                    is SavedItem.Place,
+                    is SavedItem.Contact,
+                    is SavedItem.Note,
+                    -> null
                 } ?: return@withLock AppResult.Failure(
                     DomainError.Unknown(IllegalStateException("This item has no calendar event.")),
                 )

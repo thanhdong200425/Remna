@@ -72,9 +72,9 @@ claude --resume Set-up-vps
 
 - A new install opens on three intro pages, before Sign in. They say what goes in (a screenshot),
   what Remnas finds (seven kinds), and where the result goes (an app the user already has).
-- The intro names seven kinds: event, word, place, contact, task, reminder and note. Note is the
-  one this build cannot make yet. The user chose to show every kind in the intro. The sample
-  picker lists only the kinds that work.
+- The intro names seven kinds: event, word, place, contact, task, reminder and note. All seven
+  work since step 5 (2026-10-13). The user chose to show every kind in the intro. The sample
+  picker lists only the kinds that have a sample: an event and a word.
 - After the first sign-in, the user picks a sample screenshot: an event poster, or a sentence with
   a new word. Both samples are synthetic images that the app draws.
 - Remnas analyzes the sample with the real AI, like a real screenshot. Each screen of this demo
@@ -136,9 +136,9 @@ flowchart TD
 
 ## Planned for v2: more categories
 
-**Status:** Planned. Decided on 2026-10-10. Steps 1a, 1b, 2, 3 and 4 are built.
+**Status:** Built. Decided on 2026-10-10. Steps 1a, 1b, 2, 3, 4 and 5 are built, so all seven kinds work.
 
-Everything above this section describes what the user sees in v1, and that has not changed. This section records product decisions for the next version.
+Everything above this section describes what the user sees in v1. One rule of it changed in step 5: a screenshot with readable text and no other kind is not "unsupported" any more. It becomes a note. This section records product decisions for the next version.
 
 Step 1a (built on 2026-10-10) changed how items are stored and served. It changed no behavior:
 
@@ -182,12 +182,34 @@ Step 4 (built on 2026-10-12) adds two kinds, a task and a reminder:
 - `yarn eval:kinds` has 16 new cases: 6 tasks, 6 reminders and 4 hard ones. That makes 52. Last run (gemini-3.1-flash-lite): chosen kind 51 of 52 and forced kind 24 of 25, each miss a Gemini timeout; every draft that came back had no mistake.
 - The forced-kind prompt says that the kind the user asked for wins over the rules that choose a kind. Without it, a switch from an event to a place or a contact answered "event" in 7 of 25 cases.
 
+Step 5 (built on 2026-10-13) adds one kind, a note. It is the last kind of this plan:
+
+- A screenshot with readable text and none of the six other kinds becomes a note: a title, the text, and up to 5 links. Before step 5 such a screenshot answered "not supported".
+- The AI copies the text of the screenshot letter for letter, and it writes only the title. Code, a password and a recipe stay exact.
+- A note is the last choice of the AI. Every screenshot that gave another kind before still gives that kind.
+- "Note" is never a chip next to another kind. It is always in the "More" sheet, and a switch to it gives a note for every screenshot with text.
+- "Not supported" stays only for a screenshot with no text worth keeping (a photo, a game, a screen with only the controls of an app), or one the AI cannot read.
+- A draft holds one note, with no list of candidates. The review screen has a title field, a text field, and one field per link.
+- A saved note has "Send to a notes app": the Android share sheet with the title, the text and the links. A tap on a link opens the browser. The user can select a part of the text and copy it.
+- The library has an eighth chip, "Notes". The kind has the colour olive.
+- The server and the app accept only `http` and `https` links. The app opens a saved link, and the text can come from a screenshot that another person wrote.
+- The answer of the AI can be 4,096 output tokens long (2,048 before), because a copied text is longer than the fields of the other kinds.
+- `yarn eval:kinds` has 12 new cases: 7 notes, 1 screen with only the names of buttons, and 4 hard ones. One old case, a receipt, moved from "not supported" to a note. That makes 64.
+- Three rules came from the test set and from the check on a phone, all on 2026-10-13:
+  - A text that names a venue and says something about it is a place and not a note. Without this rule, a short review of a cafe became a note.
+  - The prompt of a switch names the asked kind in its first line and in its last lines. With seven kinds the prompt is long, and with the request only at the end a switch to "Place" answered "Event" in 4 of 13 cases.
+  - For a switch to "Note", every screenshot with readable text holds a note. Without this rule, a switch from an invitation to a note answered "nothing found", because the AI read "this is an event" as "this holds no note".
+- Last full run (gemini-3.1-flash-lite, 63 cases, before the third rule and its case): chosen kind 63 of 63, forced kind 31 of 31. Drafts with no mistake: event 26 of 26, word 12 of 13, place 15 of 15, contact 11 of 11, task 10 of 10, reminder 9 of 9, note 10 of 11. The word mistake was the sentence of one switch, and it is fixed: the first line of the switch prompt is shorter now. The note mistake is a title (see "Open questions").
+- The first line of a switch and the third rule were checked on the 8 cases they change, and all 8 passed. A full run with them stopped at about case 48 of 64: the Gemini key of `.env` answered 429 "quota exceeded". Every call before that gave the same result as the run above.
+- Checked on the Pixel 10 Pro XL emulator on 2026-10-13, with synthetic screenshots: a recipe becomes a note, the title can be changed, Save, the link opens the browser, the share sheet shows the note text, the "Notes" chip shows the note, a screen with only button names gives "Nothing to save in this one", and Delete.
+- Still open, because the Gemini key (500 requests per day) was used up: one full run of the test set with the final prompt, and the switch from an event to a note on a phone. The switch failed on the phone before the third rule, and after the rule it passed only in the test set.
+
 The landing page (`landing/`) names all seven kinds since 2026-10-12:
 
-- It shows the seven kinds the same way, like the Android intro. Its FAQ says that events, words, places, contacts, tasks and reminders work in the current build, and that notes are in development.
+- It shows the seven kinds the same way, like the Android intro. Its FAQ says that all seven work in the current build (since 2026-10-13).
 - The order is the hero, the problem, a pinned scroll story, the use cases, privacy and the FAQ, then the waitlist. The story follows one reminder screenshot in five steps: shared from the Share menu, read, found as a reminder, filled into a draft, and sent to an app. It replaced the "How it works" section on 2026-10-12, and the "How it works" link opens it.
 - The "Use cases" section has one row per kind: an example screenshot, what Remnas makes, and the app from the "Goes to" column below.
-- The demo has one tab per kind. The reminder tab uses the fields of the app: a title, a date and a time. The place, contact, task and note tabs still use the fields written for the page.
+- The demo has one tab per kind. The reminder tab uses the fields of the app: a title, a date and a time. So does the note tab: a title, the text and a link. The place, contact and task tabs still use the fields written for the page.
 
 ### Direction
 
@@ -250,7 +272,7 @@ The landing page (`landing/`) names all seven kinds since 2026-10-12:
 | Which kind the AI picks first | A date for something to attend is an event. A business card, a profile or a signature is a contact. A venue or an address with no date is a place. |
 | When "Place" and "Contact" are chips | "Place" when the screenshot gives a street address or names a venue that a map can find (a cafe, a concert hall; not a room). "Contact" when it gives a phone number or an email address. Every other kind is in the "More" sheet. |
 | Colours of the two kinds | Place: moss green (`#E2EFD9` with `#2F5220`). Contact: violet (`#E9E6F7` with `#36297A`). The user picked them from three rendered sets on 2026-10-12. |
-| Library filter | One chip per kind: All, Events, Words, Places, Contacts. The row scrolls sideways. Step 4 adds Tasks and Reminders. |
+| Library filter | One chip per kind: All, Events, Words, Places, Contacts, Tasks, Reminders, Notes. The row scrolls sideways. |
 | Task and reminder: one kind or two | Two kinds. A task is something to do, with only a deadline or no date. A reminder is something to do at an exact time, or text that says "remind me". Decided on 2026-10-12. |
 | Fields of a task | Title, due date, due time, note. A task needs a title. A due time needs a due date. |
 | Fields of a reminder | Title, date, time, note. A reminder needs a title, a date and a time. |
@@ -265,11 +287,24 @@ The landing page (`landing/`) names all seven kinds since 2026-10-12:
 | Calendar event of a task or a reminder later | When it exists, the button is "Open in calendar". The item screen checks that it still exists when it opens and when the user comes back. If the user deleted it in the calendar, "Add to calendar" comes back. A delete in Remnas deletes the calendar event first, like a saved event. |
 | A reminder time that has passed | The review screen says "This time has passed". Save still works. |
 | Colours of task and reminder | Task: terracotta (`#FBE3D6` with `#7A3412`). Reminder: plum (`#F6E1EC` with `#6E1F4B`). The user picked them from three rendered sets on 2026-10-12. |
-| Seven kinds in the intro and on the landing page | They name event, word, place, contact, task, reminder and note. Note is not built yet. Updated on 2026-10-12, after step 4. |
+| Seven kinds in the intro and on the landing page | They name event, word, place, contact, task, reminder and note. All seven work since step 5 (2026-10-13). |
+| Fields of a note | Title, text, links. A note needs a text or a link. The title can be empty: the library row then shows the first line of the text, or the first link. Decided on 2026-10-13. |
+| When a screenshot becomes a note | When no other kind fits and the screenshot has text worth keeping. A note is the last choice of the AI, so the six other kinds work as before. |
+| "Not supported" since step 5 | Only a screenshot with no text worth keeping (a photo, a game, a screen with only the controls of an app), or one the AI cannot read. |
+| Text of a note | The AI copies the words of the screenshot and leaves out the parts of the app around them (status bar, title bar, menus, buttons, ads). It writes only the title, in the language of the text. No summary. |
+| "Note" as a chip | Never next to another kind: almost every screenshot has text, so the chip would be on every draft. "Note" is always in the "More" sheet. |
+| Several notes on one screenshot | One note per screenshot, with no list to choose from. A note is the text of the whole screenshot. |
+| Limits of a note | Title 200 characters, text 4,000, a link 2,000, at most 5 links. The server cuts a longer text of the AI at 4,000 and does not refuse it. The screenshot stays with the item. |
+| What a link is | `http://`, `https://` or no scheme, then a host with a dot, with no space and no `user@host` form. The app and the server use the same rule. Every other scheme (`javascript:`, `intent:`, `file:`) is refused, because the app opens the link. |
+| A link with no scheme | The server stores it with `https://`. |
+| A bad link | One from the AI is dropped. One from the user is an error on its row, and Save does not go on. |
+| Hand-off of a note | "Send to a notes app": the Android share sheet with plain text. The text is the title, an empty line, the text, an empty line, then each link that the text does not already show. A tap on a link row opens the browser. No "Copy" button: the share sheet has one, and the text on the saved note can be selected. |
+| A link that is not a web link in the database | The row shows it and a tap opens nothing. The app checks each link again before it opens it. |
+| Colour of a note | Olive (`#EEF0C4` with `#454A0C`). The user picked it from three rendered sets on 2026-10-13. |
 
 ### Categories
 
-The "Goes to" column is decided. The "Hand-off" column is decided for the four kinds that are built and for tasks and reminders. For notes it is a proposal and is not approved yet.
+The "Goes to" column and the "Hand-off" column are decided, and all seven kinds are built.
 
 | Category | Example screenshot | Goes to | Hand-off |
 | --- | --- | --- | --- |
@@ -277,21 +312,21 @@ The "Goes to" column is decided. The "Hand-off" column is decided for the four k
 | Vocabulary (shipped) | Sentence with a new word | Anki, and a text export for Quizlet and other apps | AnkiDroid content provider, text export. Built in step 2. |
 | Places (shipped) | Cafe from a social media post, address in a chat | Google Maps or any map app | `geo:` search intent, and a Google Maps web search with no map app. Built in step 3. |
 | Contacts (shipped) | Business card, email signature | Android Contacts | `ContactsContract.Intents.Insert` intent: the filled "new contact" form. Built in step 3. |
-| Tasks (planned) | "Send the report before Friday" | A to-do app or the calendar | `ACTION_SEND` text, and a direct calendar write when it has a due date. Google Tasks API later. Step 4. |
-| Reminders (planned) | "Call mom at 6 pm", "Take the medicine at 8:00" | The calendar or a reminder app | A direct calendar write with an alert at the time, and `ACTION_SEND` text. Step 4. |
-| Notes and links | Any useful text, link, or code | Any notes app | `ACTION_SEND` text intent |
+| Tasks (shipped) | "Send the report before Friday" | A to-do app or the calendar | `ACTION_SEND` text, and a direct calendar write when it has a due date. Google Tasks API later. Built in step 4. |
+| Reminders (shipped) | "Call mom at 6 pm", "Take the medicine at 8:00" | The calendar or a reminder app | A direct calendar write with an alert at the time, and `ACTION_SEND` text. Built in step 4. |
+| Notes and links (shipped) | Any useful text, link, or code | Any notes app, and the browser for a link | `ACTION_SEND` text, and `ACTION_VIEW` for a link. Built in step 5. |
 
-### Proposed, not approved yet
+### Build order and proposals
 
-These points come from the same discussion. They need approval before anyone builds them.
+The build order is done. The two points after it are proposals from the same discussion, and they still need approval.
 
 - Build order:
   - 1a: the `Item` table, the `/items` API, and one handler per kind. Built.
   - 1b: `alternativeKinds` in the AI output, the switch endpoint, and the chips. Built.
   - 2: vocabulary to Anki, and the text export. Built.
   - 3: places and contacts, and the `HandOff` type in the Android `domain` layer. Built.
-  - 4: tasks and reminders. Planned on 2026-10-12.
-  - 5: notes and links. It is last because it is the fallback kind.
+  - 4: tasks and reminders. Built.
+  - 5: notes and links. Built. It was last because it is the fallback kind.
 - AI calls: keep one call that classifies and extracts. Split it into two calls (classify, then extract) only if the test set shows lower accuracy.
 - Test set: 10–15 synthetic screenshots per category, to measure classification accuracy before and after each new kind. Step 1b built a first, smaller set: 20 screenshots for the two kinds that exist.
 
@@ -304,10 +339,15 @@ Decided on 2026-10-12. These two items are not part of a category step.
 
 ### Open questions
 
-- A sample for a place or a contact in the onboarding demo. Step 3 added none.
+- A sample for a place, a contact, a task, a reminder or a note in the onboarding demo. Steps 3, 4 and 5 added none.
 - A list of several items from one screenshot ("save all 5 cafes"). Today the user saves one.
 - A wrong row that only the server refuses shows the server text under the form, not under the row. The app has the same two rules, so this is rare.
 
+- The title of a note is sometimes the name in the title bar of the app, and not the heading of the content (1 of 11 note drafts in the test set). The prompt says not to use it. The user can change the title on the review screen.
+- The AI lists "Task" as a second kind for some reminders and emails (5 of 64 cases on 2026-10-13: a "Task" chip that the test set does not expect). The chosen kind is right in all of them. It is not known if step 5 changed this: the runs of step 4 did not record this number.
+- `readStatus` in `analysis-agent.service.ts` reads `error.status`, but the Gemini library names it `statusCode`. So a 429 or a 5xx answer of Gemini is not tried a second time, which the code means to do. Found on 2026-10-13, not changed in step 5.
+- An "add a link" button on the review screen of a note. Today it has one field per link the AI found, and one empty field when it found none.
+- A summary of a long text by the AI. Today a note holds the copied text, and at most 4,000 characters of it.
 - An editable sub-step list (a checklist) for a task. Step 4 has none.
 - A repeat for a reminder (daily, weekly). Step 4 has none.
 - "Send all to Anki" for many saved words at one time, and a file export for a library with more than about 1,000 words.

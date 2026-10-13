@@ -117,6 +117,7 @@ internal fun SwitchKindScreen(
                 AnalysisKind.Contact -> stringResource(R.string.switch_kind_title_contact)
                 AnalysisKind.Task -> stringResource(R.string.switch_kind_title_task)
                 AnalysisKind.Reminder -> stringResource(R.string.switch_kind_title_reminder)
+                AnalysisKind.Note -> stringResource(R.string.switch_kind_title_note)
                 null -> null
             },
             onLeadingClick = onBack,

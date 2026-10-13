@@ -145,6 +145,8 @@ class LibraryScreenTest {
         compose.onNodeWithText("Words").assertIsDisplayed()
         compose.onNodeWithText("Places").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Contacts").performScrollTo().assertIsDisplayed()
+        // The last chip of the row: the kind of step 5.
+        compose.onNodeWithText("Notes").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -162,6 +164,25 @@ class LibraryScreenTest {
         compose.onNodeWithText("Places", useUnmergedTree = true).assertTextNotCut()
         compose.onNodeWithText("Contacts").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Contacts", useUnmergedTree = true).assertTextNotCut()
+        compose.onNodeWithText("Notes").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Notes", useUnmergedTree = true).assertTextNotCut()
+    }
+
+    @Test
+    fun theNotesFilterHandsBackItsValueAndHasItsOwnEmptyLine() {
+        val chosen = mutableListOf<LibraryFilter>()
+        compose.setRemnaContent {
+            LibraryScreen(
+                uiState = LibraryUiState(filter = LibraryFilter.Note, savedCount = 2, loading = false),
+                onFilterChange = { chosen += it },
+            )
+        }
+
+        compose.onNodeWithText("No notes saved yet.").assertIsDisplayed()
+        compose.onNodeWithText("Notes").performScrollTo().assertIsSelected()
+        compose.onNodeWithText("Reminders").performScrollTo().performClick()
+
+        assertEquals(listOf(LibraryFilter.Reminder), chosen)
     }
 
     @Test

@@ -60,7 +60,10 @@ class TaskItemDetailScreenTest {
     fun theShareButtonHandsBackTheTitleTheDueLineAndTheNote() {
         val handOffs = mutableListOf<HandOff>()
         compose.setRemnaContent {
-            TaskItemDetailScreen(uiState = SavedItemDetailUiState(item = task, loading = false), onHandOff = { handOffs += it })
+            TaskItemDetailScreen(uiState = SavedItemDetailUiState(item = task, loading = false), onHandOff = {
+                handOffs +=
+                    it
+            })
         }
 
         compose.onNodeWithText("Send to a to-do app").performClick()
@@ -75,7 +78,9 @@ class TaskItemDetailScreenTest {
     fun addToCalendarCallsBack() {
         var adds = 0
         compose.setRemnaContent {
-            TaskItemDetailScreen(uiState = SavedItemDetailUiState(item = task, loading = false), onAddToCalendar = { adds++ })
+            TaskItemDetailScreen(uiState = SavedItemDetailUiState(item = task, loading = false), onAddToCalendar = {
+                adds++
+            })
         }
 
         compose.onNodeWithText("Add to calendar").performClick()
@@ -124,7 +129,9 @@ class TaskItemDetailScreenTest {
     fun deleteAsksAndSaysTheCalendarEventGoesToo() {
         var deletes = 0
         compose.setRemnaContent {
-            TaskItemDetailScreen(uiState = SavedItemDetailUiState(item = task, loading = false), onDelete = { deletes++ })
+            TaskItemDetailScreen(uiState = SavedItemDetailUiState(item = task, loading = false), onDelete = {
+                deletes++
+            })
         }
 
         compose.onNodeWithText("Delete task and screenshot").performClick()
@@ -153,7 +160,9 @@ class TaskItemDetailScreenTest {
     @Test
     fun theReminderScreenShowsItsMomentAndItsButtons() {
         compose.setRemnaContent {
-            ReminderItemDetailScreen(uiState = SavedItemDetailUiState(item = reminder.copy(calendarEventId = null), loading = false))
+            ReminderItemDetailScreen(
+                uiState = SavedItemDetailUiState(item = reminder.copy(calendarEventId = null), loading = false),
+            )
         }
 
         compose.onNodeWithText("Saved reminder").assertIsDisplayed()

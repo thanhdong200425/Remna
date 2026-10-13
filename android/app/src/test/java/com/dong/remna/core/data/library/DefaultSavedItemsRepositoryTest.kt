@@ -159,6 +159,22 @@ class DefaultSavedItemsRepositoryTest {
         assertEquals(listOf("w1"), repository.items.value.map { it.id })
     }
 
+    @Test
+    fun `a saved note is in the list, and deleting it is one call`() = runTest {
+        api.itemList = listOf(SavedItemFixtures.envelope(SavedItemFixtures.noteDto("n1")), word("w1"))
+        val repository = repository()
+        repository.refresh()
+        val note = repository.items.value.first()
+        assertTrue(note is SavedItem.Note)
+
+        // Remnas cannot know if the note is in a notes app, so it removes nothing there.
+        assertTrue(repository.delete(note) is AppResult.Success)
+
+        assertEquals(emptyList<String>(), calendars.deletedEventIds)
+        assertEquals(listOf("n1"), api.deletedItemIds)
+        assertEquals(listOf("w1"), repository.items.value.map { it.id })
+    }
+
     /** A backend that has gained a kind must still open in an app that predates it. */
     @Test
     fun `an item of an unknown kind is skipped`() = runTest {

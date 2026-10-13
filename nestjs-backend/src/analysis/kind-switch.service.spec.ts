@@ -82,6 +82,9 @@ const calendarExtraction = {
   contacts: [],
   tasks: [],
   reminders: [],
+  noteTitle: null,
+  noteText: null,
+  noteLinks: [],
 } as unknown as AgentExtraction;
 
 const vocabularyExtraction = {

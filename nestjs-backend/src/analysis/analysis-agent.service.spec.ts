@@ -138,6 +138,71 @@ describe(LangChainAnalysisAgent.name, () => {
     );
   });
 
+  // A note is the last choice of the open prompt, so every screenshot that
+  // gave a kind before step 5 still gives that kind. A forced extraction must
+  // still make a note from a screenshot that holds another kind.
+  it('keeps a note the last choice, and names it in a forced extraction', async () => {
+    const { agent, invoke } = stubbedAgent();
+
+    await agent.analyze(Buffer.from('img'), 'image/png', context);
+    await agent.analyzeAs('note', Buffer.from('img'), 'image/png', context);
+
+    const open = String(invoke.mock.calls[0][1]);
+    expect(open).toContain(
+      'Choose a note only when none of the six other kinds fits',
+    );
+    expect(open).toContain('Never list note as an alternative.');
+    expect(open).toContain('copied exactly from the screenshot');
+
+    const forced = String(invoke.mock.calls[1][1]);
+    expect(forced).toContain('The user asked for a note.');
+    expect(forced).toContain('set kind to note, also when another kind fits');
+  });
+
+  // Measured with `yarn eval:kinds` after the note rules made the prompt
+  // longer: with the request only in the last lines, a switch to a place
+  // answered "calendar" in 4 of 13 cases. With the request also in the first
+  // line, it answered a place in all of them.
+  it('says the asked kind first and last in a forced extraction', async () => {
+    const { agent, invoke } = stubbedAgent();
+
+    await agent.analyzeAs('place', Buffer.from('img'), 'image/png', context);
+
+    const forced = String(invoke.mock.calls[0][1]);
+    expect(forced.startsWith('The user asked for a place.')).toBe(true);
+    expect(forced.split('The user asked for a place.')).toHaveLength(3);
+    expect(forced.trimEnd().endsWith('Leave alternativeKinds empty.')).toBe(
+      true,
+    );
+  });
+
+  // Found on a phone on 2026-10-13: an invitation is an event, so the model
+  // said it holds no note, and a switch to "Note" answered "nothing found".
+  it('says that every screenshot with text holds a note, only when a note is asked for', async () => {
+    const { agent, invoke } = stubbedAgent();
+
+    await agent.analyzeAs('note', Buffer.from('img'), 'image/png', context);
+    await agent.analyzeAs('place', Buffer.from('img'), 'image/png', context);
+    await agent.analyze(Buffer.from('img'), 'image/png', context);
+
+    const meaning = 'every screenshot with readable text holds a note';
+    expect(String(invoke.mock.calls[0][1])).toContain(meaning);
+    expect(String(invoke.mock.calls[1][1])).not.toContain(meaning);
+    expect(String(invoke.mock.calls[2][1])).not.toContain(meaning);
+  });
+
+  // Before step 5 a text about a cafe could only be a place. With the note
+  // kind the model chose a note for it, until this rule said which one wins.
+  it('tells the model that a text about a venue is a place and not a note', async () => {
+    const { agent, invoke } = stubbedAgent();
+
+    await agent.analyze(Buffer.from('img'), 'image/png', context);
+
+    expect(String(invoke.mock.calls[0][1])).toContain(
+      'says something about it is a place and not a note',
+    );
+  });
+
   it('gives a forced extraction the same retry loop', async () => {
     const { agent, invoke } = stubbedAgent();
     const validate = jest.fn().mockImplementationOnce(() => {

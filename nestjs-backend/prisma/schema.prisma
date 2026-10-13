@@ -15,6 +15,7 @@ enum AnalysisKind {
   CONTACT
   TASK
   REMINDER
+  NOTE
 }
 
 enum AnalysisStatus {
@@ -88,8 +89,10 @@ model Item {
   payload        Json
   payloadVersion Int          @default(1)
   /// The id of this item in the other app. Calendar: the Android event id. Vocabulary: the Anki
-  /// note id, set after the item exists, and null for a word that is not in Anki. Place and
-  /// contact: always null, because Maps has no id and the Contacts form gives none back.
+  /// note id, set after the item exists, and null for a word that is not in Anki. Task and
+  /// reminder: the Android event id, set after the item exists, or null. Place, contact and
+  /// note: always null, because Maps and a notes app have no id and the Contacts form gives
+  /// none back.
   externalId     String?
   createdAt      DateTime     @default(now()) @db.Timestamptz(3)
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)

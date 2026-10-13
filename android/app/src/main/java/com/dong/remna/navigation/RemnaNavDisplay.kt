@@ -36,6 +36,7 @@ import com.dong.remna.feature.draft.ui.FlowMaintenanceViewModel
 import com.dong.remna.feature.draft.ui.navigation.ChooseWord
 import com.dong.remna.feature.draft.ui.navigation.Draft
 import com.dong.remna.feature.draft.ui.navigation.ReviewContact
+import com.dong.remna.feature.draft.ui.navigation.ReviewNote
 import com.dong.remna.feature.draft.ui.navigation.ReviewPlace
 import com.dong.remna.feature.draft.ui.navigation.ReviewReminder
 import com.dong.remna.feature.draft.ui.navigation.ReviewTask
@@ -154,6 +155,7 @@ private fun RemnaNavHost(
     val noContactFound = stringResource(R.string.switch_kind_not_found_contact)
     val noTaskFound = stringResource(R.string.switch_kind_not_found_task)
     val noReminderFound = stringResource(R.string.switch_kind_not_found_reminder)
+    val noNoteFound = stringResource(R.string.switch_kind_not_found_note)
     val draftExpired = stringResource(R.string.switch_kind_expired)
 
     LaunchedEffect(maintenanceViewModel) {
@@ -296,6 +298,7 @@ private fun RemnaNavHost(
                             AnalysisKind.Contact -> noContactFound
                             AnalysisKind.Task -> noTaskFound
                             AnalysisKind.Reminder -> noReminderFound
+                            AnalysisKind.Note -> noNoteFound
                         }
                         scope.launch { snackbarHostState.showSnackbar(message) }
                     },
@@ -347,6 +350,7 @@ private fun ResumePoint.destination(): NavKey = when (this) {
     ResumePoint.ReviewContact -> ReviewContact
     ResumePoint.ReviewTask -> ReviewTask
     ResumePoint.ReviewReminder -> ReviewReminder
+    ResumePoint.ReviewNote -> ReviewNote
     ResumePoint.SwitchKind -> SwitchKind
     ResumePoint.Preview, ResumePoint.None -> Preview
 }
@@ -363,6 +367,7 @@ private fun AnalysisKind.draftDestination(): NavKey = when (this) {
     AnalysisKind.Contact -> ReviewContact
     AnalysisKind.Task -> ReviewTask
     AnalysisKind.Reminder -> ReviewReminder
+    AnalysisKind.Note -> ReviewNote
 }
 
 /**

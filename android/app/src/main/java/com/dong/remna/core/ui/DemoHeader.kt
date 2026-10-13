@@ -57,7 +57,7 @@ data class DemoStep(val number: Int, val total: Int) {
         /** Preview, Review contact, share guide. The same case as [PLACE_TOTAL], for a contact. */
         const val CONTACT_TOTAL = 3
 
-        /** Preview, the review screen of a task or a reminder, share guide. The same case again. */
+        /** Preview, the review screen of a task, a reminder or a note, share guide. The same case again. */
         const val ITEM_TOTAL = 3
 
         /** Preview knows only which sample was picked, because nothing is analyzed yet. */
@@ -75,7 +75,7 @@ data class DemoStep(val number: Int, val total: Int) {
             AnalysisKind.Vocabulary -> WORD_TOTAL
             AnalysisKind.Place -> PLACE_TOTAL
             AnalysisKind.Contact -> CONTACT_TOTAL
-            AnalysisKind.Task, AnalysisKind.Reminder -> ITEM_TOTAL
+            AnalysisKind.Task, AnalysisKind.Reminder, AnalysisKind.Note -> ITEM_TOTAL
         }
 
         val EventDraft = DemoStep(number = 2, total = EVENT_TOTAL)
