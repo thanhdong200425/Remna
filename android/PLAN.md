@@ -63,8 +63,8 @@ com.dong.remna
 
 | Expo route | Compose destination | Feature | Notes |
 |---|---|---|---|
-| `app/index.tsx` | `Home` | library | Resume affordance, picker entry, recent items |
-| `app/library.tsx` | `Library` | library | Search, one filter chip per kind in a row that scrolls sideways, day grouping |
+| `app/index.tsx` | `Home` | library | The screenshot card with the resume affordance, "Up next" or the newest items, the Library tiles. Not a port any more since 2026-10-13: see "Home" below |
+| `app/library.tsx` | `Library(focusSearch, filter)` | library | Search, one filter chip per kind in a row that scrolls sideways, day grouping. `filter` is the chip that is chosen when the list opens: a Library tile of Home sets it |
 | `app/preview.tsx` | `Preview` | intake | Confirm before anything is uploaded |
 | `app/draft.tsx` | `Draft` | draft | Calendar card or vocabulary card by `analysis.kind` |
 | `app/choose-word.tsx` | `ChooseWord` | draft | Vocabulary only |
@@ -258,7 +258,8 @@ Each of these is Kotlin-in, Kotlin-out with a JUnit suite ported from its Jest c
 | `calendar-draft-validation.ts` | `core/common/CalendarDraftValidation.kt` | Field errors keyed by `CalendarField` |
 | `vocabulary-card-validation.ts` | `core/common/VocabularyCardValidation.kt` | `term` + `definition` required |
 | `candidate-highlighting.ts` | `core/common/SentenceSegmentation.kt` | Ported with the offsets map intact. Kotlin's `lowercase()` is not length-preserving either (Turkish `İ` → `i` + combining dot), so a lowered index cannot slice the original. |
-| `library-grouping.ts` | `core/common/LibraryGrouping.kt` | Search text, filter, two-bucket grouping. `countByKind` is **not** ported — nothing in Expo calls it |
+| `library-grouping.ts` | `core/common/LibraryGrouping.kt` | Search text, filter, two-bucket grouping. `countByKind` was added on 2026-10-13 for the Library tiles of Home. Expo has it and never calls it |
+| — | `core/common/UpcomingItems.kt` | **No Expo counterpart.** The rows of Home's "Up next". Added on 2026-10-13 |
 | `saved-item-display.ts` | `feature/library/ui/SavedItemDisplay.kt` | Title/subtitle per item kind. `savedItemHref` has no counterpart: navigation is a callback, and `RemnaNavDisplay` builds the destination |
 | `saved-items.ts` | `core/common/SavedItems.kt` | Merge both kinds, newest first |
 | `persisted-flow.ts` | `core/datastore` | Keep the **cross-field** rules: a vocabulary flow never carries `pendingFinalization`; a calendar flow never carries a selection. Dropping a stale draft is safe — the server purges within 24 h. |
@@ -449,6 +450,48 @@ Known limits:
 - The event sample asks for calendar permission in the first minute, because Save creates a real
   event.
 - No paywall step. The price is not decided.
+
+## Home
+
+Changed on 2026-10-13. The screen is not a port of the Expo Home any more. The user chose the
+layout from a drawing with two options, and picked the one with the tiles ("option A").
+
+| Question | Decision | Why |
+|---|---|---|
+| What does the card say? | One sentence, "Turn a screenshot into an action.", and one button | The headline was a list of the seven kinds, and it grew with every new kind. The intro pages say the same words just before the user gets to Home |
+| Where are the kinds now? | In the Library tiles: "All", then one tile per kind | A new kind is a new tile, not a longer sentence. The tiles also fill the screen of a new user |
+| What replaces "Recent"? | "Up next", or "Recently saved" when nothing is up next | "Recent" had the same three rows as the top of the Library tab |
+| What does a section with nothing in it show? | Nothing. The section is not there | The row "Your saved items will appear here." made Home look empty |
+| Is there a "See all"? | No | The "All" tile and the Library tab open the list |
+
+The sections, in order:
+
+- The header, and the "Get started" checklist while it shows. Both are as before.
+- The screenshot card. **Resume draft** is still its second button while a flow waits.
+- **Up next** — the saved events, reminders and tasks with a time that is still to come, the
+  soonest first, three rows at most (`upcomingItems` in `core/common/UpcomingItems.kt`).
+  - An event counts from its start. An event that has started is not in the list.
+  - A task with only a due date counts for that whole day. A task with no due date is never in
+    the list.
+  - The second line is "Today · 7:00 PM", "Tomorrow", or the date the library shows for a later
+    day. The day is counted in the zone of the item, like the time the row shows.
+  - The list reads only the items saved in Remnas. It does not read the calendar of the phone, so
+    it needs no permission.
+  - The time is taken when Home comes into view (`HomeViewModel.refresh`). No timer runs, so a
+    row can stay a little after its event started, until the user comes back to Home.
+- **Recently saved** — the three newest items. Only when "Up next" is empty.
+- **Library** — the tiles (`HomeLibraryGrid`). A tile has the colours of its kind (`kindTone`) and
+  the number of saved items of that kind. A tile with no item shows no number.
+  - A tap opens `Library(filter)`. `LibraryViewModel` takes the filter once, when it is created.
+    So a chip the user taps later stays chosen after a rotation, and after Back from an item.
+  - Four tiles in a row, or two when the longest word does not fit a quarter of the width. The
+    words are measured, so the font size of the user and the language both count.
+
+Known limits:
+
+- "Up next" has no row for an event that is running, and none for a task that is overdue.
+- The card keeps the soft blue of the app palette. A cobalt card with Peek was drawn as an extra
+  and is not built.
 
 ## Risks and open questions
 

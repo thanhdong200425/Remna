@@ -2,11 +2,13 @@ package com.dong.remna.navigation
 
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
+import com.dong.remna.core.common.LibraryFilter
 import com.dong.remna.core.designsystem.components.RemnaNavTab
 import com.dong.remna.feature.library.ui.navigation.CalendarItemDetail
 import com.dong.remna.feature.library.ui.navigation.Home
 import com.dong.remna.feature.library.ui.navigation.Library
 import com.dong.remna.feature.profile.ui.navigation.Profile
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -40,6 +42,27 @@ class TabBackStackTest {
         backStack.openTab(RemnaNavTab.Profile)
 
         assertEquals(listOf(Home, Profile), backStack.toList())
+    }
+
+    /** A Library tile of Home opens the list on its own chip, directly on Home like the tab. */
+    @Test
+    fun `a Library tile opens the list with its filter, and All is the Library tab`() {
+        backStack.openLibrary(LibraryFilter.Task)
+        assertEquals(listOf(Home, Library(filter = LibraryFilter.Task)), backStack.toList())
+
+        // Another tile replaces the list. It does not put a second list behind Back.
+        backStack.openLibrary(LibraryFilter.All)
+        assertEquals(listOf(Home, Library(focusSearch = false)), backStack.toList())
+    }
+
+    /** The back stack is saved as text when Android stops the app, so the key must keep its filter. */
+    @Test
+    fun `a Library key keeps its filter when it is saved and read again`() {
+        val key = Library(focusSearch = true, filter = LibraryFilter.Reminder)
+
+        val saved = Json.encodeToString(Library.serializer(), key)
+
+        assertEquals(key, Json.decodeFromString(Library.serializer(), saved))
     }
 
     @Test

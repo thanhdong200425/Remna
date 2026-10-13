@@ -2,6 +2,7 @@ package com.dong.remna.feature.library.ui.navigation
 
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import com.dong.remna.core.common.LibraryFilter
 import com.dong.remna.core.designsystem.components.RemnaNavTab
 import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.analysis.ResumePoint
@@ -18,7 +19,11 @@ import com.dong.remna.feature.library.ui.home.HomeRoute
 import com.dong.remna.feature.library.ui.list.LibraryRoute
 import kotlinx.serialization.Serializable
 
-/** `app/index.tsx` — the resume affordance, the picker entry, and the three newest saved items. */
+/**
+ * `app/index.tsx` — the screenshot card with the resume affordance, "Up next" or the newest saved
+ * items, and the Library tiles. Not a port of the Expo screen any more since 2026-10-13: see
+ * "Home" in `android/PLAN.md`.
+ */
 @Serializable
 data object Home : NavKey
 
@@ -27,9 +32,12 @@ data object Home : NavKey
  *
  * [focusSearch] is Expo's `?focus=search`, which Home's magnifier navigates to. It is part of the
  * key rather than screen state so that returning to this entry keeps whichever one the user opened.
+ *
+ * [filter] is the chip that is chosen when the list opens. A Library tile of Home sets it. The
+ * nav bar opens the list on [LibraryFilter.All].
  */
 @Serializable
-data class Library(val focusSearch: Boolean = false) : NavKey
+data class Library(val focusSearch: Boolean = false, val filter: LibraryFilter = LibraryFilter.All) : NavKey
 
 /** `app/calendar-item/[id].tsx`. */
 @Serializable
@@ -82,6 +90,7 @@ fun EntryProviderScope<NavKey>.libraryEntries(
     onChooseScreenshotClick: () -> Unit,
     onResumeClick: (ResumePoint) -> Unit,
     onItemClick: (SavedItem) -> Unit,
+    onFilterClick: (LibraryFilter) -> Unit,
     onBack: () -> Unit,
     onItemDeleted: () -> Unit,
     onChecklistStepClick: (ChecklistStep) -> Unit,
@@ -93,12 +102,14 @@ fun EntryProviderScope<NavKey>.libraryEntries(
             onChooseScreenshotClick = onChooseScreenshotClick,
             onResumeClick = onResumeClick,
             onItemClick = onItemClick,
+            onFilterClick = onFilterClick,
             onChecklistStepClick = onChecklistStepClick,
         )
     }
     entry<Library> { key ->
         LibraryRoute(
             focusSearch = key.focusSearch,
+            initialFilter = key.filter,
             onTabClick = onTabClick,
             onChooseScreenshotClick = onChooseScreenshotClick,
             onItemClick = onItemClick,

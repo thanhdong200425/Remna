@@ -18,14 +18,21 @@
     <!-- Home -->
     <string name="home_title">Remnas</string>
     <string name="home_search_label">Search saved items</string>
-    <string name="home_hero_eyebrow">SCREENSHOTS</string>
-    <string name="home_hero_title">Turn a screenshot into an event, a word, a place, a contact, a task, a reminder or a note.</string>
-    <string name="home_hero_body">You review every field before anything is saved.</string>
+    <!--
+      Not the Expo copy any more since 2026-10-13. The card has one sentence, and the kinds are
+      the Library tiles under it. The tiles reuse library_title and the library_filter_* words.
+    -->
+    <string name="home_hero_title">Turn a screenshot into an action.</string>
     <string name="home_choose_screenshot">Choose screenshot</string>
     <string name="home_resume_draft">Resume draft</string>
-    <string name="home_recent">Recent</string>
-    <string name="home_see_all">See all</string>
-    <string name="home_empty">Your saved items will appear here.</string>
+    <string name="home_up_next">Up next</string>
+    <string name="home_recently_saved">Recently saved</string>
+    <string name="home_today">Today</string>
+    <string name="home_tomorrow">Tomorrow</string>
+    <!-- The second line of an "Up next" row: the day, then the time. "Today · 7:00 PM". -->
+    <string name="home_day_and_time">%1$s · %2$s</string>
+    <!-- What TalkBack reads for a Library tile with saved items: the word, then the number. -->
+    <string name="home_tile_with_count">%1$s, %2$d</string>
 
     <!-- Shared controls -->
     <string name="nav_home">Home</string>
@@ -72,7 +79,7 @@
     <string name="preview_title_review">Review before upload</string>
     <string name="preview_title_analyzing">Analyzing</string>
     <string name="preview_intro">This image stays on your device until you confirm. Remnas uploads only this screenshot.</string>
-    <string name="preview_intro_analyzing">Remnas is asking Gemini to find one action in this screenshot.</string>
+    <string name="preview_intro_analyzing">Remnas is reading this screenshot. You review everything before it is saved.</string>
     <string name="preview_privacy">Nothing leaves your phone until you tap analyze.</string>
     <string name="preview_image_label">Screenshot preview</string>
     <string name="preview_cancel">Cancel</string>

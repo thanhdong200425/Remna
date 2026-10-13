@@ -27,6 +27,23 @@ enum class LibraryFilter {
 }
 
 /**
+ * The kind a filter shows, or null for [LibraryFilter.All], which shows every kind.
+ *
+ * One branch per filter and no `else`: a new filter does not compile until it names its kind.
+ */
+val LibraryFilter.kind: AnalysisKind?
+    get() = when (this) {
+        LibraryFilter.All -> null
+        LibraryFilter.Calendar -> AnalysisKind.Calendar
+        LibraryFilter.Vocabulary -> AnalysisKind.Vocabulary
+        LibraryFilter.Place -> AnalysisKind.Place
+        LibraryFilter.Contact -> AnalysisKind.Contact
+        LibraryFilter.Task -> AnalysisKind.Task
+        LibraryFilter.Reminder -> AnalysisKind.Reminder
+        LibraryFilter.Note -> AnalysisKind.Note
+    }
+
+/**
  * The heading over a group of rows. An enum rather than Expo's literal strings, because the words
  * belong in `strings.xml` like every other piece of copy in this app. The copy itself is unchanged.
  */
@@ -70,11 +87,20 @@ fun searchableText(item: SavedItem): String = when (item) {
 
 fun filterSavedItems(items: List<SavedItem>, filter: LibraryFilter, query: String): List<SavedItem> {
     val needle = query.trim().lowercase()
+    val wanted = filter.kind
     return items.filter { item ->
-        if (!filter.accepts(item.kind)) return@filter false
+        if (wanted != null && item.kind != wanted) return@filter false
         needle.isEmpty() || searchableText(item).contains(needle)
     }
 }
+
+/**
+ * How many saved items there are of each kind. A kind with no item is not in the map.
+ *
+ * Home shows these numbers on its Library tiles. Expo has a `countByKind` too, and nothing there
+ * calls it.
+ */
+fun countByKind(items: List<SavedItem>): Map<AnalysisKind, Int> = items.groupingBy { it.kind }.eachCount()
 
 /**
  * Two buckets only: what arrived in the last seven days, and everything else.
@@ -89,15 +115,4 @@ fun groupSavedItems(items: List<SavedItem>, now: Instant): List<LibraryGroup> {
         LibraryGroup(LibraryGroupLabel.ThisWeek, recent),
         LibraryGroup(LibraryGroupLabel.Earlier, earlier),
     ).filter { it.items.isNotEmpty() }
-}
-
-private fun LibraryFilter.accepts(kind: AnalysisKind): Boolean = when (this) {
-    LibraryFilter.All -> true
-    LibraryFilter.Calendar -> kind == AnalysisKind.Calendar
-    LibraryFilter.Vocabulary -> kind == AnalysisKind.Vocabulary
-    LibraryFilter.Place -> kind == AnalysisKind.Place
-    LibraryFilter.Contact -> kind == AnalysisKind.Contact
-    LibraryFilter.Task -> kind == AnalysisKind.Task
-    LibraryFilter.Reminder -> kind == AnalysisKind.Reminder
-    LibraryFilter.Note -> kind == AnalysisKind.Note
 }

@@ -1,10 +1,10 @@
 package com.dong.remna.feature.library.ui.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,16 +22,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dong.remna.R
+import com.dong.remna.core.common.CalendarLabels
+import com.dong.remna.core.common.LibraryFilter
+import com.dong.remna.core.common.UpcomingDay
+import com.dong.remna.core.common.UpcomingItem
 import com.dong.remna.core.designsystem.components.RemnaButton
 import com.dong.remna.core.designsystem.components.RemnaButtonVariant
 import com.dong.remna.core.designsystem.components.RemnaFloatingNavBar
-import com.dong.remna.core.designsystem.components.RemnaIcon
 import com.dong.remna.core.designsystem.components.RemnaIconButton
 import com.dong.remna.core.designsystem.components.RemnaIconName
 import com.dong.remna.core.designsystem.components.RemnaListRow
@@ -42,6 +47,7 @@ import com.dong.remna.core.designsystem.theme.RemnaControlHeight
 import com.dong.remna.core.designsystem.theme.RemnaRadii
 import com.dong.remna.core.designsystem.theme.RemnaTextStyles
 import com.dong.remna.core.designsystem.theme.RemnaTheme
+import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.analysis.ResumePoint
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.domain.onboarding.ChecklistStep
@@ -49,9 +55,12 @@ import com.dong.remna.core.ui.domainErrorMessage
 import com.dong.remna.feature.library.ui.SavedItemPreviews
 import com.dong.remna.feature.library.ui.savedItemSubtitle
 import com.dong.remna.feature.library.ui.savedItemTitle
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 
 /**
- * Home, wired to its ViewModel. Port of `expo/src/components/home-screen.tsx`.
+ * Home, wired to its ViewModel. It started as a port of `expo/src/components/home-screen.tsx`.
+ * Since 2026-10-13 the sections are its own: see "Home" in `android/PLAN.md`.
  *
  * The list refreshes whenever the screen comes back into view, which is what Expo's
  * `useFocusEffect` does. `LifecycleResumeEffect` is the Compose equivalent that also fires when the
@@ -65,6 +74,7 @@ fun HomeRoute(
     onChooseScreenshotClick: () -> Unit,
     onResumeClick: (ResumePoint) -> Unit,
     onItemClick: (SavedItem) -> Unit,
+    onFilterClick: (LibraryFilter) -> Unit,
     onChecklistStepClick: (ChecklistStep) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
@@ -84,6 +94,7 @@ fun HomeRoute(
         onResumeClick = { onResumeClick(uiState.resumePoint) },
         onItemClick = onItemClick,
         onRefresh = viewModel::refresh,
+        onFilterClick = onFilterClick,
         onChecklistStepClick = onChecklistStepClick,
         onHideChecklist = viewModel::hideChecklist,
         modifier = modifier,
@@ -101,6 +112,7 @@ internal fun HomeScreen(
     onItemClick: (SavedItem) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    onFilterClick: (LibraryFilter) -> Unit = {},
     onChecklistStepClick: (ChecklistStep) -> Unit = {},
     onHideChecklist: () -> Unit = {},
 ) {
@@ -155,40 +167,35 @@ internal fun HomeScreen(
                     )
                 }
 
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.padding(top = 8.dp),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.home_recent),
-                            style = RemnaTextStyles.SectionHeading,
-                            color = RemnaColors.Heading,
-                        )
-                        Text(
-                            text = stringResource(R.string.home_see_all),
-                            style = RemnaTextStyles.SectionAction,
-                            color = RemnaColors.Primary,
-                            modifier = Modifier
-                                .clickable { onTabClick(RemnaNavTab.Library) }
-                                .padding(vertical = 13.dp),
-                        )
+                // One of the two, or neither. "Up next" wins: a time that is still to come says
+                // more than the order of saving. With nothing saved, neither shows, and no
+                // placeholder takes the place.
+                if (uiState.upNext.isNotEmpty()) {
+                    HomeSection(title = stringResource(R.string.home_up_next)) {
+                        uiState.upNext.forEach { upcoming ->
+                            RemnaListRow(
+                                kind = upcoming.item.kind,
+                                title = savedItemTitle(upcoming.item),
+                                subtitle = upNextSubtitle(upcoming),
+                                onClick = { onItemClick(upcoming.item) },
+                            )
+                        }
                     }
-
-                    if (uiState.showEmptyCard) RecentEmptyCard()
-
-                    uiState.recent.forEach { item ->
-                        RemnaListRow(
-                            kind = item.kind,
-                            title = savedItemTitle(item),
-                            subtitle = savedItemSubtitle(item),
-                            onClick = { onItemClick(item) },
-                        )
+                } else if (uiState.showRecent) {
+                    HomeSection(title = stringResource(R.string.home_recently_saved)) {
+                        uiState.recent.forEach { item ->
+                            RemnaListRow(
+                                kind = item.kind,
+                                title = savedItemTitle(item),
+                                subtitle = savedItemSubtitle(item),
+                                onClick = { onItemClick(item) },
+                            )
+                        }
                     }
+                }
+
+                HomeSection(title = stringResource(R.string.library_title)) {
+                    HomeLibraryGrid(count = uiState::count, onFilterClick = onFilterClick)
                 }
             }
         }
@@ -202,6 +209,13 @@ internal fun HomeScreen(
     }
 }
 
+/**
+ * The screenshot card: one sentence and one action, plus Resume draft while a flow waits.
+ *
+ * Until 2026-10-13 it also had a "SCREENSHOTS" eyebrow, the seven kinds in its headline and a
+ * second line. The intro pages say all of that just before the user gets here, and the kinds are
+ * the Library tiles below now.
+ */
 @Composable
 private fun HeroCard(canResumeDraft: Boolean, onChooseScreenshotClick: () -> Unit, onResumeClick: () -> Unit) {
     Column(
@@ -210,27 +224,14 @@ private fun HeroCard(canResumeDraft: Boolean, onChooseScreenshotClick: () -> Uni
             .fillMaxWidth()
             .clip(RemnaRadii.HeroShape)
             .background(RemnaColors.PrimarySoft)
-            .padding(22.dp),
+            .padding(20.dp),
     ) {
         Text(
-            text = stringResource(R.string.home_hero_eyebrow),
-            style = RemnaTextStyles.HeroEyebrow,
-            color = RemnaColors.Primary,
-        )
-        Text(
             text = stringResource(R.string.home_hero_title),
-            style = RemnaTextStyles.HeroTitle,
+            style = RemnaTextStyles.HomeCardTitle,
             color = RemnaColors.OnPrimarySoft,
         )
-        Text(
-            text = stringResource(R.string.home_hero_body),
-            style = RemnaTextStyles.HeroBody,
-            color = RemnaColors.OnPrimarySoftMuted,
-        )
-        Column(
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.padding(top = 2.dp),
-        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             RemnaButton(
                 label = stringResource(R.string.home_choose_screenshot),
                 onClick = onChooseScreenshotClick,
@@ -249,26 +250,37 @@ private fun HeroCard(canResumeDraft: Boolean, onChooseScreenshotClick: () -> Uni
     }
 }
 
-/** What the Expo screen shows in place of the list when nothing has been saved yet. */
+/** One section of Home: its heading, then its rows or its tiles. */
 @Composable
-private fun RecentEmptyCard() {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RemnaRadii.CardShape)
-            .background(RemnaColors.Card)
-            .padding(18.dp),
+private fun HomeSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.padding(top = 8.dp),
     ) {
-        RemnaIcon(name = RemnaIconName.Sparkle, size = 22.dp, tint = RemnaColors.IconMuted)
         Text(
-            text = stringResource(R.string.home_empty),
-            style = RemnaTextStyles.Body,
-            color = RemnaColors.Muted,
-            modifier = Modifier.weight(1f),
+            text = title,
+            style = RemnaTextStyles.SectionHeading,
+            color = RemnaColors.Heading,
+            modifier = Modifier.semantics { heading() },
         )
+        content()
     }
+}
+
+/**
+ * The second line of an "Up next" row: "Today · 7:00 PM", "Tomorrow", or the date the library
+ * shows for a day that is farther away. The time is the wall-clock time in the zone of the item.
+ */
+@Composable
+private fun upNextSubtitle(upcoming: UpcomingItem): String {
+    val day = when (upcoming.day) {
+        UpcomingDay.Today -> stringResource(R.string.home_today)
+        UpcomingDay.Tomorrow -> stringResource(R.string.home_tomorrow)
+        UpcomingDay.Later -> return savedItemSubtitle(upcoming.item)
+    }
+    // A task with only a due date has no time to show.
+    val time = upcoming.time ?: return day
+    return stringResource(R.string.home_day_and_time, day, CalendarLabels.localTime(time))
 }
 
 @Preview(showBackground = true, widthDp = 360, heightDp = 760)
@@ -291,8 +303,34 @@ private fun HomeScreenChecklistPreview() {
 
 @Preview(showBackground = true, widthDp = 360, heightDp = 760)
 @Composable
-private fun HomeScreenWithItemsPreview() {
-    RemnaTheme { HomeScreen(uiState = HomeUiState(recent = SavedItemPreviews.items)) }
+private fun HomeScreenUpNextPreview() {
+    RemnaTheme {
+        HomeScreen(
+            uiState = HomeUiState(
+                upNext = listOf(
+                    UpcomingItem(SavedItemPreviews.event, LocalDate(2026, 9, 8), LocalTime(9, 0), UpcomingDay.Today),
+                    UpcomingItem(SavedItemPreviews.task, LocalDate(2026, 9, 9), null, UpcomingDay.Tomorrow),
+                ),
+                recent = SavedItemPreviews.items,
+                savedCount = 3,
+                countByKind = mapOf(AnalysisKind.Calendar to 1, AnalysisKind.Vocabulary to 1, AnalysisKind.Task to 1),
+            ),
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 760)
+@Composable
+private fun HomeScreenRecentlySavedPreview() {
+    RemnaTheme {
+        HomeScreen(
+            uiState = HomeUiState(
+                recent = listOf(SavedItemPreviews.word, SavedItemPreviews.place),
+                savedCount = 2,
+                countByKind = mapOf(AnalysisKind.Vocabulary to 1, AnalysisKind.Place to 1),
+            ),
+        )
+    }
 }
 
 /** The three-argument overload every preview uses, so each one stays a single line. */

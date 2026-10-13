@@ -2,10 +2,12 @@
 
 package com.dong.remna.feature.library.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.dong.remna.R
 import com.dong.remna.core.common.CalendarLabels
+import com.dong.remna.core.common.LibraryFilter
 import com.dong.remna.core.common.LibraryGroupLabel
 import com.dong.remna.core.domain.library.SavedItem
 import kotlin.time.ExperimentalTime
@@ -77,4 +79,21 @@ fun SavedItem.Task.dueLabel(): String? {
 fun libraryGroupLabel(label: LibraryGroupLabel): String = when (label) {
     LibraryGroupLabel.ThisWeek -> stringResource(R.string.library_group_this_week)
     LibraryGroupLabel.Earlier -> stringResource(R.string.library_group_earlier)
+}
+
+/**
+ * The word of a filter. A chip of the library and a tile of Home show the same one.
+ *
+ * One branch per filter and no `else`: a new filter does not compile until it has its word.
+ */
+@StringRes
+fun LibraryFilter.labelRes(): Int = when (this) {
+    LibraryFilter.All -> R.string.library_filter_all
+    LibraryFilter.Calendar -> R.string.library_filter_events
+    LibraryFilter.Vocabulary -> R.string.library_filter_words
+    LibraryFilter.Place -> R.string.library_filter_places
+    LibraryFilter.Contact -> R.string.library_filter_contacts
+    LibraryFilter.Task -> R.string.library_filter_tasks
+    LibraryFilter.Reminder -> R.string.library_filter_reminders
+    LibraryFilter.Note -> R.string.library_filter_notes
 }

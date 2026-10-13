@@ -2,6 +2,7 @@
 
 package com.dong.remna.core.common
 
+import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.testing.SavedItemFixtures.contact
 import com.dong.remna.core.testing.SavedItemFixtures.event
 import com.dong.remna.core.testing.SavedItemFixtures.note
@@ -152,5 +153,33 @@ class LibraryGroupingTest {
     @Test
     fun `nothing saved is no groups at all`() {
         assertEquals(emptyList<LibraryGroup>(), groupSavedItems(emptyList(), now))
+    }
+
+    /** Home prints these numbers on its Library tiles. A kind with no item has no entry. */
+    @Test
+    fun `counts the saved items of each kind`() {
+        val counts = countByKind(items + word("3") + place("4") + note("5"))
+
+        assertEquals(
+            mapOf(
+                AnalysisKind.Calendar to 1,
+                AnalysisKind.Vocabulary to 2,
+                AnalysisKind.Place to 1,
+                AnalysisKind.Note to 1,
+            ),
+            counts,
+        )
+        assertEquals(emptyMap<AnalysisKind, Int>(), countByKind(emptyList()))
+    }
+
+    /** Every kind has its own filter, and All has none. A tile of Home takes its colours from this. */
+    @Test
+    fun `a filter names its kind, and All names none`() {
+        assertEquals(null, LibraryFilter.All.kind)
+        assertEquals(
+            AnalysisKind.entries.toSet(),
+            LibraryFilter.entries.mapNotNull { it.kind }.toSet(),
+        )
+        assertEquals(AnalysisKind.entries.size, LibraryFilter.entries.size - 1)
     }
 }

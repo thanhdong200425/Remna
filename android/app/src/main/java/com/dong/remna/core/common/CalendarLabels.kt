@@ -81,6 +81,10 @@ object CalendarLabels {
     fun localDateTime(date: LocalDate, time: LocalTime, locale: Locale = Locale.getDefault()): String =
         MEDIUM_DATE_TIME.withLocale(locale).format(LocalDateTime(date, time).toJavaLocalDateTime())
 
+    /** "9:00 AM" or "09:00" — the time alone, for a row whose day Home already names ("Today"). */
+    fun localTime(time: LocalTime, locale: Locale = Locale.getDefault()): String =
+        TIME_PATTERN.withLocale(locale).format(time.toJavaLocalTime())
+
     private fun Instant.atZone(zone: TimeZone): ZonedDateTime = toJavaInstant().atZone(zone.toJavaZoneId())
 
     /**

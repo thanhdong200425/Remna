@@ -24,6 +24,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.dong.remna.R
+import com.dong.remna.core.common.LibraryFilter
 import com.dong.remna.core.designsystem.components.RemnaNavTab
 import com.dong.remna.core.designsystem.theme.RemnaColors
 import com.dong.remna.core.domain.analysis.AnalysisKind
@@ -230,6 +231,7 @@ private fun RemnaNavHost(
                     onChooseScreenshotClick = chooseScreenshot,
                     onResumeClick = { resumePoint -> backStack.add(resumePoint.destination()) },
                     onItemClick = { item -> backStack.add(item.destination()) },
+                    onFilterClick = { filter -> backStack.openLibrary(filter) },
                     onBack = { backStack.removeLastOrNull() },
                     // The item no longer exists, so its screen cannot stay on the stack. Expo does
                     // `router.replace("/")` here, which lands Home with nothing behind it.
@@ -402,6 +404,14 @@ internal fun NavBackStack<NavKey>.openTab(tab: RemnaNavTab) = when (tab) {
     RemnaNavTab.Library -> openOnHome(Library(focusSearch = false))
     RemnaNavTab.Profile -> openOnHome(Profile)
 }
+
+/**
+ * A Library tile of Home: the list, with the chip of that tile chosen. It sits directly on Home
+ * like the Library tab, and the "All" tile opens the same key as that tab.
+ *
+ * Not private, so `TabBackStackTest` can call it.
+ */
+internal fun NavBackStack<NavKey>.openLibrary(filter: LibraryFilter) = openOnHome(Library(filter = filter))
 
 /**
  * Back to word choice.

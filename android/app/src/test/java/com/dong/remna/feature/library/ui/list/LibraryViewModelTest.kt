@@ -38,9 +38,10 @@ class LibraryViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     /** `stateIn(WhileSubscribed)` produces nothing while nothing collects, so every test does. */
-    private fun TestScope.viewModel(): LibraryViewModel = LibraryViewModel(repository, clock).also {
-        backgroundScope.launch(dispatcher) { it.uiState.collect { } }
-    }
+    private fun TestScope.viewModel(initialFilter: LibraryFilter = LibraryFilter.All): LibraryViewModel =
+        LibraryViewModel(repository, clock, initialFilter).also {
+            backgroundScope.launch(dispatcher) { it.uiState.collect { } }
+        }
 
     private val saved = listOf(
         SavedItemFixtures.event(
@@ -95,6 +96,32 @@ class LibraryViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf("2"), viewModel.uiState.value.groups.flatMap { g -> g.items.map { it.id } })
+    }
+
+    /** A Library tile of Home opens the list on its own kind. The chip is chosen from the first frame. */
+    @Test
+    fun `the list opens on the filter it was created with`() = runTest {
+        repository.refreshed = saved
+        val viewModel = viewModel(initialFilter = LibraryFilter.Vocabulary)
+
+        assertEquals(LibraryFilter.Vocabulary, viewModel.uiState.value.filter)
+
+        advanceUntilIdle()
+        assertEquals(LibraryFilter.Vocabulary, viewModel.uiState.value.filter)
+        assertEquals(listOf("2"), viewModel.uiState.value.groups.flatMap { g -> g.items.map { it.id } })
+    }
+
+    /** The first filter is only where the list starts. The user can still choose another chip. */
+    @Test
+    fun `another chip replaces the filter the list opened on`() = runTest {
+        repository.refreshed = saved
+        val viewModel = viewModel(initialFilter = LibraryFilter.Vocabulary)
+        advanceUntilIdle()
+
+        viewModel.onFilterChange(LibraryFilter.All)
+        advanceUntilIdle()
+
+        assertEquals(listOf("1", "2"), viewModel.uiState.value.groups.flatMap { g -> g.items.map { it.id } })
     }
 
     /**

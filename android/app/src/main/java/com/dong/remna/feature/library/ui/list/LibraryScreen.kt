@@ -64,21 +64,10 @@ import com.dong.remna.core.designsystem.theme.RemnaTheme
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.ui.domainErrorMessage
 import com.dong.remna.feature.library.ui.SavedItemPreviews
+import com.dong.remna.feature.library.ui.labelRes
 import com.dong.remna.feature.library.ui.libraryGroupLabel
 import com.dong.remna.feature.library.ui.savedItemSubtitle
 import com.dong.remna.feature.library.ui.savedItemTitle
-
-/** The chips: All, then one per kind in the order the kinds were added. */
-private val FILTERS = listOf(
-    LibraryFilter.All to R.string.library_filter_all,
-    LibraryFilter.Calendar to R.string.library_filter_events,
-    LibraryFilter.Vocabulary to R.string.library_filter_words,
-    LibraryFilter.Place to R.string.library_filter_places,
-    LibraryFilter.Contact to R.string.library_filter_contacts,
-    LibraryFilter.Task to R.string.library_filter_tasks,
-    LibraryFilter.Reminder to R.string.library_filter_reminders,
-    LibraryFilter.Note to R.string.library_filter_notes,
-)
 
 /**
  * The library list. Port of `expo/src/components/library-screen.tsx`.
@@ -86,15 +75,22 @@ private val FILTERS = listOf(
  * [focusSearch] is Expo's `/library?focus=search`, which Home's magnifier navigates to. It opens
  * the keyboard on the search field once, on the first composition — not on every recomposition, or
  * the keyboard would reappear after the user dismissed it.
+ *
+ * [initialFilter] is the chip that is chosen when the screen opens: a Library tile of Home opens
+ * the list on its own kind. The ViewModel takes it once, when it is created. So a chip the user
+ * taps later stays chosen after a rotation, and after Back from an item.
  */
 @Composable
 fun LibraryRoute(
     focusSearch: Boolean,
+    initialFilter: LibraryFilter,
     onTabClick: (RemnaNavTab) -> Unit,
     onChooseScreenshotClick: () -> Unit,
     onItemClick: (SavedItem) -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: LibraryViewModel = hiltViewModel(),
+    viewModel: LibraryViewModel = hiltViewModel<LibraryViewModel, LibraryViewModel.Factory>(
+        creationCallback = { factory -> factory.create(initialFilter) },
+    ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     // Not null while the export sheet is open. The text is built once, when the user asks for it.
@@ -176,9 +172,10 @@ internal fun LibraryScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                 ) {
-                    FILTERS.forEach { (filter, label) ->
+                    // All, then one chip per kind in the order the kinds were added.
+                    LibraryFilter.entries.forEach { filter ->
                         RemnaChip(
-                            label = stringResource(label),
+                            label = stringResource(filter.labelRes()),
                             selected = uiState.filter == filter,
                             onClick = { onFilterChange(filter) },
                         )

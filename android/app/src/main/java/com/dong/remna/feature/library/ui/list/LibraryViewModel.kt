@@ -13,6 +13,9 @@ import com.dong.remna.core.common.groupSavedItems
 import com.dong.remna.core.common.wordsAsTabSeparatedText
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.domain.library.SavedItemsRepository
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,7 +25,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Clock
-import javax.inject.Inject
 import kotlin.time.ExperimentalTime
 import kotlin.time.toKotlinInstant
 
@@ -43,14 +45,26 @@ data class LibraryUiState(
     val nothingMatched: Boolean get() = !loading && savedCount > 0 && groups.isEmpty()
 }
 
-@HiltViewModel
+/**
+ * [initialFilter] is the chip that is chosen when the screen opens. It comes from the navigation
+ * key: a Library tile of Home opens the list on its own kind.
+ */
+@HiltViewModel(assistedFactory = LibraryViewModel.Factory::class)
 class LibraryViewModel
-@Inject
-constructor(private val repository: SavedItemsRepository, private val clock: Clock) :
-    ViewModel() {
+@AssistedInject
+constructor(
+    private val repository: SavedItemsRepository,
+    private val clock: Clock,
+    @Assisted initialFilter: LibraryFilter,
+) : ViewModel() {
+
+    @AssistedFactory
+    interface Factory {
+        fun create(initialFilter: LibraryFilter): LibraryViewModel
+    }
 
     private val query = MutableStateFlow("")
-    private val filter = MutableStateFlow(LibraryFilter.All)
+    private val filter = MutableStateFlow(initialFilter)
 
     // Starts true because `init` refreshes immediately: the illustrated "nothing saved yet"
     // empty state must not flash before the first answer arrives.
@@ -78,7 +92,7 @@ constructor(private val repository: SavedItemsRepository, private val clock: Clo
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-        initialValue = LibraryUiState(loading = true),
+        initialValue = LibraryUiState(filter = initialFilter, loading = true),
     )
 
     init {

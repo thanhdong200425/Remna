@@ -83,7 +83,8 @@ object RemnaColors {
     val ErrorFieldFill = Color(0xFFFEF4F3)
 
     /**
-     * The supporting line under the Home hero's headline.
+     * A supporting line on [PrimarySoft]: the lead of the Preview and Choose word screens. It was
+     * also the line under the headline of Home's card until 2026-10-13.
      *
      * Also literal in the Expo source (`home-screen.tsx`) rather than a token: it is a step
      * between [Muted] and [OnPrimarySoft] chosen to sit on [PrimarySoft]. The value is now the

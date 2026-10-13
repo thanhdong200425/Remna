@@ -17,6 +17,7 @@ import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
@@ -37,12 +38,15 @@ object SavedItemFixtures {
         createdAt: String = "2026-09-04T00:00:00.000Z",
         location: String? = null,
         notes: String? = null,
+        startAt: String = "2026-09-08T02:00:00.000Z",
+        zone: TimeZone = ZONE,
     ): SavedItem.Event = SavedItem.Event(
         id = id,
         title = title,
-        startAt = Instant.parse("2026-09-08T02:00:00.000Z"),
-        endAt = Instant.parse("2026-09-08T03:00:00.000Z"),
-        timeZone = ZONE,
+        startAt = Instant.parse(startAt),
+        // One hour long, like the fixed event this fixture had before it took a start.
+        endAt = Instant.parse(startAt) + 1.hours,
+        timeZone = zone,
         location = location,
         notes = notes,
         reminderMinutesBeforeStart = 30,
@@ -111,12 +115,13 @@ object SavedItemFixtures {
         note: String? = null,
         calendarEventId: String? = null,
         createdAt: String = "2026-09-07T00:00:00.000Z",
+        zone: TimeZone = ZONE,
     ): SavedItem.Task = SavedItem.Task(
         id = id,
         title = title,
         dueDate = dueDate,
         dueTime = dueTime,
-        timeZone = ZONE,
+        timeZone = zone,
         note = note,
         createdAt = Instant.parse(createdAt),
         calendarEventId = calendarEventId,
@@ -130,12 +135,13 @@ object SavedItemFixtures {
         note: String? = null,
         calendarEventId: String? = null,
         createdAt: String = "2026-09-07T01:00:00.000Z",
+        zone: TimeZone = ZONE,
     ): SavedItem.Reminder = SavedItem.Reminder(
         id = id,
         title = title,
         date = date,
         time = time,
-        timeZone = ZONE,
+        timeZone = zone,
         note = note,
         createdAt = Instant.parse(createdAt),
         calendarEventId = calendarEventId,
