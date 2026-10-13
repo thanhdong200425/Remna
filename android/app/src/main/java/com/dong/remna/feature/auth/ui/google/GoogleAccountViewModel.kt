@@ -22,7 +22,13 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class GoogleAccountUiState(val email: String, val error: DomainError? = null, val busy: Boolean = false)
+data class GoogleAccountUiState(
+    val email: String,
+    val error: DomainError? = null,
+    /** Any failure of "Continue with Google". The screen shows it as a toast, not under the form. */
+    val googleError: DomainError? = null,
+    val busy: Boolean = false,
+)
 
 sealed interface GoogleAccountEvent {
     data class Code(val resendAfterSeconds: Int) : GoogleAccountEvent
@@ -50,10 +56,12 @@ constructor(
     private val _events = Channel<GoogleAccountEvent>(Channel.BUFFERED)
     val events: Flow<GoogleAccountEvent> = _events.receiveAsFlow()
 
+    fun onGoogleErrorShown() = _uiState.update { it.copy(googleError = null) }
+
     fun onGoogle() {
         if (_uiState.value.busy) return
         viewModelScope.launch {
-            _uiState.update { it.copy(busy = true, error = null) }
+            _uiState.update { it.copy(busy = true, error = null, googleError = null) }
             when (val google = googleSignIn.request()) {
                 is GoogleSignInResult.Token -> when (val result = auth.signInWithGoogle(google.idToken)) {
                     is AppResult.Success -> {
@@ -61,17 +69,17 @@ constructor(
                         _events.send(GoogleAccountEvent.SignedIn)
                     }
 
-                    is AppResult.Failure -> _uiState.update { it.copy(busy = false, error = result.error) }
+                    is AppResult.Failure -> _uiState.update { it.copy(busy = false, googleError = result.error) }
                 }
 
                 GoogleSignInResult.Cancelled -> _uiState.update { it.copy(busy = false) }
 
                 GoogleSignInResult.NotConfigured -> _uiState.update {
-                    it.copy(busy = false, error = DomainError.GoogleSignInNotConfigured)
+                    it.copy(busy = false, googleError = DomainError.GoogleSignInNotConfigured)
                 }
 
                 GoogleSignInResult.Failed -> _uiState.update {
-                    it.copy(busy = false, error = DomainError.Api(401, AuthErrorCodes.GOOGLE_TOKEN_INVALID, ""))
+                    it.copy(busy = false, googleError = DomainError.Api(401, AuthErrorCodes.GOOGLE_TOKEN_INVALID, ""))
                 }
             }
         }
@@ -80,7 +88,7 @@ constructor(
     fun onEmailCode() {
         if (_uiState.value.busy) return
         viewModelScope.launch {
-            _uiState.update { it.copy(busy = true, error = null) }
+            _uiState.update { it.copy(busy = true, error = null, googleError = null) }
             when (val result = auth.requestCode(email, CodePurpose.Login)) {
                 is AppResult.Success -> {
                     _uiState.update { it.copy(busy = false) }

@@ -111,8 +111,40 @@ class AuthViewModelsTest {
         viewModel.onGoogle()
         advanceUntilIdle()
 
-        assertEquals(DomainError.GoogleSignInNotConfigured, viewModel.uiState.value.error)
+        assertEquals(DomainError.GoogleSignInNotConfigured, viewModel.uiState.value.googleError)
+        assertNull(viewModel.uiState.value.error)
         assertTrue(auth.googleTokens.isEmpty())
+    }
+
+    @Test
+    fun `a google error on welcome is cleared when the toast is over`() = runTest {
+        google.result = GoogleSignInResult.Failed
+        val viewModel = WelcomeViewModel(auth, google)
+        viewModel.onGoogle()
+        advanceUntilIdle()
+        assertEquals(
+            AuthErrorCodes.GOOGLE_TOKEN_INVALID,
+            (viewModel.uiState.value.googleError as DomainError.Api).code,
+        )
+
+        viewModel.onGoogleErrorShown()
+
+        assertNull(viewModel.uiState.value.googleError)
+    }
+
+    @Test
+    fun `a google error on the google account screen goes to the toast`() = runTest {
+        google.result = GoogleSignInResult.NotConfigured
+        val viewModel = GoogleAccountViewModel("an@example.com", auth, google)
+        viewModel.onGoogle()
+        advanceUntilIdle()
+
+        assertEquals(DomainError.GoogleSignInNotConfigured, viewModel.uiState.value.googleError)
+        assertNull(viewModel.uiState.value.error)
+
+        viewModel.onGoogleErrorShown()
+
+        assertNull(viewModel.uiState.value.googleError)
     }
 
     @Test

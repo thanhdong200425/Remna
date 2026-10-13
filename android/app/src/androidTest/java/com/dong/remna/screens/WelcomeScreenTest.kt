@@ -5,6 +5,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.DpSize
+import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.designsystem.components.REMNA_TOAST_MILLIS
 import com.dong.remna.feature.auth.ui.welcome.WelcomeScreen
 import com.dong.remna.feature.auth.ui.welcome.WelcomeUiState
 import com.dong.remna.support.LARGE_FONT_SCALE
@@ -62,12 +64,43 @@ class WelcomeScreenTest {
         compose.onNodeWithText("Continue with Google").assertIsDisplayed()
     }
 
+    @Test
+    fun aGoogleErrorShowsAsAToastAndAsksToBeDismissedAfterItsTime() {
+        var dismissed = 0
+        compose.mainClock.autoAdvance = false
+        setWelcome(
+            uiState = WelcomeUiState(googleError = DomainError.GoogleSignInNotConfigured),
+            onGoogleErrorShown = { dismissed++ },
+        )
+
+        compose.mainClock.advanceTimeBy(REMNA_TOAST_MILLIS - 500)
+        compose.onNodeWithText("Google sign-in isn't configured.").assertIsDisplayed()
+        assertEquals(0, dismissed)
+
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals(1, dismissed)
+    }
+
+    @Test
+    fun noToastWithoutAGoogleError() {
+        setWelcome()
+
+        compose.onNodeWithText("Google sign-in isn't configured.").assertDoesNotExist()
+    }
+
     private fun setWelcome(
         uiState: WelcomeUiState = WelcomeUiState(),
         size: DpSize = Screen.Default,
         fontScale: Float = 1f,
         onContinue: () -> Unit = {},
+        onGoogleErrorShown: () -> Unit = {},
     ) = compose.setRemnaContent(size = size, fontScale = fontScale) {
-        WelcomeScreen(uiState = uiState, onEmailChange = {}, onContinue = onContinue, onGoogle = {})
+        WelcomeScreen(
+            uiState = uiState,
+            onEmailChange = {},
+            onContinue = onContinue,
+            onGoogle = {},
+            onGoogleErrorShown = onGoogleErrorShown,
+        )
     }
 }

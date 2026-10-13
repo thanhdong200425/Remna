@@ -25,6 +25,8 @@ data class WelcomeUiState(
     val email: String = "",
     val emailMissing: Boolean = false,
     val error: DomainError? = null,
+    /** Any failure of "Continue with Google". The screen shows it as a toast, not under the form. */
+    val googleError: DomainError? = null,
     val busy: Boolean = false,
     /** The user has just deleted their account. The screen says so until the next sign-in. */
     val accountDeleted: Boolean = false,
@@ -88,9 +90,11 @@ constructor(private val auth: AuthRepository, private val googleSignIn: GoogleSi
         }
     }
 
+    fun onGoogleErrorShown() = _uiState.update { it.copy(googleError = null) }
+
     fun onGoogle() {
         viewModelScope.launch {
-            _uiState.update { it.copy(busy = true, error = null) }
+            _uiState.update { it.copy(busy = true, error = null, googleError = null) }
             when (val google = googleSignIn.request()) {
                 is GoogleSignInResult.Token -> when (val result = auth.signInWithGoogle(google.idToken)) {
                     is AppResult.Success -> {
@@ -98,16 +102,16 @@ constructor(private val auth: AuthRepository, private val googleSignIn: GoogleSi
                         _events.send(WelcomeEvent.SignedIn)
                     }
 
-                    is AppResult.Failure -> _uiState.update { it.copy(busy = false, error = result.error) }
+                    is AppResult.Failure -> _uiState.update { it.copy(busy = false, googleError = result.error) }
                 }
 
                 GoogleSignInResult.Cancelled -> _uiState.update { it.copy(busy = false) }
 
                 GoogleSignInResult.NotConfigured -> _uiState.update {
-                    it.copy(busy = false, error = DomainError.GoogleSignInNotConfigured)
+                    it.copy(busy = false, googleError = DomainError.GoogleSignInNotConfigured)
                 }
 
-                GoogleSignInResult.Failed -> _uiState.update { it.copy(busy = false, error = googleFailed()) }
+                GoogleSignInResult.Failed -> _uiState.update { it.copy(busy = false, googleError = googleFailed()) }
             }
         }
     }

@@ -14,6 +14,7 @@ import com.dong.remna.core.designsystem.components.RemnaGoogleButton
 import com.dong.remna.core.designsystem.components.RemnaIconButton
 import com.dong.remna.core.designsystem.components.RemnaIconName
 import com.dong.remna.core.designsystem.components.RemnaTextButton
+import com.dong.remna.core.ui.domainErrorMessage
 import com.dong.remna.feature.auth.ui.AuthBanner
 import com.dong.remna.feature.auth.ui.AuthBody
 import com.dong.remna.feature.auth.ui.AuthScaffold
@@ -46,6 +47,7 @@ fun GoogleAccountRoute(
         onChangeEmail = onChangeEmail,
         onGoogle = viewModel::onGoogle,
         onEmailCode = viewModel::onEmailCode,
+        onGoogleErrorShown = viewModel::onGoogleErrorShown,
         modifier = modifier,
     )
 }
@@ -58,8 +60,13 @@ internal fun GoogleAccountScreen(
     onGoogle: () -> Unit,
     onEmailCode: () -> Unit,
     modifier: Modifier = Modifier,
+    onGoogleErrorShown: () -> Unit = {},
 ) {
-    AuthScaffold(modifier) {
+    AuthScaffold(
+        modifier = modifier,
+        toast = uiState.googleError?.let { domainErrorMessage(it) },
+        onToastDismiss = onGoogleErrorShown,
+    ) {
         RemnaIconButton(icon = RemnaIconName.Back, label = stringResource(R.string.header_back), onClick = onBack)
         AuthTitle(stringResource(R.string.auth_google_title))
         RemnaEmailField(

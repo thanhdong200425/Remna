@@ -42,6 +42,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.dong.remna.R
 import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.designsystem.components.RemnaErrorToast
 import com.dong.remna.core.designsystem.components.RemnaIcon
 import com.dong.remna.core.designsystem.components.RemnaIconName
 import com.dong.remna.core.designsystem.theme.RemnaColors
@@ -64,12 +65,18 @@ import java.util.Locale
  * [heroColor] is the background colour of the hero. It must be dark, because the status bar icons
  * are white while the hero is behind them. When the page scrolls, a strip of this colour covers
  * the status bar, so a light object in the hero never passes under the white icons.
+ *
+ * [toast] is an error that does not belong to one field, for example a failed Google sign-in. It
+ * shows over the top of the page, below the status bar, and [onToastDismiss] is called when its
+ * time is over.
  */
 @Composable
 internal fun AuthScaffold(
     modifier: Modifier = Modifier,
     hero: (@Composable () -> Unit)? = null,
     heroColor: Color = Color.Unspecified,
+    toast: String? = null,
+    onToastDismiss: () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scroll = rememberScrollState()
@@ -111,6 +118,14 @@ internal fun AuthScaffold(
                     .background(heroColor),
             )
         }
+        RemnaErrorToast(
+            message = toast,
+            onDismiss = onToastDismiss,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+        )
     }
 }
 
