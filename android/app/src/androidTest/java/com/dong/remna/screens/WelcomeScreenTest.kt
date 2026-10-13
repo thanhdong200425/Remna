@@ -1,6 +1,7 @@
 package com.dong.remna.screens
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -11,6 +12,7 @@ import com.dong.remna.support.LARGE_FONT_SCALE
 import com.dong.remna.support.Screen
 import com.dong.remna.support.setRemnaContent
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -23,8 +25,10 @@ class WelcomeScreenTest {
         var continued = 0
         setWelcome(WelcomeUiState(email = "an@example.com"), onContinue = { continued++ })
 
-        compose.onNodeWithText("Sign in").assertIsDisplayed()
-        compose.onNodeWithText("Use your Google account or email.").assertIsDisplayed()
+        compose.onNodeWithText("Sign in or sign up").assertIsDisplayed()
+        compose.onNodeWithText(
+            "Use your Google account or email. No account yet? We create one for you.",
+        ).assertIsDisplayed()
         compose.onNodeWithText("Continue with Google").assertIsDisplayed()
         compose.onNodeWithText("Continue").performClick()
         assertEquals(1, continued)
@@ -44,7 +48,7 @@ class WelcomeScreenTest {
         setWelcome(WelcomeUiState(accountDeleted = true))
 
         compose.onNodeWithText("Your account was deleted.").assertIsDisplayed()
-        compose.onNodeWithText("Sign in").assertIsDisplayed()
+        compose.onNodeWithText("Sign in or sign up").assertIsDisplayed()
     }
 
     @Test
@@ -60,6 +64,15 @@ class WelcomeScreenTest {
 
         compose.onNodeWithText("Continue").assertIsDisplayed()
         compose.onNodeWithText("Continue with Google").assertIsDisplayed()
+    }
+
+    @Test
+    fun theWholeContinueButtonIsOnScreenOnANarrowPhone() {
+        setWelcome(size = Screen.Compact)
+
+        // The picture gets shorter on a short screen. Without that, the screen edge cuts the button.
+        val bottom = compose.onNodeWithText("Continue").getUnclippedBoundsInRoot().bottom
+        assertTrue("The button ends at $bottom", bottom <= Screen.Compact.height)
     }
 
     private fun setWelcome(
