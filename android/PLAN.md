@@ -487,12 +487,27 @@ Known limits:
        **Choose screenshot** button already in Home's hero card. Splitting the two says what each
        one is — the capsule moves you, the disc does something.
      - The labels stay as `contentDescription`, so TalkBack still reads "Home" and "Library".
+       Since 2026-10-13 the bar also draws them, see below.
      - The disc keeps `RemnaColors.Primary` and `RemnaShadows.Fab`. The reference the user picked
        (Linear Mobile) uses a white button there because it opens search; this one is the action
        the app exists for.
-     - **A third tab, Profile, was added on 2026-10-11.** The capsule is still icon-only. Three
-       48dp tabs and the disc are 224dp wide, so the bar fits a 320dp phone. Profile is not in the
-       Expo app; see the Auth section.
+     - **A third tab, Profile, was added on 2026-10-11.** Profile is not in the Expo app; see the
+       Auth section.
+     - **Each tab shows its label under its icon, and the tabs scroll horizontally when they do
+       not fit** (the user asked for both on 2026-10-13). This replaces "icon-only" above.
+       - A tab is at least 64dp wide and 48dp tall. The label is `RemnaTextStyles.NavLabel`, 12sp.
+         The capsule is still 56dp tall, so `RemnaNavBarClearance` stays 92dp.
+       - The capsule is as wide as its tabs. When the tabs need more room than the screen has,
+         the capsule takes the width that is left beside the disc, and the tabs scroll inside
+         it. The disc never scrolls.
+       - Three tabs and the disc are 272dp wide at the default font size, so the bar fits a 320dp
+         phone and nothing scrolls. Seen on `Pixel_10_Pro_XL`: on a 320dp screen the tabs still
+         fit at font scale 1.3, and they scroll at font scale 2.0.
+       - A larger system font makes the labels larger. The tabs and the capsule grow with them.
+       - Every screen draws its own bar. A new bar scrolls, with no animation, so its active tab
+         shows in full (`ActiveTabInViewEffect`).
+       - The label is the tab's `contentDescription`, as before. The visible text is not in the
+         semantics tree, so a test finds a tab with `onNodeWithContentDescription`.
 
 1c. **M4's divergences from Expo**, all approved rather than inferred (2026-09-16):
    - **The review card has its own destination.** Expo puts both cards behind `/draft` and picks by
