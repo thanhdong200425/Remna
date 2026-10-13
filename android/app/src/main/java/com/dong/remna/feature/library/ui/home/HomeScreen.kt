@@ -36,7 +36,6 @@ import com.dong.remna.core.common.UpcomingDay
 import com.dong.remna.core.common.UpcomingItem
 import com.dong.remna.core.designsystem.components.RemnaButton
 import com.dong.remna.core.designsystem.components.RemnaButtonVariant
-import com.dong.remna.core.designsystem.components.RemnaFloatingNavBar
 import com.dong.remna.core.designsystem.components.RemnaIconButton
 import com.dong.remna.core.designsystem.components.RemnaIconName
 import com.dong.remna.core.designsystem.components.RemnaListRow
@@ -199,13 +198,6 @@ internal fun HomeScreen(
                 }
             }
         }
-
-        RemnaFloatingNavBar(
-            active = RemnaNavTab.Home,
-            onTabClick = onTabClick,
-            onScanClick = onChooseScreenshotClick,
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
     }
 }
 

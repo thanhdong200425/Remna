@@ -18,7 +18,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -30,9 +29,7 @@ import com.dong.remna.core.designsystem.components.RemnaButton
 import com.dong.remna.core.designsystem.components.RemnaButtonVariant
 import com.dong.remna.core.designsystem.components.RemnaCard
 import com.dong.remna.core.designsystem.components.RemnaDeleteDialog
-import com.dong.remna.core.designsystem.components.RemnaFloatingNavBar
 import com.dong.remna.core.designsystem.components.RemnaNavBarClearance
-import com.dong.remna.core.designsystem.components.RemnaNavTab
 import com.dong.remna.core.designsystem.components.RemnaTextButton
 import com.dong.remna.core.designsystem.components.RemnaTextButtonTone
 import com.dong.remna.core.designsystem.theme.RemnaColors
@@ -40,18 +37,11 @@ import com.dong.remna.core.designsystem.theme.RemnaTextStyles
 import com.dong.remna.core.designsystem.theme.RemnaTheme
 
 @Composable
-fun ProfileRoute(
-    onTabClick: (RemnaNavTab) -> Unit,
-    onChooseScreenshotClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    viewModel: ProfileViewModel = hiltViewModel(),
-) {
+fun ProfileRoute(modifier: Modifier = Modifier, viewModel: ProfileViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     ProfileScreen(
         uiState = uiState,
-        onTabClick = onTabClick,
-        onChooseScreenshotClick = onChooseScreenshotClick,
         onSignOut = viewModel::signOut,
         onDeleteAccount = viewModel::deleteAccount,
         modifier = modifier,
@@ -61,7 +51,8 @@ fun ProfileRoute(
 /**
  * The Profile tab: the email and Sign out at the top, and Delete account alone above the nav bar.
  *
- * It is a tab like Home and Library, so it has the nav bar and no back arrow.
+ * It is a tab like Home and Library, so the nav bar shows over it and it has no back arrow.
+ * `RemnaNavDisplay` draws the bar. This screen only leaves room for it.
  *
  * Delete account is far from Sign out on purpose, so a tap that misses Sign out does not open
  * the delete dialog.
@@ -70,8 +61,6 @@ fun ProfileRoute(
 internal fun ProfileScreen(
     uiState: ProfileUiState,
     modifier: Modifier = Modifier,
-    onTabClick: (RemnaNavTab) -> Unit = {},
-    onChooseScreenshotClick: () -> Unit = {},
     onSignOut: () -> Unit = {},
     onDeleteAccount: () -> Unit = {},
 ) {
@@ -138,13 +127,6 @@ internal fun ProfileScreen(
                 )
             }
         }
-
-        RemnaFloatingNavBar(
-            active = RemnaNavTab.Profile,
-            onTabClick = onTabClick,
-            onScanClick = onChooseScreenshotClick,
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
     }
 
     if (confirming) {

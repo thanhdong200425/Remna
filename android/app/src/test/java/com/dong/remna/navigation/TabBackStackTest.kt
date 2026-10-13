@@ -10,6 +10,7 @@ import com.dong.remna.feature.library.ui.navigation.Library
 import com.dong.remna.feature.profile.ui.navigation.Profile
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** What a tap on a tab of the nav bar does to the back stack. */
@@ -73,5 +74,14 @@ class TabBackStackTest {
         backStack.openTab(RemnaNavTab.Profile)
 
         assertEquals(listOf(Home, Profile), backStack.toList())
+    }
+
+    /** `RemnaNavDisplay` shows the nav bar only while the screen on top has a tab. */
+    @Test
+    fun `only the three tab screens have a tab`() {
+        assertEquals(RemnaNavTab.Home, Home.navTab())
+        assertEquals(RemnaNavTab.Library, Library(focusSearch = true).navTab())
+        assertEquals(RemnaNavTab.Profile, Profile.navTab())
+        assertNull(CalendarItemDetail("item_1").navTab())
     }
 }

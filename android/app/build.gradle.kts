@@ -272,6 +272,9 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
 
+    // The blur behind the glass nav bar (RemnaFloatingNavBar).
+    implementation(libs.haze)
+
     // Credential Manager: save the password after sign-up/login, and Google ID tokens.
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services)
