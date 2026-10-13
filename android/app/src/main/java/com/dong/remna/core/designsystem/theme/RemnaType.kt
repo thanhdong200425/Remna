@@ -4,6 +4,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 /**
@@ -212,17 +213,18 @@ object RemnaTextStyles {
     )
 
     /**
-     * A nav bar tab's label, under the icon (`android/PLAN.md` → divergences).
+     * The label of the active nav bar tab, under its icon (`android/PLAN.md` → divergences).
      *
      * Not the Expo value since 2026-10-13. `floating-nav-bar.tsx` has 13.5sp for a label beside
-     * the icon in a 68dp bar. Here the label is under the icon in a 56dp capsule, and 12sp is the
-     * size that fits. The line height is set so the tab's height does not depend on the font.
+     * the icon. Here the label is under the icon, with the values of Monee's bottom bar: bold,
+     * 12sp, a 14sp line. The nav bar computes its height from this line height.
      */
     val NavLabel = TextStyle(
         fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         fontSize = 12.sp,
         lineHeight = 14.sp,
+        letterSpacing = (-0.01).em,
     )
 }
 

@@ -125,7 +125,6 @@ class HomeScreenTest {
         setHome(HomeUiState(recent = SavedItemPreviews.items, loading = false), size = Screen.Compact)
 
         compose.onNodeWithText("Choose screenshot").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Choose a screenshot").assertIsDisplayed()
     }
 
     @Test
@@ -142,27 +141,13 @@ class HomeScreenTest {
         ).assertIsDisplayed()
     }
 
-    /** The account actions are on the Profile tab. Home only opens it, from the nav bar. */
+    /** The account actions are on the Profile tab, which the nav bar opens. */
     @Test
-    fun theProfileTabCallsBackAndHomeHasNoAccountActions() {
-        val tabs = mutableListOf<RemnaNavTab>()
-        compose.setRemnaContent {
-            HomeScreen(
-                uiState = HomeUiState(loading = false),
-                onSearchClick = {},
-                onTabClick = { tabs += it },
-                onChooseScreenshotClick = {},
-                onResumeClick = {},
-                onItemClick = {},
-                onRefresh = {},
-            )
-        }
+    fun homeHasNoAccountActions() {
+        setHome(HomeUiState(loading = false))
 
         compose.onNodeWithText("Sign out").assertDoesNotExist()
         compose.onNodeWithText("Delete account").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Profile").performClick()
-
-        assertEquals(listOf(RemnaNavTab.Profile), tabs)
     }
 
     // --- onboarding checklist ---------------------------------------------------------------------

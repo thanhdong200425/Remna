@@ -1,16 +1,23 @@
 package com.dong.remna.navigation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -24,6 +31,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.dong.remna.R
+import com.dong.remna.core.designsystem.components.RemnaFloatingNavBar
 import com.dong.remna.core.designsystem.components.RemnaNavTab
 import com.dong.remna.core.designsystem.theme.RemnaColors
 import com.dong.remna.core.domain.analysis.AnalysisKind
@@ -61,6 +69,9 @@ import com.dong.remna.feature.onboarding.ui.navigation.ShareGuide
 import com.dong.remna.feature.onboarding.ui.navigation.onboardingEntries
 import com.dong.remna.feature.profile.ui.navigation.Profile
 import com.dong.remna.feature.profile.ui.navigation.profileEntries
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
 
 /**
@@ -85,6 +96,10 @@ import kotlinx.coroutines.launch
  * The snackbar host lives here for a related reason: everything it reports happens as a screen is
  * being left. "Event saved to Personal" belongs to a draft screen that has already gone, so a host
  * owned by any one screen would be torn down before it could show anything.
+ *
+ * The nav bar is drawn here too, once, above the screens (since 2026-10-13). A tap on a tab
+ * animates the bar from the old tab to the new one, and that needs a bar that stays on screen
+ * while the screen under it changes. See [TabNavBar].
  *
  * @param sharedScreenshot the oldest unhandled Share Sheet payload, or null.
  * @param onSharedScreenshotHandled called once [sharedScreenshot] has been passed to intake, so the
@@ -207,10 +222,14 @@ private fun RemnaNavHost(
         }
     }
 
+    // The screens are what the glass nav bar blurs. The bar is next to NavDisplay in the Box and
+    // not inside it, because Haze cannot blur a source that contains its own effect.
+    val hazeState = rememberHazeState()
+
     Box(modifier = modifier.fillMaxSize()) {
         NavDisplay(
             backStack = backStack,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().hazeSource(hazeState),
             onBack = goBack,
             // Only these two are public API in Nav3 1.1.6 — the scene-setup decorator is internal and
             // NavDisplay installs it itself, so listing it here does not compile.
@@ -242,10 +261,7 @@ private fun RemnaNavHost(
                 )
                 // Sign out and Delete account navigate nowhere. Both end the session, and
                 // RemnaSessionGate then replaces this whole display with the Sign in screen.
-                profileEntries(
-                    onTabClick = { tab -> backStack.openTab(tab) },
-                    onChooseScreenshotClick = chooseScreenshot,
-                )
+                profileEntries()
                 intakeEntries(
                     onOpenDraft = { kind -> backStack.replaceTop(kind.draftDestination()) },
                     onOpenSavedItem = { event ->
@@ -320,6 +336,8 @@ private fun RemnaNavHost(
             },
         )
 
+        TabNavBar(backStack = backStack, hazeState = hazeState, onScanClick = chooseScreenshot)
+
         IntakeDialogs(
             uiState = intakeState,
             onConfirmReplace = intakeViewModel::confirmReplace,
@@ -332,6 +350,50 @@ private fun RemnaNavHost(
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
         )
     }
+}
+
+/**
+ * The nav bar, above every screen. It shows only while the screen on top is a tab.
+ *
+ * It is one bar for the three tabs, so it stays in the composition when the tab changes. That is
+ * what lets `RemnaFloatingNavBar` animate from the old tab to the new one. A bar inside each
+ * screen would be a new bar on every tab change, with nothing to animate from.
+ *
+ * Not private, so `TabNavBarTest` can draw it over a back stack.
+ */
+@Composable
+internal fun BoxScope.TabNavBar(backStack: NavBackStack<NavKey>, hazeState: HazeState, onScanClick: () -> Unit) {
+    val tab = backStack.lastOrNull()?.navTab()
+    // The bar fades out when a screen with no bar opens. It still needs a tab to draw during the
+    // fade, so this keeps the last one.
+    var lastTab by remember { mutableStateOf(RemnaNavTab.Home) }
+    SideEffect { if (tab != null) lastTab = tab }
+
+    AnimatedVisibility(
+        visible = tab != null,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = Modifier.align(Alignment.BottomCenter),
+    ) {
+        RemnaFloatingNavBar(
+            active = tab ?: lastTab,
+            onTabClick = { backStack.openTab(it) },
+            onScanClick = onScanClick,
+            hazeState = hazeState,
+        )
+    }
+}
+
+/**
+ * The tab a destination belongs to, or null for a screen with no nav bar.
+ *
+ * Not private, so `TabBackStackTest` can call it.
+ */
+internal fun NavKey.navTab(): RemnaNavTab? = when (this) {
+    Home -> RemnaNavTab.Home
+    is Library -> RemnaNavTab.Library
+    Profile -> RemnaNavTab.Profile
+    else -> null
 }
 
 /**

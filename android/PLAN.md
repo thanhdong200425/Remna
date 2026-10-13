@@ -487,26 +487,52 @@ Known limits:
        **Choose screenshot** button already in Home's hero card. Splitting the two says what each
        one is — the capsule moves you, the disc does something.
      - The labels stay as `contentDescription`, so TalkBack still reads "Home" and "Library".
-       Since 2026-10-13 the bar also draws them, see below.
+       Since 2026-10-13 the active tab also draws its label, see below.
      - The disc keeps `RemnaColors.Primary` and `RemnaShadows.Fab`. The reference the user picked
        (Linear Mobile) uses a white button there because it opens search; this one is the action
        the app exists for.
      - **A third tab, Profile, was added on 2026-10-11.** Profile is not in the Expo app; see the
        Auth section.
-     - **Each tab shows its label under its icon, and the tabs scroll horizontally when they do
-       not fit** (the user asked for both on 2026-10-13). This replaces "icon-only" above.
-       - A tab is at least 64dp wide and 48dp tall. The label is `RemnaTextStyles.NavLabel`, 12sp.
-         The capsule is still 56dp tall, so `RemnaNavBarClearance` stays 92dp.
-       - The capsule is as wide as its tabs. When the tabs need more room than the screen has,
-         the capsule takes the width that is left beside the disc, and the tabs scroll inside
-         it. The disc never scrolls.
-       - Three tabs and the disc are 272dp wide at the default font size, so the bar fits a 320dp
-         phone and nothing scrolls. Seen on `Pixel_10_Pro_XL`: on a 320dp screen the tabs still
-         fit at font scale 1.3, and they scroll at font scale 2.0.
-       - A larger system font makes the labels larger. The tabs and the capsule grow with them.
-       - Every screen draws its own bar. A new bar scrolls, with no animation, so its active tab
-         shows in full (`ActiveTabInViewEffect`).
-       - The label is the tab's `contentDescription`, as before. The visible text is not in the
+     - **The bar is glass, and it copies the behaviour and the style of Monee's bottom bar**
+       (`MoneeBottomBar.kt`; the user asked for both on 2026-10-13). This replaces "icon-only"
+       and the 56dp capsule above. The bar is still a pill with the tabs plus a separate round
+       button, and the two still sit in the centre as one group.
+       - The same as Monee:
+         - Only the active tab shows its label, under its icon. The active tab is wider, it has
+           a filled shape behind it, and its icon moves up. A tab change animates all of it,
+           with Monee's springs and times.
+         - The pill is 72dp tall with a 34dp corner. The button is a 62dp glass ring with a 50dp
+           filled disc. `RemnaNavBarClearance` is 108dp again.
+         - The glass: a 20dp blur of the screen behind (Haze 1.7.2, Monee's pin), a tint at
+           45%, a sheen, inner lines and a 1dp white rim. One blur covers the pill and the
+           button. Below API 31 there is no blur, and the tint is 72% so the icons stay clear.
+       - Not the same as Monee:
+         - The colours. Navy glass (`OnPrimarySoft`), white icons, and a blue active tab
+           (`Primary`). The user picked this from four pictures of the real bar on 2026-10-13.
+           The other three were a white active tab, and white glass with a blue or a light
+           blue tab. Monee has olive glass and a yellow tab.
+         - The width. Monee's pill fills the screen and its five tabs share the width. Here the
+           pill is as wide as its three tabs: 48dp each, 96dp for the active one. The user
+           picked this from two pictures: with three tabs a full-width pill makes the active
+           tab very wide.
+         - The active tab is 2 times as wide as the others. Monee has 2.2. With 2, three 48dp
+           tabs and the button are 280dp, which fits a 320dp phone.
+         - A larger system font makes the pill taller, by the height the label gains. A tab
+           keeps its width, and a label that does not fit ends with "…".
+       - **The tabs scroll horizontally when they do not fit** (the user's first request on
+         2026-10-13). The pill then takes the width that is left beside the button, and the
+         button never scrolls. With three tabs the bar always fits, so this starts only when a
+         tab is added. The pill also scrolls by itself so the active tab shows in full.
+       - **`RemnaNavDisplay` draws the bar, once, above the screens** (`TabNavBar`). Home,
+         Library and Profile do not draw it any more.
+         - Why: the tab animation needs one bar that stays on screen while the screen under it
+           changes. A bar inside each screen is a new bar on every tab change.
+         - Why also: the blur needs the screens as one source (`hazeSource` on `NavDisplay`),
+           and Haze cannot blur a source that has the bar inside it.
+         - The bar shows only while the screen on top is a tab (`NavKey.navTab()`), and it
+           fades on the way to and from a screen with no bar.
+         - A screen still leaves `RemnaNavBarClearance` free at its bottom.
+       - Every tab has its label as `contentDescription`, as before. No label is in the
          semantics tree, so a test finds a tab with `onNodeWithContentDescription`.
 
 1c. **M4's divergences from Expo**, all approved rather than inferred (2026-09-16):

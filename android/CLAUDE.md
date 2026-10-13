@@ -17,7 +17,8 @@ Single Gradle module (`:app`), packages by feature, three layers:
 ViewModel never sees a DTO; a repository implementation never sees a UI state class.
 
 Stack, pinned to the versions Monee already proves: Hilt + KSP, **Navigation 3**, Retrofit 3 +
-kotlinx.serialization, OkHttp 5, DataStore Preferences, Coil 3, Spotless/ktlint, JUnit 4 + Turbine.
+kotlinx.serialization, OkHttp 5, DataStore Preferences, Coil 3, Haze 1 (the blur of the glass nav bar),
+Spotless/ktlint, JUnit 4 + Turbine.
 
 - **No Room, no local database.** Repositories are the cache: a `@Singleton` holding a
   `MutableStateFlow`, serving reads from it and refreshing from the network on demand. Screens must

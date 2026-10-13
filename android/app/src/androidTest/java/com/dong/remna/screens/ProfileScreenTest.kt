@@ -1,10 +1,11 @@
 package com.dong.remna.screens
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.DpSize
+import com.dong.remna.core.designsystem.components.RemnaFloatingNavBar
 import com.dong.remna.core.designsystem.components.RemnaNavTab
 import com.dong.remna.feature.profile.ui.ProfileScreen
 import com.dong.remna.feature.profile.ui.ProfileUiState
@@ -45,31 +47,12 @@ class ProfileScreenTest {
         compose.onNodeWithText("Delete account").assertIsDisplayed().assertIsEnabled()
     }
 
-    /** Profile is a tab, so it has the nav bar with its own tab selected and no back arrow. */
+    /** Profile is a tab: the user leaves it with the nav bar, so it has no back arrow. */
     @Test
-    fun theNavBarShowsProfileAsTheSelectedTab() {
+    fun theScreenHasNoBackArrow() {
         setProfile(signedIn)
 
-        compose.onNodeWithContentDescription("Profile").assertIsSelected()
-        compose.onNodeWithContentDescription("Home").assertIsNotSelected()
-        compose.onNodeWithContentDescription("Library").assertIsNotSelected()
         compose.onNodeWithContentDescription("Go back").assertDoesNotExist()
-    }
-
-    @Test
-    fun theOtherTabsAndTheScreenshotActionCallBack() {
-        val tabs = mutableListOf<RemnaNavTab>()
-        var scans = 0
-        compose.setRemnaContent {
-            ProfileScreen(uiState = signedIn, onTabClick = { tabs += it }, onChooseScreenshotClick = { scans++ })
-        }
-
-        compose.onNodeWithContentDescription("Home").performClick()
-        compose.onNodeWithContentDescription("Library").performClick()
-        compose.onNodeWithContentDescription("Choose a screenshot").performClick()
-
-        assertEquals(listOf(RemnaNavTab.Home, RemnaNavTab.Library), tabs)
-        assertEquals(1, scans)
     }
 
     @Test
@@ -139,10 +122,17 @@ class ProfileScreenTest {
     /**
      * The nav bar floats over the screen, and Delete account does not scroll. `assertIsDisplayed`
      * is true also for a node that is under the bar, so this test compares the two positions.
+     *
+     * `RemnaNavDisplay` draws the bar over the screen. This test does the same.
      */
     @Test
     fun deleteAccountEndsAboveTheNavBar() {
-        setProfile(signedIn.copy(deleteFailed = true), size = Screen.Compact, fontScale = LARGE_FONT_SCALE)
+        compose.setRemnaContent(size = Screen.Compact, fontScale = LARGE_FONT_SCALE) {
+            Box {
+                ProfileScreen(uiState = signedIn.copy(deleteFailed = true))
+                RemnaFloatingNavBar(RemnaNavTab.Profile, {}, {}, Modifier.align(Alignment.BottomCenter))
+            }
+        }
 
         val deleteBottom = compose.onNodeWithText("Delete account").getUnclippedBoundsInRoot().bottom
         val barTop = compose.onNodeWithContentDescription("Profile").getUnclippedBoundsInRoot().top
@@ -163,7 +153,6 @@ class ProfileScreenTest {
 
         compose.onNodeWithText("Sign out").assertIsDisplayed()
         compose.onNodeWithText("Delete account").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Choose a screenshot").assertIsDisplayed()
     }
 
     /** Only the font size: a dialog is its own window, so the forced screen size does not reach it. */

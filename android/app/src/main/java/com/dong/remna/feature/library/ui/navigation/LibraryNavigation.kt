@@ -93,8 +93,6 @@ fun EntryProviderScope<NavKey>.libraryEntries(
     entry<Library> { key ->
         LibraryRoute(
             focusSearch = key.focusSearch,
-            onTabClick = onTabClick,
-            onChooseScreenshotClick = onChooseScreenshotClick,
             onItemClick = onItemClick,
         )
     }

@@ -49,12 +49,10 @@ import com.dong.remna.core.common.LibraryGroupLabel
 import com.dong.remna.core.designsystem.components.RemnaChip
 import com.dong.remna.core.designsystem.components.RemnaEmptyArt
 import com.dong.remna.core.designsystem.components.RemnaEmptyState
-import com.dong.remna.core.designsystem.components.RemnaFloatingNavBar
 import com.dong.remna.core.designsystem.components.RemnaIcon
 import com.dong.remna.core.designsystem.components.RemnaIconName
 import com.dong.remna.core.designsystem.components.RemnaListRow
 import com.dong.remna.core.designsystem.components.RemnaNavBarClearance
-import com.dong.remna.core.designsystem.components.RemnaNavTab
 import com.dong.remna.core.designsystem.components.RemnaSectionLabel
 import com.dong.remna.core.designsystem.components.RemnaTextButton
 import com.dong.remna.core.designsystem.theme.RemnaColors
@@ -89,8 +87,6 @@ private val FILTERS = listOf(
 @Composable
 fun LibraryRoute(
     focusSearch: Boolean,
-    onTabClick: (RemnaNavTab) -> Unit,
-    onChooseScreenshotClick: () -> Unit,
     onItemClick: (SavedItem) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = hiltViewModel(),
@@ -110,8 +106,6 @@ fun LibraryRoute(
         onQueryChange = viewModel::onQueryChange,
         onFilterChange = viewModel::onFilterChange,
         onRefresh = viewModel::refresh,
-        onTabClick = onTabClick,
-        onChooseScreenshotClick = onChooseScreenshotClick,
         onItemClick = onItemClick,
         modifier = modifier,
         onExportClick = { exportText = viewModel.exportText() },
@@ -130,8 +124,6 @@ internal fun LibraryScreen(
     onQueryChange: (String) -> Unit = {},
     onFilterChange: (LibraryFilter) -> Unit = {},
     onRefresh: () -> Unit = {},
-    onTabClick: (RemnaNavTab) -> Unit = {},
-    onChooseScreenshotClick: () -> Unit = {},
     onItemClick: (SavedItem) -> Unit = {},
     modifier: Modifier = Modifier,
     onExportClick: () -> Unit = {},
@@ -226,13 +218,6 @@ internal fun LibraryScreen(
                 }
             }
         }
-
-        RemnaFloatingNavBar(
-            active = RemnaNavTab.Library,
-            onTabClick = onTabClick,
-            onScanClick = onChooseScreenshotClick,
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
     }
 }
 

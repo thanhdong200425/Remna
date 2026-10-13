@@ -30,7 +30,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dong.remna.R
 import com.dong.remna.core.designsystem.components.RemnaButton
 import com.dong.remna.core.designsystem.components.RemnaButtonVariant
-import com.dong.remna.core.designsystem.components.RemnaFloatingNavBar
 import com.dong.remna.core.designsystem.components.RemnaIcon
 import com.dong.remna.core.designsystem.components.RemnaIconButton
 import com.dong.remna.core.designsystem.components.RemnaIconName
@@ -192,13 +191,6 @@ internal fun HomeScreen(
                 }
             }
         }
-
-        RemnaFloatingNavBar(
-            active = RemnaNavTab.Home,
-            onTabClick = onTabClick,
-            onScanClick = onChooseScreenshotClick,
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
     }
 }
 
