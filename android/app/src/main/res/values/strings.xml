@@ -386,11 +386,9 @@
       The strings here are the ones in that drawing. They were never reviewed word by word.
       choose-word and review-word were not in the drawing, so demo_word_help is new copy.
 
-      The intro names six kinds and six apps. Five of them work since step 4: Event, Word, Place,
-      Contact and Task. Note is not built. Reminder works too, and the intro does not name it yet:
-      the intro and the landing page change in their own step (PLAN.md). The user chose to show
-      all six in the intro (2026-10-11). Update intro_body_2 and the intro lists when the kinds
-      change.
+      The intro names seven kinds and seven apps. Six of them work: Event, Word, Place, Contact,
+      Task and Reminder. Note is not built. The user chose to show every kind in the intro
+      (2026-10-11), and the reminder was added on 2026-10-12.
     -->
     <string name="onboarding_skip">Skip</string>
 
@@ -398,23 +396,25 @@
     <string name="intro_title_1">Your screenshots, finally useful.</string>
     <string name="intro_body_1">Share a screenshot with Remnas. It reads the picture and builds what you need.</string>
     <string name="intro_title_2">It finds what matters.</string>
-    <string name="intro_body_2">An event, a word, a place, a contact, a task or a note. Remnas picks one, and you can switch.</string>
+    <string name="intro_body_2">An event, a word, a place, a contact, a task, a reminder or a note. Remnas picks one, and you can switch.</string>
     <string name="intro_title_3">Then it goes to your apps.</string>
     <string name="intro_body_3">You check every field first. Then Remnas sends the result to an app you already use.</string>
     <string name="intro_next">Next</string>
     <string name="intro_start">Get started</string>
-    <!-- The six kinds on intro page 2, and where each one goes on intro page 3. -->
+    <!-- The seven kinds on intro page 2, and where each one goes on intro page 3. -->
     <string name="intro_kind_event">Event</string>
     <string name="intro_kind_word">Word</string>
     <string name="intro_kind_place">Place</string>
     <string name="intro_kind_contact">Contact</string>
     <string name="intro_kind_task">Task</string>
+    <string name="intro_kind_reminder">Reminder</string>
     <string name="intro_kind_note">Note</string>
     <string name="intro_to_calendar">Calendar</string>
     <string name="intro_to_anki">Anki</string>
     <string name="intro_to_maps">Maps</string>
     <string name="intro_to_contacts">Contacts</string>
     <string name="intro_to_todo">To-do app</string>
+    <string name="intro_to_reminder">Reminder app</string>
     <string name="intro_to_notes">Notes app</string>
 
     <!-- The sample picker: after the first sign-in, and from the Home checklist. -->

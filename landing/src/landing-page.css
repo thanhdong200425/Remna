@@ -75,7 +75,6 @@ input:focus-visible {
 }
 
 /* A cobalt ring cannot be seen on a cobalt surface, so the ring is lime there. */
-.how-section :focus-visible,
 .final-inner :focus-visible {
   outline-color: var(--lime);
 }
@@ -103,7 +102,12 @@ input:focus-visible {
   position: fixed;
   right: 0;
   top: 0;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
   z-index: 50;
+}
+
+body.story-immersed .site-header {
+  transform: translateY(-100%);
 }
 
 .header-inner {
@@ -307,25 +311,83 @@ h2,
   max-width: 650px;
 }
 
-.capability-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+/* The seven kinds under the hero text, on one track. A tap shows the screenshot of that kind in
+   the preview. Only the open kind shows its name, so all seven fit on one line. */
+.kind-slider {
+  background: var(--tonal);
+  border-radius: 16px;
+  display: inline-flex;
+  gap: 2px;
   margin-bottom: 34px;
+  max-width: 100%;
+  padding: 5px;
 }
 
-.capability-row > span,
-.mini-tag {
+.kind-slider > button {
   align-items: center;
-  background: rgba(var(--cobalt-rgb), 0.08);
-  border: 1px solid rgba(var(--cobalt-rgb), 0.12);
-  border-radius: 999px;
-  color: var(--cobalt);
+  background: none;
+  border: 0;
+  border-radius: 12px;
+  color: var(--muted);
+  cursor: pointer;
   display: inline-flex;
-  font-family: "DM Mono", monospace;
-  font-size: 11px;
-  gap: 7px;
-  padding: 8px 12px;
+  font-size: 14px;
+  font-weight: 700;
+  height: 44px;
+  justify-content: center;
+  min-width: 44px;
+  padding: 0 12px;
+  position: relative;
+}
+
+.kind-slider > button:hover {
+  color: var(--cobalt);
+}
+
+.kind-slider > button.active {
+  color: white;
+  padding: 0 16px 0 14px;
+}
+
+.kind-slider-pill {
+  background: var(--cobalt);
+  border-radius: 12px;
+  box-shadow: 0 8px 20px rgba(var(--cobalt-rgb), 0.32);
+  inset: 0;
+  position: absolute;
+}
+
+.kind-slider-content {
+  align-items: center;
+  display: inline-flex;
+  gap: 8px;
+  position: relative;
+  white-space: nowrap;
+}
+
+.kind-slider-cycle {
+  background: currentColor;
+  border-radius: 999px;
+  bottom: 5px;
+  height: 2px;
+  left: 12px;
+  opacity: 0.55;
+  position: absolute;
+  right: 12px;
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+.kind-slider-cycle.running {
+  animation-fill-mode: forwards;
+  animation-name: kind-slider-cycle;
+  animation-timing-function: linear;
+}
+
+@keyframes kind-slider-cycle {
+  to {
+    transform: scaleX(1);
+  }
 }
 
 .hero-waitlist {
@@ -368,12 +430,11 @@ h2,
   align-items: center;
   color: var(--muted);
   display: flex;
-  font-family: "DM Mono", monospace;
-  font-size: 10px;
-  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  gap: 10px;
   left: 24px;
   position: absolute;
-  text-transform: uppercase;
   top: 24px;
   z-index: 4;
 }
@@ -391,11 +452,39 @@ h2,
   box-shadow: 0 0 0 5px rgba(var(--ink-rgb), 0.08);
 }
 
-.cycle-label {
-  opacity: 0.45;
+/* The kind Remnas found and the app it goes to, on the corner of the hero screenshot. */
+.route-tag {
+  align-items: center;
+  background: var(--paper);
+  border-radius: 12px;
+  bottom: 24px;
+  box-shadow: 0 16px 34px rgba(var(--ink-rgb), 0.2);
+  color: var(--muted);
+  display: flex;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 9px;
+  margin: 0;
+  padding: 7px 18px 7px 7px;
   position: absolute;
-  right: -250px;
-  white-space: nowrap;
+  right: 40px;
+  z-index: 5;
+}
+
+.route-tag-icon {
+  align-items: center;
+  background: var(--lime);
+  border-radius: 8px;
+  color: var(--ink);
+  display: flex;
+  height: 32px;
+  justify-content: center;
+  width: 32px;
+}
+
+.route-tag b {
+  color: var(--ink);
+  font-weight: 700;
 }
 
 .screenshot-shell {
@@ -421,7 +510,8 @@ h2,
 }
 
 .calendar-card,
-.vocabulary-card {
+.vocabulary-card,
+.shot-card {
   background: var(--lime-soft);
   border-radius: 18px;
   color: var(--ink);
@@ -516,6 +606,209 @@ h2,
   padding-top: 15px;
 }
 
+/* The made-up screenshots of place, contact, task and note: a post, an email, a chat and a web
+   page. They share the size of the two cards above, so the hero does not jump between kinds. */
+.shot-card {
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  gap: 10px;
+  line-height: 1.5;
+  padding: 20px;
+  text-align: left;
+}
+
+.shot-card p {
+  margin: 0;
+}
+
+/* The account of a post, or the other person of a chat. */
+.shot-author {
+  align-items: center;
+  display: flex;
+  font-size: 11px;
+  font-weight: 700;
+  gap: 8px;
+}
+
+.shot-author > span {
+  align-items: center;
+  background: var(--tonal);
+  border-radius: 50%;
+  display: flex;
+  font-size: 10px;
+  height: 26px;
+  justify-content: center;
+  width: 26px;
+}
+
+/* The photo of the post is a drawing: a cup on a saucer, seen from above. The two colours are the
+   ones of .tile-7 in the camera roll. */
+.place-shot-photo {
+  background: linear-gradient(145deg, #446c77, #203943);
+  border-radius: 12px;
+  flex: 1;
+  min-height: 150px;
+  overflow: hidden;
+  position: relative;
+}
+
+.place-shot-photo::before,
+.place-shot-photo::after {
+  border-radius: 50%;
+  content: "";
+  left: 50%;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.place-shot-photo::before {
+  background: rgba(255, 255, 255, 0.16);
+  height: 118px;
+  width: 118px;
+}
+
+.place-shot-photo::after {
+  background: radial-gradient(circle, #5b4636 0 56%, var(--paper) 58% 100%);
+  height: 74px;
+  width: 74px;
+}
+
+.place-shot-pin {
+  align-items: center;
+  color: var(--cobalt);
+  display: flex;
+  font-size: 11px;
+  font-weight: 600;
+  gap: 6px;
+}
+
+.contact-shot {
+  padding-top: 26px;
+}
+
+.contact-shot > p {
+  color: var(--muted);
+}
+
+.contact-shot .contact-shot-subject {
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 6px;
+  padding-bottom: 12px;
+}
+
+.contact-shot-signature {
+  border-left: 3px solid var(--cobalt);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 8px;
+  padding-left: 13px;
+}
+
+.contact-shot-signature strong {
+  font-family: "Manrope", sans-serif;
+  font-size: 19px;
+  letter-spacing: -0.03em;
+}
+
+.contact-shot-signature span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.task-shot .shot-author {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: auto;
+  padding-bottom: 12px;
+}
+
+.chat-bubble {
+  align-self: flex-start;
+  background: var(--tonal);
+  border-radius: 15px 15px 15px 5px;
+  max-width: 86%;
+  padding: 10px 13px;
+}
+
+.chat-bubble.own {
+  align-self: flex-end;
+  background: var(--cobalt);
+  border-radius: 15px 15px 5px 15px;
+  color: white;
+}
+
+.reminder-shot {
+  justify-content: center;
+  gap: 16px;
+}
+
+.reminder-shot-when {
+  align-items: center;
+  color: var(--cobalt);
+  display: flex;
+  font-size: 12px;
+  font-weight: 700;
+  gap: 6px;
+}
+
+.reminder-shot h4 {
+  font-family: "Manrope", sans-serif;
+  font-size: 28px;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  margin: 0;
+}
+
+.reminder-shot > p {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.note-shot-address {
+  background: var(--tonal);
+  border-radius: 999px;
+  color: var(--muted);
+  font-family: "DM Mono", monospace;
+  font-size: 9px;
+  overflow: hidden;
+  padding: 7px 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The two colours are the ones of .tile-4 in the camera roll. */
+.note-shot-photo {
+  background: linear-gradient(145deg, #b7cc6b, #5d7026);
+  border-radius: 12px;
+  flex: 1;
+  min-height: 70px;
+}
+
+.note-shot h4 {
+  font-family: Georgia, serif;
+  font-size: 23px;
+  font-weight: 400;
+  line-height: 1.1;
+  margin: 4px 0 0;
+}
+
+.note-shot ul {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding-left: 17px;
+}
+
+.note-shot > p {
+  color: var(--muted);
+}
+
 .demo-orbit {
   border: 1px solid rgba(var(--cobalt-rgb), 0.15);
   border-radius: 50%;
@@ -563,6 +856,401 @@ h2 {
   line-height: 1.75;
 }
 
+/* The pinned story after the hero. The section is tall, so the scroll has room to move the story.
+   Its inside sticks to the top of the window and fills it. */
+.story {
+  background: var(--ink);
+  color: white;
+  height: 640vh;
+  position: relative;
+}
+
+.story-pin {
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  position: sticky;
+  top: 0;
+}
+
+.story-inner {
+  align-items: center;
+  display: grid;
+  gap: 60px;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+  height: 100%;
+  /* The header is hidden while the story is pinned, so the story is centred in the window. */
+  padding-block: 56px;
+}
+
+/* The parts that move. The browser keeps each one on its own layer, so a move does not repaint
+   the shadows. */
+.story-phone,
+.story-share,
+.story-draft,
+.story-app,
+.story-kinds-row,
+.story-kinds-pill,
+.story-beam,
+.story-progress span {
+  will-change: transform, opacity;
+}
+
+.story .eyebrow {
+  color: var(--lime);
+  justify-content: flex-start;
+}
+
+.story .eyebrow > span {
+  background: var(--lime);
+}
+
+.story-count {
+  color: rgba(255, 255, 255, 0.5);
+  font-family: "DM Mono", monospace;
+  font-size: 14px;
+  margin: 0 0 18px;
+}
+
+.story-count span {
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.story-title {
+  font-family: "Manrope", sans-serif;
+  font-size: clamp(38px, 4.4vw, 60px);
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 1.02;
+  margin: 0;
+}
+
+.story-body {
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 18px;
+  line-height: 1.6;
+  margin: 22px 0 0;
+  max-width: 440px;
+  min-height: 3.2em;
+}
+
+.story-progress {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  height: 4px;
+  margin-top: 44px;
+  max-width: 320px;
+  overflow: hidden;
+}
+
+.story-progress span {
+  background: var(--lime);
+  display: block;
+  height: 100%;
+  transform-origin: left center;
+}
+
+.story-stage {
+  aspect-ratio: 1 / 1.02;
+  justify-self: center;
+  max-height: 100%;
+  max-width: 560px;
+  position: relative;
+  width: 100%;
+}
+
+.story-kinds-row {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  left: 0;
+  position: absolute;
+  right: 0;
+  top: -6%;
+  z-index: 4;
+}
+
+.story-kinds {
+  --slot: 40px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  display: flex;
+  padding: 4px;
+  position: relative;
+}
+
+.story-kinds-pill {
+  background: var(--cobalt);
+  border-radius: 10px;
+  box-shadow: 0 6px 18px rgba(var(--cobalt-rgb), 0.45);
+  height: 36px;
+  left: 4px;
+  position: absolute;
+  top: 4px;
+  width: var(--slot);
+}
+
+.story-kinds > span {
+  align-items: center;
+  color: rgba(255, 255, 255, 0.55);
+  display: inline-flex;
+  height: 36px;
+  justify-content: center;
+  position: relative;
+  transition: color 360ms ease;
+  width: var(--slot);
+}
+
+.story-kinds > span.active {
+  color: white;
+}
+
+.story-kinds-label {
+  color: white;
+  font-family: "Manrope", sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.story-phone {
+  left: 21%;
+  max-width: none;
+  position: absolute;
+  top: 13%;
+  width: 58%;
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 40px 80px rgba(0, 0, 0, 0.45);
+}
+
+.story-note {
+  background: var(--paper);
+  border-radius: 18px;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 330px;
+  overflow: hidden;
+  padding: 30px 22px;
+  position: relative;
+}
+
+.story-note-bar {
+  background: var(--tonal);
+  border-radius: 999px;
+  height: 10px;
+  width: 62%;
+}
+
+.story-note-bar.wide {
+  background: rgba(var(--ink-rgb), 0.22);
+  height: 14px;
+  width: 44%;
+}
+
+.story-note-bar.short {
+  width: 38%;
+}
+
+.story-note p {
+  font-family: "Manrope", sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+  margin: 10px 0;
+  position: relative;
+}
+
+.story-note p > span:last-child {
+  position: relative;
+}
+
+.story-mark {
+  background: var(--lime);
+  border-radius: 6px;
+  inset: -4px -6px;
+  position: absolute;
+}
+
+.story-beam {
+  background: linear-gradient(90deg, transparent, var(--cobalt), transparent);
+  box-shadow: 0 0 22px 6px rgba(var(--cobalt-rgb), 0.35);
+  height: 3px;
+  left: 0;
+  position: absolute;
+  right: 0;
+}
+
+/* The Share menu of the first step: Remnas and three other apps, under the screenshot. */
+.story-share {
+  background: rgba(250, 251, 253, 0.96);
+  border-radius: 22px;
+  bottom: 2%;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.45);
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(4, 1fr);
+  left: 12%;
+  padding: 14px;
+  position: absolute;
+  right: 12%;
+  z-index: 5;
+}
+
+.story-share-app {
+  align-items: center;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  font-size: 11px;
+  font-weight: 600;
+  gap: 7px;
+  padding: 8px 0;
+  position: relative;
+}
+
+.story-share-app > span:not(.story-share-pick) {
+  align-items: center;
+  background: var(--tonal);
+  border-radius: 12px;
+  color: var(--ink);
+  display: flex;
+  font-weight: 700;
+  height: 42px;
+  justify-content: center;
+  width: 42px;
+}
+
+.story-share-app.remnas {
+  color: var(--ink);
+}
+
+/* Above the ring of the picked app. */
+.story-share-app .brand-icon,
+.story-share-app b {
+  position: relative;
+}
+
+.story-share-app .brand-icon {
+  height: 42px;
+  width: 42px;
+}
+
+/* The ring that shows Remnas is picked. */
+.story-share-pick {
+  background: var(--cobalt-soft);
+  border: 2px solid var(--cobalt);
+  border-radius: 16px;
+  inset: 0;
+  position: absolute;
+}
+
+.story-draft {
+  background: var(--paper);
+  border-radius: 20px;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.4);
+  color: var(--ink);
+  padding: 22px;
+  position: absolute;
+  right: 0;
+  top: 24%;
+  width: 52%;
+  z-index: 5;
+}
+
+.story-draft dl {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0 18px;
+}
+
+.story-draft dl > div {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+
+.story-draft dt {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.story-draft dd {
+  font-family: "Manrope", sans-serif;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 3px 0 0;
+}
+
+.story-draft-button {
+  background: var(--cobalt);
+  border-radius: 12px;
+  color: white;
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 12px;
+  text-align: center;
+}
+
+.story-app {
+  align-items: center;
+  background: white;
+  border-radius: 18px;
+  bottom: 4%;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+  color: var(--ink);
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  position: absolute;
+  right: 4%;
+  z-index: 6;
+}
+
+.story-app-icon {
+  align-items: center;
+  background: var(--lime);
+  border-radius: 12px;
+  display: inline-flex;
+  height: 44px;
+  justify-content: center;
+  width: 44px;
+}
+
+.story-app-name {
+  display: grid;
+}
+
+.story-app-name small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.story-app-name b {
+  font-family: "Manrope", sans-serif;
+  font-size: 17px;
+}
+
+.story-app-added {
+  align-items: center;
+  background: var(--cobalt);
+  border-radius: 999px;
+  color: white;
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 700;
+  gap: 5px;
+  margin-left: 6px;
+  padding: 6px 10px;
+}
+
 .problem {
   background: var(--paper);
 }
@@ -593,17 +1281,11 @@ h2 {
   padding: 24px 0;
 }
 
-.problem-list li > span,
-.step-meta > span {
+.problem-list li > span {
   color: var(--cobalt);
   font-family: "DM Mono", monospace;
   font-size: 11px;
   padding-top: 3px;
-}
-
-/* The step cards are on the cobalt section, so their number is lime. */
-.step-meta > span {
-  color: var(--lime);
 }
 
 .problem-list h3,
@@ -686,11 +1368,6 @@ h2 {
   padding: 13px;
 }
 
-.how-section {
-  background: var(--cobalt);
-  color: white;
-}
-
 .section-heading {
   display: grid;
   gap: 70px;
@@ -698,253 +1375,112 @@ h2 {
   margin-bottom: 64px;
 }
 
-.section-heading.light > p {
-  color: rgba(255, 255, 255, 0.9);
-}
-
-.steps-grid {
-  display: grid;
-  gap: 18px;
-  grid-template-columns: repeat(3, 1fr);
-}
-
-.cases-grid {
-  display: grid;
-  gap: 18px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-inline: auto;
-  max-width: 900px;
-}
-
-.step-card {
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 22px;
-  min-width: 0;
-  padding: 18px 18px 28px;
-}
-
-.step-visual {
-  align-items: center;
-  background: var(--tonal);
-  border-radius: 15px;
-  display: flex;
-  height: 245px;
-  justify-content: center;
-  overflow: hidden;
-  padding: 22px;
-}
-
-.calendar-card.compact {
-  min-height: 184px;
-  padding: 32px 23px 20px;
-  transform: rotate(-2deg);
-  width: 92%;
-}
-
-.calendar-card.compact h4 {
-  font-size: 18px;
-  margin-bottom: 20px;
-}
-
-.calendar-card.compact .poster-kicker {
-  font-size: 8px;
-  margin-bottom: 13px;
-}
-
-.calendar-card.compact p {
-  font-size: 9px;
-  margin-bottom: 8px;
-}
-
-.share-sheet {
-  align-content: center;
-  display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(2, 1fr);
-}
-
-.share-app {
-  align-items: center;
-  background: rgba(255, 255, 255, 0.78);
-  border-radius: 12px;
-  color: var(--muted);
-  display: flex;
-  flex-direction: column;
-  font-size: 9px;
-  gap: 7px;
-  justify-content: center;
-  min-height: 84px;
-}
-
-.share-app > span {
-  align-items: center;
-  background: var(--tonal);
-  border-radius: 12px;
-  color: var(--ink);
-  display: flex;
-  font-weight: 700;
-  height: 38px;
-  justify-content: center;
-  width: 38px;
-}
-
-/* The Remna tile is ink, not cobalt, so the cobalt app icon on it can be seen. */
-.share-app.featured {
-  background: var(--ink);
-  box-shadow: 0 12px 25px rgba(var(--ink-rgb), 0.27);
-  color: white;
-}
-
-.share-app .brand-icon {
-  height: 38px;
-  width: 38px;
-}
-
-.result-card {
-  align-items: flex-start;
-  background: var(--paper);
-  color: var(--ink);
-  flex-direction: column;
-  justify-content: center;
-  padding: 30px;
-}
-
-.result-card h5 {
-  font-family: "Manrope", sans-serif;
-  font-size: 18px;
-  margin: 18px 0 7px;
-}
-
-.result-card p {
-  color: var(--muted) !important;
-  font-size: 10px !important;
-  margin: 0 0 20px !important;
-}
-
-.result-card button {
-  background: var(--cobalt);
-  border: 0;
-  border-radius: 8px;
-  color: white;
-  font-size: 10px;
-  padding: 10px 14px;
-}
-
-.step-meta {
-  display: flex;
-  justify-content: space-between;
-  padding: 25px 3px 14px;
-}
-
-.step-meta b,
-.case-heading b {
-  color: rgba(255, 255, 255, 0.9);
-  font-family: "DM Mono", monospace;
-  font-size: 10px;
-  font-weight: 400;
-  text-transform: uppercase;
-}
-
-.step-card h3 {
-  font-family: "Manrope", sans-serif;
-  font-size: 21px;
-  letter-spacing: -0.025em;
-  margin: 0 3px 10px;
-}
-
-.step-card > p {
-  color: rgba(255, 255, 255, 0.9);
-  font-size: 13px;
-  line-height: 1.65;
-  margin: 0 3px;
-}
-
 .use-cases {
   background: var(--page);
 }
 
-.case-card {
+/* The use cases: one row per kind. The four columns are the kind, an example screenshot, what
+   Remnas makes from it, and the app the result goes to. */
+.route-table {
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 24px;
   box-shadow: 0 10px 30px rgba(var(--ink-rgb), 0.05);
-  min-height: 590px;
-  padding: 25px;
-  transform: translateZ(0);
-  transition:
-    border-color 450ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 450ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
+  padding: 10px 34px;
 }
 
-.case-card:hover {
-  border-color: rgba(var(--cobalt-rgb), 0.26);
-  box-shadow: 0 28px 55px rgba(var(--ink-rgb), 0.12);
+.route-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
-.case-heading {
+.route-head,
+.route-row {
+  align-items: center;
+  column-gap: 30px;
+  display: grid;
+  grid-template-columns: 172px minmax(0, 1fr) minmax(0, 1.1fr) 168px;
+}
+
+.route-head {
+  color: var(--muted);
+  font-family: "DM Mono", monospace;
+  font-size: 10px;
+  padding: 18px 0 16px;
+  text-transform: uppercase;
+}
+
+.route-row {
+  border-top: 1px solid var(--line);
+  padding: 24px 0;
+}
+
+.route-kind {
   align-items: center;
   display: flex;
-  gap: 12px;
-  margin-bottom: 24px;
+  gap: 14px;
 }
 
-.case-heading > span {
+.route-kind > span {
   align-items: center;
   background: var(--cobalt-soft);
   border-radius: 12px;
+  color: var(--cobalt);
   display: flex;
+  flex: 0 0 auto;
   height: 43px;
   justify-content: center;
   width: 43px;
 }
 
-.case-heading b {
-  color: var(--cobalt);
-}
-
-.case-items {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.case-item {
-  border: 1px solid rgba(var(--ink-rgb), 0.09);
-  border-radius: 14px;
-  min-height: 148px;
-  padding: 18px;
-  transition:
-    background 450ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 450ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 450ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.case-item:hover {
-  background: rgba(var(--cobalt-rgb), 0.04);
-  border-color: rgba(var(--cobalt-rgb), 0.18);
-  transform: translateX(3px);
-}
-
-.case-item small {
-  color: var(--muted);
-  font-family: "DM Mono", monospace;
-  font-size: 9px;
-  text-transform: uppercase;
-}
-
-.case-item h4 {
+.route-kind h3 {
   font-family: "Manrope", sans-serif;
-  font-size: 15px;
-  margin: 12px 0 8px;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+  margin: 0;
 }
 
-.case-item p {
+.route-cell p {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  margin: 0 0 4px;
+}
+
+.route-cell > span {
+  color: var(--muted);
+  display: block;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* The second line of "Remnas makes" is data that Remnas read, so it has the cobalt colour that
+   the demo uses for such values. */
+.route-makes > span {
   color: var(--cobalt);
-  font-size: 11px;
-  line-height: 1.55;
-  margin: 0;
+}
+
+.route-app b {
+  align-items: center;
+  background: var(--tonal);
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 13px;
+  gap: 8px;
+  padding: 9px 15px 9px 12px;
+}
+
+/* On a wide screen the column names are in .route-head, so the name inside each cell is only for
+   screen readers. These are the same values as .sr-only. */
+.route-label {
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
 }
 
 .privacy-section {
@@ -1160,7 +1696,7 @@ h2 {
 
 .modal-card {
   background: var(--paper);
-  border-radius: 28px;
+  border-radius: 20px;
   box-shadow: 0 30px 100px rgba(var(--ink-rgb), 0.3);
   max-height: calc(100vh - 48px);
   max-width: 780px;
@@ -1262,182 +1798,160 @@ h2 {
   color: var(--muted);
 }
 
+/* The demo box. Its rules:
+   - a label is in the text font, in normal letters, at 13px or more. Only the text inside a drawn
+     phone screenshot is smaller;
+   - a box has 16px corners, and a button or a text field has 10px corners;
+   - each fact is on the screen one time. The step row is the only place that names the step. */
 .demo-modal {
-  text-align: center;
+  text-align: left;
 }
 
+/* The right margin keeps the title away from the close button. */
 .demo-modal h2 {
-  font-size: 42px;
+  font-size: 34px;
+  margin: 0 48px 20px 0;
 }
 
-.demo-modal > p:not(.modal-eyebrow) {
-  color: var(--muted);
-  margin: 10px 0 23px;
-}
-
+/* The seven kinds are text tabs. A cobalt line marks the open one. The grey line under the row is a
+   shadow and not a border, so the cobalt line can lie on top of it. On a narrow screen the row
+   scrolls sideways. */
 .demo-tabs {
+  box-shadow: inset 0 -1px 0 var(--line);
   display: flex;
-  gap: 8px;
-  justify-content: center;
-  margin-bottom: 16px;
+  gap: 28px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.demo-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .demo-tabs button {
   align-items: center;
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: 999px;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
   color: var(--muted);
   cursor: pointer;
-  display: flex;
-  font-size: 11px;
-  gap: 7px;
-  padding: 8px 12px;
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-size: 15px;
+  font-weight: 600;
+  gap: 8px;
+  padding: 12px 1px 13px;
+  transition: color 180ms ease;
 }
 
-.demo-tabs button span {
-  align-items: center;
-  background: rgba(var(--ink-rgb), 0.07);
-  border-radius: 50%;
-  display: flex;
-  height: 20px;
-  justify-content: center;
-  width: 20px;
+/* The row cuts off what is outside it, so the focus ring is inside the tab. */
+.demo-tabs button:focus-visible {
+  outline-offset: -3px;
+}
+
+.demo-tabs button:hover {
+  color: var(--ink);
 }
 
 .demo-tabs button.active {
+  border-bottom-color: var(--cobalt);
+  color: var(--ink);
+}
+
+.demo-tabs button.active .kind-icon {
+  color: var(--cobalt);
+}
+
+/* The steps of the open demo, on one line. A step that is done is ink, the open step is cobalt,
+   and a step that comes later is grey. */
+.demo-steps {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  list-style: none;
+  margin: 18px 0 16px;
+  padding: 0;
+}
+
+.demo-steps li {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+}
+
+.demo-steps li + li::before {
+  background: rgba(var(--ink-rgb), 0.28);
+  content: "";
+  height: 1px;
+  width: 28px;
+}
+
+.demo-steps button {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: 10px;
+  color: var(--muted);
+  cursor: pointer;
+  display: flex;
+  font-size: 14px;
+  font-weight: 500;
+  gap: 8px;
+  padding: 4px 2px;
+  white-space: nowrap;
+}
+
+.demo-steps i {
+  align-items: center;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  display: flex;
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  height: 22px;
+  justify-content: center;
+  width: 22px;
+}
+
+.demo-steps .done button {
+  color: var(--ink);
+}
+
+.demo-steps .done i {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.demo-steps .now button {
+  color: var(--cobalt);
+  font-weight: 700;
+}
+
+.demo-steps .now i {
   background: var(--cobalt);
   border-color: var(--cobalt);
   color: white;
 }
 
-.demo-flow-steps {
-  display: grid;
-  gap: 8px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin: 0 0 12px;
-}
-
-.demo-flow-steps.four-steps {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.demo-flow-steps button {
-  align-items: center;
-  background: transparent;
-  border: 0;
-  border-radius: 12px;
-  color: var(--muted);
-  cursor: pointer;
-  display: flex;
-  gap: 8px;
-  min-width: 0;
-  padding: 8px 10px;
-  text-align: left;
-}
-
-.demo-flow-steps button > span {
-  align-items: center;
-  background: rgba(var(--ink-rgb), 0.07);
-  border: 1px solid transparent;
-  border-radius: 50%;
-  display: flex;
-  flex: 0 0 auto;
-  font-family: "DM Mono", monospace;
-  font-size: 9px;
-  height: 24px;
-  justify-content: center;
-  width: 24px;
-}
-
-.demo-flow-steps button b {
-  font-family: "DM Mono", monospace;
-  font-size: 9px;
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.demo-flow-steps button.active {
-  background: rgba(var(--cobalt-rgb), 0.08);
-  color: var(--cobalt);
-}
-
-.demo-flow-steps button.active > span {
-  background: var(--cobalt);
-  color: white;
-}
-
-.demo-flow-steps button.complete > span {
-  background: var(--cobalt-soft);
-  border-color: rgba(var(--cobalt-rgb), 0.14);
-  color: var(--cobalt);
-}
-
 .guided-demo-stage {
   align-items: center;
   background: var(--tonal);
-  border: 1px solid rgba(var(--ink-rgb), 0.09);
-  border-radius: 24px;
+  border-radius: 16px;
   display: flex;
   justify-content: center;
-  min-height: 390px;
+  min-height: 380px;
   overflow: hidden;
-  padding: 62px 26px 24px;
-  position: relative;
-}
-
-.guided-demo-status {
-  align-items: center;
-  color: var(--muted);
-  display: flex;
-  font-family: "DM Mono", monospace;
-  font-size: 9px;
-  gap: 8px;
-  left: 20px;
-  position: absolute;
-  right: 20px;
-  text-transform: uppercase;
-  top: 18px;
-  z-index: 4;
-}
-
-.guided-demo-status b {
-  font-size: 8px;
-  font-weight: 400;
-  margin-left: auto;
-  opacity: 0.56;
-}
-
-.guided-demo-progress {
-  background: rgba(var(--ink-rgb), 0.08);
-  height: 2px;
-  left: 20px;
-  overflow: hidden;
-  position: absolute;
-  right: 20px;
-  top: 44px;
-  z-index: 4;
-}
-
-.guided-demo-progress span {
-  background: var(--cobalt);
-  display: block;
-  height: 100%;
-  transform-origin: left;
-  width: 100%;
+  padding: 30px;
 }
 
 .guided-demo-scene {
   align-items: center;
   display: flex;
   justify-content: center;
-  min-height: 290px;
-  position: relative;
   width: 100%;
-  z-index: 3;
 }
 
 .flow-source-phone {
@@ -1446,8 +1960,24 @@ h2 {
 
 .demo-modal .flow-source-phone .calendar-card,
 .demo-modal .flow-source-phone .vocabulary-card,
-.demo-modal .flow-source-phone .vocabulary-source-card {
+.demo-modal .flow-source-phone .vocabulary-source-card,
+.demo-modal .flow-source-phone .shot-card {
   min-height: 260px;
+}
+
+/* The demo phone is smaller than the hero phone, so the drawings in it are smaller too. */
+.demo-modal .flow-source-phone .shot-card {
+  font-size: 11px;
+  gap: 8px;
+  padding: 16px;
+}
+
+.demo-modal .flow-source-phone .place-shot-photo {
+  min-height: 96px;
+}
+
+.demo-modal .flow-source-phone .note-shot-photo {
+  min-height: 40px;
 }
 
 .demo-modal .flow-source-phone .calendar-card {
@@ -1467,38 +1997,34 @@ h2 {
   justify-content: center;
   min-height: 260px;
   overflow: hidden;
-  padding: 28px 24px;
+  padding: 24px 20px;
   position: relative;
   text-align: center;
 }
 
 .vocabulary-source-kicker {
   color: var(--cobalt);
-  font-family: "DM Mono", monospace;
-  font-size: 8px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .vocabulary-source-card > p {
   background: var(--paper);
   border: 1px solid rgba(var(--ink-rgb), 0.08);
-  border-radius: 13px;
+  border-radius: 10px;
   font-family: Georgia, serif;
-  font-size: 14px;
-  line-height: 1.65;
-  margin: 22px 0 18px;
+  font-size: 15px;
+  line-height: 1.6;
+  margin: 16px 0 14px;
   max-width: 230px;
-  padding: 20px 17px;
+  padding: 18px 16px;
 }
 
 .vocabulary-source-hint {
   color: var(--muted);
-  font-family: "DM Mono", monospace;
-  font-size: 7px;
-  line-height: 1.5;
+  font-size: 12px;
+  line-height: 1.4;
   max-width: 220px;
-  text-transform: uppercase;
 }
 
 .vocabulary-source-card.scanning {
@@ -1509,9 +2035,9 @@ h2 {
 }
 
 .vocabulary-source-card.scanning > p {
-  font-size: 13px;
-  margin-block: 18px;
-  padding: 18px 14px;
+  font-size: 14px;
+  margin-block: 14px;
+  padding: 16px 14px;
 }
 
 .scan-candidate {
@@ -1525,47 +2051,42 @@ h2 {
   display: grid;
   gap: 16px;
   grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
-  max-width: 610px;
+  max-width: 620px;
   width: 100%;
 }
 
 .analysis-thumbnail {
   background: var(--lime-soft);
-  border: 1px solid rgba(var(--ink-rgb), 0.12);
-  border-radius: 17px;
-  box-shadow: 0 18px 32px rgba(var(--ink-rgb), 0.1);
+  border-radius: 16px;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-height: 248px;
+  min-height: 250px;
   overflow: hidden;
-  padding: 25px;
+  padding: 24px;
   position: relative;
   text-align: left;
-  transform: rotate(-1.5deg);
 }
 
 .analysis-thumbnail-kicker {
   color: var(--cobalt);
-  font-family: "DM Mono", monospace;
-  font-size: 8px;
-  letter-spacing: 0.12em;
-  margin-bottom: 15px;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 12px;
 }
 
 .analysis-thumbnail strong {
   font-family: "Manrope", sans-serif;
-  font-size: 20px;
-  letter-spacing: -0.035em;
-  line-height: 1.08;
+  font-size: 21px;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
 }
 
 .analysis-thumbnail small {
   color: var(--muted);
-  font-size: 10px;
-  line-height: 1.5;
-  margin-top: 13px;
+  font-size: 13px;
+  line-height: 1.45;
+  margin-top: 10px;
 }
 
 .analysis-beam {
@@ -1583,129 +2104,90 @@ h2 {
   top: 18px;
 }
 
+/* What Remnas read from the screenshot: one name and one value per line. */
 .analysis-results {
   background: var(--paper);
-  border: 1px solid rgba(var(--ink-rgb), 0.1);
-  border-radius: 17px;
-  padding: 23px;
+  border-radius: 16px;
+  padding: 24px;
   text-align: left;
-}
-
-.analysis-results > p {
-  color: var(--cobalt);
-  font-family: "DM Mono", monospace;
-  font-size: 8px;
-  letter-spacing: 0.1em;
-  margin: 0 0 7px;
-  text-transform: uppercase;
 }
 
 .analysis-results h4 {
   font-family: "Manrope", sans-serif;
-  font-size: 19px;
-  letter-spacing: -0.025em;
-  margin: 0 0 14px;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+  margin: 0 0 12px;
 }
 
-.analysis-results > div {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
+.analysis-results dl {
+  margin: 0;
 }
 
-.analysis-results > div > span {
-  align-items: center;
-  background: rgba(var(--cobalt-rgb), 0.05);
-  border: 1px solid rgba(var(--cobalt-rgb), 0.09);
-  border-radius: 10px;
-  display: flex;
-  gap: 9px;
-  min-width: 0;
-  padding: 8px 10px;
+.analysis-results dl > div {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
 }
 
-.analysis-results i {
-  align-items: center;
-  background: var(--cobalt-soft);
-  border-radius: 50%;
-  display: flex;
-  flex: 0 0 auto;
-  height: 23px;
-  justify-content: center;
-  width: 23px;
-}
-
-.analysis-results i img {
-  filter: none;
-}
-
-.analysis-results > div > span > span {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.analysis-results small {
+.analysis-results dt {
   color: var(--muted);
-  font-family: "DM Mono", monospace;
-  font-size: 7px;
-  text-transform: uppercase;
+  font-size: 13px;
 }
 
-.analysis-results b {
-  font-size: 10px;
+.analysis-results dd {
+  font-size: 15px;
   font-weight: 600;
   line-height: 1.35;
-  margin-top: 2px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
 }
 
-.word-choice-card {
+/* The kind of a draft: its drawing and its name. */
+.demo-kind {
+  align-items: center;
+  color: var(--cobalt);
+  display: flex;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 8px;
+}
+
+.word-choice-card,
+.flow-ready-card {
   background: var(--paper);
-  border: 1px solid rgba(var(--ink-rgb), 0.1);
-  border-radius: 20px;
-  box-shadow: 0 24px 50px rgba(var(--ink-rgb), 0.13);
-  max-width: 590px;
-  padding: 24px;
+  border-radius: 16px;
+  box-shadow: 0 14px 34px rgba(var(--ink-rgb), 0.1);
+  padding: 26px 28px;
   text-align: left;
   width: 100%;
 }
 
-.word-choice-heading {
-  display: grid;
-  gap: 7px;
-}
-
-.word-choice-heading .mini-tag {
-  justify-self: start;
+.word-choice-card {
+  max-width: 600px;
 }
 
 .word-choice-heading h4 {
   font-family: "Manrope", sans-serif;
   font-size: 22px;
-  letter-spacing: -0.035em;
-  margin: 6px 0 0;
+  letter-spacing: -0.03em;
+  margin: 14px 0 6px;
 }
 
 .word-choice-heading p {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 14px;
   line-height: 1.5;
   margin: 0;
 }
 
 .word-choice-sentence {
   background: var(--lime-soft);
-  border: 1px solid rgba(var(--ink-rgb), 0.1);
-  border-radius: 14px;
+  border-radius: 10px;
   color: var(--ink);
   font-family: Georgia, serif;
-  font-size: 16px;
-  line-height: 2.35;
-  margin: 17px 0 13px;
-  padding: 23px 19px;
+  font-size: 18px;
+  line-height: 2.3;
+  margin: 18px 0 14px;
+  padding: 20px;
 }
 
 .word-choice-option {
@@ -1729,23 +2211,20 @@ h2 {
 .word-choice-option.selected > small {
   align-items: center;
   background: var(--cobalt);
-  border-radius: 999px;
+  border-radius: 6px;
   bottom: calc(100% + 7px);
   color: white;
   display: flex;
-  font-family: "DM Mono", monospace;
-  font-size: 7px;
+  font-family: "DM Sans", system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
   gap: 4px;
   left: 50%;
   line-height: 1;
-  padding: 6px 8px;
+  padding: 5px 8px;
   position: absolute;
   transform: translateX(-50%);
   white-space: nowrap;
-}
-
-.word-choice-option.selected > small img {
-  filter: brightness(0) invert(1);
 }
 
 .demo-finger {
@@ -1763,13 +2242,11 @@ h2 {
 
 .word-retry-row {
   align-items: center;
-  background: rgba(var(--cobalt-rgb), 0.045);
-  border: 1px dashed rgba(var(--cobalt-rgb), 0.22);
-  border-radius: 12px;
+  border-top: 1px solid var(--line);
   display: flex;
-  gap: 15px;
+  gap: 16px;
   justify-content: space-between;
-  padding: 10px 11px;
+  padding-top: 14px;
 }
 
 .word-retry-row > span:first-child {
@@ -1779,149 +2256,125 @@ h2 {
 }
 
 .word-retry-row b {
-  color: var(--cobalt);
-  font-size: 9px;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .word-retry-row small {
   color: var(--muted);
-  font-size: 8px;
+  font-size: 13px;
 }
 
 .word-retry-input {
   align-items: center;
-  background: var(--paper);
-  border: 1px solid rgba(var(--ink-rgb), 0.12);
-  border-radius: 8px;
-  color: rgba(var(--ink-rgb), 0.45);
+  border: 1px solid rgba(var(--ink-rgb), 0.28);
+  border-radius: 10px;
+  color: var(--muted);
   display: flex;
   flex: 0 0 auto;
-  font-size: 8px;
-  gap: 22px;
-  padding: 9px 10px;
+  font-size: 13px;
+  gap: 18px;
+  padding: 10px 12px;
 }
 
 .word-retry-input i {
   color: var(--cobalt);
-  font-size: 12px;
+  font-size: 14px;
   font-style: normal;
 }
 
 .flow-ready-card {
-  background: var(--paper);
-  border: 1px solid rgba(var(--ink-rgb), 0.1);
-  border-radius: 20px;
-  box-shadow: 0 24px 50px rgba(var(--ink-rgb), 0.14);
-  max-width: 500px;
-  min-height: 275px;
-  padding: 26px;
-  text-align: left;
-  width: 100%;
-}
-
-.flow-ready-heading {
-  align-items: center;
-  display: flex;
-  gap: 18px;
-  justify-content: space-between;
-}
-
-.flow-ready-state {
-  align-items: center;
-  color: var(--muted);
-  display: flex;
-  font-family: "DM Mono", monospace;
-  font-size: 8px;
-  gap: 8px;
-  text-transform: uppercase;
+  max-width: 470px;
 }
 
 .flow-ready-card h4 {
   font-family: "Manrope", sans-serif;
-  font-size: 27px;
-  letter-spacing: -0.04em;
-  margin: 28px 0 16px;
+  font-size: 28px;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  margin: 16px 0 12px;
+  overflow-wrap: anywhere;
 }
 
 .flow-ready-card > p {
   align-items: center;
   color: var(--muted);
   display: flex;
-  font-size: 11px;
-  gap: 8px;
-  line-height: 1.5;
-  margin: 0 0 8px;
+  font-size: 15px;
+  gap: 9px;
+  line-height: 1.45;
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
 }
 
-.flow-ready-card .flow-ready-pronunciation {
+.flow-ready-card > p > img {
+  flex: 0 0 auto;
+}
+
+/* A value in the cobalt colour: the pronunciation of a word, or the link of a note. */
+.flow-ready-card .flow-ready-accent {
   color: var(--cobalt);
-  font-family: "DM Mono", monospace;
 }
 
-.flow-ready-card > button {
-  align-items: center;
-  background: var(--cobalt);
-  border: 0;
-  border-radius: 9px;
-  color: white;
-  display: flex;
-  font-size: 10px;
-  font-weight: 700;
-  gap: 8px;
-  margin-top: 19px;
-  padding: 11px 14px;
-}
-
-.flow-ready-card > button img {
-  filter: brightness(0) invert(1);
-}
-
-.demo-playback-controls {
-  align-items: center;
-  display: flex;
-  gap: 8px;
-  justify-content: center;
+/* "Also save to Anki" on the word draft. The <span> is a drawing of a switch that is on. */
+.flow-ready-card .flow-ready-switch {
+  color: var(--ink);
+  font-weight: 600;
   margin-top: 14px;
 }
 
-.playback-button {
-  align-items: center;
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  color: var(--cobalt);
-  cursor: pointer;
-  display: flex;
-  font-size: 10px;
-  font-weight: 700;
-  gap: 7px;
-  min-height: 36px;
-  padding: 0 14px;
-}
-
-.playback-button.primary {
+.flow-ready-switch > span {
   background: var(--cobalt);
-  border-color: var(--cobalt);
+  border-radius: 999px;
+  flex: 0 0 auto;
+  height: 18px;
+  position: relative;
+  width: 32px;
+}
+
+.flow-ready-switch > span::after {
+  background: white;
+  border-radius: 50%;
+  content: "";
+  height: 14px;
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 14px;
+}
+
+.flow-ready-card > button {
+  background: var(--cobalt);
+  border: 0;
+  border-radius: 10px;
   color: white;
+  font-size: 15px;
+  font-weight: 600;
+  margin-top: 16px;
+  padding: 13px 18px;
 }
 
-.playback-button > span {
-  font-family: "DM Mono", monospace;
-  font-size: 11px;
+.demo-playback-controls {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 18px;
 }
 
-.guided-demo-stage .demo-orbit {
-  pointer-events: none;
+.playback-button {
+  background: none;
+  border: 1px solid rgba(var(--ink-rgb), 0.28);
+  border-radius: 10px;
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 11px 16px;
+  transition: border-color 180ms ease;
 }
 
-.guided-demo-stage .orbit-one {
-  right: -260px;
-  top: -260px;
-}
-
-.guided-demo-stage .orbit-two {
-  bottom: -325px;
-  left: -220px;
+.playback-button:hover {
+  border-color: var(--ink);
 }
 
 .sr-only {
@@ -1954,12 +2407,28 @@ h2 {
   .privacy-grid {
     gap: 60px;
   }
-  .cases-grid {
-    grid-template-columns: repeat(2, 1fr);
+  .route-table {
+    padding-inline: 26px;
+  }
+  .route-head,
+  .route-row {
+    column-gap: 20px;
+    grid-template-columns: 138px minmax(0, 1fr) minmax(0, 1.1fr) 150px;
   }
 }
 
 @media (max-width: 800px) {
+  /* The words go above the picture, and the picture takes the rest of the window. */
+  .story-inner {
+    gap: 24px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    padding-block: 36px 24px;
+  }
+  .story-stage {
+    align-self: center;
+    max-width: min(100%, 56svh);
+  }
   .section-shell,
   .header-inner {
     padding-inline: 24px;
@@ -1979,8 +2448,7 @@ h2 {
   .hero-body {
     margin-inline: auto;
   }
-  .eyebrow,
-  .capability-row {
+  .eyebrow {
     justify-content: center;
   }
   .hero-visual {
@@ -2002,20 +2470,48 @@ h2 {
     gap: 22px;
     grid-template-columns: 1fr;
   }
-  .steps-grid {
-    grid-template-columns: 1fr;
+  /* Four columns do not fit. Each row becomes a block: the kind and its app on the first line,
+     then the screenshot and the result, each under its column name. */
+  .route-head {
+    display: none;
   }
-  .step-card {
-    display: grid;
-    gap: 0 28px;
-    grid-template-columns: 0.8fr 1fr;
+  .route-list > .route-row:first-child {
+    border-top: 0;
   }
-  .step-visual {
-    grid-row: span 4;
-    height: 280px;
+  .route-row {
+    align-items: start;
+    gap: 16px 20px;
+    grid-template-areas:
+      "kind app"
+      "source makes";
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
-  .step-meta {
-    padding-top: 8px;
+  .route-kind {
+    grid-area: kind;
+  }
+  .route-source {
+    grid-area: source;
+  }
+  .route-makes {
+    grid-area: makes;
+  }
+  .route-app {
+    align-self: center;
+    grid-area: app;
+    justify-self: end;
+  }
+  .route-cell .route-label {
+    clip: auto;
+    clip-path: none;
+    color: var(--muted);
+    display: block;
+    font-family: "DM Mono", monospace;
+    font-size: 9px;
+    height: auto;
+    margin-bottom: 6px;
+    position: static;
+    text-transform: uppercase;
+    width: auto;
   }
   .final-section {
     padding: 28px 24px 80px;
@@ -2070,6 +2566,88 @@ h2 {
   .hero .eyebrow {
     font-size: 10px;
   }
+  .kind-slider > button {
+    min-width: 38px;
+    padding: 0 8px;
+  }
+  .story-inner {
+    gap: 18px;
+    padding-block: 28px 20px;
+  }
+  .story-count {
+    margin-bottom: 8px;
+  }
+  .story-title {
+    font-size: 30px;
+  }
+  .story-body {
+    font-size: 15px;
+    margin-top: 10px;
+  }
+  .story-progress {
+    margin-top: 16px;
+  }
+  .story-stage {
+    max-width: min(100%, 52svh);
+  }
+  .story-kinds {
+    --slot: 32px;
+  }
+  .story-kinds > span,
+  .story-kinds-pill {
+    height: 30px;
+  }
+  .story-kinds-label {
+    font-size: 13px;
+  }
+  .story-share {
+    gap: 4px;
+    left: 4%;
+    padding: 8px;
+    right: 4%;
+  }
+  .story-share-app {
+    font-size: 9px;
+    gap: 5px;
+  }
+  .story-share-app > span:not(.story-share-pick),
+  .story-share-app .brand-icon {
+    height: 32px;
+    width: 32px;
+  }
+  .story-note {
+    min-height: 0;
+    padding: 18px 14px;
+    gap: 9px;
+  }
+  .story-note p {
+    font-size: 15px;
+  }
+  .story-draft {
+    padding: 14px;
+  }
+  .story-draft dl {
+    gap: 6px;
+    margin: 10px 0 12px;
+  }
+  .story-draft dd {
+    font-size: 14px;
+  }
+  .story-draft-button {
+    font-size: 11px;
+    padding: 8px;
+  }
+  .story-app {
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .story-app-icon {
+    height: 34px;
+    width: 34px;
+  }
+  .story-app-name b {
+    font-size: 14px;
+  }
   .demo-stage {
     border-radius: 25px;
     min-height: 440px;
@@ -2079,8 +2657,17 @@ h2 {
     max-width: 310px;
   }
   .calendar-card,
-  .vocabulary-card {
+  .vocabulary-card,
+  .shot-card {
     min-height: 315px;
+  }
+  .place-shot-photo {
+    min-height: 120px;
+  }
+  .route-tag {
+    bottom: 12px;
+    font-size: 12px;
+    right: 12px;
   }
   h2 {
     font-size: 39px;
@@ -2095,20 +2682,16 @@ h2 {
   .section-heading {
     margin-bottom: 38px;
   }
-  .step-card {
-    display: block;
+  .route-table {
+    border-radius: 20px;
+    padding: 4px 20px;
   }
-  .step-visual {
-    height: 250px;
-  }
-  .step-meta {
-    padding-top: 23px;
-  }
-  .cases-grid {
-    grid-template-columns: 1fr;
-  }
-  .case-card {
-    min-height: 555px;
+  .route-row {
+    grid-template-areas:
+      "kind app"
+      "source source"
+      "makes makes";
+    padding-block: 22px;
   }
   .faq-panel {
     padding: 24px 20px;
@@ -2133,7 +2716,7 @@ h2 {
     padding: 10px;
   }
   .modal-card {
-    border-radius: 24px;
+    border-radius: 16px;
     max-height: calc(100vh - 20px);
     padding: 34px 20px 24px;
   }
@@ -2142,101 +2725,75 @@ h2 {
     font-size: 33px;
   }
   .demo-modal h2 {
-    font-size: 34px;
-  }
-  .demo-modal > p:not(.modal-eyebrow) {
-    font-size: 13px;
-    margin-bottom: 18px;
+    font-size: 27px;
+    margin-bottom: 14px;
   }
   .demo-tabs {
-    margin-bottom: 10px;
+    gap: 22px;
   }
-  .demo-flow-steps {
-    gap: 2px;
+  /* Three or four step names do not fit on one line. Only the open step shows its name, and the
+     lines between the steps take the free space. A screen reader still reads every name. */
+  .demo-steps {
+    flex-wrap: nowrap;
+    gap: 8px;
   }
-  .demo-flow-steps.four-steps {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .demo-steps li {
+    gap: 8px;
   }
-  .demo-flow-steps button {
-    gap: 5px;
-    padding: 7px 5px;
+  .demo-steps li + li {
+    flex: 1 1 auto;
   }
-  .demo-flow-steps button > span {
-    height: 21px;
-    width: 21px;
+  .demo-steps li + li::before {
+    flex: 1 1 10px;
+    width: auto;
   }
-  .demo-flow-steps button b {
-    font-size: 7px;
+  .demo-steps li:not(.now) span {
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
   }
   .guided-demo-stage {
-    min-height: 430px;
-    padding: 60px 12px 18px;
-  }
-  .guided-demo-status {
-    left: 14px;
-    right: 14px;
-  }
-  .guided-demo-progress {
-    left: 14px;
-    right: 14px;
+    min-height: 400px;
+    padding: 18px 14px;
   }
   .flow-source-phone {
     max-width: 260px;
   }
   .demo-modal .flow-source-phone .calendar-card,
   .demo-modal .flow-source-phone .vocabulary-card,
-  .demo-modal .flow-source-phone .vocabulary-source-card {
+  .demo-modal .flow-source-phone .vocabulary-source-card,
+  .demo-modal .flow-source-phone .shot-card {
     min-height: 280px;
   }
   .analysis-preview {
-    gap: 8px;
+    gap: 10px;
     grid-template-columns: 1fr;
   }
   .analysis-thumbnail {
-    min-height: 105px;
-    padding: 13px 16px;
-    transform: none;
+    min-height: 110px;
+    padding: 16px 18px;
   }
   .vocabulary-source-card.scanning > p {
     margin-block: 10px;
     padding: 12px 10px;
   }
-  .vocabulary-source-card.scanning .vocabulary-source-hint {
-    font-size: 6px;
-  }
-  .analysis-thumbnail-kicker {
-    margin-bottom: 8px;
-  }
   .analysis-thumbnail strong {
-    font-size: 17px;
-  }
-  .analysis-thumbnail small {
-    margin-top: 7px;
+    font-size: 18px;
   }
   .analysis-results {
-    padding: 14px;
+    padding: 18px;
   }
-  .analysis-results h4 {
-    font-size: 17px;
-    margin-bottom: 10px;
-  }
-  .analysis-results > div {
-    gap: 4px;
-  }
-  .analysis-results > div > span {
-    padding-block: 5px;
-  }
-  .word-choice-card {
-    padding: 17px;
-  }
-  .word-choice-heading h4 {
-    font-size: 19px;
+  .word-choice-card,
+  .flow-ready-card {
+    padding: 22px 20px;
   }
   .word-choice-sentence {
-    font-size: 14px;
-    line-height: 2.35;
-    margin-block: 14px 10px;
-    padding: 20px 13px;
+    font-size: 16px;
+    padding: 18px 14px;
   }
   .word-choice-option.selected > small {
     display: none;
@@ -2244,30 +2801,16 @@ h2 {
   .word-retry-row {
     align-items: stretch;
     flex-direction: column;
-    gap: 7px;
+    gap: 10px;
   }
   .word-retry-input {
     justify-content: space-between;
   }
-  .flow-ready-card {
-    min-height: 290px;
-    padding: 21px;
-  }
-  .flow-ready-heading {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 10px;
-  }
   .flow-ready-card h4 {
-    font-size: 25px;
-    margin-top: 22px;
-  }
-  .demo-playback-controls {
-    align-items: stretch;
+    font-size: 24px;
   }
   .playback-button {
     flex: 1;
-    justify-content: center;
   }
   .footer-meta {
     align-items: flex-end;

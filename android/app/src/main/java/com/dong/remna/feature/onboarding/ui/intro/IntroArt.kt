@@ -138,10 +138,10 @@ private fun Line(width: Dp, height: Dp, color: Color) {
     Box(Modifier.size(width = width, height = height).clip(RemnaRadii.Pill).background(color))
 }
 
-/** The picture of intro page 2: the six kinds, three in a row, each with its name. */
+/** The picture of intro page 2: the seven kinds, three in a row, each with its name. */
 @Composable
-internal fun SixKindsArt(modifier: Modifier = Modifier) {
-    FitToDesign(width = 360.dp, height = 290.dp, modifier = modifier) {
+internal fun KindsArt(modifier: Modifier = Modifier) {
+    FitToDesign(width = 360.dp, height = 452.dp, modifier = modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(34.dp), modifier = Modifier.padding(horizontal = 22.dp)) {
             IntroKind.entries.chunked(KINDS_IN_A_ROW).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -166,7 +166,7 @@ internal fun SixKindsArt(modifier: Modifier = Modifier) {
 @Composable
 internal fun KindToAppArt(modifier: Modifier = Modifier) {
     val lime = colorResource(R.color.brand_lime)
-    FitToDesign(width = 360.dp, height = 362.dp, modifier = modifier) {
+    FitToDesign(width = 360.dp, height = 424.dp, modifier = modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(horizontal = 22.dp)) {
             IntroKind.entries.forEach { kind ->
                 Row(
@@ -250,8 +250,8 @@ private fun ScreenshotToResultArtPreview() {
 
 @Preview(showBackground = true, backgroundColor = 0xFF2B4BFF, widthDp = 360, heightDp = 425)
 @Composable
-private fun SixKindsArtPreview() {
-    RemnaTheme { SixKindsArt(Modifier.fillMaxSize()) }
+private fun KindsArtPreview() {
+    RemnaTheme { KindsArt(Modifier.fillMaxSize()) }
 }
 
 @Preview(showBackground = true, backgroundColor = 0xFF2B4BFF, widthDp = 360, heightDp = 425)

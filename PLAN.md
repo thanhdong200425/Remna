@@ -71,10 +71,10 @@ claude --resume Set-up-vps
 **Status:** Built on Android on 2026-10-11. The user chose the flow from a drawing ("direction B").
 
 - A new install opens on three intro pages, before Sign in. They say what goes in (a screenshot),
-  what Remnas finds (six kinds), and where the result goes (an app the user already has).
-- The intro names six kinds: event, word, place, contact, task and note. Only event and word work
-  today. The user chose to show all six in the intro. The sample picker lists only the kinds that
-  work.
+  what Remnas finds (seven kinds), and where the result goes (an app the user already has).
+- The intro names seven kinds: event, word, place, contact, task, reminder and note. Note is the
+  one this build cannot make yet. The user chose to show every kind in the intro. The sample
+  picker lists only the kinds that work.
 - After the first sign-in, the user picks a sample screenshot: an event poster, or a sentence with
   a new word. Both samples are synthetic images that the app draws.
 - Remnas analyzes the sample with the real AI, like a real screenshot. Each screen of this demo
@@ -182,6 +182,13 @@ Step 4 (built on 2026-10-12) adds two kinds, a task and a reminder:
 - `yarn eval:kinds` has 16 new cases: 6 tasks, 6 reminders and 4 hard ones. That makes 52. Last run (gemini-3.1-flash-lite): chosen kind 51 of 52 and forced kind 24 of 25, each miss a Gemini timeout; every draft that came back had no mistake.
 - The forced-kind prompt says that the kind the user asked for wins over the rules that choose a kind. Without it, a switch from an event to a place or a contact answered "event" in 7 of 25 cases.
 
+The landing page (`landing/`) names all seven kinds since 2026-10-12:
+
+- It shows the seven kinds the same way, like the Android intro. Its FAQ says that events, words, places, contacts, tasks and reminders work in the current build, and that notes are in development.
+- The order is the hero, the problem, a pinned scroll story, the use cases, privacy and the FAQ, then the waitlist. The story follows one reminder screenshot in five steps: shared from the Share menu, read, found as a reminder, filled into a draft, and sent to an app. It replaced the "How it works" section on 2026-10-12, and the "How it works" link opens it.
+- The "Use cases" section has one row per kind: an example screenshot, what Remnas makes, and the app from the "Goes to" column below.
+- The demo has one tab per kind. The reminder tab uses the fields of the app: a title, a date and a time. The place, contact, task and note tabs still use the fields written for the page.
+
 ### Direction
 
 - Remnas is a middle app. It converts a screenshot into something that the user's daily apps can use. It does not replace those apps.
@@ -201,7 +208,7 @@ Step 4 (built on 2026-10-12) adds two kinds, a task and a reminder:
 | AI cost of a switch | Each kind costs at most one AI call per screenshot. The server keeps the draft of every kind it tried, and remembers a kind with no result. A switch back is instant. This also holds for requests at the same moment: the server locks the draft before the AI call, and a second request gets `KIND_SWITCH_IN_PROGRESS`. |
 | Lost answer during a switch | The app saves the asked kind before the request. Resume sends the same request again, and the server answers it with no second AI call. |
 | Draft with an Android event | The chips are hidden. A switch would leave the event in the calendar with no item for it. |
-| Library | All six kinds save an item inside Remnas. |
+| Library | All seven kinds save an item inside Remnas. |
 | Database | One generic `Item` table with a JSON payload. Calendar and vocabulary items move into it. One `/items` API replaces `/calendar-items` and `/vocabulary-items`. Built in step 1a. |
 | `Item` columns | `kind`, `analysisId`, `screenshotId`, `payload`, `payloadVersion`, `externalId`, `createdAt`. `externalId` holds the id in the other app, for example the Android event id. There is no `title` column: the same text is in `payload`. |
 | Payload checks | Each kind validates `payload` with zod on every write and every read, because PostgreSQL does not check JSON fields. A payload that does not match makes the request fail. |
@@ -258,7 +265,7 @@ Step 4 (built on 2026-10-12) adds two kinds, a task and a reminder:
 | Calendar event of a task or a reminder later | When it exists, the button is "Open in calendar". The item screen checks that it still exists when it opens and when the user comes back. If the user deleted it in the calendar, "Add to calendar" comes back. A delete in Remnas deletes the calendar event first, like a saved event. |
 | A reminder time that has passed | The review screen says "This time has passed". Save still works. |
 | Colours of task and reminder | Task: terracotta (`#FBE3D6` with `#7A3412`). Reminder: plum (`#F6E1EC` with `#6E1F4B`). The user picked them from three rendered sets on 2026-10-12. |
-| Six kinds in the intro and on the landing page | They say "six kinds". With a reminder there are seven. They change in their own step, after step 4, so step 4 does not touch the landing page work. |
+| Seven kinds in the intro and on the landing page | They name event, word, place, contact, task, reminder and note. Note is not built yet. Updated on 2026-10-12, after step 4. |
 
 ### Categories
 
@@ -297,7 +304,6 @@ Decided on 2026-10-12. These two items are not part of a category step.
 
 ### Open questions
 
-- The landing page FAQ says that only events and words work. Places and contacts work since step 3.
 - A sample for a place or a contact in the onboarding demo. Step 3 added none.
 - A list of several items from one screenshot ("save all 5 cafes"). Today the user saves one.
 - A wrong row that only the server refuses shows the server text under the form, not under the row. The app has the same two rules, so this is rare.

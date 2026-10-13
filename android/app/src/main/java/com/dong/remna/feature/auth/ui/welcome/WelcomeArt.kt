@@ -31,15 +31,15 @@ import com.dong.remna.core.ui.KindStickerArt
 import com.dong.remna.core.ui.rememberKindStickerArt
 
 /**
- * The picture at the top of the sign-in screen: the wordmark on brand cobalt, with one object for
- * each kind of thing Remnas makes from a screenshot. The kinds are an event, a place, a word, a
- * contact, a task and a note.
+ * The picture at the top of the sign-in screen: the wordmark on brand cobalt, with the six objects
+ * from its drawing. They are an event, a place, a word, a contact, a task and a note. The intro
+ * also names a reminder. This picture keeps the drawing.
  *
  * It is as wide as the screen and starts at the top edge, so the status bar is on top of it. The
  * edges cut the objects on purpose.
  *
  * It is decoration only, so it is hidden from accessibility services. Everything is drawn with
- * shapes, with no image file. The only resource is the wordmark vector. The six objects are the
+ * shapes, with no image file. The only resource is the wordmark vector. The six objects are
  * stickers in [KindStickerArt], which the onboarding screens use too.
  */
 @Composable
@@ -80,7 +80,8 @@ internal fun WelcomeArt(modifier: Modifier = Modifier) {
 }
 
 /**
- * The six stickers and the small marks around them. All numbers are on the 390 x 312 design canvas.
+ * The six stickers of this drawing and the small marks around them. All numbers are on the 390 x 312
+ * design canvas. The reminder sticker is not here.
  *
  * [extra] is the width the screen has beyond the design. Objects on the left stay where they are,
  * objects on the right move by all of it, and objects in the middle move by half. So the two sides

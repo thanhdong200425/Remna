@@ -43,12 +43,12 @@ import com.dong.remna.core.designsystem.theme.RemnaColors
 import com.dong.remna.core.designsystem.theme.RemnaTheme
 
 /**
- * The six kinds of thing Remnas makes from a screenshot. Each one has a drawing, a "sticker".
+ * The kinds of thing Remnas makes from a screenshot. Each one has a drawing, a "sticker".
  *
- * The sign-in picture shows all six. The onboarding intro shows them again, and the sample picker
- * uses the ones that have a sample.
+ * The sign-in picture shows six of them, the ones from its drawing. The onboarding intro shows all
+ * seven, including the reminder. The sample picker uses the ones that have a sample.
  */
-enum class KindSticker { Event, Word, Place, Contact, Task, Note }
+enum class KindSticker { Event, Word, Place, Contact, Task, Reminder, Note }
 
 /**
  * One sticker, as wide as its modifier says. It keeps the ratio of its own drawing.
@@ -97,7 +97,7 @@ fun rememberKindStickerArt(): KindStickerArt {
 }
 
 /**
- * The six stickers and the small sparkle mark.
+ * The stickers and the small sparkle mark.
  *
  * Each sticker has its own small canvas, its "box" ([boxOf]). All numbers in a drawing are in that
  * box. [placeSticker] places, turns and scales the box. The paths are built once here, not on
@@ -146,6 +146,14 @@ class KindStickerArt(
         lineTo(31f, 37f)
         lineTo(39f, 27f)
     }
+    private val bell = Path().apply {
+        moveTo(28f, 86f)
+        cubicTo(28f, 50f, 40f, 30f, 60f, 30f)
+        cubicTo(80f, 30f, 92f, 50f, 92f, 86f)
+        lineTo(104f, 100f)
+        lineTo(16f, 100f)
+        close()
+    }
     private val noteSheet = Path().apply {
         moveTo(22f, 3f)
         lineTo(72f, 3f)
@@ -181,6 +189,7 @@ class KindStickerArt(
         KindSticker.Place -> Size(96f, 124f)
         KindSticker.Contact -> Size(120f, 120f)
         KindSticker.Task -> Size(130f, 130f)
+        KindSticker.Reminder -> Size(120f, 128f)
         KindSticker.Note -> Size(110f, 130f)
     }
 
@@ -191,6 +200,7 @@ class KindStickerArt(
         KindSticker.Place -> pin
         KindSticker.Contact -> face
         KindSticker.Task -> taskCard
+        KindSticker.Reminder -> bell
         KindSticker.Note -> noteSheet
     }
 
@@ -230,6 +240,7 @@ class KindStickerArt(
                 KindSticker.Place -> drawPin()
                 KindSticker.Contact -> drawContact()
                 KindSticker.Task -> drawTasks()
+                KindSticker.Reminder -> drawReminder()
                 KindSticker.Note -> drawNote()
             }
         }
@@ -294,6 +305,13 @@ class KindStickerArt(
         bar(soft, left = 54f, top = 61f, width = 42f, height = 9f)
         drawRoundRect(soft, Offset(21.5f, 89.5f), Size(21f, 21f), CornerRadius(7f), style = boxStroke)
         bar(soft, left = 54f, top = 95f, width = 50f, height = 9f)
+    }
+
+    /** Reminder: a bell, with a lime hanger and an ink clapper. */
+    private fun DrawScope.drawReminder() {
+        drawCircle(lime, radius = 8f, center = Offset(60f, 22f))
+        drawPath(bell, Color.White)
+        drawCircle(ink, radius = 9f, center = Offset(60f, 114f))
     }
 
     /** Note: a sheet with a folded corner and a lime tag. */
