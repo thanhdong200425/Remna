@@ -33,6 +33,8 @@ export const analysisContextSchema = z.object({
   now: z.iso.datetime({ offset: true }),
   timeZone: z.string().min(1).max(100),
   locale: z.string().min(2).max(35),
+  /** The app sets this for an onboarding sample. See `SAMPLE_SCAN_LIMIT`. */
+  sample: z.boolean().optional(),
 });
 
 /**

@@ -355,6 +355,8 @@ export class LangChainAnalysisAgent implements AnalysisAgent {
         { signal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS) },
       );
 
+      this.logTokens(result.messages);
+
       const parsed = schema.safeParse(result.structuredResponse);
       if (!parsed.success) {
         throw new InvalidAgentOutputError(invalidOutputMessage);
@@ -373,6 +375,24 @@ export class LangChainAnalysisAgent implements AnalysisAgent {
       });
       throw error;
     }
+  }
+
+  /**
+   * The token counts of one model call, to measure the real cost of a scan.
+   * Numbers only: nothing the model read or wrote.
+   */
+  private logTokens(messages: readonly unknown[]): void {
+    const usage = (
+      messages.at(-1) as
+        | { usage_metadata?: { input_tokens?: number; output_tokens?: number } }
+        | undefined
+    )?.usage_metadata;
+    if (!usage) return;
+    console.log({
+      aiUsage: this.model,
+      inputTokens: usage.input_tokens,
+      outputTokens: usage.output_tokens,
+    });
   }
 
   private isRetryable(error: unknown): boolean {

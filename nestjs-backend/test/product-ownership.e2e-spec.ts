@@ -6,9 +6,12 @@ import { AnalysisService } from '../src/analysis/analysis.service';
 import { ImageStorageService } from '../src/analysis/image-storage.service';
 import { AppModule } from '../src/app.module';
 import { AuthTokensService } from '../src/auth/auth-tokens.service';
+import { AuthService } from '../src/auth/auth.service';
+import { FeedbackService } from '../src/feedback/feedback.service';
 import { ItemService } from '../src/items/item.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { REDIS_CLIENT } from '../src/redis/redis.module';
+import { ScanUsageService } from '../src/usage/scan-usage.service';
 import { configureApplication } from '../src/setup-application';
 import { fakeRedisClient } from './support/fake-redis';
 
@@ -16,7 +19,7 @@ const userId = '0b8c6f0e-2c1d-4b8e-9d5e-1f2a3b4c5d6e';
 const familyId = 'a3f1c2d4-2222-4a2b-8c3d-000000000002';
 const id = '5d2f6a1c-7b3e-4c8d-9e0f-1a2b3c4d5e6f';
 
-type Method = 'get' | 'post' | 'put' | 'delete';
+type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 
 const productRoutes: [Method, string][] = [
   ['post', '/api/analyses'],
@@ -31,6 +34,10 @@ const productRoutes: [Method, string][] = [
   ['put', `/api/items/${id}/anki-note`],
   ['put', `/api/items/${id}/calendar-event`],
   ['delete', `/api/items/${id}`],
+  ['get', '/api/me/usage'],
+  ['patch', '/api/me'],
+  ['post', '/api/feedback'],
+  ['put', '/api/dev/plan'],
 ];
 
 /**
@@ -61,6 +68,9 @@ describe('Product API ownership (e2e)', () => {
     delete: jest.fn(),
   };
   const storage = { delete: jest.fn() };
+  const usage = { usageOf: jest.fn(), setPlan: jest.fn() };
+  const feedback = { send: jest.fn() };
+  const auth = { updateProfile: jest.fn() };
 
   beforeAll(async () => {
     analyses.purgeExpiredDrafts.mockResolvedValue(0);
@@ -81,6 +91,12 @@ describe('Product API ownership (e2e)', () => {
       .useValue(items)
       .overrideProvider(ImageStorageService)
       .useValue(storage)
+      .overrideProvider(ScanUsageService)
+      .useValue(usage)
+      .overrideProvider(FeedbackService)
+      .useValue(feedback)
+      .overrideProvider(AuthService)
+      .useValue(auth)
       .compile();
 
     app = moduleFixture.createNestApplication();
@@ -99,7 +115,13 @@ describe('Product API ownership (e2e)', () => {
   });
 
   function expectNoServiceCall(): void {
-    for (const mock of [...Object.values(analyses), ...Object.values(items)]) {
+    for (const mock of [
+      ...Object.values(analyses),
+      ...Object.values(items),
+      ...Object.values(usage),
+      ...Object.values(feedback),
+      ...Object.values(auth),
+    ]) {
       expect(mock).not.toHaveBeenCalled();
     }
   }
@@ -121,6 +143,55 @@ describe('Product API ownership (e2e)', () => {
       });
       expectNoServiceCall();
     });
+  });
+
+  it('answers the usage of the user of the token', async () => {
+    const body = {
+      plan: 'free',
+      used: 1,
+      limit: 3,
+      resetsAt: '2026-10-19T00:00:00.000Z',
+    };
+    usage.usageOf.mockResolvedValue(body);
+
+    await request(httpServer)
+      .get('/api/me/usage')
+      .set('Authorization', bearer)
+      .expect(200)
+      .expect(body);
+
+    expect(usage.usageOf).toHaveBeenCalledWith(userId);
+  });
+
+  it('gives the name and the feedback to the service with the user of the token', async () => {
+    auth.updateProfile.mockResolvedValue({ id: userId, displayName: 'An' });
+
+    await request(httpServer)
+      .patch('/api/me')
+      .set('Authorization', bearer)
+      .send({ displayName: 'An' })
+      .expect(200);
+    await request(httpServer)
+      .post('/api/feedback')
+      .set('Authorization', bearer)
+      .send({ message: 'Hello' })
+      .expect(204);
+
+    expect(auth.updateProfile).toHaveBeenCalledWith(userId, {
+      displayName: 'An',
+    });
+    expect(feedback.send).toHaveBeenCalledWith(userId, { message: 'Hello' });
+  });
+
+  // `test/e2e-env.ts` does not set DEV_PLAN_SWITCH, like production.
+  it('answers 404 for the plan switch when the setting is off', async () => {
+    await request(httpServer)
+      .put('/api/dev/plan')
+      .set('Authorization', bearer)
+      .send({ plan: 'pro' })
+      .expect(404);
+
+    expect(usage.setPlan).not.toHaveBeenCalled();
   });
 
   // The screenshot token alone was enough before. Now it is the second check.

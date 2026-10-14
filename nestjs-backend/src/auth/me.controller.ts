@@ -1,9 +1,11 @@
 import {
+  Body,
   Controller,
   Delete,
   Get,
   HttpCode,
   HttpStatus,
+  Patch,
   UseFilters,
   UseGuards,
 } from '@nestjs/common';
@@ -25,6 +27,15 @@ export class MeController {
   @Get()
   get(@CurrentAuth() auth: AccessTokenClaims): Promise<AuthUserResponse> {
     return this.auth.getAccount(auth.userId);
+  }
+
+  /** Body `{ displayName }`. `null` removes the name. */
+  @Patch()
+  update(
+    @CurrentAuth() auth: AccessTokenClaims,
+    @Body() body: unknown,
+  ): Promise<AuthUserResponse> {
+    return this.auth.updateProfile(auth.userId, body);
   }
 
   /** Google Play requires in-app account deletion. The app confirms first. */

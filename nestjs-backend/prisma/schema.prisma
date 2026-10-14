@@ -24,6 +24,11 @@ enum AnalysisStatus {
   CONFIRMED
 }
 
+enum Plan {
+  FREE
+  PRO
+}
+
 /// Product data belongs to one user. `userId` is on `Screenshot`, `Analysis`
 /// and `Item`, because each of them has its own unique key per user. Deleting
 /// the user deletes all three.
@@ -67,6 +72,8 @@ model Analysis {
   /// Set while one request runs the AI for a kind switch. A second request gets a 409.
   /// The lock ends by itself at this time, so a server that stops cannot block the draft.
   switchLockedUntil DateTime?      @db.Timestamptz(3)
+  /// An onboarding sample that was free. A kind switch on it is free too.
+  sample            Boolean        @default(false)
   createdAt         DateTime       @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime       @updatedAt @db.Timestamptz(3)
   expiresAt         DateTime       @db.Timestamptz(3)
@@ -116,10 +123,44 @@ model User {
   googleSub       String?      @unique
   createdAt       DateTime     @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime     @updatedAt @db.Timestamptz(3)
+  /// Shown on the Profile. Trimmed, 1 to 50 characters. Null means not set.
+  displayName     String?
+  /// FREE until a purchase is checked. Sets the weekly scan limit.
+  plan            Plan         @default(FREE)
+  /// Onboarding sample scans that were free. See `SAMPLE_SCAN_LIMIT`.
+  sampleScansUsed Int          @default(0)
   sessions        Session[]
   screenshots     Screenshot[]
   analyses        Analysis[]
   items           Item[]
+  scanUsages      ScanUsage[]
+  feedbacks       Feedback[]
+}
+
+/// The scans of one user in one week. The week starts on Monday 00:00 UTC.
+model ScanUsage {
+  userId    String   @db.Uuid
+  weekStart DateTime @db.Date
+  /// Scans with a result. The user sees this number.
+  used      Int      @default(0)
+  /// Every AI call for a scan, also one with no result. Not shown.
+  aiCalls   Int      @default(0)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, weekStart])
+}
+
+/// A message from the Help & feedback form.
+model Feedback {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  message    String
+  appVersion String?
+  osVersion  String?
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
 
 /// One row per refresh token. Rows of one login share `familyId`, which is the

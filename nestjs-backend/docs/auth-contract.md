@@ -19,7 +19,8 @@
 | Same email on password + Google | Linked automatically                                                | Every account has a verified email.                                                         |
 | Redis                           | Only short-lived data. Users and sessions stay in PostgreSQL        | Losing Redis data only means asking for a new code.                                         |
 
-Out of scope: paid plans, change password or email while logged in, "log out of all devices", MFA,
+Out of scope: the purchase of a paid plan (the plan and its scan limit are in `CLAUDE.md`, "Plan,
+scan limit and feedback"), change password or email while logged in, "log out of all devices", MFA,
 Apple sign-in, web clients, the email provider choice, the web page for account deletion requests,
 hosted deployment.
 
@@ -62,6 +63,7 @@ Continue with Google → Credential Manager ID token → POST /auth/google
 | `POST /auth/refresh`        | `refreshToken`                                  | `200` session                                      |
 | `POST /auth/logout`         | `refreshToken`                                  | `204`, also for an unknown token (idempotent)      |
 | `GET /me`                   | Bearer access token                             | `200` user                                         |
+| `PATCH /me`                 | Bearer access token; `displayName`              | `200` user                                         |
 | `DELETE /me`                | Bearer access token                             | `204`                                              |
 
 Session body:
@@ -76,7 +78,8 @@ Session body:
     "id": "…",
     "email": "an@example.com",
     "hasPassword": true,
-    "hasGoogle": false
+    "hasGoogle": false,
+    "displayName": null
   }
 }
 ```
@@ -89,6 +92,10 @@ Rules that are easy to get wrong:
 - `google`: the token must have `aud = GOOGLE_OAUTH_WEB_CLIENT_ID` and `email_verified = true`. Find
   the user by Google `sub`, else link the user with the same email, else create one. An email that is
   already linked to another Google account answers `EMAIL_TAKEN`.
+- `PATCH /me`: `displayName` is trimmed and has 1 to 50 characters; `null` removes it. Every other
+  value answers `INVALID_DISPLAY_NAME` with `fieldErrors.displayName`. The same body gives the same
+  account (idempotent). `displayName` is `null` until the user sets one; Google sign-in does not
+  fill it.
 - `DELETE /me`: the app confirms first. It deletes the user, the sessions and the Redis keys of the
   email. Events in the user's Android calendar stay. Product data follows in the ownership step.
 
@@ -171,6 +178,7 @@ Android client rules:
 | ----------------------- | ---- | ----------------------------------------------------------------------------- |
 | `INVALID_AUTH_REQUEST`  | 400  | A field or the device id header is missing or invalid (`fieldErrors`).        |
 | `WEAK_PASSWORD`         | 400  | The password fails a rule.                                                    |
+| `INVALID_DISPLAY_NAME`  | 400  | `PATCH /me`: the name is empty, longer than 50 characters, or not text.       |
 | `INVALID_CODE`          | 400  | The code is wrong, expired, used, deleted, or has no user or pending sign-up. |
 | `INVALID_CREDENTIALS`   | 401  | Wrong email or password, or the account has no password.                      |
 | `GOOGLE_TOKEN_INVALID`  | 401  | The Google ID token fails a check.                                            |
@@ -201,7 +209,8 @@ Implemented. Migration `20261010170000_product_data_owner`.
 - Another user's draft or item answers the same `404` as a missing one. A `403` would show that it
   exists.
 - The screenshot route needs both the owner's access token and `x-remna-screenshot-token`.
-- `DELETE /me` also deletes the user's product rows and screenshot files. Rows first, files second.
+- `DELETE /me` also deletes the user's product rows, scan counts, feedback messages and screenshot
+  files. Rows first, files second.
   If the process stops between the two, files with no row stay on disk; nothing can read them
   through the API. A cleanup job for such files does not exist yet.
 - The draft cleanup job runs for all users. It has no request and no user.

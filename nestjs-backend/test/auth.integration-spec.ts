@@ -160,7 +160,22 @@ describe('Auth flows (integration)', () => {
             email: address,
             hasPassword: true,
             hasGoogle: false,
+            displayName: null,
           });
+        });
+      // The name is stored, and every later answer for the account has it.
+      await request(http)
+        .patch('/api/me')
+        .set('Authorization', `Bearer ${session.accessToken}`)
+        .send({ displayName: ' Ana ' })
+        .expect(200)
+        .expect((response) => {
+          expect(response.body).toMatchObject({ displayName: 'Ana' });
+        });
+      await me(session)
+        .expect(200)
+        .expect((response) => {
+          expect(response.body).toMatchObject({ displayName: 'Ana' });
         });
       await post('email/check', { email: address }).expect({
         next: 'password',

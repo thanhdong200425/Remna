@@ -46,6 +46,14 @@ export const environmentSchema = z
     // Only `console` exists until an email provider is chosen.
     EMAIL_TRANSPORT: z.enum(['console']),
     EMAIL_DAILY_CAP: z.coerce.number().int().min(1).default(90),
+    // Scans per week. A scan is a new screenshot or a kind switch with a result.
+    SCAN_LIMIT_FREE_PER_WEEK: z.coerce.number().int().min(0).default(3),
+    SCAN_LIMIT_PRO_PER_WEEK: z.coerce.number().int().min(1).default(30),
+    // Opens `PUT /api/dev/plan`, which sets a plan with no purchase.
+    DEV_PLAN_SWITCH: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
   })
   .superRefine((environment, context) => {
     if (environment.JWT_ACCESS_SECRET === environment.AUTH_HMAC_SECRET) {
@@ -62,6 +70,13 @@ export const environmentSchema = z
         code: 'custom',
         message: 'GOOGLE_OAUTH_WEB_CLIENT_ID is required in production',
         path: ['GOOGLE_OAUTH_WEB_CLIENT_ID'],
+      });
+    }
+    if (environment.DEV_PLAN_SWITCH) {
+      context.addIssue({
+        code: 'custom',
+        message: 'DEV_PLAN_SWITCH gives a paid plan with no purchase',
+        path: ['DEV_PLAN_SWITCH'],
       });
     }
     if (environment.EMAIL_TRANSPORT === 'console') {

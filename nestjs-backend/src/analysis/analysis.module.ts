@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { CalendarModule } from '../calendar/calendar.module';
 import { ItemsModule } from '../items/items.module';
+import { UsageModule } from '../usage/usage.module';
 import { VocabularyModule } from '../vocabulary/vocabulary.module';
 import { AnalysisCoreModule } from './analysis-core.module';
 import { AnalysisCleanupService } from './analysis-cleanup.service';
@@ -17,6 +18,7 @@ import { KindSwitchService } from './kind-switch.service';
     CalendarModule,
     VocabularyModule,
     ItemsModule,
+    UsageModule,
   ],
   controllers: [AnalysisController],
   providers: [AnalysisService, AnalysisCleanupService, KindSwitchService],

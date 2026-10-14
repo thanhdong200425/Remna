@@ -100,7 +100,19 @@ export type AuthUserResponse = {
   email: string;
   hasPassword: boolean;
   hasGoogle: boolean;
+  /** Null means the user set no name. */
+  displayName: string | null;
 };
+
+/** `PATCH /me`. `null` removes the name. */
+export const updateProfileSchema = z.object({
+  displayName: z
+    .string({ error: 'Enter a name.' })
+    .trim()
+    .min(1, { error: 'Enter a name.' })
+    .max(50, { error: 'Use 50 characters or less.' })
+    .nullable(),
+});
 
 export type SessionResponse = {
   accessToken: string;

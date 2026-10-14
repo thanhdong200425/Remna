@@ -116,6 +116,18 @@ export class AuthRepository {
     });
   }
 
+  /** Returns null when the user is gone. */
+  async updateDisplayName(
+    id: string,
+    displayName: string | null,
+  ): Promise<UserRecord | null> {
+    const { count } = await this.prisma.user.updateMany({
+      where: { id },
+      data: { displayName },
+    });
+    return count === 1 ? this.prisma.user.findUnique({ where: { id } }) : null;
+  }
+
   /** Sessions go with the user by cascade. */
   async deleteUser(id: string): Promise<void> {
     await this.prisma.user.deleteMany({ where: { id } });

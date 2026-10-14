@@ -8,8 +8,8 @@ without approval.
 
 - Global prefix: `/api` (`app.setGlobalPrefix('api')`).
 - Liveness and readiness routes are public.
-- Every product route (`/analyses`, `/items`) needs `Authorization: Bearer <access token>` and
-  works only on the rows of that user. Without a valid token it answers `401 UNAUTHENTICATED`.
+- Every product route (`/analyses`, `/items`, `/me/usage`, `/feedback`) needs
+  `Authorization: Bearer <access token>` and works only on the rows of that user. Without a valid token it answers `401 UNAUTHENTICATED`.
   There is no setting that opens these routes.
 - A new product route gets `AccessTokenGuard`, and every query for it has `userId` in its `where`.
   A row of another user answers the same `404` as a missing row.
@@ -34,6 +34,42 @@ without approval.
 | `PUT /items/:id/calendar-event`  | Task and reminder only. Body `{ eventId }`, answer `204`. Remembers the Android calendar event of a saved task or reminder in `Item.externalId`; the item answer returns it as `calendarEventId`. A new `eventId` replaces the old one. `CALENDAR_LINK_NOT_SUPPORTED` (409) for another kind, `CALENDAR_EVENT_ALREADY_LINKED` (409) when another item has that event.                                                                                                                                                                                                                |
 
 Error envelope on non-2xx: `{ code, message, fieldErrors? }`. Map `code` to typed client errors.
+
+## Plan, scan limit and feedback
+
+| Endpoint         | Notes                                                                                                                                                                                    |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /me/usage`  | Answers `{ plan: "free" \| "pro", used, limit, resetsAt }`. `resetsAt` is the next Monday 00:00 UTC.                                                                                     |
+| `PATCH /me`      | Body `{ displayName }`: 1 to 50 characters, or `null` to remove it. Answers the user. `INVALID_DISPLAY_NAME` (400) with `fieldErrors.displayName`. See `docs/auth-contract.md`.          |
+| `POST /feedback` | Body `{ message, appVersion?, osVersion? }`, answer `204`. The message has 1 to 2,000 characters. `INVALID_FEEDBACK` (400) with `fieldErrors`; `RATE_LIMITED` (429) after 5 in 24 hours. |
+| `PUT /dev/plan`  | Body `{ plan: "free" \| "pro" }`, answer `204`. Works only with `DEV_PLAN_SWITCH=true`, else `404`. Production refuses to start with that value.                                         |
+
+**A user has a number of scans per week** (`src/usage/`). A scan is a new screenshot with a result,
+or a kind switch with a result. `SCAN_LIMIT_FREE_PER_WEEK` (default 3) and `SCAN_LIMIT_PRO_PER_WEEK`
+(default 30) set the number for `User.plan`. The week starts on Monday 00:00 UTC. `POST /analyses`
+and `POST /analyses/:id/kind` answer `429 SCAN_LIMIT_REACHED` when no scan is left: before the file
+is written and before the agent runs.
+
+- The scan is taken before the agent call, in one SQL statement on `ScanUsage`, so two requests at
+  the same moment cannot both take the last scan. It is given back when there is no result
+  (`UNSUPPORTED_SCREENSHOT`, `UNREADABLE_SCREENSHOT`, `KIND_NOT_FOUND`, `DRAFT_CHANGED`, a failed
+  agent call).
+- `ScanUsage.aiCalls` counts every agent call for a scan, also one with no result. Its limit is 3
+  times the scan limit. It is given back only when the agent did not answer. `GET /me/usage` answers
+  `used = limit` when it is reached.
+- A repeated request (the same `Idempotency-Key` or the same image), a switch to a kind with a
+  stored draft, and `POST /analyses/:id/selection` cost no scan.
+- The app sends `"sample": true` in `context` for an onboarding sample. The first 2 sample scans of
+  an account are free (`User.sampleScansUsed`, `SAMPLE_SCAN_LIMIT`), and `Analysis.sample` makes a
+  kind switch on them free too. A third one counts like every other scan. The server cannot check
+  that the picture is a sample: the app draws it, with the date of the day.
+- `User.plan` changes only through `PUT /dev/plan` today. The check of a Google Play purchase is not
+  built.
+- A feedback message is private text of the user: the log has the user id only. Nothing reads the
+  `Feedback` table yet; use Prisma Studio or SQL.
+
+**The agent logs the token counts of every model call** (`aiUsage`, `inputTokens`, `outputTokens`),
+to measure the cost of a scan. Numbers only.
 
 **Screenshots are not plain URLs.** A fresh 32-byte access token is minted on **every single-item
 read** and never on list reads; the client passes it back in the `x-remna-screenshot-token`

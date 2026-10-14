@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { AnalysisRepository } from '../analysis/analysis.repository';
 import { ImageStorageService } from '../analysis/image-storage.service';
 import { AuthApiException, authErrors } from './auth-api.exception';
@@ -19,10 +19,11 @@ import {
   UniqueConstraintError,
   type UserRecord,
 } from './auth.repository';
-import type {
-  AuthUserResponse,
-  CodePurpose,
-  SessionResponse,
+import {
+  type AuthUserResponse,
+  type CodePurpose,
+  type SessionResponse,
+  updateProfileSchema,
 } from './auth.schemas';
 import { EmailSender } from './email-sender';
 import { GoogleIdTokenVerifier } from './google-id-token.verifier';
@@ -284,11 +285,33 @@ export class AuthService {
     return toAuthUser(user);
   }
 
+  /** Idempotent: the same body gives the same account. */
+  async updateProfile(
+    userId: string,
+    input: unknown,
+  ): Promise<AuthUserResponse> {
+    const body = updateProfileSchema.safeParse(input ?? {});
+    if (!body.success) {
+      throw new AuthApiException(
+        HttpStatus.BAD_REQUEST,
+        'INVALID_DISPLAY_NAME',
+        'The name is not valid.',
+        { fieldErrors: { displayName: body.error.issues[0].message } },
+      );
+    }
+    const user = await this.repository.updateDisplayName(
+      userId,
+      body.data.displayName,
+    );
+    if (!user) throw authErrors.unauthenticated();
+    return toAuthUser(user);
+  }
+
   /**
    * Deletes the user and everything the user owns.
    *
-   * PostgreSQL deletes the sessions, screenshots, analyses and items with the
-   * user (ON DELETE CASCADE). The screenshot files are not in PostgreSQL, so
+   * PostgreSQL deletes the sessions, screenshots, analyses, items, scan counts
+   * and feedback with the user (ON DELETE CASCADE). The screenshot files are not in PostgreSQL, so
    * their keys are read before the rows are gone and the files are deleted
    * after. Rows first, files second: a file without a row cannot be read by
    * anyone, but a row without a file would be a broken item.
@@ -376,6 +399,7 @@ function toAuthUser(user: UserRecord): AuthUserResponse {
     email: user.email,
     hasPassword: user.passwordHash !== null,
     hasGoogle: user.googleSub !== null,
+    displayName: user.displayName,
   };
 }
 

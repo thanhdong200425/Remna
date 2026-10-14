@@ -5,6 +5,7 @@ import { CalendarHandler } from '../calendar/calendar.handler';
 import { AnalysisKind, AnalysisStatus } from '../generated/prisma/client';
 import { ItemService } from '../items/item.service';
 import { KindRegistry } from '../items/kind-registry';
+import { ScanUsageService } from '../usage/scan-usage.service';
 import { VocabularySelectionService } from '../vocabulary/vocabulary-selection.service';
 import { AnalysisApiException } from './analysis-api.exception';
 import {
@@ -38,6 +39,7 @@ export class AnalysisService {
     private readonly calendar: CalendarHandler,
     private readonly vocabularySelection: VocabularySelectionService,
     private readonly kindSwitch: KindSwitchService,
+    private readonly usage: ScanUsageService,
     agent: LangChainAnalysisAgent,
   ) {
     this.agent = agent;
@@ -75,7 +77,18 @@ export class AnalysisService {
       return this.mapDuplicate(duplicate);
     }
 
-    const stored = await this.storage.save(image.bytes, image.mimeType);
+    // After the duplicate check, so a repeated request costs no scan. Before
+    // the file is written, so a refused scan stores nothing.
+    const ticket = await this.usage.reserve(input.userId, {
+      sample: context.sample === true,
+    });
+    let stored: Awaited<ReturnType<ImageStorageService['save']>>;
+    try {
+      stored = await this.storage.save(image.bytes, image.mimeType);
+    } catch (error) {
+      await this.usage.release(ticket, 'server_error');
+      throw error;
+    }
     let created: AnalysisRecord;
     try {
       const agentResult = await this.agent.analyze(
@@ -117,6 +130,7 @@ export class AnalysisService {
           attemptCount: agentResult.attemptCount,
           draft,
           expiresAt,
+          sample: ticket.type === 'sample',
         });
       } catch (error) {
         // Only the write itself can have raced: a lookup after it succeeded
@@ -128,11 +142,15 @@ export class AnalysisService {
         );
         if (!racedDuplicate) throw error;
         await this.storage.delete(stored.storageKey);
+        // The other request holds the scan of this screenshot.
+        await this.usage.release(ticket, 'no_result');
         return this.mapDuplicate(racedDuplicate);
       }
     } catch (error) {
       await this.storage.delete(stored.storageKey);
-      throw this.agentFailure(error);
+      const failure = this.agentFailure(error);
+      await this.usage.release(ticket, this.releaseReasonOf(failure));
+      throw failure;
     }
 
     // The stored row owns the screenshot from here on, so a failure while
@@ -308,6 +326,16 @@ export class AnalysisService {
       'ANALYSIS_UNAVAILABLE',
       'Screenshot analysis is unavailable. Try again.',
     );
+  }
+
+  /**
+   * The AI answered when the failure is one of the 4xx codes of this API, for
+   * example `UNSUPPORTED_SCREENSHOT`. A 5xx means the AI did not answer.
+   */
+  private releaseReasonOf(
+    failure: AnalysisApiException,
+  ): 'no_result' | 'server_error' {
+    return failure.getStatus() < 500 ? 'no_result' : 'server_error';
   }
 
   private assertKind(

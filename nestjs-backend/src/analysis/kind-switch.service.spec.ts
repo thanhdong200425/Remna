@@ -17,6 +17,7 @@ import {
 import type { AnalysisRecord, AnalysisRepository } from './analysis.repository';
 import type { AgentExtraction } from './analysis.schemas';
 import type { ImageStorageService } from './image-storage.service';
+import type { ScanUsageService } from '../usage/scan-usage.service';
 import { KindSwitchService } from './kind-switch.service';
 
 const context = {
@@ -143,6 +144,7 @@ function analysisRecord(
     detectedKinds: [AnalysisKind.CALENDAR],
     otherDrafts: {},
     switchLockedUntil: null,
+    sample: false,
     createdAt: new Date('2026-09-02T00:00:00.000Z'),
     updatedAt: new Date('2026-09-02T00:00:00.000Z'),
     expiresAt: new Date(Date.now() + 60_000),
@@ -176,6 +178,12 @@ describe(KindSwitchService.name, () => {
   const lockedUntil = new Date('2026-09-02T00:03:00.000Z');
   const storage = { read: jest.fn() };
   const agent = { analyzeAs: jest.fn() };
+  const usage = { reserve: jest.fn(), release: jest.fn() };
+  const ticket = {
+    type: 'weekly',
+    userId,
+    weekStart: new Date('2026-10-12T00:00:00.000Z'),
+  };
 
   const calendar = new CalendarHandler(
     repository as unknown as AnalysisRepository,
@@ -188,11 +196,13 @@ describe(KindSwitchService.name, () => {
     repository as unknown as AnalysisRepository,
     storage as unknown as ImageStorageService,
     new KindRegistry([calendar, vocabulary, place, contact]),
+    usage as unknown as ScanUsageService,
     agent as unknown as LangChainAnalysisAgent,
   );
 
   beforeEach(() => {
     jest.resetAllMocks();
+    usage.reserve.mockResolvedValue(ticket);
     storage.read.mockResolvedValue(Buffer.from('img'));
     repository.switchKind.mockResolvedValue(
       analysisRecord({ kind: AnalysisKind.VOCABULARY }),
@@ -238,6 +248,38 @@ describe(KindSwitchService.name, () => {
       draft: vocabularyDraft,
       otherDrafts: { calendar: calendarDraft },
     });
+    // A switch with a result costs one scan.
+    expect(usage.reserve).toHaveBeenCalledWith(userId, { sample: false });
+    expect(usage.release).not.toHaveBeenCalled();
+  });
+
+  it('calls no agent when the user has no scan left', async () => {
+    const limit = new Error('SCAN_LIMIT_REACHED');
+    usage.reserve.mockRejectedValue(limit);
+
+    await expect(
+      service.switchTo(analysisRecord(), vocabulary, context),
+    ).rejects.toBe(limit);
+
+    expect(agent.analyzeAs).not.toHaveBeenCalled();
+    expect(repository.unlockKindSwitch).toHaveBeenCalled();
+  });
+
+  it('takes no scan for a switch on a free onboarding sample', async () => {
+    repository.findAnalysis.mockResolvedValue(analysisRecord({ sample: true }));
+    agent.analyzeAs.mockResolvedValue({
+      extraction: vocabularyExtraction,
+      attemptCount: 1,
+    });
+
+    await service.switchTo(
+      analysisRecord({ sample: true }),
+      vocabulary,
+      context,
+    );
+
+    expect(usage.reserve).not.toHaveBeenCalled();
+    expect(agent.analyzeAs).toHaveBeenCalledTimes(1);
   });
 
   // An invitation with a street address: the chips offer "Place".
@@ -283,6 +325,8 @@ describe(KindSwitchService.name, () => {
       { contact: null },
     );
     expect(repository.switchKind).not.toHaveBeenCalled();
+    // Only a switch with a result counts. The AI call stays counted.
+    expect(usage.release).toHaveBeenCalledWith(ticket, 'no_result');
   });
 
   it('uses the stored draft on a switch back, with no agent call', async () => {
@@ -295,6 +339,7 @@ describe(KindSwitchService.name, () => {
     await service.switchTo(analysis, calendar, context);
 
     expect(agent.analyzeAs).not.toHaveBeenCalled();
+    expect(usage.reserve).not.toHaveBeenCalled();
     expect(repository.switchKind).toHaveBeenCalledWith({
       userId,
       id: 'analysis-1',
@@ -494,6 +539,7 @@ describe(KindSwitchService.name, () => {
       await expect(
         service.switchTo(analysisRecord(), vocabulary, context),
       ).rejects.toThrow('provider down');
+      expect(usage.release).toHaveBeenCalledWith(ticket, 'server_error');
 
       expect(repository.unlockKindSwitch).toHaveBeenCalledWith(
         userId,

@@ -10,6 +10,7 @@ import type { ValidatedImage } from '../src/analysis/image-validator.service';
 import { KindSwitchService } from '../src/analysis/kind-switch.service';
 import { AnalysisKind, AnalysisStatus } from '../src/generated/prisma/client';
 import { KindRegistry } from '../src/items/kind-registry';
+import { ScanUsageService } from '../src/usage/scan-usage.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 const draft = {
@@ -775,6 +776,7 @@ describe('Analysis persistence (integration)', () => {
         repository,
         storage as unknown as ImageStorageService,
         kinds,
+        app.get(ScanUsageService),
         agent as unknown as LangChainAnalysisAgent,
       );
       const target = kinds.forKind(AnalysisKind.CALENDAR);

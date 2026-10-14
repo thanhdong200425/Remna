@@ -73,6 +73,8 @@ export class AnalysisRepository {
     attemptCount: number;
     draft: Prisma.InputJsonObject;
     expiresAt: Date;
+    /** A free onboarding sample. A kind switch on it is free too. */
+    sample?: boolean;
   }): Promise<AnalysisRecord> {
     return this.prisma.$transaction(async (transaction) => {
       const screenshot = await transaction.screenshot.create({
@@ -100,6 +102,7 @@ export class AnalysisRepository {
           attemptCount: input.attemptCount,
           draft: input.draft,
           expiresAt: input.expiresAt,
+          sample: input.sample ?? false,
         },
         include: analysisInclude,
       });
