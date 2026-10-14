@@ -8,7 +8,7 @@ without approval.
 
 - Global prefix: `/api` (`app.setGlobalPrefix('api')`).
 - Liveness and readiness routes are public.
-- Every product route (`/analyses`, `/items`, `/me/usage`, `/feedback`) needs
+- Every product route (`/analyses`, `/items`, `/me/usage`, `/feedback`, `/billing`) needs
   `Authorization: Bearer <access token>` and works only on the rows of that user. Without a valid token it answers `401 UNAUTHENTICATED`.
   There is no setting that opens these routes.
 - A new product route gets `AccessTokenGuard`, and every query for it has `userId` in its `where`.
@@ -37,12 +37,13 @@ Error envelope on non-2xx: `{ code, message, fieldErrors? }`. Map `code` to type
 
 ## Plan, scan limit and feedback
 
-| Endpoint         | Notes                                                                                                                                                                                    |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /me/usage`  | Answers `{ plan: "free" \| "pro", used, limit, resetsAt }`. `resetsAt` is the next Monday 00:00 UTC.                                                                                     |
-| `PATCH /me`      | Body `{ displayName }`: 1 to 50 characters, or `null` to remove it. Answers the user. `INVALID_DISPLAY_NAME` (400) with `fieldErrors.displayName`. See `docs/auth-contract.md`.          |
-| `POST /feedback` | Body `{ message, appVersion?, osVersion? }`, answer `204`. The message has 1 to 2,000 characters. `INVALID_FEEDBACK` (400) with `fieldErrors`; `RATE_LIMITED` (429) after 5 in 24 hours. |
-| `PUT /dev/plan`  | Body `{ plan: "free" \| "pro" }`, answer `204`. Works only with `DEV_PLAN_SWITCH=true`, else `404`. Production refuses to start with that value.                                         |
+| Endpoint                         | Notes                                                                                                                                                                                                                                                                                      |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /me/usage`                  | Answers `{ plan: "free" \| "pro", used, limit, resetsAt }`. `resetsAt` is the next Monday 00:00 UTC.                                                                                                                                                                                       |
+| `PATCH /me`                      | Body `{ displayName }`: 1 to 50 characters, or `null` to remove it. Answers the user. `INVALID_DISPLAY_NAME` (400) with `fieldErrors.displayName`. See `docs/auth-contract.md`.                                                                                                            |
+| `POST /feedback`                 | Body `{ message, appVersion?, osVersion? }`, answer `204`. The message has 1 to 2,000 characters. `INVALID_FEEDBACK` (400) with `fieldErrors`; `RATE_LIMITED` (429) after 5 in 24 hours.                                                                                                   |
+| `POST /billing/google/purchases` | Body `{ purchaseToken }`, answer `200 { plan }`. Reads the purchase from Google, stores it, acknowledges it, and sets `User.plan`. The same token can be sent again. `INVALID_PURCHASE` (400), `PURCHASE_OF_ANOTHER_ACCOUNT` (409), `PURCHASE_PENDING` (409), `BILLING_UNAVAILABLE` (503). |
+| `PUT /dev/plan`                  | Body `{ plan: "free" \| "pro" }`, answer `204`. Works only with `DEV_PLAN_SWITCH=true`, else `404`. Production refuses to start with that value.                                                                                                                                           |
 
 **A user has a number of scans per week** (`src/usage/`). A scan is a new screenshot with a result,
 or a kind switch with a result. `SCAN_LIMIT_FREE_PER_WEEK` (default 3) and `SCAN_LIMIT_PRO_PER_WEEK`
@@ -63,10 +64,37 @@ is written and before the agent runs.
   an account are free (`User.sampleScansUsed`, `SAMPLE_SCAN_LIMIT`), and `Analysis.sample` makes a
   kind switch on them free too. A third one counts like every other scan. The server cannot check
   that the picture is a sample: the app draws it, with the date of the day.
-- `User.plan` changes only through `PUT /dev/plan` today. The check of a Google Play purchase is not
-  built.
+- `User.plan` is PRO while the user has a `PlaySubscription` row that is paid: `ACTIVE`,
+  `IN_GRACE_PERIOD`, or `CANCELED` with an end time in the future. `PUT /dev/plan` is for local
+  development only.
 - A feedback message is private text of the user: the log has the user id only. Nothing reads the
   `Feedback` table yet; use Prisma Studio or SQL.
+
+**Google Play is the source of a paid plan** (`src/billing/`). The server never trusts the app about
+a purchase. It reads the purchase from the Google Play Developer API by its token
+(`PlayDeveloperApi`, faked in every test), stores a copy in `PlaySubscription`, and sets
+`User.plan` from the copies.
+
+- The app sets `obfuscatedAccountId` to the user id. A token of another account answers `409`.
+- The server acknowledges a purchase after it stored it. Google refunds a purchase that nobody
+  acknowledged within 3 days.
+- A new token with `linkedPurchaseToken` (a plan change or a new start) expires the old row.
+- `PlayNotificationsService` pulls Google notifications from Pub/Sub
+  (`GOOGLE_PLAY_PUBSUB_SUBSCRIPTION`) and reads the purchase again. It ignores the kind of the
+  notification, so a repeated or late message is safe. A failed read sends the message back
+  (`nack`).
+- `PlayRecheckService` reads again, every hour, each row past its end time that is not `EXPIRED`.
+  It covers a notification that never arrived.
+- Never log a purchase token. Log the user id and the state.
+- Setup in Play Console and Google Cloud: `docs/play-billing-setup.md`. Staging server:
+  `docs/staging-runbook.md`, files in `deploy/`.
+
+**Email codes go through `EMAIL_TRANSPORT`.** `console` prints them (local only; production
+refuses it). `resend` sends them with one `fetch` (`ResendEmailSender`), and needs `RESEND_API_KEY`
+and `EMAIL_FROM`.
+
+**Behind a proxy, set `TRUST_PROXY`** (`loopback` behind Caddy on the same server). Without it,
+`req.ip` is the IP of the proxy, and the IP rate limits of auth block every user together.
 
 **The agent logs the token counts of every model call** (`aiUsage`, `inputTokens`, `outputTokens`),
 to measure the cost of a scan. Numbers only.

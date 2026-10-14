@@ -28,6 +28,7 @@
 
 ## Scope exclusions
 
-- The current calendar screenshot slice does not include analytics, CI, backend deployment, or iOS support.
-- The Compose migration additionally excludes Play release infrastructure, dark mode, and offline support.
+- The current calendar screenshot slice does not include analytics, CI, or iOS support.
+- The Compose migration additionally excludes dark mode and offline support.
+- Backend deployment (staging at `staging.remnas.app`) and Play release infrastructure are in scope since 2026-10-14. See `nestjs-backend/docs/staging-runbook.md` and `nestjs-backend/docs/play-billing-setup.md`.
 - Preserve these exclusions unless the user explicitly expands the scope.

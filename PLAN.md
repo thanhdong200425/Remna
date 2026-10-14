@@ -335,11 +335,11 @@ The build order is done. The two points after it are proposals from the same dis
 Decided on 2026-10-12. These two items are not part of a category step.
 
 - **Limit of AI calls per user: built with step 1 of the subscription (2026-10-14).** See "Subscription: Remnas Pro" below.
-- **Staging deploy: after all features of the app are built.** No deploy to staging and no Play internal testing before that.
+- **Staging deploy:** the user brought it forward on 2026-10-14, for the test of Remnas Pro. See "Subscription: Remnas Pro".
 
 ### Subscription: Remnas Pro
 
-Decided on 2026-10-14. Step 1 is built: the scan limit on the server, the new Profile, the paywall screen with a fake purchase in debug builds. Step 2 is not built: Google Play Billing in the app, and the purchase check on the server.
+Decided on 2026-10-14. Step 1 is built: the scan limit on the server, the new Profile, the paywall screen with a fake purchase in debug builds. Step 2 is built: Google Play Billing in the release build, the purchase check on the server, Google notifications, a signed release bundle, and the files for staging. No real purchase has been tested yet.
 
 | Point | Decision |
 | --- | --- |
@@ -349,7 +349,12 @@ Decided on 2026-10-14. Step 1 is built: the scan limit on the server, the new Pr
 | Many screenshots with no result | A second, hidden limit: 3 times the scan limit in AI calls per week. |
 | Week | Monday 00:00 UTC to the next Monday. The app shows the time in the zone of the phone. |
 | Onboarding samples | Free: the first 2 sample scans of an account, and a kind switch on them. |
-| Payment | Google Play Billing with no service between (no RevenueCat). The server checks each purchase with the Google Play Developer API. Step 2. |
+| Payment | Google Play Billing with no service between (no RevenueCat). The server checks each purchase with the Google Play Developer API and acknowledges it. |
+| Play product | Subscription `remnas_pro`, base plans `monthly` and `yearly`, offer `trial-7d` on `yearly`. Setup: `nestjs-backend/docs/play-billing-setup.md`. |
+| Renewals, cancels, refunds | Google notifications through Pub/Sub pull, and an hourly check of every purchase past its end time. |
+| Who is Pro | A purchase that is `ACTIVE`, `IN_GRACE_PERIOD`, or `CANCELED` with an end time in the future. |
+| Staging | `https://staging.remnas.app` on the EC2 server `apps-prod`: pm2, Caddy, PostgreSQL and Redis in Docker. The user runs the commands of `nestjs-backend/docs/staging-runbook.md`. |
+| Email | Resend. |
 | Profile | Account, a Remnas Pro card, the scans left, then User settings, Subscription, Help & feedback, Privacy policy, Terms. Sign out and Delete account are in User settings. |
 | Help & feedback | A form in the app. The server stores the message; nothing shows the messages yet. |
 | Privacy policy and Terms | Two pages on remnas.app (`landing/public/privacy/`, `landing/public/terms/`). They are a draft with open points marked `[TO DECIDE]`. |

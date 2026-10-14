@@ -217,17 +217,20 @@ Implemented. Migration `20261010170000_product_data_owner`.
 
 ## Environment
 
-| Name                         | Rule                                                                 |
-| ---------------------------- | -------------------------------------------------------------------- |
-| `REDIS_URL`                  | required; `redis://` or `rediss://`                                  |
-| `JWT_ACCESS_SECRET`          | required; at least 32 characters                                     |
-| `AUTH_HMAC_SECRET`           | required; at least 32 characters; different from `JWT_ACCESS_SECRET` |
-| `GOOGLE_OAUTH_WEB_CLIENT_ID` | required in production; without it `POST /auth/google` answers 503   |
-| `EMAIL_TRANSPORT`            | only `console` (prints codes to the log); production rejects it      |
-| `EMAIL_DAILY_CAP`            | default 90, below the Resend free tier of 100 emails per day         |
+| Name                           | Rule                                                                         |
+| ------------------------------ | ---------------------------------------------------------------------------- |
+| `REDIS_URL`                    | required; `redis://` or `rediss://`                                          |
+| `JWT_ACCESS_SECRET`            | required; at least 32 characters                                             |
+| `AUTH_HMAC_SECRET`             | required; at least 32 characters; different from `JWT_ACCESS_SECRET`         |
+| `GOOGLE_OAUTH_WEB_CLIENT_ID`   | required in production; without it `POST /auth/google` answers 503           |
+| `EMAIL_TRANSPORT`              | `console` (prints codes to the log; production rejects it) or `resend`       |
+| `RESEND_API_KEY`, `EMAIL_FROM` | required with `resend`                                                       |
+| `TRUST_PROXY`                  | `loopback` behind Caddy on the same server, so rate limits see the user's IP |
+| `EMAIL_DAILY_CAP`              | default 90, below the Resend free tier of 100 emails per day                 |
 
 - None of these go into the Android app.
-- Production cannot start until a real email provider exists. This is on purpose.
+- Production needs `EMAIL_TRANSPORT=resend`. The `console` transport prints codes to the log, so
+  production refuses it on purpose.
 - Manual setup: in Google Cloud, create an OAuth **Web** client (its ID is
   `GOOGLE_OAUTH_WEB_CLIENT_ID`) and an **Android** client (package name + SHA-1 of the signing key).
 - Never log passwords, codes, tokens, ID tokens or password hashes. Log the user id, not the email.
@@ -247,7 +250,7 @@ Implemented. Migration `20261010170000_product_data_owner`.
 - Should `DELETE /me` require a recent login?
 - `externalId` (the Android event id) comes from one device. Should its unique key also include
   the device? Today it is unique per user and kind.
-- Email provider: Resend or Amazon SES.
+- Email provider: Resend (decided 2026-10-14).
 - The web page for account deletion requests (Google Play requires it before release).
 
 ## References
