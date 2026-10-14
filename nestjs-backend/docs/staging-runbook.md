@@ -153,7 +153,7 @@ GOOGLE_OAUTH_WEB_CLIENT_ID=<web client id>
 
 EMAIL_TRANSPORT=resend
 RESEND_API_KEY=<Resend key>
-EMAIL_FROM=Remnas <login@send.remnas.app>
+EMAIL_FROM=Remnas <team@remnas.app>
 EMAIL_DAILY_CAP=90
 
 SCAN_LIMIT_FREE_PER_WEEK=3
@@ -165,7 +165,7 @@ GOOGLE_PLAY_SERVICE_ACCOUNT_FILE=/etc/remnas/play-service-account.json
 GOOGLE_PLAY_PUBSUB_SUBSCRIPTION=projects/<project id>/subscriptions/<subscription>
 ```
 
-- `EMAIL_FROM` must use the domain you verified in Resend.
+- `EMAIL_FROM` must use the domain you verified in Resend: `remnas.app`, not `send.remnas.app`. The `send.` records only carry the bounce address and SPF. With `send.remnas.app`, Resend answers 403 "domain is not verified", and the app cannot send codes.
 - Do not set `DEV_PLAN_SWITCH`. Production mode refuses it.
 - Do not copy `.env` from your Mac. It has local secrets.
 
