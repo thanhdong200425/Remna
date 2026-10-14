@@ -29,6 +29,8 @@ In Cloudflare, zone `remnas.app`, add:
 
 ## 2. Memory
 
+Done on `apps-prod` (checked on 2026-10-14: a swap file of 2 GB is on).
+
 The server has 1.8 GiB of RAM. `yarn install` and `yarn build` need more, so check the swap file:
 
 ```sh
@@ -47,6 +49,8 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 ```
 
 ## 3. Software
+
+Done on `apps-prod` (checked on 2026-10-14: Node 24.21, Yarn 1.22.22, pm2 7, Docker 29, Caddy 2.11 is running).
 
 ```sh
 sudo apt-get update
@@ -75,27 +79,19 @@ Check: `node -v` prints `v24…`, `yarn -v` prints `1.22.22`, `docker ps` works,
 
 ## 4. Code
 
-The repository is private, so the server needs a read-only deploy key.
+The server has a clone of the repository at `/home/ubuntu/Remna`. It reads GitHub with a read-only deploy key: `~/.ssh/github_remna_deploy`, set for `github.com` in `~/.ssh/config`.
+
+- The server can only check out a branch that is on GitHub. Push the branch from your Mac first.
 
 ```sh
-ssh-keygen -t ed25519 -f ~/.ssh/remnas_deploy -N '' -C 'apps-prod staging'
-cat ~/.ssh/remnas_deploy.pub
-```
-
-- Add the printed key on GitHub: repository `thanhdong200425/Remna` → Settings → Deploy keys → Add. Leave "Allow write access" off.
-
-```sh
-cat >> ~/.ssh/config <<'CONF'
-Host github-remnas
-  HostName github.com
-  User git
-  IdentityFile ~/.ssh/remnas_deploy
-CONF
-sudo mkdir -p /srv && sudo chown ubuntu:ubuntu /srv
-git clone git@github-remnas:thanhdong200425/Remna.git /srv/remnas
-cd /srv/remnas
+cd ~/Remna
+git fetch origin
 git checkout feature/play-billing   # or `main` after the merge
+git pull
+git log --oneline -1                # the same commit as on your Mac
 ```
+
+- `~/.ssh/remnas_deploy` (and `.pub`) is not used. If it is not added on GitHub, delete it: `rm ~/.ssh/remnas_deploy ~/.ssh/remnas_deploy.pub`.
 
 ## 5. Folders and secrets
 
@@ -131,7 +127,7 @@ openssl rand -base64 48   # AUTH_HMAC_SECRET
 openssl rand -hex 24      # POSTGRES_PASSWORD
 ```
 
-Write `/srv/remnas/nestjs-backend/.env` (`nano .env`), then `chmod 600 .env`:
+Write `~/Remna/nestjs-backend/.env` (`nano .env`), then `chmod 600 .env`:
 
 ```sh
 NODE_ENV=production
@@ -176,7 +172,7 @@ GOOGLE_PLAY_PUBSUB_SUBSCRIPTION=projects/<project id>/subscriptions/<subscriptio
 ## 8. First start
 
 ```sh
-cd /srv/remnas/nestjs-backend
+cd ~/Remna/nestjs-backend
 docker compose up -d --wait postgres redis
 yarn install --frozen-lockfile
 yarn build
@@ -190,7 +186,7 @@ curl -s http://127.0.0.1:3001/api/health/ready
 The last line prints a JSON answer with `"status":"ok"`. Then Caddy:
 
 ```sh
-sudo cp /srv/remnas/nestjs-backend/deploy/Caddyfile /etc/caddy/Caddyfile
+sudo cp /home/ubuntu/Remna/nestjs-backend/deploy/Caddyfile /etc/caddy/Caddyfile
 sudo caddy validate --config /etc/caddy/Caddyfile
 sudo systemctl reload caddy
 ```
@@ -207,7 +203,7 @@ $ curl -s https://staging.remnas.app/api/health/ready
 ## 9. Every later deploy
 
 ```sh
-cd /srv/remnas
+cd ~/Remna
 git pull
 cd nestjs-backend
 yarn install --frozen-lockfile
