@@ -334,8 +334,27 @@ The build order is done. The two points after it are proposals from the same dis
 
 Decided on 2026-10-12. These two items are not part of a category step.
 
-- **Limit of AI calls per user: build it together with the subscription.** Today a signed-in user can start an AI call with every new screenshot, with no limit. The kind switch is limited to one AI call per kind. Not decided yet: the number of calls and the period, for a free user and for a paid user.
+- **Limit of AI calls per user: built with step 1 of the subscription (2026-10-14).** See "Subscription: Remnas Pro" below.
 - **Staging deploy: after all features of the app are built.** No deploy to staging and no Play internal testing before that.
+
+### Subscription: Remnas Pro
+
+Decided on 2026-10-14. Step 1 is built: the scan limit on the server, the new Profile, the paywall screen with a fake purchase in debug builds. Step 2 is not built: Google Play Billing in the app, and the purchase check on the server.
+
+| Point | Decision |
+| --- | --- |
+| Plan and price | "Remnas Pro": $4.99 per month or $29.99 per year, one price for every country. 7 days free on the yearly plan only. |
+| Limit | Free: 3 scans per week. Pro: 30 scans per week, shown to the user. The Pro number is not final; both are settings of the server. |
+| What a scan is | A new screenshot with a result, or a kind switch with a result. A scan with no result, or with an AI error, does not count. |
+| Many screenshots with no result | A second, hidden limit: 3 times the scan limit in AI calls per week. |
+| Week | Monday 00:00 UTC to the next Monday. The app shows the time in the zone of the phone. |
+| Onboarding samples | Free: the first 2 sample scans of an account, and a kind switch on them. |
+| Payment | Google Play Billing with no service between (no RevenueCat). The server checks each purchase with the Google Play Developer API. Step 2. |
+| Profile | Account, a Remnas Pro card, the scans left, then User settings, Subscription, Help & feedback, Privacy policy, Terms. Sign out and Delete account are in User settings. |
+| Help & feedback | A form in the app. The server stores the message; nothing shows the messages yet. |
+| Privacy policy and Terms | Two pages on remnas.app (`landing/public/privacy/`, `landing/public/terms/`). They are a draft with open points marked `[TO DECIDE]`. |
+
+Not decided: the final Pro limit, the texts of the paywall, the open points of the two legal pages, a lower price for Vietnam.
 
 ### Open questions
 
