@@ -85,6 +85,17 @@ object CalendarLabels {
     fun localTime(time: LocalTime, locale: Locale = Locale.getDefault()): String =
         TIME_PATTERN.withLocale(locale).format(time.toJavaLocalTime())
 
+    /**
+     * "Monday, 07:00" or "Monday, 7:00 AM" — the weekday and the time of a moment in [zone]. The
+     * Profile tab writes the start of the next scan week with it, in the zone of the phone.
+     *
+     * No date: the moment is always less than 7 days away, so the weekday names it.
+     */
+    fun weekdayAndTime(instant: Instant, zone: TimeZone, locale: Locale = Locale.getDefault()): String {
+        val moment = instant.atZone(zone)
+        return "${WEEKDAY_PATTERN.withLocale(locale).format(moment)}, ${TIME_PATTERN.withLocale(locale).format(moment)}"
+    }
+
     private fun Instant.atZone(zone: TimeZone): ZonedDateTime = toJavaInstant().atZone(zone.toJavaZoneId())
 
     /**
@@ -94,6 +105,7 @@ object CalendarLabels {
      */
     private val DATE_PATTERN: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, MMM d")
     private val TIME_PATTERN: DateTimeFormatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+    private val WEEKDAY_PATTERN: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE")
 
     // These three are localized styles rather than patterns, because they match Expo's
     // `Intl.DateTimeFormat` options one for one: {medium, short}, {full, short} and {long}.

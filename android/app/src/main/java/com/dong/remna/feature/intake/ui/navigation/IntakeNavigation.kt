@@ -23,6 +23,7 @@ fun EntryProviderScope<NavKey>.intakeEntries(
     onGoHome: () -> Unit,
     onChooseAnotherScreenshot: () -> Unit,
     onSampleFinished: (saved: Boolean, demoSteps: Int) -> Unit,
+    onScanLimitReached: () -> Unit,
 ) {
     entry<Preview> {
         PreviewRoute(
@@ -31,6 +32,7 @@ fun EntryProviderScope<NavKey>.intakeEntries(
             onGoHome = onGoHome,
             onChooseAnotherScreenshot = onChooseAnotherScreenshot,
             onSampleFinished = onSampleFinished,
+            onScanLimitReached = onScanLimitReached,
         )
     }
 }

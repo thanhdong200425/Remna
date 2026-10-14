@@ -5,12 +5,13 @@ import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 
 /**
- * Auth routes, `GET /me` and `DELETE /me`. Not part of [com.dong.remna.core.data.network.RemnaApi]: that interface
+ * Auth routes, `GET /me`, `PATCH /me` and `DELETE /me`. Not part of [com.dong.remna.core.data.network.RemnaApi]: that interface
  * uses the client that adds the access token, and that client reads the token from the auth
- * repository. The auth repository cannot depend on its own reader, so the two `/me` routes are
+ * repository. The auth repository cannot depend on its own reader, so the three `/me` routes are
  * here and get the token as a parameter.
  *
  * Every auth method takes [deviceId] explicitly. There is no interceptor adding it, so a
@@ -50,6 +51,13 @@ interface AuthApi {
 
     @GET("me")
     suspend fun me(@Header("Authorization") authorization: String): AuthUserDto
+
+    /** Sets or removes the display name. Answers the user as `GET /me` does. */
+    @PATCH("me")
+    suspend fun updateProfile(
+        @Header("Authorization") authorization: String,
+        @Body body: UpdateProfileBody,
+    ): AuthUserDto
 
     /** 204 with no body. The server deletes the user, the sessions, the saved items and the screenshots. */
     @DELETE("me")

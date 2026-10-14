@@ -7,7 +7,9 @@ import com.dong.remna.core.testing.AuthFixtures
 import com.dong.remna.core.testing.FakeAnalysisFlowRepository
 import com.dong.remna.core.testing.FakeAuthRepository
 import com.dong.remna.core.testing.FakeSavedItemsRepository
+import com.dong.remna.core.testing.FakeUsageRepository
 import com.dong.remna.core.testing.SavedItemFixtures
+import com.dong.remna.core.testing.UsageFixtures
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -16,6 +18,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 
@@ -41,7 +44,9 @@ class SessionViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = SessionViewModel(auth, savedItems, flow)
+    private val usage = FakeUsageRepository(UsageFixtures.free)
+
+    private fun viewModel() = SessionViewModel(auth, savedItems, flow, usage)
 
     @Test
     fun `it is loading until the stored session has been read`() = runTest(dispatcher) {
@@ -91,6 +96,8 @@ class SessionViewModelTest {
         assertEquals(SessionState.SignedOut, viewModel.state.value)
         assertEquals(emptyList<String>(), savedItems.items.value.map { it.id })
         assertEquals(PersistedFlow(), flow.flow.value)
+        // The next user of this phone must not see the scans of this one.
+        assertNull(usage.usage.value)
     }
 
     @Test

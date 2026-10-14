@@ -24,6 +24,7 @@ import com.dong.remna.core.domain.analysis.ScreenshotSource
 import com.dong.remna.core.domain.analysis.VocabularySelection
 import com.dong.remna.core.domain.analysis.isAnalysisGone
 import com.dong.remna.core.domain.analysis.isKindNotFound
+import com.dong.remna.core.domain.analysis.isScanLimitReached
 import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.domain.calendar.ConfirmOutcome
 import com.dong.remna.core.domain.calendar.NewCalendarEvent
@@ -37,6 +38,7 @@ import com.dong.remna.core.domain.reminder.ReminderCard
 import com.dong.remna.core.domain.reminder.ReminderDraft
 import com.dong.remna.core.domain.task.TaskCard
 import com.dong.remna.core.domain.task.TaskDraft
+import com.dong.remna.core.domain.usage.UsageRepository
 import com.dong.remna.core.domain.vocabulary.VocabularyCandidate
 import com.dong.remna.core.domain.vocabulary.VocabularyCard
 import kotlinx.coroutines.CoroutineDispatcher
@@ -77,6 +79,7 @@ constructor(
     private val contextFactory: AnalysisContextFactory,
     private val connectivity: ConnectivityChecker,
     private val calendars: AndroidCalendars,
+    private val usage: UsageRepository,
     private val clock: Clock,
     private val json: Json,
     @param:Dispatcher(RemnaDispatcher.IO) private val ioDispatcher: CoroutineDispatcher,
@@ -107,7 +110,9 @@ constructor(
         val screenshot = current.pendingScreenshot
             ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("No screenshot to analyze.")))
 
-        upload(screenshot).flatMap { response -> response.toAnalyzeOutcome(json) }
+        upload(screenshot, sample = current.sample != null)
+            .also { answer -> refreshUsageAfter(answer) }
+            .flatMap { response -> response.toAnalyzeOutcome(json) }
             .flatMap { outcome -> store(outcome, current) }
     }
 
@@ -174,7 +179,8 @@ constructor(
                 // The model may run, so this goes through the client with the long read timeout.
                 analyzeApi.switchKind(analysis.analysisId, SwitchKindDto(kind.wireName(), contextFactory.create()))
             }
-        }.flatMap { response -> response.toDraftAnalysis(json) }
+        }.also { response -> refreshUsageAfter(response) }
+            .flatMap { response -> response.toDraftAnalysis(json) }
 
         when (answer) {
             // One write: a flow that held the new draft and the old word selection, even for a
@@ -191,6 +197,12 @@ constructor(
             is AppResult.Failure -> when {
                 // The server did not switch, so the old draft is still the right one on both sides.
                 answer.error.isKindNotFound ->
+                    dataStore.write(current.copy(pendingKindSwitch = null)).flatMap { answer }
+
+                // The server did not switch, and the same request gets the same answer until the
+                // week ends. The pending kind goes, so Resume opens the old draft and does not
+                // send the blocked request again.
+                answer.error.isScanLimitReached ->
                     dataStore.write(current.copy(pendingKindSwitch = null)).flatMap { answer }
 
                 // The draft no longer exists on the server. Nothing in this flow can be confirmed.
@@ -680,7 +692,21 @@ constructor(
         return written.flatMap { AppResult.Success(outcome) }
     }
 
-    private suspend fun upload(screenshot: PendingScreenshot): AppResult<AnalyzeResponseDto> {
+    /**
+     * Loads the scan usage again after the server answered a request that can cost a scan, so the
+     * Profile tab and the limit sheet show the new numbers.
+     *
+     * Only after an HTTP answer. With no answer the server is not reachable, and a second request
+     * would only make the user wait longer for the failure message. A failed refresh changes
+     * nothing: the last value stays.
+     */
+    private suspend fun refreshUsageAfter(answer: AppResult<*>) {
+        val answered = answer is AppResult.Success || (answer as? AppResult.Failure)?.error is DomainError.Api
+        if (answered) usage.refresh()
+    }
+
+    /** @param sample true for an onboarding sample. The server then counts no scan for it. */
+    private suspend fun upload(screenshot: PendingScreenshot, sample: Boolean): AppResult<AnalyzeResponseDto> {
         val file = screenshots.fileOf(screenshot)
             // The staged copy is gone: Android reclaimed the cache directory under storage
             // pressure, which it is entitled to do at any time. Reported as a copy failure because
@@ -692,7 +718,8 @@ constructor(
             screenshot.name,
             file.asRequestBody(screenshot.mimeType.wireValue.toMediaType()),
         )
-        val context = json.encodeToString(AnalysisContextDto.serializer(), contextFactory.create())
+        val context = json
+            .encodeToString(AnalysisContextDto.serializer(), contextFactory.create().copy(sample = sample))
             .toRequestBody(TEXT_PLAIN)
 
         return withContext(ioDispatcher) {

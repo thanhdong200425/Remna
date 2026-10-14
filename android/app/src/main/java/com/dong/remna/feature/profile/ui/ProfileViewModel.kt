@@ -2,72 +2,73 @@ package com.dong.remna.feature.profile.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.domain.auth.AuthRepository
+import com.dong.remna.core.domain.usage.ScanUsage
+import com.dong.remna.core.domain.usage.UsageRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * [deleteFailed] is a flag and not a `DomainError`, because the screen has one sentence for every
- * failure. See `profile_delete_account_failed` in `strings.xml` for the reason.
+ * @param displayName the name from User settings, or null when the user set none.
+ * @param usage null until the first load: the usage card and the Pro banner show nothing yet.
  */
-data class ProfileUiState(val email: String = "", val deleting: Boolean = false, val deleteFailed: Boolean = false)
+data class ProfileUiState(val email: String = "", val displayName: String? = null, val usage: ScanUsage? = null) {
+    /** The letter in the circle: the first sign of the name, or of the email with no name. */
+    val initial: String
+        get() {
+            val text = displayName?.takeIf { it.isNotBlank() } ?: email
+            if (text.isEmpty()) return ""
+            // A code point and not a `Char`, so a name that starts with an emoji is not cut in half.
+            return String(Character.toChars(text.codePointAt(0))).uppercase()
+        }
+}
 
 /**
- * The Profile tab: the email, Sign out and Delete account.
+ * The Profile tab: the account, the scan usage, and the rows that open other screens.
  *
- * This ViewModel sends no event when the session ends. `RemnaSessionGate` watches the session and
- * replaces every screen of the app with the Sign in screen, so there is nothing to navigate from
- * here.
+ * Sign out and Delete account are on the User settings screen since 2026-10-14. See
+ * [UserSettingsViewModel].
  */
 @HiltViewModel
 class ProfileViewModel
 @Inject
-constructor(private val auth: AuthRepository) : ViewModel() {
+constructor(auth: AuthRepository, private val usage: UsageRepository) : ViewModel() {
 
-    // Read once. This screen exists only while a session exists, and the email of a session does
-    // not change. Following the flow would show an empty email for one frame at sign-out.
     private val _uiState = MutableStateFlow(
-        ProfileUiState(email = auth.user.value?.email.orEmpty(), deleting = auth.deletingAccount.value),
+        ProfileUiState(
+            email = auth.user.value?.email.orEmpty(),
+            displayName = auth.user.value?.displayName,
+            usage = usage.usage.value,
+        ),
     )
     val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
 
     init {
-        // A delete continues in the repository when its screen is gone. This screen can open
-        // while that delete still runs. Its actions stay disabled, and it shows the failure if
-        // the delete fails. After a success the value stays true, so nothing changes here.
-        if (_uiState.value.deleting) {
-            viewModelScope.launch {
-                auth.deletingAccount.first { deleting -> !deleting }
-                _uiState.update { it.copy(deleting = false, deleteFailed = true) }
+        // A null value is skipped in both flows. The user and the usage become null when the
+        // session ends, and this screen is still showing for a moment then. It keeps its last
+        // content until the Sign in screen replaces it.
+        viewModelScope.launch {
+            // The name changes on the User settings screen, while this screen is under it.
+            auth.user.filterNotNull().collect { user ->
+                _uiState.update { it.copy(email = user.email, displayName = user.displayName) }
             }
         }
-    }
-
-    /** `POST /auth/logout`, then the local session is gone either way. */
-    fun signOut() {
-        viewModelScope.launch { auth.logOut() }
+        viewModelScope.launch {
+            usage.usage.filterNotNull().collect { loaded -> _uiState.update { it.copy(usage = loaded) } }
+        }
     }
 
     /**
-     * `DELETE /me`. The screen calls this only after the user confirmed in the dialog.
-     *
-     * A success changes nothing here: the session is gone, so the Sign in screen opens.
-     * `deleting` stays true, so no action is enabled again before this screen leaves.
+     * `GET /me/usage`. The screen calls this each time it comes into view. A failure shows
+     * nothing: the last value stays on the screen.
      */
-    fun deleteAccount() {
-        if (_uiState.value.deleting) return
-        _uiState.update { it.copy(deleting = true, deleteFailed = false) }
-        viewModelScope.launch {
-            if (auth.deleteAccount() is AppResult.Failure) {
-                _uiState.update { it.copy(deleting = false, deleteFailed = true) }
-            }
-        }
+    fun refresh() {
+        viewModelScope.launch { usage.refresh() }
     }
 }

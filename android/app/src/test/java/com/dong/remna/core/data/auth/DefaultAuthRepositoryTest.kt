@@ -360,6 +360,91 @@ class DefaultAuthRepositoryTest {
         assertEquals(0, api.refreshCalls)
     }
 
+    // --- display name ---------------------------------------------------------------------------
+
+    @Test
+    fun `a new name is sent with the token, and it reaches the user and the stored session`() = runTest {
+        val repository = signedInRepository()
+
+        val result = repository.updateDisplayName("An")
+
+        assertEquals("An", (result as AppResult.Success).data.displayName)
+        assertEquals(listOf(UpdateProfileBody("An")), api.profileUpdates)
+        assertEquals(listOf("Bearer access-token"), api.authorizationHeaders)
+        assertEquals("An", repository.user.value?.displayName)
+        // The stored session keeps its refresh token and gets the new user.
+        assertEquals("An", sessions.session?.user?.displayName)
+        assertEquals("refresh-token", sessions.session?.refreshToken)
+    }
+
+    @Test
+    fun `a null name removes the name`() = runTest {
+        api.session = api.session.copy(user = api.session.user.copy(displayName = "An"))
+        val repository = signedInRepository()
+        assertEquals("An", repository.user.value?.displayName)
+
+        val result = repository.updateDisplayName(null)
+
+        assertTrue(result is AppResult.Success)
+        assertEquals(listOf(UpdateProfileBody(null)), api.profileUpdates)
+        assertNull(repository.user.value?.displayName)
+        assertNull(sessions.session?.user?.displayName)
+    }
+
+    /** The server reads "no key" as a wrong body. Only a `null` value removes the name. */
+    @Test
+    fun `the body of a removed name has the key with a null value`() {
+        // Built exactly as NetworkModule builds it.
+        val json = Json {
+            ignoreUnknownKeys = true
+            explicitNulls = true
+            coerceInputValues = true
+        }
+
+        assertEquals(
+            """{"displayName":null}""",
+            json.encodeToString(UpdateProfileBody.serializer(), UpdateProfileBody(null)),
+        )
+    }
+
+    @Test
+    fun `a name the server refuses keeps the old name`() = runTest {
+        val repository = signedInRepository()
+        api.updateProfileFailure = authHttp(400, AuthErrorCodes.INVALID_DISPLAY_NAME, "Check your name.")
+
+        val result = repository.updateDisplayName("An")
+
+        val error = (result as AppResult.Failure).error as DomainError.Api
+        assertEquals(AuthErrorCodes.INVALID_DISPLAY_NAME, error.code)
+        assertNull(repository.user.value?.displayName)
+        assertNull(sessions.session?.user?.displayName)
+    }
+
+    @Test
+    fun `a name with no session sends nothing`() = runTest {
+        val repository = repository()
+
+        val result = repository.updateDisplayName("An")
+
+        assertTrue(result is AppResult.Failure)
+        assertTrue(api.profileUpdates.isEmpty())
+    }
+
+    /** The name is in every session body, so a sign-in on a second phone shows it too. */
+    @Test
+    fun `the name of a session body reaches the user`() = runTest {
+        val json = Json { ignoreUnknownKeys = true }
+        api.session = api.session.copy(
+            user = json.decodeFromString<AuthUserDto>(
+                """{"id":"user_1","email":"an@example.com","hasPassword":true,"hasGoogle":false,"displayName":"An"}""",
+            ),
+        )
+
+        val repository = signedInRepository()
+
+        assertEquals("An", repository.user.value?.displayName)
+    }
+
     @Test
     fun `delete account sends the token of the session and deletes the local session`() = runTest {
         val repository = signedInRepository()

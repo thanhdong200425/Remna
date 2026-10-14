@@ -16,10 +16,12 @@ import com.dong.remna.core.data.analysis.SwitchKindDto
 import com.dong.remna.core.data.analysis.TaskBodyDto
 import com.dong.remna.core.data.analysis.VocabularyCardDto
 import com.dong.remna.core.data.analysis.VocabularyDraftDto
+import com.dong.remna.core.data.feedback.FeedbackDto
 import com.dong.remna.core.data.library.AnkiNoteLinkDto
 import com.dong.remna.core.data.library.CalendarEventLinkDto
 import com.dong.remna.core.data.library.SavedItemEnvelopeDto
 import com.dong.remna.core.data.network.RemnaApi
+import com.dong.remna.core.data.usage.ScanUsageDto
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
@@ -273,6 +275,37 @@ class FakeRemnaApi(private val journal: TestJournal? = null) : RemnaApi {
         journal?.record("linkCalendarEvent")
         linkedCalendarEvents += id to body.eventId
         linkCalendarEventFailure?.let { throw it }
+    }
+
+    // Scan usage and feedback.
+
+    var usageResponse: ScanUsageDto = ScanUsageDto(
+        plan = "free",
+        used = 1,
+        limit = 3,
+        resetsAt = "2026-10-19T00:00:00.000Z",
+    )
+    var usageFailure: Throwable? = null
+
+    /** When set, [usage] waits for it. For a usage request that is still on the way. */
+    var usageGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    var usageCalls = 0
+
+    override suspend fun usage(): ScanUsageDto {
+        journal?.record("usage")
+        usageCalls++
+        val answer = usageResponse
+        usageGate?.await()
+        usageFailure?.let { throw it }
+        return answer
+    }
+
+    var feedbackFailure: Throwable? = null
+    val sentFeedback = mutableListOf<FeedbackDto>()
+
+    override suspend fun sendFeedback(body: FeedbackDto) {
+        sentFeedback += body
+        feedbackFailure?.let { throw it }
     }
 
     private fun notFound(code: String): HttpException =

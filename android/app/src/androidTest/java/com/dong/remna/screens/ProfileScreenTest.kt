@@ -1,50 +1,76 @@
+@file:OptIn(ExperimentalTime::class)
+
 package com.dong.remna.screens
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.DpSize
 import com.dong.remna.core.designsystem.components.RemnaFloatingNavBar
 import com.dong.remna.core.designsystem.components.RemnaNavTab
+import com.dong.remna.core.domain.usage.Plan
+import com.dong.remna.core.domain.usage.ScanUsage
+import com.dong.remna.core.ui.scanResetLabel
 import com.dong.remna.feature.profile.ui.ProfileScreen
 import com.dong.remna.feature.profile.ui.ProfileUiState
 import com.dong.remna.support.LARGE_FONT_SCALE
 import com.dong.remna.support.Screen
+import com.dong.remna.support.assertTextNotCut
 import com.dong.remna.support.setRemnaContent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
+/**
+ * The Profile tab since 2026-10-14: the account, the Pro banner, the scan usage and the rows.
+ * Sign out and Delete account are tested in `UserSettingsScreenTest`.
+ */
 class ProfileScreenTest {
 
     @get:Rule
     val compose = createComposeRule()
 
-    private val signedIn = ProfileUiState(email = "an@example.com")
-
-    /** "Delete account" is on the screen and in the dialog. This is the one in the dialog. */
-    private val confirmInDialog = hasText("Delete account") and hasAnyAncestor(isDialog())
+    private val resetsAt = Instant.parse("2026-10-19T00:00:00Z")
+    private val free = ScanUsage(plan = Plan.Free, used = 1, limit = 3, resetsAt = resetsAt)
+    private val pro = ScanUsage(plan = Plan.Pro, used = 12, limit = 30, resetsAt = resetsAt)
+    private val signedIn = ProfileUiState(email = "an@example.com", usage = free)
 
     @Test
-    fun theEmailAndBothActionsAreOnScreen() {
-        setProfile(signedIn)
+    fun theAccountTheUsageAndEveryRowAreOnScreen() {
+        setProfile(signedIn.copy(displayName = "An"))
 
         compose.onNodeWithText("Profile").assertIsDisplayed()
+        compose.onNodeWithText("An").assertIsDisplayed()
         compose.onNodeWithText("an@example.com").assertIsDisplayed()
-        compose.onNodeWithText("Sign out").assertIsDisplayed().assertIsEnabled()
-        compose.onNodeWithText("Delete account").assertIsDisplayed().assertIsEnabled()
+        compose.onNodeWithText("2 of 3 scans left this week").assertIsDisplayed()
+        // The emulator can be in any zone, so the test builds the day and the time the same way.
+        compose.onNodeWithText("New scans on ${scanResetLabel(resetsAt)}").assertIsDisplayed()
+        listOf("User settings", "Subscription", "Help & feedback", "Privacy policy", "Terms").forEach { row ->
+            compose.onNodeWithText(row).performScrollTo().assertIsDisplayed()
+        }
+    }
+
+    /** Sign out and Delete account moved to User settings. */
+    @Test
+    fun signOutAndDeleteAccountAreNotOnThisScreen() {
+        setProfile(signedIn)
+
+        compose.onNodeWithText("Sign out").assertDoesNotExist()
+        compose.onNodeWithText("Delete account").assertDoesNotExist()
     }
 
     /** Profile is a tab: the user leaves it with the nav bar, so it has no back arrow. */
@@ -56,114 +82,116 @@ class ProfileScreenTest {
     }
 
     @Test
-    fun signOutCallsBack() {
-        var outs = 0
-        compose.setRemnaContent { ProfileScreen(uiState = signedIn, onSignOut = { outs++ }) }
+    fun theFreePlanShowsTheProBannerAndTheWordFree() {
+        setProfile(signedIn)
 
-        compose.onNodeWithText("Sign out").performClick()
-
-        assertEquals(1, outs)
+        compose.onNodeWithText("Remnas Pro").assertIsDisplayed()
+        compose.onNodeWithText("30 scans every week.").assertIsDisplayed()
+        compose.onNodeWithText("See plans").assertIsDisplayed()
+        compose.onNode(hasText("Subscription") and hasText("Free")).performScrollTo().assertIsDisplayed()
     }
 
     @Test
-    fun deleteAsksBeforeItDeletes() {
-        var deletes = 0
+    fun theProPlanHasNoBannerAndShowsTheWordPro() {
+        setProfile(signedIn.copy(usage = pro))
+
+        compose.onNodeWithText("See plans").assertDoesNotExist()
+        compose.onNodeWithText("18 of 30 scans left this week").assertIsDisplayed()
+        compose.onNode(hasText("Subscription") and hasText("Pro")).performScrollTo().assertIsDisplayed()
+    }
+
+    /** Before the first load the plan is not known, so nothing says Free or Pro. */
+    @Test
+    fun withNoUsageThereIsNoBannerNoUsageCardAndNoPlan() {
+        setProfile(ProfileUiState(email = "an@example.com"))
+
+        compose.onNodeWithText("an@example.com").assertIsDisplayed()
+        compose.onNodeWithText("See plans").assertDoesNotExist()
+        compose.onNode(hasText("scans left this week", substring = true)).assertDoesNotExist()
+        compose.onNodeWithText("Free").assertDoesNotExist()
+        compose.onNodeWithText("Subscription").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun everyRowAndTheBannerCallBack() {
+        val taps = mutableListOf<String>()
         compose.setRemnaContent {
-            ProfileScreen(uiState = signedIn, onDeleteAccount = { deletes++ })
+            ProfileScreen(
+                uiState = signedIn,
+                onOpenSettings = { taps += "settings" },
+                onOpenSubscription = { taps += "subscription" },
+                onOpenFeedback = { taps += "feedback" },
+                onOpenPaywall = { taps += "paywall" },
+                onOpenPrivacy = { taps += "privacy" },
+                onOpenTerms = { taps += "terms" },
+            )
         }
 
-        compose.onNodeWithText("Delete account").performClick()
-        assertEquals(0, deletes)
+        compose.onNodeWithText("See plans").performScrollTo().performClick()
+        compose.onNodeWithText("User settings").performScrollTo().performClick()
+        compose.onNodeWithText("Subscription").performScrollTo().performClick()
+        compose.onNodeWithText("Help & feedback").performScrollTo().performClick()
+        compose.onNodeWithText("Privacy policy").performScrollTo().performClick()
+        compose.onNodeWithText("Terms").performScrollTo().performClick()
 
-        compose.onNodeWithText("Delete your account?").assertIsDisplayed()
-        // The dialog says what is deleted, and that events in the calendar stay.
-        compose.onNode(hasText("your saved items and your screenshots", substring = true)).assertIsDisplayed()
-        compose.onNode(hasText("Events already added to your calendar stay there.", substring = true))
-            .assertIsDisplayed()
-
-        compose.onNode(confirmInDialog).performClick()
-
-        assertEquals(1, deletes)
-        compose.onNodeWithText("Delete your account?").assertDoesNotExist()
+        assertEquals(listOf("paywall", "settings", "subscription", "feedback", "privacy", "terms"), taps)
     }
 
     @Test
-    fun cancelClosesTheDialogAndDeletesNothing() {
-        var deletes = 0
-        compose.setRemnaContent {
-            ProfileScreen(uiState = signedIn, onDeleteAccount = { deletes++ })
-        }
+    fun aLinkThatNoAppCanOpenSaysSo() {
+        compose.setRemnaContent { ProfileScreen(uiState = signedIn, linkFailed = true) }
 
-        compose.onNodeWithText("Delete account").performClick()
-        compose.onNodeWithText("Cancel").performClick()
-
-        assertEquals(0, deletes)
-        compose.onNodeWithText("Delete your account?").assertDoesNotExist()
-    }
-
-    @Test
-    fun bothActionsAreOffWhileTheDeleteRuns() {
-        setProfile(signedIn.copy(deleting = true))
-
-        compose.onNodeWithText("Deleting your account…").assertIsDisplayed().assertIsNotEnabled()
-        compose.onNodeWithText("Sign out").assertIsNotEnabled()
-    }
-
-    @Test
-    fun aFailedDeleteSaysSoAndCanBeTriedAgain() {
-        setProfile(signedIn.copy(deleteFailed = true))
-
-        compose
-            .onNodeWithText("Something went wrong. Check your connection, then tap Delete account again.")
-            .assertIsDisplayed()
-        compose.onNodeWithText("Delete account").assertIsEnabled()
+        compose.onNodeWithText("No app on this phone can open this.").performScrollTo().assertIsDisplayed()
     }
 
     /**
-     * The nav bar floats over the screen, and Delete account does not scroll. `assertIsDisplayed`
-     * is true also for a node that is under the bar, so this test compares the two positions.
+     * The nav bar floats over the screen. `assertIsDisplayed` is true also for a node that is
+     * under the bar, so this test compares the two positions after a scroll to the last row.
      *
      * `RemnaNavDisplay` draws the bar over the screen. This test does the same.
      */
     @Test
-    fun deleteAccountEndsAboveTheNavBar() {
+    fun theLastRowEndsAboveTheNavBar() {
         compose.setRemnaContent(size = Screen.Compact, fontScale = LARGE_FONT_SCALE) {
             Box {
-                ProfileScreen(uiState = signedIn.copy(deleteFailed = true))
+                ProfileScreen(uiState = signedIn.copy(displayName = "An"), linkFailed = true)
                 RemnaFloatingNavBar(RemnaNavTab.Profile, {}, {}, Modifier.align(Alignment.BottomCenter))
             }
         }
 
-        val deleteBottom = compose.onNodeWithText("Delete account").getUnclippedBoundsInRoot().bottom
+        // `performScrollTo` stops when the row is in view, which can be under the bar. The swipe
+        // goes to the end of the screen, like a user does.
+        val last = compose.onNodeWithText("No app on this phone can open this.").performScrollTo()
+        compose.onRoot().performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        val lastBottom = last.getUnclippedBoundsInRoot().bottom
         val barTop = compose.onNodeWithContentDescription("Profile").getUnclippedBoundsInRoot().top
 
-        assertTrue("Delete account ($deleteBottom) is under the nav bar ($barTop)", deleteBottom <= barTop)
+        assertTrue("The last row ($lastBottom) is under the nav bar ($barTop)", lastBottom <= barTop)
     }
 
     @Test
-    fun everythingStaysOnScreenOnANarrowPhoneAtLargeText() {
+    fun noTextIsCutOnANarrowPhoneAtLargeText() {
         setProfile(
             ProfileUiState(
                 email = "a.very.long.name.for.an.email.address@a-long-company-name.example.com",
-                deleteFailed = true,
+                displayName = "A name that is as long as the server allows it to be",
+                usage = free,
             ),
             size = Screen.Compact,
             fontScale = LARGE_FONT_SCALE,
         )
 
-        compose.onNodeWithText("Sign out").assertIsDisplayed()
-        compose.onNodeWithText("Delete account").assertIsDisplayed()
-    }
-
-    /** Only the font size: a dialog is its own window, so the forced screen size does not reach it. */
-    @Test
-    fun theDialogButtonsStayOnScreenAtLargeText() {
-        setProfile(signedIn, fontScale = LARGE_FONT_SCALE)
-
-        compose.onNodeWithText("Delete account").performClick()
-
-        compose.onNodeWithText("Cancel").assertIsDisplayed()
-        compose.onNode(confirmInDialog).assertIsDisplayed()
+        // The one-line labels: a button, and the value at the end of a row.
+        compose.onNodeWithText("See plans", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+            .assertTextNotCut()
+        compose.onNodeWithText("Free", useUnmergedTree = true).performScrollTo().assertIsDisplayed().assertTextNotCut()
+        listOf("User settings", "Subscription", "Help & feedback", "Privacy policy", "Terms").forEach { row ->
+            compose.onNodeWithText(row).performScrollTo().assertIsDisplayed()
+        }
+        // The long texts go to a second line. They are still whole.
+        compose.onNodeWithText("2 of 3 scans left this week").performScrollTo().assertIsDisplayed()
+        compose.onNode(hasText("a.very.long.name", substring = true)).performScrollTo().assertIsDisplayed()
     }
 
     private fun setProfile(uiState: ProfileUiState, size: DpSize = Screen.Default, fontScale: Float = 1f) =

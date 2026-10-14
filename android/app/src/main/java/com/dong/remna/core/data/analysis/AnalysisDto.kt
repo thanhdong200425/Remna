@@ -76,10 +76,16 @@ data class SwitchKindDto(val kind: String, val context: AnalysisContextDto)
 /**
  * The `context` part every analyze request carries, as `analysis.schemas.ts` requires it:
  * an ISO-8601 instant, an IANA zone, and a BCP-47 locale.
+ *
+ * [sample] is true for an onboarding sample, which costs no scan. The server cannot know a sample
+ * from its bytes, because the app draws the samples at run time. The field is in the JSON only
+ * when it is true: the app's `Json` does not write a default value, and `true` is not the
+ * default. `AnalysisContextDtoTest` checks both cases.
  */
 @Serializable
 data class AnalysisContextDto(
     @SerialName("now") val now: String,
     @SerialName("timeZone") val timeZone: String,
     @SerialName("locale") val locale: String,
+    @SerialName("sample") val sample: Boolean = false,
 )

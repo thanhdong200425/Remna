@@ -9,6 +9,7 @@ import com.dong.remna.core.domain.analysis.DraftAnalysis
 import com.dong.remna.core.domain.analysis.PersistedFlow
 import com.dong.remna.core.domain.analysis.ScreenshotSource
 import com.dong.remna.core.domain.analysis.VocabularySelection
+import com.dong.remna.core.domain.analysis.isScanLimitReached
 import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.domain.calendar.ConfirmOutcome
 import com.dong.remna.core.domain.calendar.PruneResult
@@ -116,6 +117,10 @@ class FakeAnalysisFlowRepository(initial: PersistedFlow = PersistedFlow()) : Ana
             ?: AppResult.Failure(DomainError.Unknown(IllegalStateException("No switch result was scripted.")))
         if (result is AppResult.Success) {
             flow.value = flow.value.copy(analysis = result.data, vocabularySelection = null, pendingKindSwitch = null)
+        }
+        // Like the real repository: a blocked switch is not pending any more.
+        if (result is AppResult.Failure && result.error.isScanLimitReached) {
+            flow.value = flow.value.copy(pendingKindSwitch = null)
         }
         return result
     }

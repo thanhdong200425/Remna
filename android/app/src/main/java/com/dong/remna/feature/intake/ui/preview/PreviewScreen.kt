@@ -75,6 +75,7 @@ fun PreviewRoute(
     onGoHome: () -> Unit,
     onChooseAnotherScreenshot: () -> Unit,
     onSampleFinished: (saved: Boolean, demoSteps: Int) -> Unit,
+    onScanLimitReached: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PreviewViewModel = hiltViewModel(),
 ) {
@@ -87,6 +88,7 @@ fun PreviewRoute(
                 is PreviewEvent.OpenSavedItem -> onOpenSavedItem(event)
                 PreviewEvent.GoHome -> onGoHome()
                 is PreviewEvent.SampleAlreadySaved -> onSampleFinished(true, DemoStep.totalFor(event.kind))
+                PreviewEvent.ScanLimitReached -> onScanLimitReached()
             }
         }
     }

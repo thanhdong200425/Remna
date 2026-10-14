@@ -18,6 +18,7 @@ import com.dong.remna.core.domain.analysis.VocabularySelection
 import com.dong.remna.core.domain.analysis.isAnalysisGone
 import com.dong.remna.core.domain.analysis.isKindNotFound
 import com.dong.remna.core.domain.analysis.isNothingToExtract
+import com.dong.remna.core.domain.analysis.isScanLimitReached
 import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.domain.calendar.ConfirmOutcome
 import com.dong.remna.core.domain.calendar.PruneResult
@@ -38,6 +39,7 @@ import com.dong.remna.core.testing.FakeAndroidCalendars
 import com.dong.remna.core.testing.FakeConnectivityChecker
 import com.dong.remna.core.testing.FakeRemnaApi
 import com.dong.remna.core.testing.FakeScreenshotCache
+import com.dong.remna.core.testing.FakeUsageRepository
 import com.dong.remna.core.testing.TestJournal
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -72,6 +74,7 @@ class DefaultAnalysisFlowRepositoryTest {
     private val api = FakeRemnaApi(journal)
     private val connectivity = FakeConnectivityChecker()
     private val calendars = FakeAndroidCalendars(journal)
+    private val usage = FakeUsageRepository()
     private lateinit var cache: FakeScreenshotCache
 
     private val staged = PendingScreenshot(
@@ -276,6 +279,72 @@ class DefaultAnalysisFlowRepositoryTest {
         // The clock is pinned, so this is the exact text the backend's zod schema has to accept.
         assertTrue(api.lastContext!!.contains(""""now":"2026-09-09T03:15:30.123Z""""))
         assertTrue(api.lastContext!!.contains(""""timeZone":"Asia/Ho_Chi_Minh""""))
+    }
+
+    // --- scan limit -----------------------------------------------------------------------------
+
+    /**
+     * The server counts no scan for an onboarding sample, and it cannot know a sample from its
+     * bytes. So the app must say it in the context.
+     */
+    @Test
+    fun `a sample says so in the context, and a real screenshot does not`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(pendingScreenshot = staged, sample = SampleKind.Event))
+        val repository = repository(store)
+        api.analyzeResponse = calendarDraftResponse
+
+        repository.analyze()
+        assertTrue(api.lastContext, api.lastContext!!.contains(""""sample":true"""))
+
+        store.write(PersistedFlow(pendingScreenshot = staged))
+        repository.analyze()
+        assertFalse(api.lastContext, api.lastContext!!.contains("sample"))
+    }
+
+    @Test
+    fun `the usage is loaded again after an analysis that the server answered`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(pendingScreenshot = staged))
+        val repository = repository(store)
+        api.analyzeResponse = calendarDraftResponse
+
+        repository.analyze()
+
+        assertEquals(1, usage.refreshCalls)
+    }
+
+    /** The limit sheet opens right after this answer, and it shows the numbers of the usage. */
+    @Test
+    fun `a blocked analysis loads the usage again and keeps the screenshot`() = runTest {
+        val store = store()
+        val before = PersistedFlow(pendingScreenshot = staged)
+        store.write(before)
+        val repository = repository(store)
+        api.analyzeFailure = FakeRemnaApi.httpError(
+            429,
+            """{"code":"SCAN_LIMIT_REACHED","message":"You used all scans of this week."}""",
+        )
+
+        val result = repository.analyze()
+
+        assertTrue((result as AppResult.Failure).error.isScanLimitReached)
+        assertEquals(1, usage.refreshCalls)
+        assertEquals(before, store.read())
+        assertTrue(cache.deleted.isEmpty())
+    }
+
+    /** With no answer the server is not reachable, so a second request would only add a wait. */
+    @Test
+    fun `an analysis with no answer does not load the usage`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(pendingScreenshot = staged))
+        val repository = repository(store)
+        api.analyzeFailure = java.io.IOException("connection reset")
+
+        repository.analyze()
+
+        assertEquals(0, usage.refreshCalls)
     }
 
     /**
@@ -1635,6 +1704,42 @@ class DefaultAnalysisFlowRepositoryTest {
     }
 
     /**
+     * The server did not switch, and it gives the same answer until the week ends. A pending kind
+     * that stays would make Resume open the switch screen and send the blocked request again.
+     */
+    @Test
+    fun `a blocked switch clears the pending kind and keeps the old draft`() = runTest {
+        val store = store()
+        val before = PersistedFlow(pendingScreenshot = staged, analysis = existingAnalysis, draftEdited = true)
+        store.write(before.copy(pendingKindSwitch = AnalysisKind.Vocabulary))
+        api.switchKindFailure = FakeRemnaApi.httpError(
+            429,
+            """{"code":"SCAN_LIMIT_REACHED","message":"You used all scans of this week."}""",
+        )
+        val repository = repository(store)
+
+        val result = repository.switchKind()
+
+        assertTrue((result as AppResult.Failure).error.isScanLimitReached)
+        assertEquals(before, store.read())
+        assertNull(store.read().pendingKindSwitch)
+        assertTrue(cache.deleted.isEmpty())
+        assertEquals(1, usage.refreshCalls)
+    }
+
+    @Test
+    fun `the usage is loaded again after a switch`() = runTest {
+        val store = store()
+        store.write(PersistedFlow(analysis = existingAnalysis, pendingKindSwitch = AnalysisKind.Vocabulary))
+        api.switchKindResponse = switchedToVocabularyResponse
+        val repository = repository(store)
+
+        repository.switchKind()
+
+        assertEquals(1, usage.refreshCalls)
+    }
+
+    /**
      * Nothing is known about the server here: the request may never have left the phone, or the
      * answer may have been lost on the way back. Keeping the kind is what lets the next call find out.
      */
@@ -1810,6 +1915,7 @@ class DefaultAnalysisFlowRepositoryTest {
             contextFactory = AnalysisContextFactory(FIXED_CLOCK),
             connectivity = connectivity,
             calendars = calendars,
+            usage = usage,
             clock = FIXED_CLOCK,
             // Built exactly as NetworkModule builds it. explicitNulls stays on: the reservation body
             // has to send its null keys, or the server answers 422.

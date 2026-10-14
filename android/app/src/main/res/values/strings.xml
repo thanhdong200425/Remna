@@ -320,9 +320,10 @@
     <string name="intake_error_dismiss">OK</string>
 
     <!--
-      Profile tab: the email, Sign out and Delete account. The dialog and the sentence on the
-      Sign in screen were approved on 2026-10-10, and the name "Profile" on 2026-10-11. The
-      progress label and the failure sentence are new and need review.
+      Profile tab and User settings. Sign out and Delete account are on User settings since
+      2026-10-14. The dialog and the sentence on the Sign in screen were approved on 2026-10-10,
+      and the name "Profile" on 2026-10-11. The progress label and the failure sentence are new
+      and need review.
     -->
     <string name="profile_title">Profile</string>
     <string name="profile_sign_out">Sign out</string>
@@ -466,4 +467,100 @@
     <string name="checklist_share_body">From Photos or any app, tap Share, then Save to Remnas.</string>
     <string name="checklist_save">Save your first item</string>
     <string name="checklist_save_body">Use one of your own screenshots.</string>
+
+    <!--
+      Remnas Pro, step 1 (2026-10-14): the new Profile tab, User settings, Help & feedback, the
+      paywall and the limit sheet.
+
+      NEW COPY, NEEDS REVIEW. The user approved the plan with only some of these texts in it
+      (plan step 11). Every other text here was written with the code and nobody has reviewed
+      it yet.
+
+      No price is in this file. The paywall shows the prices that `Billing.offers()` answers.
+      Two numbers are in the texts: "30 scans" (the Pro limit, an env value on the server) and
+      "Save 50%" (the yearly price next to twelve monthly prices). Change them here when the
+      limit or a price changes.
+    -->
+
+    <!-- The Profile tab. -->
+    <string name="profile_pro_title">Remnas Pro</string>
+    <string name="profile_pro_body">30 scans every week.</string>
+    <string name="profile_pro_button">See plans</string>
+    <!-- "2 of 3 scans left this week": the scans that are left, then the limit. -->
+    <string name="profile_usage_left">%1$d of %2$d scans left this week</string>
+    <!-- "New scans on Monday, 07:00": the weekday and the time in the zone of the phone. -->
+    <string name="profile_usage_reset">New scans on %1$s</string>
+    <string name="profile_row_settings">User settings</string>
+    <string name="profile_row_subscription">Subscription</string>
+    <string name="profile_plan_free">Free</string>
+    <string name="profile_plan_pro">Pro</string>
+    <string name="profile_row_feedback">Help &amp; feedback</string>
+    <string name="profile_row_privacy">Privacy policy</string>
+    <string name="profile_row_terms">Terms</string>
+
+    <!-- User settings. Its title is profile_row_settings. -->
+    <string name="settings_name_label">Name</string>
+    <string name="settings_name_placeholder">Add your name</string>
+    <string name="settings_name_save">Save</string>
+    <string name="settings_name_too_long">Use 50 characters or less.</string>
+    <!-- Not a shared network text: those end with "tap Retry", and this screen has no Retry. -->
+    <string name="settings_name_failed">Something went wrong. Check your connection, then tap Save again.</string>
+    <string name="settings_name_saved">Your name was saved.</string>
+    <string name="settings_email_label">Email</string>
+    <string name="settings_sign_in_label">Sign-in</string>
+    <string name="settings_sign_in_google">Google</string>
+    <string name="settings_sign_in_email">Email</string>
+    <string name="settings_sign_in_both">Google and email</string>
+
+    <!-- Help & feedback. Its title is profile_row_feedback. -->
+    <string name="feedback_body">Tell us about a problem or an idea.</string>
+    <string name="feedback_label">Your message</string>
+    <!-- "120 / 2000": the characters typed, then the limit. -->
+    <string name="feedback_count">%1$d / %2$d</string>
+    <string name="feedback_send">Send</string>
+    <string name="feedback_failed">Something went wrong. Check your connection, then tap Send again.</string>
+    <string name="feedback_rate_limited">You sent too many messages today. Try again tomorrow.</string>
+    <string name="feedback_sent">Thanks. Your message was sent.</string>
+
+    <!-- The paywall. The plan name above the title is profile_pro_title. -->
+    <string name="paywall_title">Scan more every week.</string>
+    <string name="paywall_benefit_1">30 scans every week</string>
+    <string name="paywall_benefit_2">10 times the free plan</string>
+    <string name="paywall_benefit_3">Cancel anytime in Google Play</string>
+    <string name="paywall_plan_yearly">Yearly</string>
+    <string name="paywall_plan_monthly">Monthly</string>
+    <string name="paywall_yearly_badge" formatted="false">Save 50%</string>
+    <!-- The argument is a price from the store, with its currency sign: "$2.50 per month". -->
+    <string name="paywall_price_per_month">%1$s per month</string>
+    <string name="paywall_price_per_year">%1$s per year</string>
+    <!-- The line under the button for the yearly plan: the free days, then the yearly price. -->
+    <plurals name="paywall_yearly_note">
+        <item quantity="one">%1$d day free, then %2$s per year</item>
+        <item quantity="other">%1$d days free, then %2$s per year</item>
+    </plurals>
+    <plurals name="paywall_try_free">
+        <item quantity="one">Try %1$d day free</item>
+        <item quantity="other">Try %1$d days free</item>
+    </plurals>
+    <string name="paywall_subscribe">Subscribe</string>
+    <string name="paywall_restore">Restore purchase</string>
+    <string name="paywall_restore_none">Remnas found no purchase for this account.</string>
+    <string name="paywall_failed">Something went wrong. Check your connection, then try again.</string>
+    <!-- A build with no billing: the release build until step 2. -->
+    <string name="paywall_unavailable">Remnas Pro is not available yet.</string>
+    <string name="paywall_purchased">You have Remnas Pro now.</string>
+
+    <!--
+      The limit sheet. The first body is for a new screenshot, the second for a kind switch:
+      there the screenshot and its draft are still saved. The "unknown" texts show when the app
+      could not load the numbers.
+    -->
+    <string name="scan_limit_title">You used all %1$d scans this week.</string>
+    <string name="scan_limit_title_unknown">You used all your scans this week.</string>
+    <string name="scan_limit_body">New scans on %1$s. Your screenshot was not saved.</string>
+    <string name="scan_limit_body_unknown">Your screenshot was not saved.</string>
+    <string name="scan_limit_body_switch">New scans on %1$s. Your draft did not change.</string>
+    <string name="scan_limit_body_switch_unknown">Your draft did not change.</string>
+    <string name="scan_limit_see_pro">See Remnas Pro</string>
+    <string name="scan_limit_not_now">Not now</string>
 </resources>

@@ -8,6 +8,7 @@ import com.dong.remna.core.domain.analysis.AnalysisFlowRepository
 import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.analysis.isAnalysisGone
 import com.dong.remna.core.domain.analysis.isKindNotFound
+import com.dong.remna.core.domain.analysis.isScanLimitReached
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -42,6 +43,12 @@ sealed interface SwitchKindEvent {
 
     /** The screenshot holds nothing of [asked]. The draft is still on [backTo], untouched. */
     data class NothingFound(val asked: AnalysisKind, val backTo: AnalysisKind) : SwitchKindEvent
+
+    /**
+     * The user has no scan left this week. The draft is still on [backTo], untouched. The host
+     * opens that draft again and shows the limit sheet over it.
+     */
+    data class ScanLimitReached(val backTo: AnalysisKind) : SwitchKindEvent
 
     /** The server no longer has this draft, so the flow was cleared. The user is told why. */
     data object Expired : SwitchKindEvent
@@ -123,6 +130,11 @@ constructor(private val repository: AnalysisFlowRepository) : ViewModel() {
                 when {
                     result.error.isKindNotFound && asked != null && backTo != null ->
                         _events.send(SwitchKindEvent.NothingFound(asked = asked, backTo = backTo))
+
+                    // No Retry: the same request gets the same answer. The repository has
+                    // cleared the pending kind, so the old draft is the one to show.
+                    result.error.isScanLimitReached && backTo != null ->
+                        _events.send(SwitchKindEvent.ScanLimitReached(backTo = backTo))
 
                     result.error.isAnalysisGone -> _events.send(SwitchKindEvent.Expired)
 

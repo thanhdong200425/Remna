@@ -6,6 +6,7 @@ import com.dong.remna.core.domain.analysis.AnalysisFlowRepository
 import com.dong.remna.core.domain.auth.AuthRepository
 import com.dong.remna.core.domain.auth.AuthUser
 import com.dong.remna.core.domain.library.SavedItemsRepository
+import com.dong.remna.core.domain.usage.UsageRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -43,6 +44,7 @@ constructor(
     auth: AuthRepository,
     private val savedItems: SavedItemsRepository,
     private val flowRepository: AnalysisFlowRepository,
+    private val usage: UsageRepository,
 ) : ViewModel() {
 
     /**
@@ -83,13 +85,15 @@ constructor(
     }
 
     /**
-     * The library list in memory, and the draft in DataStore with its cached screenshot.
+     * The library list and the scan usage in memory, and the draft in DataStore with its cached
+     * screenshot.
      *
      * It also runs on a start with no session. There is nothing to delete then, unless the
      * session ended while the app was not running, and that case needs it.
      */
     private suspend fun deleteLocalUserData() {
         savedItems.clear()
+        usage.clear()
         flowRepository.discardLocal()
     }
 }

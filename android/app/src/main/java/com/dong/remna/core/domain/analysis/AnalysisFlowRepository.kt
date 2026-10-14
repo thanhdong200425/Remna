@@ -123,6 +123,8 @@ interface AnalysisFlowRepository {
      *   cleared with the same write.
      * - `KIND_NOT_FOUND`: the screenshot holds nothing of that kind. The pending kind is cleared
      *   and the old draft stays exactly as it was.
+     * - `SCAN_LIMIT_REACHED`: the user has no scan left this week. The pending kind is cleared and
+     *   the old draft stays, so Resume does not send the blocked request again.
      * - `ANALYSIS_NOT_FOUND`: the draft is gone on the server. The flow is cleared.
      * - Any other failure: nothing is known about the server, so the pending kind **stays** and
      *   the next call sends the same request.

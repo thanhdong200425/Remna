@@ -18,6 +18,7 @@ object AuthErrorCodes {
     const val RATE_LIMITED = "RATE_LIMITED"
     const val EMAIL_LIMIT_REACHED = "EMAIL_LIMIT_REACHED"
     const val AUTH_UNAVAILABLE = "AUTH_UNAVAILABLE"
+    const val INVALID_DISPLAY_NAME = "INVALID_DISPLAY_NAME"
 }
 
 /** JSON names the auth error envelope uses for [com.dong.remna.core.common.DomainError.Api.fieldErrors]. */
@@ -25,4 +26,5 @@ object AuthFields {
     const val EMAIL = "email"
     const val PASSWORD = "password"
     const val NEW_PASSWORD = "newPassword"
+    const val DISPLAY_NAME = "displayName"
 }

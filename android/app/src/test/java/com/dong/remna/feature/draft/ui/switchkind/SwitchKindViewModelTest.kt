@@ -80,6 +80,26 @@ class SwitchKindViewModelTest {
         }
     }
 
+    /**
+     * No scan is left this week. The server did not switch, so the way back is the draft the user
+     * came from, and the host shows the limit sheet over it.
+     */
+    @Test
+    fun `a reached scan limit goes back to the draft and shows no Retry`() = runTest {
+        val repository = FakeAnalysisFlowRepository(pendingFlow())
+        repository.switchKindResult = AppResult.Failure(apiError(429, "SCAN_LIMIT_REACHED"))
+        val viewModel = SwitchKindViewModel(repository)
+
+        viewModel.events.test {
+            advanceUntilIdle()
+
+            assertEquals(SwitchKindEvent.ScanLimitReached(backTo = AnalysisKind.Calendar), awaitItem())
+        }
+        // The screen draws Retry and Discard only when `error` is set.
+        assertNull(viewModel.uiState.value.error)
+        assertEquals(1, repository.switchKindCalls)
+    }
+
     @Test
     fun `a draft that is gone on the server ends the flow with a message`() = runTest {
         val repository = FakeAnalysisFlowRepository(pendingFlow())

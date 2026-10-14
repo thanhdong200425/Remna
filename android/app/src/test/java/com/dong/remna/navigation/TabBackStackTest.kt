@@ -7,7 +7,10 @@ import com.dong.remna.core.designsystem.components.RemnaNavTab
 import com.dong.remna.feature.library.ui.navigation.CalendarItemDetail
 import com.dong.remna.feature.library.ui.navigation.Home
 import com.dong.remna.feature.library.ui.navigation.Library
+import com.dong.remna.feature.profile.ui.navigation.Feedback
 import com.dong.remna.feature.profile.ui.navigation.Profile
+import com.dong.remna.feature.profile.ui.navigation.UserSettings
+import com.dong.remna.feature.subscription.ui.navigation.Paywall
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -83,5 +86,25 @@ class TabBackStackTest {
         assertEquals(RemnaNavTab.Library, Library(focusSearch = true).navTab())
         assertEquals(RemnaNavTab.Profile, Profile.navTab())
         assertNull(CalendarItemDetail("item_1").navTab())
+    }
+
+    /** The screens that open from the Profile tab have a back arrow or a close button, and no bar. */
+    @Test
+    fun `User settings, Help and feedback, and the paywall have no tab`() {
+        assertNull(UserSettings.navTab())
+        assertNull(Feedback.navTab())
+        assertNull(Paywall.navTab())
+    }
+
+    /** A tab removes them too, like every other screen above Home. */
+    @Test
+    fun `a tab removes User settings and the paywall`() {
+        backStack.openTab(RemnaNavTab.Profile)
+        backStack.add(UserSettings)
+        backStack.add(Paywall)
+
+        backStack.openTab(RemnaNavTab.Library)
+
+        assertEquals(listOf(Home, Library(focusSearch = false)), backStack.toList())
     }
 }

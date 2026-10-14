@@ -4,7 +4,8 @@ import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.testing.AuthFixtures
 import com.dong.remna.core.testing.FakeAuthRepository
-import kotlinx.coroutines.CompletableDeferred
+import com.dong.remna.core.testing.FakeUsageRepository
+import com.dong.remna.core.testing.UsageFixtures
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -13,9 +14,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -23,6 +22,7 @@ class ProfileViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val auth = FakeAuthRepository().apply { setUser(AuthFixtures.user) }
+    private val usage = FakeUsageRepository()
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -31,120 +31,94 @@ class ProfileViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     @Test
-    fun `the screen shows the email of the session`() = runTest {
-        val viewModel = ProfileViewModel(auth)
+    fun `the screen shows the email of the session, and no usage before the first load`() = runTest {
+        val viewModel = ProfileViewModel(auth, usage)
 
         assertEquals(ProfileUiState(email = "an@example.com"), viewModel.uiState.value)
     }
 
     @Test
-    fun `sign out ends the session`() = runTest {
-        val viewModel = ProfileViewModel(auth)
+    fun `a refresh shows the usage`() = runTest {
+        usage.refreshResult = AppResult.Success(UsageFixtures.free)
+        val viewModel = ProfileViewModel(auth, usage)
 
-        viewModel.signOut()
+        viewModel.refresh()
         advanceUntilIdle()
 
-        assertEquals(1, auth.signOuts)
-        assertNull(auth.user.value)
+        assertEquals(1, usage.refreshCalls)
+        assertEquals(UsageFixtures.free, viewModel.uiState.value.usage)
     }
 
-    /** The email stays on screen until the Sign in screen replaces this one. */
+    /** Another screen loaded the usage before this one opened, for example the analysis flow. */
     @Test
-    fun `the email stays after the session ends`() = runTest {
-        val viewModel = ProfileViewModel(auth)
+    fun `a usage that is already loaded is on the first frame`() = runTest {
+        val viewModel = ProfileViewModel(auth, FakeUsageRepository(UsageFixtures.pro))
 
-        viewModel.signOut()
+        assertEquals(UsageFixtures.pro, viewModel.uiState.value.usage)
+    }
+
+    @Test
+    fun `a refresh that fails keeps the last value`() = runTest {
+        val viewModel = ProfileViewModel(auth, usage)
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        usage.refreshResult = AppResult.Failure(DomainError.Network)
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        assertEquals(2, usage.refreshCalls)
+        assertEquals(UsageFixtures.free, viewModel.uiState.value.usage)
+    }
+
+    /** The fake billing loads the usage again after a purchase. This screen is under the paywall then. */
+    @Test
+    fun `a usage that another screen loaded reaches this screen`() = runTest {
+        val viewModel = ProfileViewModel(auth, usage)
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        usage.refreshResult = AppResult.Success(UsageFixtures.pro)
+        usage.refresh()
+        advanceUntilIdle()
+
+        assertEquals(UsageFixtures.pro, viewModel.uiState.value.usage)
+    }
+
+    /** The name is saved on User settings, while this screen is under it. */
+    @Test
+    fun `a name that is saved on User settings reaches this screen`() = runTest {
+        val viewModel = ProfileViewModel(auth, usage)
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.displayName)
+
+        auth.updateDisplayName("An")
+        advanceUntilIdle()
+
+        assertEquals("An", viewModel.uiState.value.displayName)
+    }
+
+    /** The content stays on screen until the Sign in screen replaces this one. */
+    @Test
+    fun `the email and the usage stay after the session ends`() = runTest {
+        val viewModel = ProfileViewModel(auth, usage)
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        auth.logOut()
+        usage.clear()
         advanceUntilIdle()
 
         assertEquals("an@example.com", viewModel.uiState.value.email)
+        assertEquals(UsageFixtures.free, viewModel.uiState.value.usage)
     }
 
     @Test
-    fun `the actions are off while the delete runs`() = runTest {
-        auth.deleteAccountGate = CompletableDeferred()
-        val viewModel = ProfileViewModel(auth)
-
-        viewModel.deleteAccount()
-        advanceUntilIdle()
-
-        assertTrue(viewModel.uiState.value.deleting)
-        assertFalse(viewModel.uiState.value.deleteFailed)
-    }
-
-    /** Nothing turns the actions on again. The session is gone, so this screen leaves. */
-    @Test
-    fun `a delete that works ends the session and keeps the actions off`() = runTest {
-        val viewModel = ProfileViewModel(auth)
-
-        viewModel.deleteAccount()
-        advanceUntilIdle()
-
-        assertEquals(1, auth.deleteAccountCalls)
-        assertNull(auth.user.value)
-        assertTrue(viewModel.uiState.value.deleting)
-        assertFalse(viewModel.uiState.value.deleteFailed)
-    }
-
-    @Test
-    fun `a delete that fails says so and can be tried again`() = runTest {
-        auth.deleteAccountResult = AppResult.Failure(DomainError.Network)
-        val viewModel = ProfileViewModel(auth)
-
-        viewModel.deleteAccount()
-        advanceUntilIdle()
-
-        assertEquals(ProfileUiState(email = "an@example.com", deleteFailed = true), viewModel.uiState.value)
-        assertEquals("an@example.com", auth.user.value?.email)
-
-        auth.deleteAccountResult = AppResult.Success(Unit)
-        viewModel.deleteAccount()
-        advanceUntilIdle()
-
-        assertEquals(2, auth.deleteAccountCalls)
-        assertFalse(viewModel.uiState.value.deleteFailed)
-        assertNull(auth.user.value)
-    }
-
-    /**
-     * The first Profile screen was left while its delete ran. The request continues in the
-     * repository, and this screen opens during it.
-     */
-    @Test
-    fun `a screen that opens during a delete has the actions off`() = runTest {
-        auth.setDeletingAccount(true)
-        val viewModel = ProfileViewModel(auth)
-
-        assertTrue(viewModel.uiState.value.deleting)
-
-        viewModel.deleteAccount()
-        advanceUntilIdle()
-
-        assertEquals(0, auth.deleteAccountCalls)
-        assertTrue(viewModel.uiState.value.deleting)
-        assertFalse(viewModel.uiState.value.deleteFailed)
-    }
-
-    @Test
-    fun `a screen that opens during a delete says so when the delete fails`() = runTest {
-        auth.setDeletingAccount(true)
-        val viewModel = ProfileViewModel(auth)
-        advanceUntilIdle()
-
-        auth.setDeletingAccount(false)
-        advanceUntilIdle()
-
-        assertEquals(ProfileUiState(email = "an@example.com", deleteFailed = true), viewModel.uiState.value)
-    }
-
-    @Test
-    fun `a second tap while the delete runs sends one request`() = runTest {
-        auth.deleteAccountGate = CompletableDeferred()
-        val viewModel = ProfileViewModel(auth)
-
-        viewModel.deleteAccount()
-        viewModel.deleteAccount()
-        advanceUntilIdle()
-
-        assertEquals(1, auth.deleteAccountCalls)
+    fun `the letter is the first sign of the name, or of the email with no name`() {
+        assertEquals("A", ProfileUiState(email = "an@example.com").initial)
+        assertEquals("B", ProfileUiState(email = "an@example.com", displayName = "binh").initial)
+        // An emoji is two `Char`s. The letter must be the whole sign.
+        assertEquals("😀", ProfileUiState(email = "an@example.com", displayName = "😀 An").initial)
+        assertEquals("", ProfileUiState().initial)
     }
 }

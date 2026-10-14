@@ -49,6 +49,8 @@ fun domainErrorMessage(error: DomainError): String = when (error) {
 
     DomainError.NoAppForHandOff -> stringResource(R.string.error_no_app_for_hand_off)
 
+    DomainError.BillingUnavailable -> stringResource(R.string.paywall_unavailable)
+
     is DomainError.Api -> when (error.code) {
         AuthErrorCodes.RATE_LIMITED -> rateLimitedMessage(error.retryAfterSeconds)
         AuthErrorCodes.INVALID_CREDENTIALS -> stringResource(R.string.auth_error_invalid_credentials)

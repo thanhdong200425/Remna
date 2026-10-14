@@ -38,7 +38,10 @@ com.dong.remna
 │   ├── data
 │   │   ├── analysis    # AnalysisFlowRepository, RemnaApi, DTOs, mappers
 │   │   ├── network     # ApiCall, DomainError mapping, OkHttp/Retrofit modules
-│   │   └── onboarding  # AndroidSampleScreenshots (draws the two samples)
+│   │   ├── onboarding  # AndroidSampleScreenshots (draws the two samples)
+│   │   ├── usage       # DefaultUsageRepository: the scans of this week, in memory
+│   │   ├── feedback    # DefaultFeedbackRepository
+│   │   └── billing     # only in src/debug (FakeBilling, DevApi) and src/release (NoBilling)
 │   ├── datastore       # AnalysisFlowDataStore, SelectedCalendarDataStore, OnboardingDataStore
 │   ├── designsystem    # theme/ + components/ (the ported ui/ primitives)
 │   ├── domain          # models, repository interfaces
@@ -52,7 +55,9 @@ com.dong.remna
 │   ├── draft           # Calendar draft, vocabulary card, word choice, and the review screens of
 │   │                   #   a place, a contact, a task, a reminder and a note
 │   ├── library         # Home, Library, the seven detail screens, the Home checklist
-│   └── onboarding      # intro, sample picker, share guide, the root OnboardingViewModel
+│   ├── onboarding      # intro, sample picker, share guide, the root OnboardingViewModel
+│   ├── profile         # the Profile tab, User settings, Help & feedback
+│   └── subscription    # the paywall and the limit sheet
 └── navigation          # Nav3 back stack, destinations
 ```
 
@@ -84,6 +89,10 @@ com.dong.remna
 | `app/handle-share.tsx` | — | — | **No destination.** Intent handling in `MainActivity` resolves straight to `Preview`; `+native-intent.ts` and the redirect screen disappear. |
 | `app/index.web.tsx` | — | — | Landing page. Left with the Expo app and lives in `../landing/`. |
 | — | — | onboarding | **The intro has no destination.** `IntroScreen` shows before Sign in, and the back stack exists only for a signed-in user. `RemnaSessionGate` shows it. |
+| — | `Profile` | profile | **No Expo route.** The third tab: the account, the Pro banner, the scan usage, and the rows. See "Remnas Pro" below |
+| — | `UserSettings` | profile | **No Expo route.** The name, the email, the sign-in method, Sign out, Delete account. Added on 2026-10-14 |
+| — | `Feedback` | profile | **No Expo route.** Help & feedback: one message of 1 to 2,000 characters. Added on 2026-10-14 |
+| — | `Paywall` | subscription | **No Expo route.** The two plans of Remnas Pro. Added on 2026-10-14 |
 | — | `SamplePicker(fromChecklist)` | onboarding | New in M5. After the first sign-in, and the checklist's "Try a sample" row |
 | — | `ShareGuide(demo)` | onboarding | New in M5. The last step of a sample demo, and the checklist's share row |
 
@@ -117,6 +126,11 @@ Direct ports of `expo/src/types/`, validated against the backend zod schemas in
   null. `NoteField.Link(index)` names a link row, like `ContactField.Phone(index)`.
 - `PersistedFlow(pendingScreenshot, analysis, vocabularySelection, pendingFinalization,
   pendingKindSwitch, draftEdited, sample)`.
+- `ScanUsage(plan, used, limit, resetsAt)` — the scans of this week, as `GET /me/usage` answers.
+  `Plan` is `Free` or `Pro`. `left` is never below 0.
+- `PlanOffer(id, price, pricePerMonth, trialDays)` — one plan of the paywall. The prices are text
+  from `Billing.offers()`. The app builds no price.
+- `AuthUser` has `displayName`, 1 to 50 characters or null. It is in every session body.
 - `HandOff` — what another app gets from a saved item, as plain values: `CalendarEvent(eventId)`,
   `MapSearch(query)`, `NewContact(name, company, jobTitle, phones, emails)`, `ShareText(text)`,
   `OpenLink(url)`. `SavedItem.handOff()` builds it. A note gives its share text
@@ -160,8 +174,17 @@ Base URL ends `/api`. One `RemnaApi` Retrofit interface, one file.
 | Link an Anki note | `PUT("items/{id}/anki-note")` with `{noteId}` → 204, no body. Vocabulary only. No item comes back on purpose: an item answer rotates the screenshot token the open word screen still uses. |
 | Finalize (task, reminder) | same path as the other finalize calls, body `{title, dueDate, dueTime, note}` or `{title, date, time, note}`. The server adds the time zone of its draft. |
 | Link a calendar event | `PUT("items/{id}/calendar-event")` with `{eventId}` → 204, no body. Task and reminder only, for the same reason as the Anki link. |
+| Scan usage | `GET("me/usage")` → `{plan, used, limit, resetsAt}`. `plan` is `free` or `pro`. `resetsAt` is the next Monday 00:00 UTC. |
+| Feedback | `POST("feedback")` with `{message, appVersion, osVersion}` → 204, no body. `400 INVALID_FEEDBACK` with `fieldErrors.message`, `429 RATE_LIMITED`. |
+| Display name | `PATCH("me")` with `{displayName}` → the user. In `AuthApi`, with the token by hand, like `GET /me`. A null value removes the name, so the key is always sent. `400 INVALID_DISPLAY_NAME` with `fieldErrors.displayName`. |
+| Change the plan (debug) | `PUT("dev/plan")` with `{plan}` → 204. `DevApi` is in `src/debug` only, and only `FakeBilling` calls it. |
 
-`context` is `{now, timeZone, locale}` — ISO-8601 with offset, IANA zone, BCP-47 locale.
+`context` is `{now, timeZone, locale}` — ISO-8601 with offset, IANA zone, BCP-47 locale. An
+onboarding sample adds `"sample": true` to the context of Analyze, so the server counts no scan for
+it. The key is not sent for a real screenshot (`AnalysisContextDtoTest`).
+
+Analyze and Switch kind answer `429 SCAN_LIMIT_REACHED` when the user has no scan left this week.
+See "Remnas Pro" below.
 
 **Two client-level details that will bite if missed.** OkHttp's default read timeout is 10 s and
 analyze can block ~125 s, so analyze needs its own derived client with a raised read timeout — do
@@ -231,7 +254,10 @@ the edits away. Then:
 4. `KIND_NOT_FOUND` → clear `pendingKindSwitch` only. The server did not switch, so the old draft is
    still valid. Back to that draft's screen, with a message.
 5. `ANALYSIS_NOT_FOUND` → clear the flow, delete the cached file, Home with a message.
-6. Any other failure → **keep `pendingKindSwitch`.** The server may or may not have switched. Try
+6. `SCAN_LIMIT_REACHED` → clear `pendingKindSwitch` only, like `KIND_NOT_FOUND`. The server did
+   not switch, and the same request gets the same answer until the week ends. Back to that draft's
+   screen, with the limit sheet. Added on 2026-10-14.
+7. Any other failure → **keep `pendingKindSwitch`.** The server may or may not have switched. Try
    again and Resume send the same request, and the server answers a repeated switch with no second
    model call.
 
@@ -449,7 +475,8 @@ Known limits:
   works since step 1b. The intro and the landing page name all seven since 2026-10-12.
 - The event sample asks for calendar permission in the first minute, because Save creates a real
   event.
-- No paywall step. The price is not decided.
+- Onboarding has no paywall step. The paywall opens only from the Profile tab and from the limit
+  sheet: see "Remnas Pro". A sample costs no scan.
 
 ## Home
 
@@ -492,6 +519,94 @@ Known limits:
 - "Up next" has no row for an event that is running, and none for a task that is overdue.
 - The card keeps the soft blue of the app palette. A cobalt card with Peek was drawn as an extra
   and is not built.
+
+## Remnas Pro
+
+Step 1, built on 2026-10-14. It has the scan limit, the new Profile tab, the paywall screen and the
+limit sheet. It has **no real payment**: Google Play Billing, the purchase check on the server and
+the Play Console setup are step 2.
+
+| Question | Decision | Why |
+|---|---|---|
+| Plan and price | "Remnas Pro", $4.99 per month, $29.99 per year, 7 days free on yearly only | User, 2026-10-14 |
+| Limits | Free 3 scans per week, Pro 30. Both are env values on the server | The Pro limit is not final |
+| What is a scan | A new screenshot with a result, and a kind switch with a result | User |
+| Week | Monday 00:00 UTC to the next Monday. The app shows the moment in the zone of the phone | User |
+| Onboarding samples | Free. The app sends `"sample": true` in the context | The server cannot know a sample from its bytes: the app draws the samples at run time |
+| Who counts | The server. The app only shows `GET /me/usage` | A count on the phone can be wrong after a reinstall or on a second phone |
+| Where do the prices come from | Only from `Billing.offers()` | The store is the one source. No price is in `strings.xml` or in a screen |
+| Billing before step 2 | A source set twin: `FakeBilling` in `src/debug`, `NoBilling` in `src/release` | The same pattern as `LocalNetworkAccess.kt`. The fake cannot be in a release build |
+| Colours | Only colours of `RemnaColors` | Project rule |
+
+The Profile tab, from top to bottom:
+
+- The title, then the account card: a circle with one letter, the display name when the user set
+  one, and the email.
+- The Pro banner, on the free plan only: "Remnas Pro", one sentence, **See plans**.
+- The usage card: "2 of 3 scans left this week", a bar (`RemnaUsageBar`), "New scans on Monday,
+  07:00". It shows nothing until the first load.
+- A row group (`RemnaNavRow`): User settings, Subscription with the value "Free" or "Pro", Help &
+  feedback.
+- A row group: Privacy policy (`https://remnas.app/privacy/`) and Terms
+  (`https://remnas.app/terms/`). Both open in the browser with `HandOff.OpenLink`.
+- The screen scrolls, and it leaves `RemnaNavBarClearance` free under the last row.
+- **Subscription** opens the paywall on the free plan. On Pro it opens
+  `https://play.google.com/store/account/subscriptions`, because only Google Play can end a
+  subscription. While the plan is not loaded, it opens the paywall.
+- The usage loads again each time the tab comes into view. A failed load keeps the last value.
+
+User settings and Help & feedback:
+
+- `UserSettings` — a Name field with **Save**, the email, the sign-in method ("Google", "Email" or
+  "Google and email"), **Sign out**, and **Delete account** at the end.
+  - The name is optional, 1 to 50 characters. An empty field removes it. Save is on only when the
+    field differs from the saved name.
+  - A name over 50 characters is refused on the phone. A name the server refuses shows the
+    sentence of the server under the field.
+- `Feedback` — one text field, the character count, **Send**. The field takes more than 2,000
+  characters: the count then turns red and Send is off, so the user loses no text.
+  - The request adds the app version ("1.0 (1)") and the Android version ("Android 16").
+  - After a success the app goes back to the Profile tab and says "Thanks. Your message was sent."
+- Both screens have a back arrow and no nav bar: `navTab()` answers null for their keys.
+
+The paywall:
+
+- It opens from three places: the Pro banner, the Subscription row, and the limit sheet. It never
+  opens by itself, and not at the first start.
+- The yearly plan is first and it is selected first. The button says "Try 7 days free" for a plan
+  with free days and "Subscribe" for a plan with none. The line under it says what the user pays.
+- **Restore purchase** only loads the plan of the account again in step 1. A Pro plan closes the
+  paywall. A free plan shows "Remnas found no purchase for this account."
+- A purchase closes the paywall and shows "You have Remnas Pro now."
+- `FakeBilling.buy()` calls `PUT /dev/plan` and then loads the usage again. The server has that
+  route only with `DEV_PLAN_SWITCH=true`.
+
+The scan limit:
+
+- `DefaultAnalysisFlowRepository` loads the usage again after each Analyze and each Switch kind
+  that the server answered, also after a blocked one. It does not load it when no answer came.
+- `SCAN_LIMIT_REACHED` on Preview: no error and no Retry. The screenshot stays on Preview, and
+  `RemnaNavDisplay` shows `ScanLimitSheet` over it.
+- `SCAN_LIMIT_REACHED` on a kind switch: the pending kind is cleared, the old draft opens again,
+  and the same sheet shows. Its second sentence then says "Your draft did not change.", because
+  the screenshot and its draft are still saved.
+- The sheet has **See Remnas Pro** and **Not now**. A Pro user at the limit gets only **OK**.
+- The sheet is at the root of `RemnaNavDisplay`, next to `IntakeDialogs`. One host serves both
+  cases, and after a blocked switch the switch screen has already gone.
+- `SessionViewModel` clears the usage when the session ends, like the library list.
+
+Copy: the strings are under one comment in `res/values/strings.xml`. Only the texts of the approved
+plan were seen by the user. Every other text there is new and needs review.
+
+Known limits:
+
+- A release build shows "Remnas Pro is not available yet." on the paywall until step 2. This
+  project also builds no release variant yet, so `NoBilling` was never compiled.
+- Two numbers are in the texts and not from the server: "30 scans every week" and "Save 50%".
+  They are wrong when the Pro limit or a price changes.
+- Step 1 was not driven on a device when it was built (2026-10-14).
+- A refresh of the session that was sent before `PATCH /me` and answers after it can bring the
+  old name back until the next refresh.
 
 ## Risks and open questions
 
@@ -633,7 +748,8 @@ that shape, which is survivable while the backend is a local single-user one.
 Android client for `nestjs-backend/docs/auth-contract.md`, rollout steps 2 and 3. Sign in is a
 launch gate (decided 2026-10-10): every product route needs an access token, so a signed-out user
 sees the Sign in screen first and Home opens only when a session exists. The nav bar has a
-third tab, **Profile**, which shows the email, **Sign out** and **Delete account**.
+third tab, **Profile**. **Sign out** and **Delete account** are on its **User settings** screen
+since 2026-10-14: see "Remnas Pro".
 
 Built:
 
@@ -677,7 +793,11 @@ Built:
   - `Profile` is a destination of `RemnaNavDisplay`, in `feature/profile`. It is the third tab of
     the nav bar (2026-10-11), so it shows the bar and has no back arrow. Like Library, it sits
     directly on Home: Back from it is Home, and the tabs never stack.
-  - Home has no email row and no Sign out any more. Both are on the Profile tab.
+  - Home has no email row and no Sign out any more. The email is on the Profile tab, and Sign out
+    is on User settings.
+  - Sign out and Delete account moved from the Profile tab to the User settings screen on
+    2026-10-14, with no change of behaviour. Every rule below still holds. Where a rule says "the
+    Profile tab" or "a Profile screen" for these two actions, read "User settings".
   - Delete account asks first in one dialog. The dialog says what is deleted, that it cannot be
     undone, and that events already in the Android calendar stay (the contract does not delete
     them).

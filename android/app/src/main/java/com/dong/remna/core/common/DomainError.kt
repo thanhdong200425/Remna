@@ -150,6 +150,14 @@ sealed interface DomainError {
      */
     data object GoogleSignInNotConfigured : DomainError
 
+    /**
+     * Remnas Pro cannot be bought in this build. Step 1 has no Google Play Billing, so the
+     * release build answers every billing call with this.
+     *
+     * Local, never from HTTP.
+     */
+    data object BillingUnavailable : DomainError
+
     /** Anything else: a serialization failure, a bug. Never show [cause] to a user. */
     data class Unknown(val cause: Throwable) : DomainError
 }

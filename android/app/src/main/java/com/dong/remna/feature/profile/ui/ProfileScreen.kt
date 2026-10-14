@@ -1,14 +1,18 @@
+@file:OptIn(ExperimentalTime::class)
+
 package com.dong.remna.feature.profile.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -18,164 +22,272 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dong.remna.R
 import com.dong.remna.core.designsystem.components.RemnaButton
-import com.dong.remna.core.designsystem.components.RemnaButtonVariant
 import com.dong.remna.core.designsystem.components.RemnaCard
-import com.dong.remna.core.designsystem.components.RemnaDeleteDialog
 import com.dong.remna.core.designsystem.components.RemnaNavBarClearance
-import com.dong.remna.core.designsystem.components.RemnaTextButton
-import com.dong.remna.core.designsystem.components.RemnaTextButtonTone
+import com.dong.remna.core.designsystem.components.RemnaNavRow
+import com.dong.remna.core.designsystem.components.RemnaUsageBar
 import com.dong.remna.core.designsystem.theme.RemnaColors
+import com.dong.remna.core.designsystem.theme.RemnaControlHeight
+import com.dong.remna.core.designsystem.theme.RemnaRadii
+import com.dong.remna.core.designsystem.theme.RemnaSpacing
 import com.dong.remna.core.designsystem.theme.RemnaTextStyles
 import com.dong.remna.core.designsystem.theme.RemnaTheme
+import com.dong.remna.core.domain.handoff.HandOff
+import com.dong.remna.core.domain.usage.Plan
+import com.dong.remna.core.domain.usage.ScanUsage
+import com.dong.remna.core.ui.handoff.open
+import com.dong.remna.core.ui.scanResetLabel
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
+/** The two legal pages of the landing site, and the page of Google Play that ends a subscription. */
+internal const val PRIVACY_URL = "https://remnas.app/privacy/"
+internal const val TERMS_URL = "https://remnas.app/terms/"
+internal const val PLAY_SUBSCRIPTIONS_URL = "https://play.google.com/store/account/subscriptions"
+
+/**
+ * @param onOpenSettings the User settings row.
+ * @param onOpenFeedback the Help & feedback row.
+ * @param onOpenPaywall the Pro banner, and the Subscription row on the free plan.
+ */
 @Composable
-fun ProfileRoute(modifier: Modifier = Modifier, viewModel: ProfileViewModel = hiltViewModel()) {
+fun ProfileRoute(
+    onOpenSettings: () -> Unit,
+    onOpenFeedback: () -> Unit,
+    onOpenPaywall: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: ProfileViewModel = hiltViewModel(),
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var linkFailed by remember { mutableStateOf(false) }
+    val openLink: (String) -> Unit = { url -> linkFailed = !context.open(HandOff.OpenLink(url)) }
+
+    // Also when the user comes back from the paywall or from another app, like the list of Home.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refresh()
+        onPauseOrDispose {}
+    }
 
     ProfileScreen(
         uiState = uiState,
-        onSignOut = viewModel::signOut,
-        onDeleteAccount = viewModel::deleteAccount,
+        onOpenSettings = onOpenSettings,
+        // A Pro user manages the subscription in Google Play. The app cannot end it.
+        onOpenSubscription = {
+            if (uiState.usage?.plan == Plan.Pro) openLink(PLAY_SUBSCRIPTIONS_URL) else onOpenPaywall()
+        },
+        onOpenFeedback = onOpenFeedback,
+        onOpenPaywall = onOpenPaywall,
+        onOpenPrivacy = { openLink(PRIVACY_URL) },
+        onOpenTerms = { openLink(TERMS_URL) },
+        linkFailed = linkFailed,
         modifier = modifier,
     )
 }
 
 /**
- * The Profile tab: the email and Sign out at the top, and Delete account alone above the nav bar.
+ * The Profile tab, from top to bottom: the account, the Pro banner (free plan only), the scan
+ * usage, the rows that open screens of the app, and the rows that open a web page.
  *
  * It is a tab like Home and Library, so the nav bar shows over it and it has no back arrow.
- * `RemnaNavDisplay` draws the bar. This screen only leaves room for it.
+ * `RemnaNavDisplay` draws the bar. This screen scrolls, and it leaves room for the bar under its
+ * last row.
  *
- * Delete account is far from Sign out on purpose, so a tap that misses Sign out does not open
- * the delete dialog.
+ * Sign out and Delete account are on the User settings screen.
+ *
+ * @param linkFailed no app on the phone could open the last link. The sentence shows under the
+ *   rows.
  */
 @Composable
 internal fun ProfileScreen(
     uiState: ProfileUiState,
     modifier: Modifier = Modifier,
-    onSignOut: () -> Unit = {},
-    onDeleteAccount: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    onOpenSubscription: () -> Unit = {},
+    onOpenFeedback: () -> Unit = {},
+    onOpenPaywall: () -> Unit = {},
+    onOpenPrivacy: () -> Unit = {},
+    onOpenTerms: () -> Unit = {},
+    linkFailed: Boolean = false,
 ) {
-    var confirming by remember { mutableStateOf(false) }
+    val usage = uiState.usage
 
     Box(modifier = modifier.fillMaxSize().background(RemnaColors.Background)) {
         Column(
+            verticalArrangement = Arrangement.spacedBy(RemnaSpacing.Medium),
             modifier = Modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .statusBarsPadding()
-                // Delete account does not scroll, so it must end above the nav bar. The bar is
-                // RemnaNavBarClearance tall, measured from the top of the system navigation bar.
+                // The nav bar is RemnaNavBarClearance tall, measured from the top of the system
+                // navigation bar. The padding is inside the scroll, so the last row can scroll
+                // to a place above the bar.
                 .navigationBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = RemnaNavBarClearance),
+                .padding(start = ScreenGutter, end = ScreenGutter, top = 4.dp, bottom = RemnaNavBarClearance),
         ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
-            ) {
-                Text(
-                    text = stringResource(R.string.profile_title),
-                    style = RemnaTextStyles.AppTitle,
-                    color = RemnaColors.Heading,
-                    modifier = Modifier.height(52.dp),
+            Text(
+                text = stringResource(R.string.profile_title),
+                style = RemnaTextStyles.AppTitle,
+                color = RemnaColors.Heading,
+                modifier = Modifier.height(TitleHeight),
+            )
+            AccountCard(uiState)
+            if (usage?.plan == Plan.Free) ProBanner(onOpenPaywall)
+            if (usage != null) UsageCard(usage)
+
+            RemnaCard(padding = 0.dp, gap = 0.dp, modifier = Modifier.fillMaxWidth()) {
+                RemnaNavRow(label = stringResource(R.string.profile_row_settings), onClick = onOpenSettings)
+                RemnaNavRow(
+                    label = stringResource(R.string.profile_row_subscription),
+                    onClick = onOpenSubscription,
+                    value = when (usage?.plan) {
+                        Plan.Free -> stringResource(R.string.profile_plan_free)
+                        Plan.Pro -> stringResource(R.string.profile_plan_pro)
+                        null -> null
+                    },
                 )
-                RemnaCard(modifier = Modifier.fillMaxWidth()) {
-                    Text(text = uiState.email, style = RemnaTextStyles.DetailPrimary, color = RemnaColors.Heading)
-                }
-                RemnaButton(
-                    label = stringResource(R.string.profile_sign_out),
-                    onClick = onSignOut,
-                    variant = RemnaButtonVariant.Outlined,
-                    enabled = !uiState.deleting,
-                    modifier = Modifier.fillMaxWidth(),
+                RemnaNavRow(
+                    label = stringResource(R.string.profile_row_feedback),
+                    onClick = onOpenFeedback,
+                    last = true,
                 )
             }
 
-            Column(
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.padding(top = 12.dp),
-            ) {
-                if (uiState.deleteFailed) {
-                    // Not `domainErrorMessage`: its network sentences end with "tap Retry", and this
-                    // screen has no Retry button.
-                    Text(
-                        text = stringResource(R.string.profile_delete_account_failed),
-                        style = RemnaTextStyles.DetailSecondary,
-                        color = RemnaColors.Error,
-                    )
-                }
-                RemnaTextButton(
-                    // The dialog closes on Confirm, so the label is the only sign that the request runs.
-                    label = stringResource(
-                        if (uiState.deleting) {
-                            R.string.profile_deleting_account
-                        } else {
-                            R.string.profile_delete_account
-                        },
-                    ),
-                    onClick = { confirming = true },
-                    tone = RemnaTextButtonTone.Danger,
-                    enabled = !uiState.deleting,
-                    modifier = Modifier.fillMaxWidth(),
+            RemnaCard(padding = 0.dp, gap = 0.dp, modifier = Modifier.fillMaxWidth()) {
+                RemnaNavRow(label = stringResource(R.string.profile_row_privacy), onClick = onOpenPrivacy)
+                RemnaNavRow(label = stringResource(R.string.profile_row_terms), onClick = onOpenTerms, last = true)
+            }
+
+            if (linkFailed) {
+                Text(
+                    text = stringResource(R.string.error_no_app_for_hand_off),
+                    style = RemnaTextStyles.DetailSecondary,
+                    color = RemnaColors.Error,
                 )
             }
         }
     }
+}
 
-    if (confirming) {
-        DeleteAccountDialog(
-            onConfirm = {
-                confirming = false
-                onDeleteAccount()
-            },
-            onDismiss = { confirming = false },
+/** A circle with one letter, then the name (when the user set one) and the email. */
+@Composable
+private fun AccountCard(uiState: ProfileUiState) {
+    RemnaCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(RemnaSpacing.Medium),
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(RemnaControlHeight.Chip)
+                    .clip(RemnaRadii.Pill)
+                    .background(RemnaColors.PrimarySoft)
+                    // The letter repeats the name next to it, so TalkBack skips it.
+                    .clearAndSetSemantics {},
+            ) {
+                Text(text = uiState.initial, style = RemnaTextStyles.RowTitle, color = RemnaColors.OnPrimarySoft)
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                val name = uiState.displayName
+                if (name != null) {
+                    Text(text = name, style = RemnaTextStyles.RowTitle, color = RemnaColors.Heading)
+                    Text(text = uiState.email, style = RemnaTextStyles.DetailSecondary, color = RemnaColors.Muted)
+                } else {
+                    Text(text = uiState.email, style = RemnaTextStyles.DetailPrimary, color = RemnaColors.Heading)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProBanner(onOpenPaywall: () -> Unit) {
+    RemnaCard(gap = RemnaSpacing.Small, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.profile_pro_title),
+            style = RemnaTextStyles.HomeCardTitle,
+            color = RemnaColors.Heading,
+        )
+        Text(
+            text = stringResource(R.string.profile_pro_body),
+            style = RemnaTextStyles.Body,
+            color = RemnaColors.Body,
+        )
+        RemnaButton(
+            label = stringResource(R.string.profile_pro_button),
+            onClick = onOpenPaywall,
+            height = RemnaControlHeight.Secondary,
+            modifier = Modifier.fillMaxWidth().padding(top = RemnaSpacing.Small),
         )
     }
 }
 
-/**
- * The confirmation before the account is deleted.
- *
- * It always asks. The server deletes the account, every saved item and every screenshot, and
- * nothing can bring them back. The auth contract also requires it: "the app confirms first".
- *
- * The body says that calendar events stay, because deleting one saved event does delete its
- * calendar event, and the user would expect the same here.
- */
+/** "2 of 3 scans left this week", the bar, and when the next week starts. */
 @Composable
-internal fun DeleteAccountDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    RemnaDeleteDialog(
-        title = stringResource(R.string.profile_delete_account_title),
-        body = stringResource(R.string.profile_delete_account_body),
-        confirmLabel = stringResource(R.string.profile_delete_account_confirm),
-        onConfirm = onConfirm,
-        onDismiss = onDismiss,
-    )
-}
-
-@Preview(showBackground = true, widthDp = 360, heightDp = 760)
-@Composable
-private fun ProfileScreenPreview() {
-    RemnaTheme { ProfileScreen(uiState = ProfileUiState(email = "an@example.com")) }
-}
-
-@Preview(showBackground = true, widthDp = 360, heightDp = 760)
-@Composable
-private fun ProfileScreenDeleteFailedPreview() {
-    RemnaTheme {
-        ProfileScreen(uiState = ProfileUiState(email = "an@example.com", deleteFailed = true))
+private fun UsageCard(usage: ScanUsage) {
+    RemnaCard(gap = RemnaSpacing.Small, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.profile_usage_left, usage.left, usage.limit),
+            style = RemnaTextStyles.RowTitle,
+            color = RemnaColors.Heading,
+        )
+        RemnaUsageBar(used = usage.used, limit = usage.limit)
+        Text(
+            text = stringResource(R.string.profile_usage_reset, scanResetLabel(usage.resetsAt)),
+            style = RemnaTextStyles.RowSubtitle,
+            color = RemnaColors.Muted,
+        )
     }
 }
 
-@Preview
+/** The side padding and the title height of the three tab screens. Home and Library use the same. */
+private val ScreenGutter = 20.dp
+private val TitleHeight = 52.dp
+
+private val PreviewUsage = ScanUsage(
+    plan = Plan.Free,
+    used = 1,
+    limit = 3,
+    resetsAt = Instant.parse("2026-10-19T00:00:00Z"),
+)
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 760)
 @Composable
-private fun DeleteAccountDialogPreview() {
-    RemnaTheme { DeleteAccountDialog(onConfirm = {}, onDismiss = {}) }
+private fun ProfileScreenFreePreview() {
+    RemnaTheme {
+        ProfileScreen(uiState = ProfileUiState(email = "an@example.com", displayName = "An", usage = PreviewUsage))
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 760)
+@Composable
+private fun ProfileScreenProPreview() {
+    RemnaTheme {
+        ProfileScreen(
+            uiState = ProfileUiState(
+                email = "an@example.com",
+                usage = PreviewUsage.copy(plan = Plan.Pro, used = 12, limit = 30),
+            ),
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 760)
+@Composable
+private fun ProfileScreenNoUsagePreview() {
+    RemnaTheme { ProfileScreen(uiState = ProfileUiState(email = "an@example.com"), linkFailed = true) }
 }

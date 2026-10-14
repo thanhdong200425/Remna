@@ -52,6 +52,7 @@ private val ImageHeight = 356.dp
  * @param onSwitched the draft is on this kind now.
  * @param onNothingFound the screenshot holds nothing of the first kind; the draft is still on the
  *   second.
+ * @param onScanLimitReached the user has no scan left this week; the draft is still on this kind.
  * @param onExpired the draft is gone on the server.
  * @param onLeft discarded, or there was nothing to switch.
  * @param onBack the header's back arrow. Leaves the flow on disk, so Home offers Resume and the
@@ -61,6 +62,7 @@ private val ImageHeight = 356.dp
 fun SwitchKindRoute(
     onSwitched: (AnalysisKind) -> Unit,
     onNothingFound: (asked: AnalysisKind, backTo: AnalysisKind) -> Unit,
+    onScanLimitReached: (backTo: AnalysisKind) -> Unit,
     onExpired: () -> Unit,
     onLeft: () -> Unit,
     onBack: () -> Unit,
@@ -74,6 +76,7 @@ fun SwitchKindRoute(
             when (event) {
                 is SwitchKindEvent.Switched -> onSwitched(event.kind)
                 is SwitchKindEvent.NothingFound -> onNothingFound(event.asked, event.backTo)
+                is SwitchKindEvent.ScanLimitReached -> onScanLimitReached(event.backTo)
                 SwitchKindEvent.Expired -> onExpired()
                 SwitchKindEvent.Left -> onLeft()
             }

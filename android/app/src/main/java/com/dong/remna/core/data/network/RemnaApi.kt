@@ -14,9 +14,11 @@ import com.dong.remna.core.data.analysis.SelectionResponseDto
 import com.dong.remna.core.data.analysis.SwitchKindDto
 import com.dong.remna.core.data.analysis.TaskBodyDto
 import com.dong.remna.core.data.analysis.VocabularyCardDto
+import com.dong.remna.core.data.feedback.FeedbackDto
 import com.dong.remna.core.data.library.AnkiNoteLinkDto
 import com.dong.remna.core.data.library.CalendarEventLinkDto
 import com.dong.remna.core.data.library.SavedItemEnvelopeDto
+import com.dong.remna.core.data.usage.ScanUsageDto
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import retrofit2.http.Body
@@ -60,6 +62,9 @@ interface RemnaApi {
      * [idempotencyKey] must be a UUID; the backend rejects anything else with
      * `INVALID_IDEMPOTENCY_KEY`. Reusing one with the same bytes returns the existing analysis
      * instead of paying for a second model call.
+     *
+     * A user with no scan left this week gets 429 `SCAN_LIMIT_REACHED`. The server saves nothing
+     * then.
      */
     @Multipart
     @POST("analyses")
@@ -134,6 +139,9 @@ interface RemnaApi {
      * Asking for the kind the draft is already on changes nothing and answers that draft, which is
      * what makes it safe to send again after a lost response. A screenshot with nothing of the kind
      * is 422 `KIND_NOT_FOUND`, and the draft on the server stays as it was.
+     *
+     * A switch that needs the model costs a scan. With no scan left it is 429
+     * `SCAN_LIMIT_REACHED`, and the draft on the server stays as it was.
      */
     @POST("analyses/{id}/kind")
     suspend fun switchKind(@Path("id") analysisId: String, @Body body: SwitchKindDto): AnalyzeResponseDto
@@ -240,4 +248,20 @@ interface RemnaApi {
      */
     @PUT("items/{id}/calendar-event")
     suspend fun linkCalendarEvent(@Path("id") id: String, @Body body: CalendarEventLinkDto)
+
+    /**
+     * `GET /me/usage` — the plan, and the scans of this week: `{plan, used, limit, resetsAt}`.
+     * `resetsAt` is the next Monday 00:00 UTC.
+     */
+    @GET("me/usage")
+    suspend fun usage(): ScanUsageDto
+
+    /**
+     * `POST /feedback` — a message from the Help & feedback screen. Answers 204 with no body.
+     *
+     * A message that is empty or longer than 2,000 characters is 400 `INVALID_FEEDBACK` with
+     * `fieldErrors.message`. More than 5 messages in 24 hours is 429 `RATE_LIMITED`.
+     */
+    @POST("feedback")
+    suspend fun sendFeedback(@Body body: FeedbackDto)
 }
