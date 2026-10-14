@@ -11,6 +11,7 @@ import { FeedbackService } from '../src/feedback/feedback.service';
 import { ItemService } from '../src/items/item.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { REDIS_CLIENT } from '../src/redis/redis.module';
+import { PlaySubscriptionService } from '../src/billing/play-subscription.service';
 import { ScanUsageService } from '../src/usage/scan-usage.service';
 import { configureApplication } from '../src/setup-application';
 import { fakeRedisClient } from './support/fake-redis';
@@ -38,6 +39,7 @@ const productRoutes: [Method, string][] = [
   ['patch', '/api/me'],
   ['post', '/api/feedback'],
   ['put', '/api/dev/plan'],
+  ['post', '/api/billing/google/purchases'],
 ];
 
 /**
@@ -71,6 +73,11 @@ describe('Product API ownership (e2e)', () => {
   const usage = { usageOf: jest.fn(), setPlan: jest.fn() };
   const feedback = { send: jest.fn() };
   const auth = { updateProfile: jest.fn() };
+  const billing = {
+    register: jest.fn(),
+    refresh: jest.fn(),
+    dueForCheck: jest.fn(),
+  };
 
   beforeAll(async () => {
     analyses.purgeExpiredDrafts.mockResolvedValue(0);
@@ -97,6 +104,8 @@ describe('Product API ownership (e2e)', () => {
       .useValue(feedback)
       .overrideProvider(AuthService)
       .useValue(auth)
+      .overrideProvider(PlaySubscriptionService)
+      .useValue(billing)
       .compile();
 
     app = moduleFixture.createNestApplication();
@@ -121,6 +130,7 @@ describe('Product API ownership (e2e)', () => {
       ...Object.values(usage),
       ...Object.values(feedback),
       ...Object.values(auth),
+      billing.register,
     ]) {
       expect(mock).not.toHaveBeenCalled();
     }
@@ -181,6 +191,21 @@ describe('Product API ownership (e2e)', () => {
       displayName: 'An',
     });
     expect(feedback.send).toHaveBeenCalledWith(userId, { message: 'Hello' });
+  });
+
+  it('gives the purchase to the service with the user of the token', async () => {
+    billing.register.mockResolvedValue({ plan: 'pro' });
+
+    await request(httpServer)
+      .post('/api/billing/google/purchases')
+      .set('Authorization', bearer)
+      .send({ purchaseToken: 'token-1' })
+      .expect(200)
+      .expect({ plan: 'pro' });
+
+    expect(billing.register).toHaveBeenCalledWith(userId, {
+      purchaseToken: 'token-1',
+    });
   });
 
   // `test/e2e-env.ts` does not set DEV_PLAN_SWITCH, like production.

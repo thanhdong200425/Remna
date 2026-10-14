@@ -43,8 +43,21 @@ export const environmentSchema = z
     JWT_ACCESS_SECRET: secret,
     AUTH_HMAC_SECRET: secret,
     GOOGLE_OAUTH_WEB_CLIENT_ID: z.string().min(1).optional(),
-    // Only `console` exists until an email provider is chosen.
-    EMAIL_TRANSPORT: z.enum(['console']),
+    // `console` prints codes to the log (local only). `resend` sends them.
+    EMAIL_TRANSPORT: z.enum(['console', 'resend']),
+    RESEND_API_KEY: z.string().min(1).optional(),
+    // The sender of code emails, for example "Remnas <login@remnas.app>".
+    EMAIL_FROM: z.string().min(3).optional(),
+    // Express "trust proxy". "loopback" behind Caddy on the same server, so
+    // rate limits see the IP of the user and not the IP of Caddy.
+    TRUST_PROXY: z.string().min(1).optional(),
+    // Google Play Billing. Without the package name and the service account,
+    // POST /api/billing/google/purchases answers 503 BILLING_UNAVAILABLE.
+    GOOGLE_PLAY_PACKAGE_NAME: z.string().min(1).optional(),
+    GOOGLE_PLAY_PRODUCT_ID: z.string().min(1).default('remnas_pro'),
+    GOOGLE_PLAY_SERVICE_ACCOUNT_FILE: z.string().min(1).optional(),
+    // Full name: projects/<project>/subscriptions/<subscription>.
+    GOOGLE_PLAY_PUBSUB_SUBSCRIPTION: z.string().min(1).optional(),
     EMAIL_DAILY_CAP: z.coerce.number().int().min(1).default(90),
     // Scans per week. A scan is a new screenshot or a kind switch with a result.
     SCAN_LIMIT_FREE_PER_WEEK: z.coerce.number().int().min(0).default(3),
@@ -56,6 +69,17 @@ export const environmentSchema = z
       .transform((value) => value === 'true'),
   })
   .superRefine((environment, context) => {
+    if (environment.EMAIL_TRANSPORT === 'resend') {
+      for (const key of ['RESEND_API_KEY', 'EMAIL_FROM'] as const) {
+        if (!environment[key]) {
+          context.addIssue({
+            code: 'custom',
+            message: `${key} is required with EMAIL_TRANSPORT=resend`,
+            path: [key],
+          });
+        }
+      }
+    }
     if (environment.JWT_ACCESS_SECRET === environment.AUTH_HMAC_SECRET) {
       context.addIssue({
         code: 'custom',

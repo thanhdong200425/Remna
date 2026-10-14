@@ -3,7 +3,7 @@ import type { CodePurpose } from './auth.schemas';
 
 export type CodeEmail = { to: string; purpose: CodePurpose; code: string };
 
-/** Provider-neutral. The provider (Resend, Amazon SES, …) is not chosen yet. */
+/** Provider-neutral. `EMAIL_TRANSPORT` picks the class in `AuthModule`. */
 export abstract class EmailSender {
   abstract sendCode(email: CodeEmail): Promise<void>;
 }

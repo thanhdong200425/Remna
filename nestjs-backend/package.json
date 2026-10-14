@@ -15,7 +15,7 @@
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
-    "start:prod": "node dist/main",
+    "start:prod": "node dist/src/main",
     "lint": "eslint \"{src,test}/**/*.ts\"",
     "lint:fix": "yarn lint --fix",
     "typecheck": "tsc --noEmit",
@@ -36,6 +36,7 @@
     "verify": "yarn format:check && yarn lint && yarn typecheck && yarn test && yarn test:e2e && yarn build"
   },
   "dependencies": {
+    "@google-cloud/pubsub": "^6.3.0",
     "@langchain/core": "^1.2.9",
     "@langchain/google": "^0.2.3",
     "@nestjs/common": "^11.0.1",

@@ -14,6 +14,7 @@ describe('validateEnvironment', () => {
       ...required,
       DEV_PLAN_SWITCH: false,
       EMAIL_DAILY_CAP: 90,
+      GOOGLE_PLAY_PRODUCT_ID: 'remnas_pro',
       GOOGLE_AI_MODEL: 'gemini-3.5-flash-lite',
       NODE_ENV: 'development',
       PORT: 4000,
@@ -34,6 +35,22 @@ describe('validateEnvironment', () => {
       SCAN_LIMIT_FREE_PER_WEEK: 5,
       SCAN_LIMIT_PRO_PER_WEEK: 50,
     });
+  });
+
+  it('needs the Resend key and the sender with EMAIL_TRANSPORT=resend', () => {
+    expect(() =>
+      validateEnvironment({ ...required, EMAIL_TRANSPORT: 'resend' }),
+    ).toThrow(/RESEND_API_KEY/);
+    expect(
+      validateEnvironment({
+        ...required,
+        NODE_ENV: 'production',
+        GOOGLE_OAUTH_WEB_CLIENT_ID: 'client-id',
+        EMAIL_TRANSPORT: 'resend',
+        RESEND_API_KEY: 're_key',
+        EMAIL_FROM: 'Remnas <login@remnas.app>',
+      }),
+    ).toMatchObject({ EMAIL_TRANSPORT: 'resend' });
   });
 
   // The route behind this flag gives a paid plan with no purchase.

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AnalysisModule } from './analysis/analysis.module';
 import { AuthModule } from './auth/auth.module';
+import { BillingModule } from './billing/billing.module';
 import { CalendarModule } from './calendar/calendar.module';
 import { validateEnvironment } from './config/environment';
 import { FeedbackModule } from './feedback/feedback.module';
@@ -29,6 +30,7 @@ import { VocabularyModule } from './vocabulary/vocabulary.module';
     ItemsModule,
     UsageModule,
     FeedbackModule,
+    BillingModule,
   ],
 })
 export class AppModule {}
