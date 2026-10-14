@@ -1,17 +1,10 @@
 import { ConfigService } from '@nestjs/config';
 import { CODE_TTL_SECONDS } from './auth-code.service';
-import type { CodePurpose } from './auth.schemas';
+import { codeEmailContent } from './code-email';
 import { type CodeEmail, EmailSender } from './email-sender';
 
 const RESEND_URL = 'https://api.resend.com/emails';
 const SEND_TIMEOUT_MS = 10_000;
-
-/** What the email is for, in the subject line. */
-const PURPOSE_TEXT: Record<CodePurpose, string> = {
-  signup: 'create your account',
-  login: 'sign in',
-  password_reset: 'set a new password',
-};
 
 /**
  * EMAIL_TRANSPORT=resend. One HTTP call per email, so no SDK.
@@ -35,11 +28,7 @@ export class ResendEmailSender extends EmailSender {
 
   async sendCode({ to, purpose, code }: CodeEmail): Promise<void> {
     const minutes = Math.round(CODE_TTL_SECONDS / 60);
-    const text = [
-      `Your Remnas code is ${code}.`,
-      `Use it to ${PURPOSE_TEXT[purpose]}. It works for ${minutes} minutes.`,
-      'If you did not ask for this code, you can ignore this email.',
-    ].join('\n\n');
+    const { subject, text, html } = codeEmailContent(purpose, code, minutes);
 
     const response = await this.send(RESEND_URL, {
       method: 'POST',
@@ -50,8 +39,9 @@ export class ResendEmailSender extends EmailSender {
       body: JSON.stringify({
         from: this.from,
         to: [to],
-        subject: `Your Remnas code: ${code}`,
+        subject,
         text,
+        html,
       }),
       signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     });

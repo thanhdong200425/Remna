@@ -8,7 +8,7 @@ describe(ResendEmailSender.name, () => {
   };
   const config = { getOrThrow: (key: string) => settings[key] };
 
-  it('sends the code with the key, the sender and the address', async () => {
+  it('sends the code with the key, the sender, the address and both parts', async () => {
     const send = jest.fn().mockResolvedValue({ ok: true, status: 200 });
     const sender = new ResendEmailSender(
       config as unknown as ConfigService,
@@ -30,7 +30,11 @@ describe(ResendEmailSender.name, () => {
       to: ['an@example.com'],
       subject: 'Your Remnas code: 123456',
     });
-    expect(body.text).toContain('Use it to sign in. It works for 10 minutes.');
+    expect(body.text).toContain(
+      'Enter this code in the Remnas app to sign in.',
+    );
+    expect(body.text).toContain('Works for 10 minutes.');
+    expect(body.html).toEqual(expect.stringContaining('>123456</p>'));
   });
 
   it('throws when Resend refuses the email', async () => {

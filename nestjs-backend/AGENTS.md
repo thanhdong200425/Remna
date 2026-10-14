@@ -91,7 +91,10 @@ a purchase. It reads the purchase from the Google Play Developer API by its toke
 
 **Email codes go through `EMAIL_TRANSPORT`.** `console` prints them (local only; production
 refuses it). `resend` sends them with one `fetch` (`ResendEmailSender`), and needs `RESEND_API_KEY`
-and `EMAIL_FROM`.
+and `EMAIL_FROM`. The email has an HTML part and a plain-text part, both from `codeEmailContent()`
+(`src/auth/code-email.ts`). Its two images are PNG files of the landing page (`landing/public/email/`,
+made by `yarn brand:images` in `landing/`), so they show only after that change is deployed to
+`remnas.app`.
 
 **Behind a proxy, set `TRUST_PROXY`** (`loopback` behind Caddy on the same server). Without it,
 `req.ip` is the IP of the proxy, and the IP rate limits of auth block every user together.
