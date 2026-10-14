@@ -81,12 +81,12 @@ Check: `node -v` prints `v24…`, `yarn -v` prints `1.22.22`, `docker ps` works,
 
 The server has a clone of the repository at `/home/ubuntu/Remna`. It reads GitHub with a read-only deploy key: `~/.ssh/github_remna_deploy`, set for `github.com` in `~/.ssh/config`.
 
-- The server can only check out a branch that is on GitHub. Push the branch from your Mac first.
+- Staging runs `main` (decided 2026-10-14). Merge a pull request into `main` first, then deploy with part 9.
 
 ```sh
 cd ~/Remna
 git fetch origin
-git checkout feature/play-billing   # or `main` after the merge
+git checkout main
 git pull
 git log --oneline -1                # the same commit as on your Mac
 ```
