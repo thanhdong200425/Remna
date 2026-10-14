@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.DpSize
 import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.domain.billing.BillingErrorCodes
 import com.dong.remna.core.domain.billing.PlanId
 import com.dong.remna.core.domain.billing.PlanOffer
 import com.dong.remna.feature.subscription.ui.PaywallScreen
@@ -134,7 +135,7 @@ class PaywallScreenTest {
         compose.onNodeWithText("Try 7 days free").assertIsEnabled()
     }
 
-    /** The release build until step 2: no plan and no price, and a button that does nothing. */
+    /** Google Play is missing or sells nothing: no plan and no price, and a button that does nothing. */
     @Test
     fun aBuildWithNoBillingSaysNotAvailable() {
         setPaywall(PaywallUiState(error = DomainError.BillingUnavailable))
@@ -142,6 +143,43 @@ class PaywallScreenTest {
         compose.onNodeWithText("Remnas Pro is not available yet.").assertIsDisplayed()
         compose.onNodeWithText("Subscribe").assertIsNotEnabled()
         compose.onNodeWithText("Yearly").assertDoesNotExist()
+    }
+
+    /** Not a failure of the app: the button works again, and the user can wait or try again. */
+    @Test
+    fun aPendingPaymentSaysThatGooglePlayIsStillChecking() {
+        setPaywall(loaded.copy(error = DomainError.PurchasePending))
+
+        compose.onNodeWithText(PENDING).assertIsDisplayed()
+        compose.onNodeWithText("Try 7 days free").assertIsEnabled()
+    }
+
+    @Test
+    fun aPurchaseOfAnotherAccountSaysSo() {
+        setPaywall(loaded.copy(error = otherAccount))
+
+        compose.onNodeWithText(OTHER_ACCOUNT).assertIsDisplayed()
+        // The text of the app, not the message of the server.
+        compose.onNodeWithText("Conflict.").assertDoesNotExist()
+    }
+
+    @Test
+    fun thePendingTextFitsANarrowPhoneAtLargeText() {
+        setPaywall(
+            loaded.copy(error = DomainError.PurchasePending),
+            size = Screen.Compact,
+            fontScale = LARGE_FONT_SCALE,
+        )
+
+        compose.onNodeWithText(PENDING).performScrollTo().assertIsDisplayed()
+    }
+
+    /** One test per text: a rule can set its content only once. A sentence wraps, so no one-line check. */
+    @Test
+    fun theOtherAccountTextFitsANarrowPhoneAtLargeText() {
+        setPaywall(loaded.copy(error = otherAccount), size = Screen.Compact, fontScale = LARGE_FONT_SCALE)
+
+        compose.onNodeWithText(OTHER_ACCOUNT).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -168,8 +206,15 @@ class PaywallScreenTest {
         compose.onNodeWithText("Restore purchase", useUnmergedTree = true).assertIsDisplayed().assertTextNotCut()
     }
 
+    private val otherAccount = DomainError.Api(409, BillingErrorCodes.PURCHASE_OF_ANOTHER_ACCOUNT, "Conflict.")
+
     private fun setPaywall(uiState: PaywallUiState, size: DpSize = Screen.Default, fontScale: Float = 1f) =
         compose.setRemnaContent(size = size, fontScale = fontScale) {
             PaywallScreen(uiState = uiState)
         }
+
+    private companion object {
+        const val PENDING = "Google Play is still checking your payment. Remnas Pro starts when it is done."
+        const val OTHER_ACCOUNT = "This purchase belongs to another Remnas account."
+    }
 }

@@ -44,6 +44,7 @@ import com.dong.remna.core.designsystem.theme.RemnaRadii
 import com.dong.remna.core.designsystem.theme.RemnaSpacing
 import com.dong.remna.core.designsystem.theme.RemnaTextStyles
 import com.dong.remna.core.designsystem.theme.RemnaTheme
+import com.dong.remna.core.domain.billing.BillingErrorCodes
 import com.dong.remna.core.domain.billing.PlanId
 import com.dong.remna.core.domain.billing.PlanOffer
 
@@ -149,10 +150,12 @@ internal fun PaywallScreen(
                 else -> null
             }
             if (notice != null) {
+                // A pending payment is not a failure, so it is not red.
+                val isFailure = uiState.error != null && uiState.error != DomainError.PurchasePending
                 Text(
                     text = notice,
                     style = RemnaTextStyles.Body,
-                    color = if (uiState.error != null) RemnaColors.Error else RemnaColors.Body,
+                    color = if (isFailure) RemnaColors.Error else RemnaColors.Body,
                 )
             }
         }
@@ -293,8 +296,14 @@ private fun priceLine(offer: PlanOffer): String {
  * Retry button.
  */
 @Composable
-private fun paywallErrorMessage(error: DomainError): String = when (error) {
-    DomainError.BillingUnavailable -> stringResource(R.string.paywall_unavailable)
+private fun paywallErrorMessage(error: DomainError): String = when {
+    error == DomainError.BillingUnavailable -> stringResource(R.string.paywall_unavailable)
+
+    error == DomainError.PurchasePending -> stringResource(R.string.paywall_pending)
+
+    error is DomainError.Api && error.code == BillingErrorCodes.PURCHASE_OF_ANOTHER_ACCOUNT ->
+        stringResource(R.string.paywall_other_account)
+
     else -> stringResource(R.string.paywall_failed)
 }
 

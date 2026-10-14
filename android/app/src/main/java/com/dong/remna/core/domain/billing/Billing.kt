@@ -24,14 +24,37 @@ data class PlanOffer(val id: PlanId, val price: String, val pricePerMonth: Strin
 /**
  * The purchase of Remnas Pro.
  *
- * Step 1 has no Google Play Billing. The debug build binds a fake that changes the plan on the
- * development server, and the release build binds one that answers "not available". Each source
- * set has its own Hilt module, so the fake cannot be in a release build.
+ * The release build binds Google Play Billing. The debug build binds a fake that changes the plan
+ * on the development server: Google Play has no product for the debug app id. Each source set has
+ * its own Hilt module, so the fake cannot be in a release build.
+ *
+ * The server checks every purchase. The app never decides by itself that a user is Pro.
  */
 interface Billing {
     /** The plans to show on the paywall, in no fixed order. */
     suspend fun offers(): AppResult<List<PlanOffer>>
 
-    /** Buys [plan]. After a success the usage of the account already shows the new plan. */
+    /**
+     * Buys [plan]. After a success the usage of the account already shows the new plan.
+     *
+     * A closed Google sheet fails with `DomainError.PurchaseCancelled`. A payment that is not done
+     * yet fails with `DomainError.PurchasePending`.
+     */
     suspend fun buy(plan: PlanId): AppResult<Unit>
+
+    /**
+     * Sends the purchases of this Google account to the server, then loads the usage again.
+     *
+     * @return true when the account is Pro after it.
+     */
+    suspend fun restore(): AppResult<Boolean>
+}
+
+/** The `code` values of `POST /billing/google/purchases` that the app reads. */
+object BillingErrorCodes {
+    /** 409. The purchase is linked to another Remnas account. */
+    const val PURCHASE_OF_ANOTHER_ACCOUNT = "PURCHASE_OF_ANOTHER_ACCOUNT"
+
+    /** 409. Google Play has not finished the payment yet. */
+    const val PURCHASE_PENDING = "PURCHASE_PENDING"
 }

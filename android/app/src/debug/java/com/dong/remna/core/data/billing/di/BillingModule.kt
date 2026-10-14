@@ -11,7 +11,10 @@ import dagger.hilt.components.SingletonComponent
 import retrofit2.Retrofit
 import javax.inject.Singleton
 
-/** The debug binding of [Billing]. `src/release` has a module of the same name for `NoBilling`. */
+/**
+ * The debug binding of [Billing]. `src/release` has a module of the same name for `PlayBilling`.
+ * Google Play has no product for the debug app id, so the debug build cannot buy with Google.
+ */
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class BillingModule {

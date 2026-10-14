@@ -10,6 +10,7 @@ import com.dong.remna.core.data.network.apiCall
 import com.dong.remna.core.domain.billing.Billing
 import com.dong.remna.core.domain.billing.PlanId
 import com.dong.remna.core.domain.billing.PlanOffer
+import com.dong.remna.core.domain.usage.Plan
 import com.dong.remna.core.domain.usage.UsageRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -17,13 +18,14 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * The debug twin of `NoBilling` in `src/release`: a purchase with no payment.
+ * The billing of the debug build: a purchase with no payment. The release build binds
+ * `PlayBilling`.
  *
- * It lets a developer see the Pro state before Google Play Billing exists (step 2). The prices are
- * fixed text, as decided on 2026-10-14. [buy] asks the development server to make the user Pro,
- * and then loads the usage again, so every screen shows the new plan.
+ * Google Play has no product for the debug app id, so a developer sees the Pro state with this
+ * class. The prices are fixed text, as decided on 2026-10-14. [buy] asks the development server to
+ * make the user Pro, and then loads the usage again, so every screen shows the new plan.
  *
- * This is a source set twin and not a `BuildConfig.DEBUG` branch, for the reason of
+ * This is in `src/debug` and not a `BuildConfig.DEBUG` branch, for the reason of
  * `LocalNetworkAccess.kt`: the fake is not compiled into a release build at all.
  */
 @Singleton
@@ -44,6 +46,9 @@ constructor(
             .flatMap { usage.refresh() }
             .map { }
     }
+
+    /** No store to ask: this only loads the plan of the account again. */
+    override suspend fun restore(): AppResult<Boolean> = usage.refresh().map { it.plan == Plan.Pro }
 
     private companion object {
         val OFFERS = listOf(

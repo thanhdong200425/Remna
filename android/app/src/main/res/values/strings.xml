@@ -546,9 +546,15 @@
     <string name="paywall_restore">Restore purchase</string>
     <string name="paywall_restore_none">Remnas found no purchase for this account.</string>
     <string name="paywall_failed">Something went wrong. Check your connection, then try again.</string>
-    <!-- A build with no billing: the release build until step 2. -->
+    <!-- Google Play is missing or not ready, or it does not sell Remnas Pro. -->
     <string name="paywall_unavailable">Remnas Pro is not available yet.</string>
     <string name="paywall_purchased">You have Remnas Pro now.</string>
+    <!-- Step 2 (2026-10-14). A slow payment method: Google Play has not finished the payment. -->
+    <string name="paywall_pending">Google Play is still checking your payment. Remnas Pro starts when it is done.</string>
+    <!-- The server found the purchase on another Remnas account (409 PURCHASE_OF_ANOTHER_ACCOUNT). -->
+    <string name="paywall_other_account">This purchase belongs to another Remnas account.</string>
+    <!-- The user closed the Google sheet. The paywall shows nothing then. This is for other screens. -->
+    <string name="paywall_cancelled">You closed Google Play. Nothing was bought.</string>
 
     <!--
       The limit sheet. The first body is for a new screenshot, the second for a kind switch:

@@ -79,6 +79,28 @@ class FakeBillingTest {
         assertEquals(listOf(DevPlanDto("pro")), api.plans)
     }
 
+    /** No store in the debug build: restore only loads the plan again, with no call to change it. */
+    @Test
+    fun `restore loads the usage again and says whether the account is Pro`() = runTest {
+        usage.refreshResult = AppResult.Success(UsageFixtures.pro)
+
+        assertEquals(AppResult.Success(true), billing().restore())
+        assertEquals(1, usage.refreshCalls)
+        assertTrue(api.plans.isEmpty())
+    }
+
+    @Test
+    fun `restore on the free plan is false`() = runTest {
+        assertEquals(AppResult.Success(false), billing().restore())
+    }
+
+    @Test
+    fun `restore fails when the usage cannot be loaded`() = runTest {
+        usage.refreshResult = AppResult.Failure(DomainError.Network)
+
+        assertEquals(AppResult.Failure(DomainError.Network), billing().restore())
+    }
+
     /** The key name and the value are the contract with `PUT /dev/plan`. */
     @Test
     fun `the body is the plan name of the server`() {

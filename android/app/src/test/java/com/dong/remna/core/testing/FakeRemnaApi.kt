@@ -16,6 +16,8 @@ import com.dong.remna.core.data.analysis.SwitchKindDto
 import com.dong.remna.core.data.analysis.TaskBodyDto
 import com.dong.remna.core.data.analysis.VocabularyCardDto
 import com.dong.remna.core.data.analysis.VocabularyDraftDto
+import com.dong.remna.core.data.billing.GooglePurchaseDto
+import com.dong.remna.core.data.billing.PurchasePlanDto
 import com.dong.remna.core.data.feedback.FeedbackDto
 import com.dong.remna.core.data.library.AnkiNoteLinkDto
 import com.dong.remna.core.data.library.CalendarEventLinkDto
@@ -306,6 +308,22 @@ class FakeRemnaApi(private val journal: TestJournal? = null) : RemnaApi {
     override suspend fun sendFeedback(body: FeedbackDto) {
         sentFeedback += body
         feedbackFailure?.let { throw it }
+    }
+
+    // Google Play purchases.
+
+    /** The answer for a token with no entry in [purchaseFailures]. */
+    var purchasePlan = "pro"
+
+    /** A failure per purchase token. */
+    val purchaseFailures = mutableMapOf<String, Throwable>()
+    val registeredPurchases = mutableListOf<String>()
+
+    override suspend fun registerGooglePurchase(body: GooglePurchaseDto): PurchasePlanDto {
+        journal?.record("registerGooglePurchase")
+        registeredPurchases += body.purchaseToken
+        purchaseFailures[body.purchaseToken]?.let { throw it }
+        return PurchasePlanDto(purchasePlan)
     }
 
     private fun notFound(code: String): HttpException =

@@ -16,6 +16,10 @@ class ScriptedBilling : Billing {
     var offersResult: AppResult<List<PlanOffer>> = AppResult.Success(BillingFixtures.offers)
     var buyResult: AppResult<Unit> = AppResult.Success(Unit)
 
+    /** True: the account is Pro after the restore. */
+    var restoreResult: AppResult<Boolean> = AppResult.Success(false)
+    var restoreCalls = 0
+
     /** Holds [buy] open, so a test can look at the screen while the purchase runs. */
     var buyGate: CompletableDeferred<Unit>? = null
 
@@ -27,6 +31,11 @@ class ScriptedBilling : Billing {
         bought += plan
         buyGate?.await()
         return buyResult
+    }
+
+    override suspend fun restore(): AppResult<Boolean> {
+        restoreCalls++
+        return restoreResult
     }
 }
 

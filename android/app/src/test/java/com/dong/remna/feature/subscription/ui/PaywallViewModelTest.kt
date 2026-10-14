@@ -3,11 +3,10 @@ package com.dong.remna.feature.subscription.ui
 import app.cash.turbine.test
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.domain.billing.BillingErrorCodes
 import com.dong.remna.core.domain.billing.PlanId
 import com.dong.remna.core.testing.BillingFixtures
-import com.dong.remna.core.testing.FakeUsageRepository
 import com.dong.remna.core.testing.ScriptedBilling
-import com.dong.remna.core.testing.UsageFixtures
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -27,7 +26,6 @@ class PaywallViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val billing = ScriptedBilling()
-    private val usage = FakeUsageRepository(UsageFixtures.free)
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -37,7 +35,7 @@ class PaywallViewModelTest {
 
     @Test
     fun `the yearly plan is first, and it is selected first`() = runTest {
-        val viewModel = PaywallViewModel(billing, usage)
+        val viewModel = PaywallViewModel(billing)
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
@@ -50,17 +48,17 @@ class PaywallViewModelTest {
     @Test
     fun `with no yearly plan the first plan is selected`() = runTest {
         billing.offersResult = AppResult.Success(listOf(BillingFixtures.monthly))
-        val viewModel = PaywallViewModel(billing, usage)
+        val viewModel = PaywallViewModel(billing)
         advanceUntilIdle()
 
         assertEquals(BillingFixtures.monthly, viewModel.uiState.value.selectedOffer)
     }
 
-    /** The release build until step 2: no plan, so nothing to select and nothing to buy. */
+    /** Google Play is missing or sells nothing: no plan, so nothing to select and nothing to buy. */
     @Test
     fun `offers that fail show the error, and the button has no plan`() = runTest {
         billing.offersResult = AppResult.Failure(DomainError.BillingUnavailable)
-        val viewModel = PaywallViewModel(billing, usage)
+        val viewModel = PaywallViewModel(billing)
         advanceUntilIdle()
 
         assertEquals(DomainError.BillingUnavailable, viewModel.uiState.value.error)
@@ -73,7 +71,7 @@ class PaywallViewModelTest {
 
     @Test
     fun `a purchase buys the selected plan and sends Purchased`() = runTest {
-        val viewModel = PaywallViewModel(billing, usage)
+        val viewModel = PaywallViewModel(billing)
         advanceUntilIdle()
         viewModel.select(PlanId.Monthly)
 
@@ -90,7 +88,7 @@ class PaywallViewModelTest {
     @Test
     fun `the button is busy while the purchase runs, and a second tap buys nothing more`() = runTest {
         billing.buyGate = CompletableDeferred()
-        val viewModel = PaywallViewModel(billing, usage)
+        val viewModel = PaywallViewModel(billing)
         advanceUntilIdle()
 
         viewModel.buy()
@@ -109,7 +107,7 @@ class PaywallViewModelTest {
     @Test
     fun `a purchase that fails shows an error and enables the button again`() = runTest {
         billing.buyResult = AppResult.Failure(DomainError.Network)
-        val viewModel = PaywallViewModel(billing, usage)
+        val viewModel = PaywallViewModel(billing)
         advanceUntilIdle()
 
         viewModel.events.test {
@@ -131,12 +129,57 @@ class PaywallViewModelTest {
         assertEquals(2, billing.bought.size)
     }
 
-    // --- Restore purchase. Step 1 only loads the plan of the account again. ----------------------
+    /** The user closed the Google sheet on purpose. */
+    @Test
+    fun `a cancelled purchase shows no error and enables the button again`() = runTest {
+        billing.buyResult = AppResult.Failure(DomainError.PurchaseCancelled)
+        val viewModel = PaywallViewModel(billing)
+        advanceUntilIdle()
+
+        viewModel.events.test {
+            viewModel.buy()
+            advanceUntilIdle()
+
+            expectNoEvents()
+        }
+        assertNull(viewModel.uiState.value.error)
+        assertFalse(viewModel.uiState.value.buying)
+    }
 
     @Test
-    fun `restore closes the paywall when the account is already Pro`() = runTest {
-        usage.refreshResult = AppResult.Success(UsageFixtures.pro)
-        val viewModel = PaywallViewModel(billing, usage)
+    fun `a pending purchase keeps the paywall open and shows why`() = runTest {
+        billing.buyResult = AppResult.Failure(DomainError.PurchasePending)
+        val viewModel = PaywallViewModel(billing)
+        advanceUntilIdle()
+
+        viewModel.events.test {
+            viewModel.buy()
+            advanceUntilIdle()
+
+            expectNoEvents()
+        }
+        assertEquals(DomainError.PurchasePending, viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun `a purchase of another account shows the answer of the server`() = runTest {
+        val otherAccount = DomainError.Api(409, BillingErrorCodes.PURCHASE_OF_ANOTHER_ACCOUNT, "Conflict.")
+        billing.buyResult = AppResult.Failure(otherAccount)
+        val viewModel = PaywallViewModel(billing)
+        advanceUntilIdle()
+
+        viewModel.buy()
+        advanceUntilIdle()
+
+        assertEquals(otherAccount, viewModel.uiState.value.error)
+    }
+
+    // --- Restore purchase -------------------------------------------------------------------------
+
+    @Test
+    fun `restore closes the paywall when the account is Pro after it`() = runTest {
+        billing.restoreResult = AppResult.Success(true)
+        val viewModel = PaywallViewModel(billing)
         advanceUntilIdle()
 
         viewModel.events.test {
@@ -145,12 +188,13 @@ class PaywallViewModelTest {
 
             assertEquals(PaywallEvent.Purchased, awaitItem())
         }
+        assertEquals(1, billing.restoreCalls)
         assertFalse(viewModel.uiState.value.nothingToRestore)
     }
 
     @Test
     fun `restore on the free plan says that it found nothing`() = runTest {
-        val viewModel = PaywallViewModel(billing, usage)
+        val viewModel = PaywallViewModel(billing)
         advanceUntilIdle()
 
         viewModel.events.test {
@@ -159,15 +203,15 @@ class PaywallViewModelTest {
 
             expectNoEvents()
         }
-        assertEquals(1, usage.refreshCalls)
+        assertEquals(1, billing.restoreCalls)
         assertTrue(viewModel.uiState.value.nothingToRestore)
         assertFalse(viewModel.uiState.value.restoring)
     }
 
     @Test
     fun `restore that fails shows an error`() = runTest {
-        usage.refreshResult = AppResult.Failure(DomainError.Unreachable)
-        val viewModel = PaywallViewModel(billing, usage)
+        billing.restoreResult = AppResult.Failure(DomainError.Unreachable)
+        val viewModel = PaywallViewModel(billing)
         advanceUntilIdle()
 
         viewModel.restore()
@@ -175,5 +219,18 @@ class PaywallViewModelTest {
 
         assertEquals(DomainError.Unreachable, viewModel.uiState.value.error)
         assertFalse(viewModel.uiState.value.nothingToRestore)
+    }
+
+    @Test
+    fun `restore with a pending payment shows why`() = runTest {
+        billing.restoreResult = AppResult.Failure(DomainError.PurchasePending)
+        val viewModel = PaywallViewModel(billing)
+        advanceUntilIdle()
+
+        viewModel.restore()
+        advanceUntilIdle()
+
+        assertEquals(DomainError.PurchasePending, viewModel.uiState.value.error)
+        assertFalse(viewModel.uiState.value.restoring)
     }
 }

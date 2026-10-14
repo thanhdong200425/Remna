@@ -53,10 +53,14 @@ import com.dong.remna.core.ui.scanResetLabel
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
-/** The two legal pages of the landing site, and the page of Google Play that ends a subscription. */
+/**
+ * The two legal pages of the landing site, and the page of Google Play that ends a subscription.
+ * The subscription page opens on Remnas Pro: `sku` is the product id, `package` the app id.
+ */
 internal const val PRIVACY_URL = "https://remnas.app/privacy/"
 internal const val TERMS_URL = "https://remnas.app/terms/"
-internal const val PLAY_SUBSCRIPTIONS_URL = "https://play.google.com/store/account/subscriptions"
+internal const val PLAY_SUBSCRIPTIONS_URL =
+    "https://play.google.com/store/account/subscriptions?sku=remnas_pro&package=com.dong.remnas"
 
 /**
  * @param onOpenSettings the User settings row.

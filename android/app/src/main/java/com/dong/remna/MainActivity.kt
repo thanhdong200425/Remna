@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dong.remna.core.data.billing.CurrentActivity
 import com.dong.remna.core.designsystem.theme.RemnaTheme
 import com.dong.remna.core.domain.analysis.ScreenshotSource
 import com.dong.remna.feature.intake.sharedScreenshot
@@ -29,6 +30,7 @@ import com.dong.remna.navigation.RemnaSessionGate
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import javax.inject.Inject
 
 /**
  * The app's only Activity, and the whole of Remna's Share Sheet handling.
@@ -49,6 +51,10 @@ class MainActivity : ComponentActivity() {
      * itself is sticky and would otherwise be read again on every recreation.
      */
     private val pendingShares = MutableStateFlow<List<ScreenshotSource>>(emptyList())
+
+    /** The Google purchase sheet opens over this Activity. See [onResume]. */
+    @Inject
+    lateinit var currentActivity: CurrentActivity
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // The manifest starts the window with Theme.Remna.Starting, which is cobalt. That theme is
@@ -113,6 +119,17 @@ class MainActivity : ComponentActivity() {
         } else {
             enableEdgeToEdge()
         }
+    }
+
+    // Only while on screen: Google shows the purchase sheet over the Activity that the user sees.
+    override fun onResume() {
+        super.onResume()
+        currentActivity.set(this)
+    }
+
+    override fun onPause() {
+        currentActivity.clear(this)
+        super.onPause()
     }
 
     override fun onNewIntent(intent: Intent) {

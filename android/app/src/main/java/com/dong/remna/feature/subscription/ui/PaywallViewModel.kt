@@ -7,8 +7,6 @@ import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.domain.billing.Billing
 import com.dong.remna.core.domain.billing.PlanId
 import com.dong.remna.core.domain.billing.PlanOffer
-import com.dong.remna.core.domain.usage.Plan
-import com.dong.remna.core.domain.usage.UsageRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -24,7 +22,8 @@ import javax.inject.Inject
  * @param offers the plans to show, the yearly one first. Empty until the store answered, and
  *   after it answered with a failure.
  * @param buying the purchase runs. The button shows a spinner and takes no tap.
- * @param error the last failure: of the offers, of the purchase, or of Restore purchase.
+ * @param error the last failure: of the offers, of the purchase, or of Restore purchase. Also
+ *   [DomainError.PurchasePending], which is not a failure of the app but has a text of its own.
  * @param restoring Restore purchase runs.
  * @param nothingToRestore Restore purchase found the free plan.
  */
@@ -53,8 +52,7 @@ sealed interface PaywallEvent {
 @HiltViewModel
 class PaywallViewModel
 @Inject
-constructor(private val billing: Billing, private val usage: UsageRepository) :
-    ViewModel() {
+constructor(private val billing: Billing) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PaywallUiState())
     val uiState: StateFlow<PaywallUiState> = _uiState.asStateFlow()
@@ -96,23 +94,29 @@ constructor(private val billing: Billing, private val usage: UsageRepository) :
                     _events.send(PaywallEvent.Purchased)
                 }
 
-                is AppResult.Failure -> _uiState.update { it.copy(buying = false, error = result.error) }
+                // The user closed the Google sheet on purpose. That is not an error.
+                is AppResult.Failure -> _uiState.update {
+                    it.copy(
+                        buying = false,
+                        error = result.error.takeUnless { error ->
+                            error ==
+                                DomainError.PurchaseCancelled
+                        },
+                    )
+                }
             }
         }
     }
 
-    /**
-     * Step 1 has no store to ask, so this only loads the plan of the account again. A Pro plan
-     * closes the paywall. Step 2 will ask Google Play for the purchases first.
-     */
+    /** Sends the purchases of this Google account to the server again. A Pro plan closes the paywall. */
     fun restore() {
         val state = _uiState.value
         if (state.buying || state.restoring) return
         _uiState.update { it.copy(restoring = true, error = null, nothingToRestore = false) }
         viewModelScope.launch {
-            when (val result = usage.refresh()) {
+            when (val result = billing.restore()) {
                 is AppResult.Success -> {
-                    val isPro = result.data.plan == Plan.Pro
+                    val isPro = result.data
                     _uiState.update { it.copy(restoring = false, nothingToRestore = !isPro) }
                     if (isPro) _events.send(PaywallEvent.Purchased)
                 }

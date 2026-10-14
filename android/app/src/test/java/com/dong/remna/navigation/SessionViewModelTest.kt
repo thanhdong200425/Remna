@@ -1,5 +1,7 @@
 package com.dong.remna.navigation
 
+import com.dong.remna.core.common.AppResult
+import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.domain.analysis.PendingScreenshot
 import com.dong.remna.core.domain.analysis.PersistedFlow
 import com.dong.remna.core.domain.analysis.ScreenshotMimeType
@@ -9,6 +11,7 @@ import com.dong.remna.core.testing.FakeAuthRepository
 import com.dong.remna.core.testing.FakeSavedItemsRepository
 import com.dong.remna.core.testing.FakeUsageRepository
 import com.dong.remna.core.testing.SavedItemFixtures
+import com.dong.remna.core.testing.ScriptedBilling
 import com.dong.remna.core.testing.UsageFixtures
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -46,7 +49,9 @@ class SessionViewModelTest {
 
     private val usage = FakeUsageRepository(UsageFixtures.free)
 
-    private fun viewModel() = SessionViewModel(auth, savedItems, flow, usage)
+    private val billing = ScriptedBilling()
+
+    private fun viewModel() = SessionViewModel(auth, savedItems, flow, usage, billing)
 
     @Test
     fun `it is loading until the stored session has been read`() = runTest(dispatcher) {
@@ -145,5 +150,66 @@ class SessionViewModelTest {
         assertEquals(SessionState.SignedIn(AuthFixtures.user.id), viewModel.state.value)
         assertEquals(0, savedItems.clearCalls)
         assertEquals(0, flow.discardLocalCalls)
+    }
+
+    // --- Purchase sync: one Billing.restore() per signed-in session. ------------------------------
+
+    @Test
+    fun `a signed-in session sends the purchases once`() = runTest(dispatcher) {
+        auth.setUser(AuthFixtures.user)
+
+        viewModel()
+        advanceUntilIdle()
+
+        assertEquals(1, billing.restoreCalls)
+    }
+
+    @Test
+    fun `a signed-out start sends no purchases`() = runTest(dispatcher) {
+        viewModel()
+        advanceUntilIdle()
+
+        assertEquals(0, billing.restoreCalls)
+    }
+
+    @Test
+    fun `the same user again does not send the purchases again`() = runTest(dispatcher) {
+        auth.setUser(AuthFixtures.user)
+        viewModel()
+        advanceUntilIdle()
+
+        auth.setUser(AuthFixtures.user.copy(hasGoogle = true))
+        advanceUntilIdle()
+
+        assertEquals(1, billing.restoreCalls)
+    }
+
+    @Test
+    fun `each new session sends the purchases`() = runTest(dispatcher) {
+        auth.setUser(AuthFixtures.user)
+        viewModel()
+        advanceUntilIdle()
+
+        auth.logOut()
+        advanceUntilIdle()
+        auth.setUser(AuthFixtures.user)
+        advanceUntilIdle()
+        auth.setUser(AuthFixtures.user.copy(id = "user_2", email = "binh@example.com"))
+        advanceUntilIdle()
+
+        assertEquals(3, billing.restoreCalls)
+    }
+
+    /** No message and no crash: the next session tries again. */
+    @Test
+    fun `a failed sync keeps the session`() = runTest(dispatcher) {
+        billing.restoreResult = AppResult.Failure(DomainError.Unreachable)
+        auth.setUser(AuthFixtures.user)
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        assertEquals(SessionState.SignedIn(AuthFixtures.user.id), viewModel.state.value)
+        assertEquals(1, billing.restoreCalls)
     }
 }

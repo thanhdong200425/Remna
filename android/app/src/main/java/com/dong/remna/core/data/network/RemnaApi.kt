@@ -14,6 +14,8 @@ import com.dong.remna.core.data.analysis.SelectionResponseDto
 import com.dong.remna.core.data.analysis.SwitchKindDto
 import com.dong.remna.core.data.analysis.TaskBodyDto
 import com.dong.remna.core.data.analysis.VocabularyCardDto
+import com.dong.remna.core.data.billing.GooglePurchaseDto
+import com.dong.remna.core.data.billing.PurchasePlanDto
 import com.dong.remna.core.data.feedback.FeedbackDto
 import com.dong.remna.core.data.library.AnkiNoteLinkDto
 import com.dong.remna.core.data.library.CalendarEventLinkDto
@@ -264,4 +266,16 @@ interface RemnaApi {
      */
     @POST("feedback")
     suspend fun sendFeedback(@Body body: FeedbackDto)
+
+    /**
+     * `POST /billing/google/purchases` — a Google Play purchase token. The answer is the plan of
+     * the user after the server checked the purchase with Google: `{plan}`.
+     *
+     * Idempotent: the same token can be sent again. 400 `INVALID_PURCHASE` for a token Google does
+     * not know. 409 `PURCHASE_OF_ANOTHER_ACCOUNT` when the purchase belongs to another user. 409
+     * `PURCHASE_PENDING` while Google has not finished the payment. 503 `BILLING_UNAVAILABLE` when
+     * the server cannot reach Google.
+     */
+    @POST("billing/google/purchases")
+    suspend fun registerGooglePurchase(@Body body: GooglePurchaseDto): PurchasePlanDto
 }

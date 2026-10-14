@@ -7,8 +7,8 @@ Conventions, decisions and working agreement live in `CLAUDE.md`; this file is t
 `../landing/`; `../expo/` was deleted. Every `expo/src/...` path below still names a real file — read
 it with `git show expo-parity:<path>`.
 
-**Not in scope:** analytics, crash reporting, backend deployment, iOS, Play release
-infrastructure, dark mode, offline support. Authentication UX is in scope as of the Auth section
+**Not in scope:** analytics, crash reporting, iOS, dark mode, offline support. The release build
+for Google Play is in scope since 2026-10-14 (see "Remnas Pro"). Authentication UX is in scope as of the Auth section
 below. CI covers only the landing page's Pages deploy; nothing builds or tests this app in CI.
 
 ## Milestones
@@ -41,7 +41,8 @@ com.dong.remna
 │   │   ├── onboarding  # AndroidSampleScreenshots (draws the two samples)
 │   │   ├── usage       # DefaultUsageRepository: the scans of this week, in memory
 │   │   ├── feedback    # DefaultFeedbackRepository
-│   │   └── billing     # only in src/debug (FakeBilling, DevApi) and src/release (NoBilling)
+│   │   └── billing     # PlayBilling, GooglePlayBillingGateway, CurrentActivity in src/main;
+│   │                   #   FakeBilling, DevApi in src/debug. Only the Hilt module differs per build
 │   ├── datastore       # AnalysisFlowDataStore, SelectedCalendarDataStore, OnboardingDataStore
 │   ├── designsystem    # theme/ + components/ (the ported ui/ primitives)
 │   ├── domain          # models, repository interfaces
@@ -177,6 +178,7 @@ Base URL ends `/api`. One `RemnaApi` Retrofit interface, one file.
 | Scan usage | `GET("me/usage")` → `{plan, used, limit, resetsAt}`. `plan` is `free` or `pro`. `resetsAt` is the next Monday 00:00 UTC. |
 | Feedback | `POST("feedback")` with `{message, appVersion, osVersion}` → 204, no body. `400 INVALID_FEEDBACK` with `fieldErrors.message`, `429 RATE_LIMITED`. |
 | Display name | `PATCH("me")` with `{displayName}` → the user. In `AuthApi`, with the token by hand, like `GET /me`. A null value removes the name, so the key is always sent. `400 INVALID_DISPLAY_NAME` with `fieldErrors.displayName`. |
+| Register a purchase | `POST("billing/google/purchases")` with `{purchaseToken}` → `{plan}`. Idempotent. `400 INVALID_PURCHASE`, `409 PURCHASE_OF_ANOTHER_ACCOUNT`, `409 PURCHASE_PENDING`, `503 BILLING_UNAVAILABLE`. Only `PlayBilling` calls it. |
 | Change the plan (debug) | `PUT("dev/plan")` with `{plan}` → 204. `DevApi` is in `src/debug` only, and only `FakeBilling` calls it. |
 
 `context` is `{now, timeZone, locale}` — ISO-8601 with offset, IANA zone, BCP-47 locale. An
@@ -524,7 +526,7 @@ Known limits:
 
 Step 1, built on 2026-10-14. It has the scan limit, the new Profile tab, the paywall screen and the
 limit sheet. It has **no real payment**: Google Play Billing, the purchase check on the server and
-the Play Console setup are step 2.
+the Play Console setup are step 2 (built, see "Step 2" below).
 
 | Question | Decision | Why |
 |---|---|---|
@@ -535,7 +537,7 @@ the Play Console setup are step 2.
 | Onboarding samples | Free. The app sends `"sample": true` in the context | The server cannot know a sample from its bytes: the app draws the samples at run time |
 | Who counts | The server. The app only shows `GET /me/usage` | A count on the phone can be wrong after a reinstall or on a second phone |
 | Where do the prices come from | Only from `Billing.offers()` | The store is the one source. No price is in `strings.xml` or in a screen |
-| Billing before step 2 | A source set twin: `FakeBilling` in `src/debug`, `NoBilling` in `src/release` | The same pattern as `LocalNetworkAccess.kt`. The fake cannot be in a release build |
+| Billing per build | `FakeBilling` in `src/debug`. Release binds `PlayBilling` (step 2). `NoBilling` was deleted | The debug app id has no product in Google Play. The fake cannot be in a release build |
 | Colours | Only colours of `RemnaColors` | Project rule |
 
 The Profile tab, from top to bottom:
@@ -551,7 +553,8 @@ The Profile tab, from top to bottom:
   (`https://remnas.app/terms/`). Both open in the browser with `HandOff.OpenLink`.
 - The screen scrolls, and it leaves `RemnaNavBarClearance` free under the last row.
 - **Subscription** opens the paywall on the free plan. On Pro it opens
-  `https://play.google.com/store/account/subscriptions`, because only Google Play can end a
+  `https://play.google.com/store/account/subscriptions?sku=remnas_pro&package=com.dong.remnas`
+  (step 2), because only Google Play can end a
   subscription. While the plan is not loaded, it opens the paywall.
 - The usage loads again each time the tab comes into view. A failed load keeps the last value.
 
@@ -575,8 +578,7 @@ The paywall:
   opens by itself, and not at the first start.
 - The yearly plan is first and it is selected first. The button says "Try 7 days free" for a plan
   with free days and "Subscribe" for a plan with none. The line under it says what the user pays.
-- **Restore purchase** only loads the plan of the account again in step 1. A Pro plan closes the
-  paywall. A free plan shows "Remnas found no purchase for this account."
+- **Restore purchase** calls `Billing.restore()` (step 2). A Pro plan closes the paywall. A free plan shows "Remnas found no purchase for this account."
 - A purchase closes the paywall and shows "You have Remnas Pro now."
 - `FakeBilling.buy()` calls `PUT /dev/plan` and then loads the usage again. The server has that
   route only with `DEV_PLAN_SWITCH=true`.
@@ -600,13 +602,75 @@ plan were seen by the user. Every other text there is new and needs review.
 
 Known limits:
 
-- A release build shows "Remnas Pro is not available yet." on the paywall until step 2. This
-  project also builds no release variant yet, so `NoBilling` was never compiled.
+- Step 1 had no release variant. Step 2 compiled it for the first time.
 - Two numbers are in the texts and not from the server: "30 scans every week" and "Save 50%".
   They are wrong when the Pro limit or a price changes.
 - Step 1 was not driven on a device when it was built (2026-10-14).
 - A refresh of the session that was sent before `PATCH /me` and answers after it can bring the
   old name back until the next refresh.
+
+### Step 2: Google Play Billing and the release build
+
+Built on 2026-10-14. The server part is in `../nestjs-backend` (`src/billing`).
+
+| Question | Decision | Why |
+|---|---|---|
+| Play product | Subscription `remnas_pro`, base plans `monthly` and `yearly`, offer `trial-7d` on `yearly` | One product keeps upgrade rules simple |
+| Library | `com.android.billingclient:billing-ktx` 9.1.0. Kotlin 2.2.10 reads its 2.3 metadata | Newest version |
+| Where the code is | `PlayBilling`, `BillingGateway`, `GooglePlayBillingGateway`, `CurrentActivity` in `src/main` | Unit tests run `PlayBilling` with a fake gateway. Only `GooglePlayBillingGateway.kt` imports Google |
+| Who checks a purchase | The server, with every token. It also acknowledges it | The app never makes a user Pro by itself |
+| Link to the user | `obfuscatedAccountId` = `AuthUser.id` | The server refuses a token of another account |
+| R8 | Off | Fewer risks for the first test builds |
+
+What changed:
+
+- `Billing.restore()`: sends every token of `queryPurchasesAsync` to the server, then loads the
+  usage. True when the account is Pro.
+  - A token that the server refuses (4xx) does not stop the others.
+  - A failure with no answer stops the restore.
+  - When the account stays free, a pending payment or a purchase of another account is the
+    failure, so the paywall can say why.
+- `PlayBilling.buy()`: asks Google for the offers again, opens the Google sheet, sends the token,
+  then loads the usage.
+  - Yearly sells the offer with a free phase when Google returns it. Else the base plan offer.
+  - A closed sheet is `DomainError.PurchaseCancelled`. The paywall shows no error.
+  - A pending payment is `DomainError.PurchasePending`, also from `409 PURCHASE_PENDING`. The
+    paywall stays open and shows "Google Play is still checking your payment. Remnas Pro starts
+    when it is done."
+  - `409 PURCHASE_OF_ANOTHER_ACCOUNT` shows "This purchase belongs to another Remnas account."
+  - "Already owned" in Google runs `restore()`.
+  - When the server answered "pro", the purchase is a success also if the usage does not load.
+- Prices: the text of Google. The price per month of the yearly plan is the yearly price divided
+  by 12, in the currency of Google. Free days come from a day or week period (`P7D`, `P1W`).
+- `GooglePlayBillingGateway` connects at the first call and connects again when `isReady` is
+  false. It holds no Activity: `CurrentActivity` keeps a weak reference, set in
+  `MainActivity.onResume` and cleared in `onPause`. `launch` waits for `PurchasesUpdatedListener`.
+- Purchase sync: `SessionViewModel` calls `Billing.restore()` once per signed-in user, with no
+  message. A purchase that finished while the app was closed still reaches the server. In debug
+  this is one more `GET me/usage`.
+- `FakeBilling.restore()` (debug) only loads the usage again.
+
+Build the release bundle:
+
+1. Put the upload key in `android/keystore.properties` (gitignored) with `storeFile` (relative
+   to `android/`), `storePassword`, `keyAlias` and `keyPassword`. Without the file the build is
+   unsigned: good for a compile check, not for an upload.
+2. In `android/local.properties` set `release.apiBaseUrl=https://staging.remnas.app/api/`. The
+   build stops with a message when it is missing, not `https://`, or does not end with `/api/`.
+3. Set `release.versionCode` (a whole number, higher for each upload, default 1) and
+   `release.versionName` (default "1.0") in `local.properties`.
+4. `./gradlew bundleRelease`. The file is `app/build/outputs/bundle/release/app-release.aab`.
+
+The release build has no network security config, so Android allows only HTTPS.
+
+Known limits of step 2:
+
+- Nobody made a real purchase with this code. The connection, the Google sheet, pending
+  payments and the real offer data were never tested with the real library.
+- A purchase that finishes after the user left the paywall reaches the server only at the next
+  session sync or Restore purchase.
+- R8 is off, so the app file is larger.
+- Google sign-in in a Play build needs the SHA-1 of the Play signing key in Google Cloud.
 
 ## Risks and open questions
 
