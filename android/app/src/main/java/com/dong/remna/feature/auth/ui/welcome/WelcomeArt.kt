@@ -22,6 +22,7 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.dong.remna.R
@@ -38,19 +39,23 @@ import com.dong.remna.core.ui.rememberKindStickerArt
  * It is as wide as the screen and starts at the top edge, so the status bar is on top of it. The
  * edges cut the objects on purpose.
  *
+ * [heightLimit] is the largest height the screen allows. The page gives it, so the form under the
+ * picture stays on a short phone.
+ *
  * It is decoration only, so it is hidden from accessibility services. Everything is drawn with
  * shapes, with no image file. The only resource is the wordmark vector. The six objects are
  * stickers in [KindStickerArt], which the onboarding screens use too.
  */
 @Composable
-internal fun WelcomeArt(modifier: Modifier = Modifier) {
+internal fun WelcomeArt(modifier: Modifier = Modifier, heightLimit: Dp = MaxHeight) {
     val lime = colorResource(R.color.brand_lime)
     val stickers = rememberKindStickerArt()
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth().clearAndSetSemantics {}) {
         // A narrow phone gets a shorter hero with the same proportions. A wide screen stops at
-        // MaxHeight, so the hero does not take the whole screen on a tablet.
-        val height = min(maxWidth * (DESIGN_HEIGHT / DESIGN_WIDTH), MaxHeight)
+        // MaxHeight, so the hero does not take the whole screen on a tablet. A short screen stops
+        // at heightLimit. Then the hero is wider than the design, the same as on a wide screen.
+        val height = min(maxWidth * (DESIGN_HEIGHT / DESIGN_WIDTH), min(MaxHeight, heightLimit))
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
@@ -129,7 +134,8 @@ private fun DrawScope.drawDot(x: Float, y: Float, radius: Float) {
 private val HeroShape = RoundedCornerShape(bottomStart = 48.dp, bottomEnd = 48.dp)
 private val MaxHeight = 312.dp
 
-// The design canvas. The hero keeps this ratio on a phone narrower than 390dp.
+// The design canvas. The hero keeps this ratio on a phone narrower than 390dp, unless the screen
+// is short too.
 private const val DESIGN_WIDTH = 390f
 private const val DESIGN_HEIGHT = 312f
 

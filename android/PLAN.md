@@ -820,6 +820,13 @@ Built:
 - Screens from the approved mockup: Welcome (email first), Enter password, Create password, Enter
   code (signup / login / reset), This email uses Google, New password. Copy is in
   `res/values/strings.xml`.
+- Welcome title and body (decided 2026-10-13). The title is "Sign in or sign up", not the mockup's
+  "Sign in". The body is "Use your Google account or email. No account yet? We create one for you."
+  - Why: there is no separate sign-up screen. A new email goes from Welcome to Create password.
+    With the title "Sign in" a new user could not see where to create an account.
+  - The hero is at most 36% of the screen height (`HERO_MAX_SCREEN_SHARE` in `AuthScaffold`).
+    The longer body adds one line. On a 320 x 640dp screen the screen edge then cut the Continue
+    button. A phone that is 800dp tall or more shows the same hero as before.
 - `POST /auth/*` with `X-Remna-Device-Id` (a UUID created once in DataStore). Session handling:
   refresh token encrypted with an Android Keystore AES/GCM key, access token in memory, user kept
   so Home can show the email. Single-flight refresh. `401 UNAUTHENTICATED` refreshes once and

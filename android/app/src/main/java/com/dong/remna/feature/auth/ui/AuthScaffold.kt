@@ -3,6 +3,7 @@ package com.dong.remna.feature.auth.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dong.remna.R
 import com.dong.remna.core.common.DomainError
@@ -60,7 +62,8 @@ import java.util.Locale
  *
  * [hero] is an optional picture above the content. It is as wide as the screen and starts at the
  * top edge, behind the status bar, and it scrolls with the page. A screen with no hero starts
- * below the status bar.
+ * below the status bar. The hero gets the largest height it may have, which is
+ * [HERO_MAX_SCREEN_SHARE] of the screen. So the form under it stays on a short phone.
  *
  * [heroColor] is the background colour of the hero. It must be dark, because the status bar icons
  * are white while the hero is behind them. When the page scrolls, a strip of this colour covers
@@ -73,7 +76,7 @@ import java.util.Locale
 @Composable
 internal fun AuthScaffold(
     modifier: Modifier = Modifier,
-    hero: (@Composable () -> Unit)? = null,
+    hero: (@Composable (maxHeight: Dp) -> Unit)? = null,
     heroColor: Color = Color.Unspecified,
     toast: String? = null,
     onToastDismiss: () -> Unit = {},
@@ -90,7 +93,8 @@ internal fun AuthScaffold(
     }
     if (hero != null) WhiteStatusBarIcons(enabled = heroBehindStatusBar)
 
-    Box(modifier = modifier.fillMaxSize().background(RemnaColors.Background)) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize().background(RemnaColors.Background)) {
+        val heroMaxHeight = maxHeight * HERO_MAX_SCREEN_SHARE
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -98,7 +102,7 @@ internal fun AuthScaffold(
                 .imePadding(),
         ) {
             if (hero != null) {
-                Box(Modifier.onSizeChanged { heroHeight = it.height }) { hero() }
+                Box(Modifier.onSizeChanged { heroHeight = it.height }) { hero(heroMaxHeight) }
             }
             Column(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -128,6 +132,9 @@ internal fun AuthScaffold(
         )
     }
 }
+
+// 0.36 changes nothing on a phone that is 800dp tall or more. There the hero is already shorter.
+private const val HERO_MAX_SCREEN_SHARE = 0.36f
 
 @Composable
 internal fun AuthTitle(text: String) {

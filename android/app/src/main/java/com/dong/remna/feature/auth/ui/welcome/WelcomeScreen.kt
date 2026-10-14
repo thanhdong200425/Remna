@@ -72,7 +72,7 @@ internal fun WelcomeScreen(
     val fieldText = missing ?: fieldError
     AuthScaffold(
         modifier = modifier,
-        hero = { WelcomeArt() },
+        hero = { maxHeight -> WelcomeArt(heightLimit = maxHeight) },
         heroColor = colorResource(R.color.brand_cobalt),
         toast = uiState.googleError?.let { domainErrorMessage(it) },
         onToastDismiss = onGoogleErrorShown,

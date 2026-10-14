@@ -341,9 +341,11 @@
     <!--
       Auth. Copy is the approved mockup in remna-auth-flow-reference, plus the contract's
       weak-password sentences which arrive in fieldErrors and are not duplicated here.
+      The Welcome title and body differ from the mockup since 2026-10-13: they also tell a new
+      user that this screen creates an account.
     -->
-    <string name="auth_welcome_title">Sign in</string>
-    <string name="auth_welcome_body">Use your Google account or email.</string>
+    <string name="auth_welcome_title">Sign in or sign up</string>
+    <string name="auth_welcome_body">Use your Google account or email. No account yet? We create one for you.</string>
     <string name="auth_continue_google">Continue with Google</string>
     <string name="auth_or">or</string>
     <string name="auth_email_label">Email</string>
