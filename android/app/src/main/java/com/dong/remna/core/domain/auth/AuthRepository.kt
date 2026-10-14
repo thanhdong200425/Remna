@@ -9,7 +9,10 @@ import kotlinx.coroutines.flow.StateFlow
  * Product routes are not called from here. The network layer adds the access token to them.
  */
 interface AuthRepository {
-    /** Null until a session exists. The Profile tab reads [AuthUser.email] from this. */
+    /**
+     * Null until a session exists. The Profile tab reads [AuthUser.email] and
+     * [AuthUser.displayName] from this.
+     */
     val user: StateFlow<AuthUser?>
 
     /**
@@ -90,4 +93,13 @@ interface AuthRepository {
      * while [deletingAccount] is true sends nothing and returns a failure.
      */
     suspend fun deleteAccount(): AppResult<Unit>
+
+    /**
+     * `PATCH /me`, with the same 401 rule as [me]. [name] is 1 to [MAX_DISPLAY_NAME_CHARS]
+     * characters, or null to remove the name. On success [user] has the new name, and the stored
+     * session too.
+     *
+     * A name the server refuses is `INVALID_DISPLAY_NAME` with `fieldErrors.displayName`.
+     */
+    suspend fun updateDisplayName(name: String?): AppResult<AuthUser>
 }

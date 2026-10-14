@@ -29,8 +29,22 @@ data class EmailCheckDto(val next: String)
 @Serializable
 data class CodeSentDto(val resendAfterSeconds: Int)
 
+/** The body of `PATCH /me`. A null [displayName] removes the name, so the key is always sent. */
 @Serializable
-data class AuthUserDto(val id: String, val email: String, val hasPassword: Boolean, val hasGoogle: Boolean)
+data class UpdateProfileBody(val displayName: String?)
+
+/**
+ * [displayName] has a default, so a session that an older version of the app stored still loads:
+ * that JSON has no such key.
+ */
+@Serializable
+data class AuthUserDto(
+    val id: String,
+    val email: String,
+    val hasPassword: Boolean,
+    val hasGoogle: Boolean,
+    val displayName: String? = null,
+)
 
 /**
  * Session body from the auth contract. [isNewUser] is only present on `POST /auth/google`; other

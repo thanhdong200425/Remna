@@ -11,6 +11,7 @@ internal fun AuthUserDto.toDomain(): AuthUser = AuthUser(
     email = email,
     hasPassword = hasPassword,
     hasGoogle = hasGoogle,
+    displayName = displayName,
 )
 
 internal fun AuthUser.toDto(): AuthUserDto = AuthUserDto(
@@ -18,6 +19,7 @@ internal fun AuthUser.toDto(): AuthUserDto = AuthUserDto(
     email = email,
     hasPassword = hasPassword,
     hasGoogle = hasGoogle,
+    displayName = displayName,
 )
 
 internal fun StoredAuthSessionDto.toDomain(): StoredAuthSession = StoredAuthSession(

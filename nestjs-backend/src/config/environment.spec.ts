@@ -12,12 +12,60 @@ describe('validateEnvironment', () => {
   it('applies development defaults and coerces numbers', () => {
     expect(validateEnvironment({ ...required, PORT: '4000' })).toEqual({
       ...required,
+      DEV_PLAN_SWITCH: false,
       EMAIL_DAILY_CAP: 90,
+      GOOGLE_PLAY_PRODUCT_ID: 'remnas_pro',
       GOOGLE_AI_MODEL: 'gemini-3.5-flash-lite',
       NODE_ENV: 'development',
       PORT: 4000,
+      SCAN_LIMIT_FREE_PER_WEEK: 3,
+      SCAN_LIMIT_PRO_PER_WEEK: 30,
       SCREENSHOT_STORAGE_PATH: '.runtime/screenshots',
     });
+  });
+
+  it('takes the scan limits from the environment', () => {
+    expect(
+      validateEnvironment({
+        ...required,
+        SCAN_LIMIT_FREE_PER_WEEK: '5',
+        SCAN_LIMIT_PRO_PER_WEEK: '50',
+      }),
+    ).toMatchObject({
+      SCAN_LIMIT_FREE_PER_WEEK: 5,
+      SCAN_LIMIT_PRO_PER_WEEK: 50,
+    });
+  });
+
+  it('needs the Resend key and the sender with EMAIL_TRANSPORT=resend', () => {
+    expect(() =>
+      validateEnvironment({ ...required, EMAIL_TRANSPORT: 'resend' }),
+    ).toThrow(/RESEND_API_KEY/);
+    expect(
+      validateEnvironment({
+        ...required,
+        NODE_ENV: 'production',
+        GOOGLE_OAUTH_WEB_CLIENT_ID: 'client-id',
+        EMAIL_TRANSPORT: 'resend',
+        RESEND_API_KEY: 're_key',
+        EMAIL_FROM: 'Remnas <login@remnas.app>',
+      }),
+    ).toMatchObject({ EMAIL_TRANSPORT: 'resend' });
+  });
+
+  // The route behind this flag gives a paid plan with no purchase.
+  it('opens the plan switch only outside production', () => {
+    expect(
+      validateEnvironment({ ...required, DEV_PLAN_SWITCH: 'true' }),
+    ).toMatchObject({ DEV_PLAN_SWITCH: true });
+    expect(() =>
+      validateEnvironment({
+        ...required,
+        NODE_ENV: 'production',
+        GOOGLE_OAUTH_WEB_CLIENT_ID: 'client-id',
+        DEV_PLAN_SWITCH: 'true',
+      }),
+    ).toThrow(/DEV_PLAN_SWITCH/);
   });
 
   it('takes the Gemini model from the environment', () => {

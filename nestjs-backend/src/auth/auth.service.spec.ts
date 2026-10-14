@@ -1,6 +1,7 @@
 import type { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import type { AnalysisRepository } from '../analysis/analysis.repository';
+import { Plan } from '../generated/prisma/client';
 import type { ImageStorageService } from '../analysis/image-storage.service';
 import { AuthApiException, authErrors } from './auth-api.exception';
 import type { AuthCodeService } from './auth-code.service';
@@ -32,6 +33,9 @@ function user(overrides: Partial<UserRecord> = {}): UserRecord {
     googleSub: null,
     createdAt: new Date('2026-09-20T00:00:00.000Z'),
     updatedAt: new Date('2026-09-20T00:00:00.000Z'),
+    displayName: null,
+    plan: Plan.FREE,
+    sampleScansUsed: 0,
     ...overrides,
   };
 }
@@ -68,6 +72,7 @@ describe(AuthService.name, () => {
     revokeFamily: jest.fn(),
     rotateSession: jest.fn(),
     deleteUser: jest.fn(),
+    updateDisplayName: jest.fn(),
   };
   const passwords = {
     validate: jest.fn(),
@@ -219,6 +224,7 @@ describe(AuthService.name, () => {
         email,
         hasPassword: true,
         hasGoogle: false,
+        displayName: null,
       });
       expect(tokens.verifyAccessToken(result.accessToken)?.userId).toBe(
         user().id,
@@ -550,6 +556,59 @@ describe(AuthService.name, () => {
 
       expect(codeOf(error)).toBe('RATE_LIMITED');
       expect(repository.findSessionByHash).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('updateProfile', () => {
+    it('stores the trimmed name and answers the account', async () => {
+      repository.updateDisplayName.mockResolvedValue(
+        user({ displayName: 'An' }),
+      );
+
+      await expect(
+        service.updateProfile(user().id, { displayName: '  An ' }),
+      ).resolves.toMatchObject({ email, displayName: 'An' });
+
+      expect(repository.updateDisplayName).toHaveBeenCalledWith(
+        user().id,
+        'An',
+      );
+    });
+
+    it('removes the name for null', async () => {
+      repository.updateDisplayName.mockResolvedValue(user());
+
+      await expect(
+        service.updateProfile(user().id, { displayName: null }),
+      ).resolves.toMatchObject({ displayName: null });
+
+      expect(repository.updateDisplayName).toHaveBeenCalledWith(
+        user().id,
+        null,
+      );
+    });
+
+    it.each([
+      ['no body', undefined],
+      ['an empty name', { displayName: '  ' }],
+      ['a name of 51 characters', { displayName: 'a'.repeat(51) }],
+      ['a name that is not text', { displayName: 5 }],
+    ])('answers INVALID_DISPLAY_NAME for %s', async (_name, body) => {
+      await expect(
+        service.updateProfile(user().id, body),
+      ).rejects.toMatchObject({
+        code: 'INVALID_DISPLAY_NAME',
+        details: { fieldErrors: { displayName: expect.any(String) as string } },
+      });
+      expect(repository.updateDisplayName).not.toHaveBeenCalled();
+    });
+
+    it('answers UNAUTHENTICATED when the user is gone', async () => {
+      repository.updateDisplayName.mockResolvedValue(null);
+
+      await expect(
+        service.updateProfile(user().id, { displayName: 'An' }),
+      ).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
     });
   });
 

@@ -17,6 +17,7 @@ private const val KIND_PLACE = "place"
 private const val KIND_CONTACT = "contact"
 private const val KIND_TASK = "task"
 private const val KIND_REMINDER = "reminder"
+private const val KIND_NOTE = "note"
 
 /**
  * Wire shapes to domain models.
@@ -46,6 +47,7 @@ class SavedItemMapper(private val baseUrl: String, private val json: Json) {
         KIND_CONTACT -> toDomain(json.decodeFromJsonElement(ContactItemDto.serializer(), envelope.item))
         KIND_TASK -> toDomain(json.decodeFromJsonElement(TaskItemDto.serializer(), envelope.item))
         KIND_REMINDER -> toDomain(json.decodeFromJsonElement(ReminderItemDto.serializer(), envelope.item))
+        KIND_NOTE -> toDomain(json.decodeFromJsonElement(NoteItemDto.serializer(), envelope.item))
         else -> null
     }
 
@@ -82,6 +84,15 @@ class SavedItemMapper(private val baseUrl: String, private val json: Json) {
         name = dto.name,
         address = dto.address,
         note = dto.note,
+        createdAt = Instant.parse(dto.createdAt),
+        screenshot = dto.screenshot?.toDomain(),
+    )
+
+    fun toDomain(dto: NoteItemDto): SavedItem.Note = SavedItem.Note(
+        id = dto.id,
+        title = dto.title,
+        text = dto.text,
+        links = dto.links,
         createdAt = Instant.parse(dto.createdAt),
         screenshot = dto.screenshot?.toDomain(),
     )

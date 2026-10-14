@@ -108,6 +108,17 @@ data class ReminderItemDto(
     val calendarEventId: String? = null,
 )
 
+/** A saved note. `note.schemas.ts` (`noteItemPayloadSchema`) is the contract. */
+@Serializable
+data class NoteItemDto(
+    val id: String,
+    val title: String? = null,
+    val text: String? = null,
+    val links: List<String> = emptyList(),
+    val createdAt: String,
+    val screenshot: ScreenshotAccessDto? = null,
+)
+
 /** The body of `PUT /items/{id}/anki-note`. [noteId] is the id AnkiDroid gave the note. */
 @Serializable
 data class AnkiNoteLinkDto(val noteId: String)

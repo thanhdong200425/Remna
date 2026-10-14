@@ -151,6 +151,31 @@ class PreviewViewModelTest {
         assertNull(viewModel.uiState.value.nothingFound)
     }
 
+    /**
+     * No scan is left this week. The host shows the limit sheet over Preview, and the button
+     * stays "Analyze": Retry would get the same answer.
+     */
+    @Test
+    fun `a reached scan limit sends the event and shows no Retry`() = runTest {
+        val repository = repository()
+        repository.analyzeResult = AppResult.Failure(
+            DomainError.Api(429, "SCAN_LIMIT_REACHED", "You used all scans of this week."),
+        )
+        val viewModel = PreviewViewModel(repository)
+
+        viewModel.events.test {
+            viewModel.analyze()
+            advanceUntilIdle()
+
+            assertEquals(PreviewEvent.ScanLimitReached, awaitItem())
+        }
+        val state = viewModel.uiState.value
+        // The screen writes "Retry" only when `error` is set.
+        assertNull(state.error)
+        assertNull(state.nothingFound)
+        assertFalse(state.analyzing)
+    }
+
     /** 125 seconds is long enough for an impatient second tap. It must not upload twice. */
     @Test
     fun `tapping analyze while it is already running does nothing`() = runTest {

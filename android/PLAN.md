@@ -7,8 +7,8 @@ Conventions, decisions and working agreement live in `CLAUDE.md`; this file is t
 `../landing/`; `../expo/` was deleted. Every `expo/src/...` path below still names a real file — read
 it with `git show expo-parity:<path>`.
 
-**Not in scope:** analytics, crash reporting, backend deployment, iOS, Play release
-infrastructure, dark mode, offline support. Authentication UX is in scope as of the Auth section
+**Not in scope:** analytics, crash reporting, iOS, dark mode, offline support. The release build
+for Google Play is in scope since 2026-10-14 (see "Remnas Pro"). Authentication UX is in scope as of the Auth section
 below. CI covers only the landing page's Pages deploy; nothing builds or tests this app in CI.
 
 ## Milestones
@@ -38,7 +38,11 @@ com.dong.remna
 │   ├── data
 │   │   ├── analysis    # AnalysisFlowRepository, RemnaApi, DTOs, mappers
 │   │   ├── network     # ApiCall, DomainError mapping, OkHttp/Retrofit modules
-│   │   └── onboarding  # AndroidSampleScreenshots (draws the two samples)
+│   │   ├── onboarding  # AndroidSampleScreenshots (draws the two samples)
+│   │   ├── usage       # DefaultUsageRepository: the scans of this week, in memory
+│   │   ├── feedback    # DefaultFeedbackRepository
+│   │   └── billing     # PlayBilling, GooglePlayBillingGateway, CurrentActivity in src/main;
+│   │                   #   FakeBilling, DevApi in src/debug. Only the Hilt module differs per build
 │   ├── datastore       # AnalysisFlowDataStore, SelectedCalendarDataStore, OnboardingDataStore
 │   ├── designsystem    # theme/ + components/ (the ported ui/ primitives)
 │   ├── domain          # models, repository interfaces
@@ -50,9 +54,11 @@ com.dong.remna
 ├── feature
 │   ├── intake          # Preview screen, photo picker, share-intent handling
 │   ├── draft           # Calendar draft, vocabulary card, word choice, and the review screens of
-│   │                   #   a place, a contact, a task and a reminder
-│   ├── library         # Home, Library, the six detail screens, the Home checklist
-│   └── onboarding      # intro, sample picker, share guide, the root OnboardingViewModel
+│   │                   #   a place, a contact, a task, a reminder and a note
+│   ├── library         # Home, Library, the seven detail screens, the Home checklist
+│   ├── onboarding      # intro, sample picker, share guide, the root OnboardingViewModel
+│   ├── profile         # the Profile tab, User settings, Help & feedback
+│   └── subscription    # the paywall and the limit sheet
 └── navigation          # Nav3 back stack, destinations
 ```
 
@@ -63,8 +69,8 @@ com.dong.remna
 
 | Expo route | Compose destination | Feature | Notes |
 |---|---|---|---|
-| `app/index.tsx` | `Home` | library | Resume affordance, picker entry, recent items |
-| `app/library.tsx` | `Library` | library | Search, one filter chip per kind in a row that scrolls sideways, day grouping |
+| `app/index.tsx` | `Home` | library | The screenshot card with the resume affordance, "Up next" or the newest items, the Library tiles. Not a port any more since 2026-10-13: see "Home" below |
+| `app/library.tsx` | `Library(focusSearch, filter)` | library | Search, one filter chip per kind in a row that scrolls sideways, day grouping. `filter` is the chip that is chosen when the list opens: a Library tile of Home sets it |
 | `app/preview.tsx` | `Preview` | intake | Confirm before anything is uploaded |
 | `app/draft.tsx` | `Draft` | draft | Calendar card or vocabulary card by `analysis.kind` |
 | `app/choose-word.tsx` | `ChooseWord` | draft | Vocabulary only |
@@ -77,11 +83,17 @@ com.dong.remna
 | — | `ReviewReminder` | draft | **No Expo route.** Title, date, time, note. Says "This time has passed" and still saves. Added in step 4. |
 | — | `TaskItemDetail(id)` | library | "Add to calendar" (only with a due date), then "Open in calendar"; "Send to a to-do app". Added in step 4. |
 | — | `ReminderItemDetail(id)` | library | "Add to calendar", then "Open in calendar"; "Send to a reminder app". Added in step 4. |
+| — | `ReviewNote` | draft | **No Expo route.** Title, text, one field per link, and one empty link field when the note has none. No list of candidates. Added in step 5. |
+| — | `NoteItemDetail(id)` | library | The text can be selected. A tap on a link row opens the browser; "Send to a notes app". Added in step 5. |
 | `app/calendar-item/[id].tsx` | `CalendarItemDetail(id)` | library | |
 | `app/vocabulary-item/[id].tsx` | `VocabularyItemDetail(id)` | library | |
 | `app/handle-share.tsx` | — | — | **No destination.** Intent handling in `MainActivity` resolves straight to `Preview`; `+native-intent.ts` and the redirect screen disappear. |
 | `app/index.web.tsx` | — | — | Landing page. Left with the Expo app and lives in `../landing/`. |
 | — | — | onboarding | **The intro has no destination.** `IntroScreen` shows before Sign in, and the back stack exists only for a signed-in user. `RemnaSessionGate` shows it. |
+| — | `Profile` | profile | **No Expo route.** The third tab: the account, the Pro banner, the scan usage, and the rows. See "Remnas Pro" below |
+| — | `UserSettings` | profile | **No Expo route.** The name, the email, the sign-in method, Sign out, Delete account. Added on 2026-10-14 |
+| — | `Feedback` | profile | **No Expo route.** Help & feedback: one message of 1 to 2,000 characters. Added on 2026-10-14 |
+| — | `Paywall` | subscription | **No Expo route.** The two plans of Remnas Pro. Added on 2026-10-14 |
 | — | `SamplePicker(fromChecklist)` | onboarding | New in M5. After the first sign-in, and the checklist's "Try a sample" row |
 | — | `ShareGuide(demo)` | onboarding | New in M5. The last step of a sample demo, and the checklist's share row |
 
@@ -110,11 +122,22 @@ Direct ports of `expo/src/types/`, validated against the backend zod schemas in
 - `TaskDraft(candidates, timeZone, selected)` and `ReminderDraft(candidates, timeZone, selected)` —
   the same, with the time zone of the phone at the analysis. The dates and times in the cards are
   wall-clock strings in that zone. A reminder card can miss its date or time; the user adds them.
+- `NoteDraft(title, text, links)` — one note per screenshot, so no candidates and no `selected`.
+  It is also the wire shape of the draft. A note needs a text or a link, and the title can be
+  null. `NoteField.Link(index)` names a link row, like `ContactField.Phone(index)`.
 - `PersistedFlow(pendingScreenshot, analysis, vocabularySelection, pendingFinalization,
   pendingKindSwitch, draftEdited, sample)`.
+- `ScanUsage(plan, used, limit, resetsAt)` — the scans of this week, as `GET /me/usage` answers.
+  `Plan` is `Free` or `Pro`. `left` is never below 0.
+- `PlanOffer(id, price, pricePerMonth, trialDays)` — one plan of the paywall. The prices are text
+  from `Billing.offers()`. The app builds no price.
+- `AuthUser` has `displayName`, 1 to 50 characters or null. It is in every session body.
 - `HandOff` — what another app gets from a saved item, as plain values: `CalendarEvent(eventId)`,
-  `MapSearch(query)`, `NewContact(name, company, jobTitle, phones, emails)`, `ShareText(text)`.
-  `SavedItem.handOff()` builds it. A word has none: it goes to AnkiDroid with its own code. A task
+  `MapSearch(query)`, `NewContact(name, company, jobTitle, phones, emails)`, `ShareText(text)`,
+  `OpenLink(url)`. `SavedItem.handOff()` builds it. A note gives its share text
+  (`noteShareText`: title, text, then each link the text does not show). `openLinkOf(link)`
+  builds `OpenLink` and answers null for a value that is not a web link (`isLink` in
+  `core/domain/note/NoteLink.kt`, the same rule as `note.schemas.ts`). A word has none: it goes to AnkiDroid with its own code. A task
   and a reminder give their calendar event once they have one; their share text comes from
   `shareText(title, whenLine, note)`, because the line that says when is in the words of the app.
 
@@ -152,8 +175,18 @@ Base URL ends `/api`. One `RemnaApi` Retrofit interface, one file.
 | Link an Anki note | `PUT("items/{id}/anki-note")` with `{noteId}` → 204, no body. Vocabulary only. No item comes back on purpose: an item answer rotates the screenshot token the open word screen still uses. |
 | Finalize (task, reminder) | same path as the other finalize calls, body `{title, dueDate, dueTime, note}` or `{title, date, time, note}`. The server adds the time zone of its draft. |
 | Link a calendar event | `PUT("items/{id}/calendar-event")` with `{eventId}` → 204, no body. Task and reminder only, for the same reason as the Anki link. |
+| Scan usage | `GET("me/usage")` → `{plan, used, limit, resetsAt}`. `plan` is `free` or `pro`. `resetsAt` is the next Monday 00:00 UTC. |
+| Feedback | `POST("feedback")` with `{message, appVersion, osVersion}` → 204, no body. `400 INVALID_FEEDBACK` with `fieldErrors.message`, `429 RATE_LIMITED`. |
+| Display name | `PATCH("me")` with `{displayName}` → the user. In `AuthApi`, with the token by hand, like `GET /me`. A null value removes the name, so the key is always sent. `400 INVALID_DISPLAY_NAME` with `fieldErrors.displayName`. |
+| Register a purchase | `POST("billing/google/purchases")` with `{purchaseToken}` → `{plan}`. Idempotent. `400 INVALID_PURCHASE`, `409 PURCHASE_OF_ANOTHER_ACCOUNT`, `409 PURCHASE_PENDING`, `503 BILLING_UNAVAILABLE`. Only `PlayBilling` calls it. |
+| Change the plan (debug) | `PUT("dev/plan")` with `{plan}` → 204. `DevApi` is in `src/debug` only, and only `FakeBilling` calls it. |
 
-`context` is `{now, timeZone, locale}` — ISO-8601 with offset, IANA zone, BCP-47 locale.
+`context` is `{now, timeZone, locale}` — ISO-8601 with offset, IANA zone, BCP-47 locale. An
+onboarding sample adds `"sample": true` to the context of Analyze, so the server counts no scan for
+it. The key is not sent for a real screenshot (`AnalysisContextDtoTest`).
+
+Analyze and Switch kind answer `429 SCAN_LIMIT_REACHED` when the user has no scan left this week.
+See "Remnas Pro" below.
 
 **Two client-level details that will bite if missed.** OkHttp's default read timeout is 10 s and
 analyze can block ~125 s, so analyze needs its own derived client with a raised read timeout — do
@@ -223,7 +256,10 @@ the edits away. Then:
 4. `KIND_NOT_FOUND` → clear `pendingKindSwitch` only. The server did not switch, so the old draft is
    still valid. Back to that draft's screen, with a message.
 5. `ANALYSIS_NOT_FOUND` → clear the flow, delete the cached file, Home with a message.
-6. Any other failure → **keep `pendingKindSwitch`.** The server may or may not have switched. Try
+6. `SCAN_LIMIT_REACHED` → clear `pendingKindSwitch` only, like `KIND_NOT_FOUND`. The server did
+   not switch, and the same request gets the same answer until the week ends. Back to that draft's
+   screen, with the limit sheet. Added on 2026-10-14.
+7. Any other failure → **keep `pendingKindSwitch`.** The server may or may not have switched. Try
    again and Resume send the same request, and the server answers a repeated switch with no second
    model call.
 
@@ -236,7 +272,7 @@ reset.
 **Restore on launch** — read the flow from DataStore and resume: no analysis → `Preview`; calendar
 analysis → `Draft`; vocabulary analysis with a selection → `ReviewWord`; without one →
 `ChooseWord`; place analysis → `ReviewPlace`; contact analysis → `ReviewContact`; task analysis →
-`ReviewTask`; reminder analysis → `ReviewReminder`. An analysis with
+`ReviewTask`; reminder analysis → `ReviewReminder`; note analysis → `ReviewNote`. An analysis with
 a `pendingKindSwitch` → `SwitchKind`, checked before the others. `resumePointOf` reads the draft
 type in a `when` with no `else`, so a new kind does not compile until it has a resume point.
 
@@ -250,7 +286,8 @@ Each of these is Kotlin-in, Kotlin-out with a JUnit suite ported from its Jest c
 | `calendar-draft-validation.ts` | `core/common/CalendarDraftValidation.kt` | Field errors keyed by `CalendarField` |
 | `vocabulary-card-validation.ts` | `core/common/VocabularyCardValidation.kt` | `term` + `definition` required |
 | `candidate-highlighting.ts` | `core/common/SentenceSegmentation.kt` | Ported with the offsets map intact. Kotlin's `lowercase()` is not length-preserving either (Turkish `İ` → `i` + combining dot), so a lowered index cannot slice the original. |
-| `library-grouping.ts` | `core/common/LibraryGrouping.kt` | Search text, filter, two-bucket grouping. `countByKind` is **not** ported — nothing in Expo calls it |
+| `library-grouping.ts` | `core/common/LibraryGrouping.kt` | Search text, filter, two-bucket grouping. `countByKind` was added on 2026-10-13 for the Library tiles of Home. Expo has it and never calls it |
+| — | `core/common/UpcomingItems.kt` | **No Expo counterpart.** The rows of Home's "Up next". Added on 2026-10-13 |
 | `saved-item-display.ts` | `feature/library/ui/SavedItemDisplay.kt` | Title/subtitle per item kind. `savedItemHref` has no counterpart: navigation is a callback, and `RemnaNavDisplay` builds the destination |
 | `saved-items.ts` | `core/common/SavedItems.kt` | Merge both kinds, newest first |
 | `persisted-flow.ts` | `core/datastore` | Keep the **cross-field** rules: a vocabulary flow never carries `pendingFinalization`; a calendar flow never carries a selection. Dropping a stale draft is safe — the server purges within 24 h. |
@@ -272,6 +309,8 @@ Each of these is Kotlin-in, Kotlin-out with a JUnit suite ported from its Jest c
 | Open in Maps | `HandOff.MapSearch`: `geo:0,0?q=<name, address>`, then a Google Maps web search for a phone with no map app. The query is percent-encoded with `%20` for a space. Both in a new task. |
 | Add to Contacts | `HandOff.NewContact`: the "new contact" form (`ContactsContract.Intents.Insert`), with up to three phones and three emails. No permission. No new task and `finishActivityOnSaveCompleted`, so the user is back in Remnas after Save. Remnas cannot know if the contact was saved. |
 | Send to a to-do or reminder app | `HandOff.ShareText`: `ACTION_SEND` with `text/plain` inside `Intent.createChooser`, so the user picks the app every time. On a Samsung Galaxy A55 (2026-10-12): Todoist, Samsung Reminder, Notion, Samsung Calendar and Samsung Notes take it. |
+| Send to a notes app | `HandOff.ShareText` again, with the title, the text and the links of the note. |
+| Open link | `HandOff.OpenLink`: `ACTION_VIEW` with `CATEGORY_BROWSABLE`, in a new task. Only `http` and `https` links: `openLinkOf` refuses every other value, also one that is in the database. |
 | Add to calendar (task, reminder) | A direct write with `CalendarContract`, like a saved event, and the same two permissions, asked when the user taps the button. An all-day event has `ALL_DAY = 1`, starts at midnight UTC and has the zone `UTC`. `eventExists` reads one event and skips one marked `DELETED`. |
 | Permissions | `READ_CALENDAR`/`WRITE_CALENDAR` requested at confirm time, with a rationale. **Denial UX is undefined — see open questions.** |
 | AnkiDroid | Its content provider (`com.ichi2.anki.flashcards`), called from `core/data/anki/ContentProviderAnkiDroid.kt` with no library. Permission `com.ichi2.anki.permission.READ_WRITE_DATABASE`, asked at run time, and a `<queries>` entry for `com.ichi2.anki`. See "Anki" below. |
@@ -355,8 +394,8 @@ direction B: explain first, then let the user try a sample.
 |---|---|---|
 | Where does onboarding go? | Intro, then Sign in, then the demo | A new user sees what Remnas does before the sign-in wall. The analyze API needs a token, so the real-AI demo is after sign-in |
 | How does the intro look? | One full cobalt screen per page, lime button | The user did not want the two-part layout of the Sign in screen |
-| Which kinds does the intro show? | All seven: event, word, place, contact, task, reminder, note | The user chose "six in the intro, two samples" on 2026-10-11. The reminder was added on 2026-10-12. Note is the one this build cannot make yet |
-| Which samples can the user try? | An event poster and a sentence with a new word | A sample must give a real result. Step 3 added no sample for a place or a contact |
+| Which kinds does the intro show? | All seven: event, word, place, contact, task, reminder, note | The user chose "six in the intro, two samples" on 2026-10-11. The reminder was added on 2026-10-12. The note works since step 5 (2026-10-13) |
+| Which samples can the user try? | An event poster and a sentence with a new word | A sample must give a real result. Steps 3, 4 and 5 added no sample for their kinds |
 | Is there a kind picker? | No | The user picks one sample, and that is the only choice |
 | How does the demo get its result? | The real AI, on a sample screenshot the app draws | The existing Save and Discard code works, with no backend change |
 | What does Save do for the event sample? | Creates a real Android event, on next week's Saturday | A calendar item always has an event behind it (the API requires it) |
@@ -434,12 +473,204 @@ Copy: the strings are the ones in the approved drawing. The user did not review 
 
 Known limits:
 
-- The intro names one kind and one app that this build cannot use yet: a note with a notes app.
-  The event, the word, the place, the contact, the task and the reminder work. The kind switch
+- Every kind and app that the intro names works since step 5 (2026-10-13). The kind switch
   works since step 1b. The intro and the landing page name all seven since 2026-10-12.
 - The event sample asks for calendar permission in the first minute, because Save creates a real
   event.
-- No paywall step. The price is not decided.
+- Onboarding has no paywall step. The paywall opens only from the Profile tab and from the limit
+  sheet: see "Remnas Pro". A sample costs no scan.
+
+## Home
+
+Changed on 2026-10-13. The screen is not a port of the Expo Home any more. The user chose the
+layout from a drawing with two options, and picked the one with the tiles ("option A").
+
+| Question | Decision | Why |
+|---|---|---|
+| What does the card say? | One sentence, "Turn a screenshot into an action.", and one button | The headline was a list of the seven kinds, and it grew with every new kind. The intro pages say the same words just before the user gets to Home |
+| Where are the kinds now? | In the Library tiles: "All", then one tile per kind | A new kind is a new tile, not a longer sentence. The tiles also fill the screen of a new user |
+| What replaces "Recent"? | "Up next", or "Recently saved" when nothing is up next | "Recent" had the same three rows as the top of the Library tab |
+| What does a section with nothing in it show? | Nothing. The section is not there | The row "Your saved items will appear here." made Home look empty |
+| Is there a "See all"? | No | The "All" tile and the Library tab open the list |
+
+The sections, in order:
+
+- The header, and the "Get started" checklist while it shows. Both are as before.
+- The screenshot card. **Resume draft** is still its second button while a flow waits.
+- **Up next** — the saved events, reminders and tasks with a time that is still to come, the
+  soonest first, three rows at most (`upcomingItems` in `core/common/UpcomingItems.kt`).
+  - An event counts from its start. An event that has started is not in the list.
+  - A task with only a due date counts for that whole day. A task with no due date is never in
+    the list.
+  - The second line is "Today · 7:00 PM", "Tomorrow", or the date the library shows for a later
+    day. The day is counted in the zone of the item, like the time the row shows.
+  - The list reads only the items saved in Remnas. It does not read the calendar of the phone, so
+    it needs no permission.
+  - The time is taken when Home comes into view (`HomeViewModel.refresh`). No timer runs, so a
+    row can stay a little after its event started, until the user comes back to Home.
+- **Recently saved** — the three newest items. Only when "Up next" is empty.
+- **Library** — the tiles (`HomeLibraryGrid`). A tile has the colours of its kind (`kindTone`) and
+  the number of saved items of that kind. A tile with no item shows no number.
+  - A tap opens `Library(filter)`. `LibraryViewModel` takes the filter once, when it is created.
+    So a chip the user taps later stays chosen after a rotation, and after Back from an item.
+  - Four tiles in a row, or two when the longest word does not fit a quarter of the width. The
+    words are measured, so the font size of the user and the language both count.
+
+Known limits:
+
+- "Up next" has no row for an event that is running, and none for a task that is overdue.
+- The card keeps the soft blue of the app palette. A cobalt card with Peek was drawn as an extra
+  and is not built.
+
+## Remnas Pro
+
+Step 1, built on 2026-10-14. It has the scan limit, the new Profile tab, the paywall screen and the
+limit sheet. It has **no real payment**: Google Play Billing, the purchase check on the server and
+the Play Console setup are step 2 (built, see "Step 2" below).
+
+| Question | Decision | Why |
+|---|---|---|
+| Plan and price | "Remnas Pro", $4.99 per month, $29.99 per year, 7 days free on yearly only | User, 2026-10-14 |
+| Limits | Free 3 scans per week, Pro 30. Both are env values on the server | The Pro limit is not final |
+| What is a scan | A new screenshot with a result, and a kind switch with a result | User |
+| Week | Monday 00:00 UTC to the next Monday. The app shows the moment in the zone of the phone | User |
+| Onboarding samples | Free. The app sends `"sample": true` in the context | The server cannot know a sample from its bytes: the app draws the samples at run time |
+| Who counts | The server. The app only shows `GET /me/usage` | A count on the phone can be wrong after a reinstall or on a second phone |
+| Where do the prices come from | Only from `Billing.offers()` | The store is the one source. No price is in `strings.xml` or in a screen |
+| Billing per build | `FakeBilling` in `src/debug`. Release binds `PlayBilling` (step 2). `NoBilling` was deleted | The debug app id has no product in Google Play. The fake cannot be in a release build |
+| Colours | Only colours of `RemnaColors` | Project rule |
+
+The Profile tab, from top to bottom:
+
+- The title, then the account card: a circle with one letter, the display name when the user set
+  one, and the email.
+- The Pro banner, on the free plan only: "Remnas Pro", one sentence, **See plans**.
+- The usage card: "2 of 3 scans left this week", a bar (`RemnaUsageBar`), "New scans on Monday,
+  07:00". It shows nothing until the first load.
+- A row group (`RemnaNavRow`): User settings, Subscription with the value "Free" or "Pro", Help &
+  feedback.
+- A row group: Privacy policy (`https://remnas.app/privacy/`) and Terms
+  (`https://remnas.app/terms/`). Both open in the browser with `HandOff.OpenLink`.
+- The screen scrolls, and it leaves `RemnaNavBarClearance` free under the last row.
+- **Subscription** opens the paywall on the free plan. On Pro it opens
+  `https://play.google.com/store/account/subscriptions?sku=remnas_pro&package=com.dong.remnas`
+  (step 2), because only Google Play can end a
+  subscription. While the plan is not loaded, it opens the paywall.
+- The usage loads again each time the tab comes into view. A failed load keeps the last value.
+
+User settings and Help & feedback:
+
+- `UserSettings` — a Name field with **Save**, the email, the sign-in method ("Google", "Email" or
+  "Google and email"), **Sign out**, and **Delete account** at the end.
+  - The name is optional, 1 to 50 characters. An empty field removes it. Save is on only when the
+    field differs from the saved name.
+  - A name over 50 characters is refused on the phone. A name the server refuses shows the
+    sentence of the server under the field.
+- `Feedback` — one text field, the character count, **Send**. The field takes more than 2,000
+  characters: the count then turns red and Send is off, so the user loses no text.
+  - The request adds the app version ("1.0 (1)") and the Android version ("Android 16").
+  - After a success the app goes back to the Profile tab and says "Thanks. Your message was sent."
+- Both screens have a back arrow and no nav bar: `navTab()` answers null for their keys.
+
+The paywall:
+
+- It opens from three places: the Pro banner, the Subscription row, and the limit sheet. It never
+  opens by itself, and not at the first start.
+- The yearly plan is first and it is selected first. The button says "Try 7 days free" for a plan
+  with free days and "Subscribe" for a plan with none. The line under it says what the user pays.
+- **Restore purchase** calls `Billing.restore()` (step 2). A Pro plan closes the paywall. A free plan shows "Remnas found no purchase for this account."
+- A purchase closes the paywall and shows "You have Remnas Pro now."
+- `FakeBilling.buy()` calls `PUT /dev/plan` and then loads the usage again. The server has that
+  route only with `DEV_PLAN_SWITCH=true`.
+
+The scan limit:
+
+- `DefaultAnalysisFlowRepository` loads the usage again after each Analyze and each Switch kind
+  that the server answered, also after a blocked one. It does not load it when no answer came.
+- `SCAN_LIMIT_REACHED` on Preview: no error and no Retry. The screenshot stays on Preview, and
+  `RemnaNavDisplay` shows `ScanLimitSheet` over it.
+- `SCAN_LIMIT_REACHED` on a kind switch: the pending kind is cleared, the old draft opens again,
+  and the same sheet shows. Its second sentence then says "Your draft did not change.", because
+  the screenshot and its draft are still saved.
+- The sheet has **See Remnas Pro** and **Not now**. A Pro user at the limit gets only **OK**.
+- The sheet is at the root of `RemnaNavDisplay`, next to `IntakeDialogs`. One host serves both
+  cases, and after a blocked switch the switch screen has already gone.
+- `SessionViewModel` clears the usage when the session ends, like the library list.
+
+Copy: the strings are under one comment in `res/values/strings.xml`. Only the texts of the approved
+plan were seen by the user. Every other text there is new and needs review.
+
+Known limits:
+
+- Step 1 had no release variant. Step 2 compiled it for the first time.
+- Two numbers are in the texts and not from the server: "30 scans every week" and "Save 50%".
+  They are wrong when the Pro limit or a price changes.
+- Step 1 was not driven on a device when it was built (2026-10-14).
+- A refresh of the session that was sent before `PATCH /me` and answers after it can bring the
+  old name back until the next refresh.
+
+### Step 2: Google Play Billing and the release build
+
+Built on 2026-10-14. The server part is in `../nestjs-backend` (`src/billing`).
+
+| Question | Decision | Why |
+|---|---|---|
+| Play product | Subscription `remnas_pro`, base plans `monthly` and `yearly`, offer `trial-7d` on `yearly` | One product keeps upgrade rules simple |
+| Library | `com.android.billingclient:billing-ktx` 9.1.0. Kotlin 2.2.10 reads its 2.3 metadata | Newest version |
+| Where the code is | `PlayBilling`, `BillingGateway`, `GooglePlayBillingGateway`, `CurrentActivity` in `src/main` | Unit tests run `PlayBilling` with a fake gateway. Only `GooglePlayBillingGateway.kt` imports Google |
+| Who checks a purchase | The server, with every token. It also acknowledges it | The app never makes a user Pro by itself |
+| Link to the user | `obfuscatedAccountId` = `AuthUser.id` | The server refuses a token of another account |
+| R8 | Off | Fewer risks for the first test builds |
+
+What changed:
+
+- `Billing.restore()`: sends every token of `queryPurchasesAsync` to the server, then loads the
+  usage. True when the account is Pro.
+  - A token that the server refuses (4xx) does not stop the others.
+  - A failure with no answer stops the restore.
+  - When the account stays free, a pending payment or a purchase of another account is the
+    failure, so the paywall can say why.
+- `PlayBilling.buy()`: asks Google for the offers again, opens the Google sheet, sends the token,
+  then loads the usage.
+  - Yearly sells the offer with a free phase when Google returns it. Else the base plan offer.
+  - A closed sheet is `DomainError.PurchaseCancelled`. The paywall shows no error.
+  - A pending payment is `DomainError.PurchasePending`, also from `409 PURCHASE_PENDING`. The
+    paywall stays open and shows "Google Play is still checking your payment. Remnas Pro starts
+    when it is done."
+  - `409 PURCHASE_OF_ANOTHER_ACCOUNT` shows "This purchase belongs to another Remnas account."
+  - "Already owned" in Google runs `restore()`.
+  - When the server answered "pro", the purchase is a success also if the usage does not load.
+- Prices: the text of Google. The price per month of the yearly plan is the yearly price divided
+  by 12, in the currency of Google. Free days come from a day or week period (`P7D`, `P1W`).
+- `GooglePlayBillingGateway` connects at the first call and connects again when `isReady` is
+  false. It holds no Activity: `CurrentActivity` keeps a weak reference, set in
+  `MainActivity.onResume` and cleared in `onPause`. `launch` waits for `PurchasesUpdatedListener`.
+- Purchase sync: `SessionViewModel` calls `Billing.restore()` once per signed-in user, with no
+  message. A purchase that finished while the app was closed still reaches the server. In debug
+  this is one more `GET me/usage`.
+- `FakeBilling.restore()` (debug) only loads the usage again.
+
+Build the release bundle:
+
+1. Put the upload key in `android/keystore.properties` (gitignored) with `storeFile` (relative
+   to `android/`), `storePassword`, `keyAlias` and `keyPassword`. Without the file the build is
+   unsigned: good for a compile check, not for an upload.
+2. In `android/local.properties` set `release.apiBaseUrl=https://staging.remnas.app/api/`. The
+   build stops with a message when it is missing, not `https://`, or does not end with `/api/`.
+3. Set `release.versionCode` (a whole number, higher for each upload, default 1) and
+   `release.versionName` (default "1.0") in `local.properties`.
+4. `./gradlew bundleRelease`. The file is `app/build/outputs/bundle/release/app-release.aab`.
+
+The release build has no network security config, so Android allows only HTTPS.
+
+Known limits of step 2:
+
+- Nobody made a real purchase with this code. The connection, the Google sheet, pending
+  payments and the real offer data were never tested with the real library.
+- A purchase that finishes after the user left the paywall reaches the server only at the next
+  session sync or Restore purchase.
+- R8 is off, so the app file is larger.
+- Google sign-in in a Play build needs the SHA-1 of the Play signing key in Google Cloud.
 
 ## Risks and open questions
 
@@ -487,12 +718,53 @@ Known limits:
        **Choose screenshot** button already in Home's hero card. Splitting the two says what each
        one is — the capsule moves you, the disc does something.
      - The labels stay as `contentDescription`, so TalkBack still reads "Home" and "Library".
+       Since 2026-10-13 the active tab also draws its label, see below.
      - The disc keeps `RemnaColors.Primary` and `RemnaShadows.Fab`. The reference the user picked
        (Linear Mobile) uses a white button there because it opens search; this one is the action
        the app exists for.
-     - **A third tab, Profile, was added on 2026-10-11.** The capsule is still icon-only. Three
-       48dp tabs and the disc are 224dp wide, so the bar fits a 320dp phone. Profile is not in the
-       Expo app; see the Auth section.
+     - **A third tab, Profile, was added on 2026-10-11.** Profile is not in the Expo app; see the
+       Auth section.
+     - **The bar is glass, and it copies the behaviour and the style of Monee's bottom bar**
+       (`MoneeBottomBar.kt`; the user asked for both on 2026-10-13). This replaces "icon-only"
+       and the 56dp capsule above. The bar is still a pill with the tabs plus a separate round
+       button, and the two still sit in the centre as one group.
+       - The same as Monee:
+         - Only the active tab shows its label, under its icon. The active tab is wider, it has
+           a filled shape behind it, and its icon moves up. A tab change animates all of it,
+           with Monee's springs and times.
+         - The pill is 72dp tall with a 34dp corner. The button is a 62dp glass ring with a 50dp
+           filled disc. `RemnaNavBarClearance` is 108dp again.
+         - The glass: a 20dp blur of the screen behind (Haze 1.7.2, Monee's pin), a tint at
+           45%, a sheen, inner lines and a 1dp white rim. One blur covers the pill and the
+           button. Below API 31 there is no blur, and the tint is 72% so the icons stay clear.
+       - Not the same as Monee:
+         - The colours. Navy glass (`OnPrimarySoft`), white icons, and a blue active tab
+           (`Primary`). The user picked this from four pictures of the real bar on 2026-10-13.
+           The other three were a white active tab, and white glass with a blue or a light
+           blue tab. Monee has olive glass and a yellow tab.
+         - The width. Monee's pill fills the screen and its five tabs share the width. Here the
+           pill is as wide as its three tabs: 48dp each, 96dp for the active one. The user
+           picked this from two pictures: with three tabs a full-width pill makes the active
+           tab very wide.
+         - The active tab is 2 times as wide as the others. Monee has 2.2. With 2, three 48dp
+           tabs and the button are 280dp, which fits a 320dp phone.
+         - A larger system font makes the pill taller, by the height the label gains. A tab
+           keeps its width, and a label that does not fit ends with "…".
+       - **The tabs scroll horizontally when they do not fit** (the user's first request on
+         2026-10-13). The pill then takes the width that is left beside the button, and the
+         button never scrolls. With three tabs the bar always fits, so this starts only when a
+         tab is added. The pill also scrolls by itself so the active tab shows in full.
+       - **`RemnaNavDisplay` draws the bar, once, above the screens** (`TabNavBar`). Home,
+         Library and Profile do not draw it any more.
+         - Why: the tab animation needs one bar that stays on screen while the screen under it
+           changes. A bar inside each screen is a new bar on every tab change.
+         - Why also: the blur needs the screens as one source (`hazeSource` on `NavDisplay`),
+           and Haze cannot blur a source that has the bar inside it.
+         - The bar shows only while the screen on top is a tab (`NavKey.navTab()`), and it
+           fades on the way to and from a screen with no bar.
+         - A screen still leaves `RemnaNavBarClearance` free at its bottom.
+       - Every tab has its label as `contentDescription`, as before. No label is in the
+         semantics tree, so a test finds a tab with `onNodeWithContentDescription`.
 
 1c. **M4's divergences from Expo**, all approved rather than inferred (2026-09-16):
    - **The review card has its own destination.** Expo puts both cards behind `/draft` and picks by
@@ -540,7 +812,8 @@ that shape, which is survivable while the backend is a local single-user one.
 Android client for `nestjs-backend/docs/auth-contract.md`, rollout steps 2 and 3. Sign in is a
 launch gate (decided 2026-10-10): every product route needs an access token, so a signed-out user
 sees the Sign in screen first and Home opens only when a session exists. The nav bar has a
-third tab, **Profile**, which shows the email, **Sign out** and **Delete account**.
+third tab, **Profile**. **Sign out** and **Delete account** are on its **User settings** screen
+since 2026-10-14: see "Remnas Pro".
 
 Built:
 
@@ -591,7 +864,11 @@ Built:
   - `Profile` is a destination of `RemnaNavDisplay`, in `feature/profile`. It is the third tab of
     the nav bar (2026-10-11), so it shows the bar and has no back arrow. Like Library, it sits
     directly on Home: Back from it is Home, and the tabs never stack.
-  - Home has no email row and no Sign out any more. Both are on the Profile tab.
+  - Home has no email row and no Sign out any more. The email is on the Profile tab, and Sign out
+    is on User settings.
+  - Sign out and Delete account moved from the Profile tab to the User settings screen on
+    2026-10-14, with no change of behaviour. Every rule below still holds. Where a rule says "the
+    Profile tab" or "a Profile screen" for these two actions, read "User settings".
   - Delete account asks first in one dialog. The dialog says what is deleted, that it cannot be
     undone, and that events already in the Android calendar stay (the contract does not delete
     them).

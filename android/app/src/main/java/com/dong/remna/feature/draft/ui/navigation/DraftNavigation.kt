@@ -5,6 +5,7 @@ import androidx.navigation3.runtime.NavKey
 import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.feature.draft.ui.calendar.DraftRoute
 import com.dong.remna.feature.draft.ui.contact.ReviewContactRoute
+import com.dong.remna.feature.draft.ui.note.ReviewNoteRoute
 import com.dong.remna.feature.draft.ui.place.ReviewPlaceRoute
 import com.dong.remna.feature.draft.ui.reminder.ReviewReminderRoute
 import com.dong.remna.feature.draft.ui.switchkind.SwitchKindRoute
@@ -47,6 +48,10 @@ data object ReviewTask : NavKey
 @Serializable
 data object ReviewReminder : NavKey
 
+/** The review screen of a note draft. New in step 5. */
+@Serializable
+data object ReviewNote : NavKey
+
 /**
  * The wait while a draft moves to another kind. New in step 1b.
  *
@@ -75,6 +80,8 @@ data object SwitchKind : NavKey
  * @param onKindSwitched the draft is on this kind now; open its first screen.
  * @param onKindNotFound the screenshot holds nothing of the first kind. Back to the draft of the
  *   second, with a message.
+ * @param onKindSwitchBlocked the user has no scan left this week, so the switch did not happen.
+ *   Back to the draft of this kind, with the limit sheet.
  * @param onDraftExpired the draft was gone on the server when the switch was sent.
  * @param onBack the header's back arrow. Leaves the flow on disk, so Home can offer Resume draft.
  * @param onSampleFinished an onboarding sample was saved (true) or discarded (false), with the
@@ -93,6 +100,7 @@ fun EntryProviderScope<NavKey>.draftEntries(
     onOpenSwitchKind: () -> Unit,
     onKindSwitched: (AnalysisKind) -> Unit,
     onKindNotFound: (asked: AnalysisKind, backTo: AnalysisKind) -> Unit,
+    onKindSwitchBlocked: (backTo: AnalysisKind) -> Unit,
     onDraftExpired: () -> Unit,
     onBack: () -> Unit,
     onSampleFinished: (saved: Boolean, demoSteps: Int) -> Unit,
@@ -121,6 +129,7 @@ fun EntryProviderScope<NavKey>.draftEntries(
         SwitchKindRoute(
             onSwitched = onKindSwitched,
             onNothingFound = onKindNotFound,
+            onScanLimitReached = onKindSwitchBlocked,
             onExpired = onDraftExpired,
             onLeft = onLeft,
             onBack = onBack,
@@ -156,6 +165,15 @@ fun EntryProviderScope<NavKey>.draftEntries(
     entry<ReviewReminder> {
         ReviewReminderRoute(
             onSaved = { itemId -> onItemSaved(AnalysisKind.Reminder, itemId) },
+            onLeft = onLeft,
+            onBack = onBack,
+            onOpenSwitchKind = onOpenSwitchKind,
+            onSampleFinished = onSampleFinished,
+        )
+    }
+    entry<ReviewNote> {
+        ReviewNoteRoute(
+            onSaved = { itemId -> onItemSaved(AnalysisKind.Note, itemId) },
             onLeft = onLeft,
             onBack = onBack,
             onOpenSwitchKind = onOpenSwitchKind,

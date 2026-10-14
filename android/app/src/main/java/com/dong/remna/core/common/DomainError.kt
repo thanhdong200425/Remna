@@ -150,6 +150,29 @@ sealed interface DomainError {
      */
     data object GoogleSignInNotConfigured : DomainError
 
+    /**
+     * Remnas Pro cannot be bought now. Google Play is missing or not ready, it does not sell the
+     * product, or no screen is open to show the Google sheet.
+     *
+     * Local, never from HTTP.
+     */
+    data object BillingUnavailable : DomainError
+
+    /**
+     * The user closed the Google purchase sheet. Nothing was bought, and no screen shows an error.
+     *
+     * Local, never from HTTP.
+     */
+    data object PurchaseCancelled : DomainError
+
+    /**
+     * Google Play has not finished the payment yet, for example a slow payment method. The server
+     * makes the user Pro when the payment is done.
+     *
+     * From Google Play, or from the server as 409 `PURCHASE_PENDING`.
+     */
+    data object PurchasePending : DomainError
+
     /** Anything else: a serialization failure, a bug. Never show [cause] to a user. */
     data class Unknown(val cause: Throwable) : DomainError
 }

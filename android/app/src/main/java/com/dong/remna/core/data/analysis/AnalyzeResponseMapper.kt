@@ -8,6 +8,7 @@ import com.dong.remna.core.domain.analysis.AnalyzeOutcome
 import com.dong.remna.core.domain.analysis.DraftAnalysis
 import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.domain.contact.ContactDraft
+import com.dong.remna.core.domain.note.NoteDraft
 import com.dong.remna.core.domain.place.PlaceDraft
 import com.dong.remna.core.domain.reminder.ReminderDraft
 import com.dong.remna.core.domain.task.TaskDraft
@@ -24,6 +25,7 @@ private const val KIND_PLACE = "place"
 private const val KIND_CONTACT = "contact"
 private const val KIND_TASK = "task"
 private const val KIND_REMINDER = "reminder"
+private const val KIND_NOTE = "note"
 
 /**
  * [AnalyzeResponseDto] to the domain, or a failure describing what the body was missing.
@@ -56,6 +58,7 @@ fun AnalysisKind.wireName(): String = when (this) {
     AnalysisKind.Contact -> KIND_CONTACT
     AnalysisKind.Task -> KIND_TASK
     AnalysisKind.Reminder -> KIND_REMINDER
+    AnalysisKind.Note -> KIND_NOTE
 }
 
 private fun String.toAnalysisKind(): AnalysisKind? = when (this) {
@@ -65,6 +68,7 @@ private fun String.toAnalysisKind(): AnalysisKind? = when (this) {
     KIND_CONTACT -> AnalysisKind.Contact
     KIND_TASK -> AnalysisKind.Task
     KIND_REMINDER -> AnalysisKind.Reminder
+    KIND_NOTE -> AnalysisKind.Note
     else -> null
 }
 
@@ -128,6 +132,15 @@ private fun AnalyzeResponseDto.toDraft(json: Json): AppResult<AnalyzeOutcome.Dra
                 expiresAt = expiry,
                 alternativeKinds = alternatives,
                 draft = json.decodeFromJsonElement(ReminderDraft.serializer(), body),
+            )
+
+            // One note and no list of candidates: `{ title, text, links }`.
+            KIND_NOTE -> DraftAnalysis.Note(
+                reused = reused,
+                analysisId = id,
+                expiresAt = expiry,
+                alternativeKinds = alternatives,
+                draft = json.decodeFromJsonElement(NoteDraft.serializer(), body),
             )
 
             else -> return malformed("Unknown analysis kind '$kind'.")

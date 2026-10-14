@@ -36,6 +36,9 @@ class FakeAuthRepository : AuthRepository {
     var googleResult: AppResult<AuthUser> = AppResult.Success(AuthFixtures.user)
     var deleteAccountResult: AppResult<Unit> = AppResult.Success(Unit)
 
+    /** Null means success: the signed-in user with the new name, as the server answers. */
+    var updateDisplayNameFailure: DomainError? = null
+
     /** Holds [deleteAccount] open, so a test can look at the screen while the request runs. */
     var deleteAccountGate: CompletableDeferred<Unit>? = null
 
@@ -48,6 +51,9 @@ class FakeAuthRepository : AuthRepository {
     val resets = mutableListOf<Triple<String, String, String>>()
     val googleTokens = mutableListOf<String>()
     var signOuts = 0
+
+    /** Every name [updateDisplayName] was asked to save, newest last. Null removes the name. */
+    val savedDisplayNames = mutableListOf<String?>()
     var deleteAccountCalls = 0
     var restoreCalls = 0
 
@@ -131,6 +137,13 @@ class FakeAuthRepository : AuthRepository {
                 deletingAccountFlag.value = false
             }
         }
+    }
+
+    override suspend fun updateDisplayName(name: String?): AppResult<AuthUser> {
+        savedDisplayNames += name
+        updateDisplayNameFailure?.let { return AppResult.Failure(it) }
+        val current = users.value ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("signed out")))
+        return AppResult.Success(current.copy(displayName = name)).also { users.value = it.data }
     }
 
     override suspend fun me(): AppResult<AuthUser> {

@@ -16,7 +16,6 @@ import androidx.compose.ui.unit.DpSize
 import com.dong.remna.core.common.LibraryFilter
 import com.dong.remna.core.common.LibraryGroup
 import com.dong.remna.core.common.LibraryGroupLabel
-import com.dong.remna.core.designsystem.components.RemnaNavTab
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.feature.library.ui.SavedItemPreviews
 import com.dong.remna.feature.library.ui.list.LibraryScreen
@@ -120,21 +119,6 @@ class LibraryScreenTest {
         assertEquals(SavedItemPreviews.word, clicked)
     }
 
-    @Test
-    fun theProfileTabCallsBack() {
-        val tabs = mutableListOf<RemnaNavTab>()
-        compose.setRemnaContent {
-            LibraryScreen(
-                uiState = LibraryUiState(groups = groups, savedCount = 2, loading = false),
-                onTabClick = { tabs += it },
-            )
-        }
-
-        compose.onNodeWithContentDescription("Profile").performClick()
-
-        assertEquals(listOf(RemnaNavTab.Profile), tabs)
-    }
-
     /** One chip per kind does not fit on a narrow phone. The row scrolls sideways. */
     @Test
     fun theFirstFiltersShowOnANarrowPhoneAndTheRowScrollsToTheLastOne() {
@@ -145,6 +129,8 @@ class LibraryScreenTest {
         compose.onNodeWithText("Words").assertIsDisplayed()
         compose.onNodeWithText("Places").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Contacts").performScrollTo().assertIsDisplayed()
+        // The last chip of the row: the kind of step 5.
+        compose.onNodeWithText("Notes").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -162,6 +148,25 @@ class LibraryScreenTest {
         compose.onNodeWithText("Places", useUnmergedTree = true).assertTextNotCut()
         compose.onNodeWithText("Contacts").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Contacts", useUnmergedTree = true).assertTextNotCut()
+        compose.onNodeWithText("Notes").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Notes", useUnmergedTree = true).assertTextNotCut()
+    }
+
+    @Test
+    fun theNotesFilterHandsBackItsValueAndHasItsOwnEmptyLine() {
+        val chosen = mutableListOf<LibraryFilter>()
+        compose.setRemnaContent {
+            LibraryScreen(
+                uiState = LibraryUiState(filter = LibraryFilter.Note, savedCount = 2, loading = false),
+                onFilterChange = { chosen += it },
+            )
+        }
+
+        compose.onNodeWithText("No notes saved yet.").assertIsDisplayed()
+        compose.onNodeWithText("Notes").performScrollTo().assertIsSelected()
+        compose.onNodeWithText("Reminders").performScrollTo().performClick()
+
+        assertEquals(listOf(LibraryFilter.Reminder), chosen)
     }
 
     @Test

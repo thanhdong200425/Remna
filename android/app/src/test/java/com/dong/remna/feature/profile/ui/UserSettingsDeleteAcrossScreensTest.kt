@@ -27,12 +27,15 @@ import org.junit.Test
 import java.io.IOException
 
 /**
- * The user leaves the Profile tab while Delete account runs, and comes back.
+ * The user leaves User settings while Delete account runs, and comes back.
  *
  * These tests use the real repository and not the fake one. The case is about the scope of the
  * repository: the request continues when the first screen and its ViewModel are gone.
+ *
+ * It was `ProfileDeleteAcrossScreensTest` until 2026-10-14. Delete account moved from the Profile
+ * tab to User settings then, with no change of behaviour.
  */
-class ProfileDeleteAcrossScreensTest {
+class UserSettingsDeleteAcrossScreensTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val api = FakeAuthApi()
@@ -56,11 +59,11 @@ class ProfileDeleteAcrossScreensTest {
     /** Starts the delete on one screen, then leaves that screen while the request waits. */
     private fun TestScope.startDeleteAndLeave(repository: DefaultAuthRepository) {
         api.deleteGate = CompletableDeferred()
-        val first = ProfileViewModel(repository)
+        val first = UserSettingsViewModel(repository)
         first.deleteAccount()
         advanceUntilIdle()
         assertEquals(1, api.deleteCalls)
-        // What Navigation does when the Profile entry is removed from the back stack.
+        // What Navigation does when the User settings entry is removed from the back stack.
         first.viewModelScope.cancel()
     }
 
@@ -69,7 +72,7 @@ class ProfileDeleteAcrossScreensTest {
         val repository = signedInRepository()
         startDeleteAndLeave(repository)
 
-        val second = ProfileViewModel(repository)
+        val second = UserSettingsViewModel(repository)
         assertTrue(second.uiState.value.deleting)
 
         second.deleteAccount()
@@ -83,7 +86,7 @@ class ProfileDeleteAcrossScreensTest {
     fun `the actions stay off on the new screen when the delete works`() = runTest {
         val repository = signedInRepository()
         startDeleteAndLeave(repository)
-        val second = ProfileViewModel(repository)
+        val second = UserSettingsViewModel(repository)
 
         api.deleteGate?.complete(Unit)
         advanceUntilIdle()
@@ -99,12 +102,15 @@ class ProfileDeleteAcrossScreensTest {
         val repository = signedInRepository()
         api.deleteFailure = IOException("connection reset")
         startDeleteAndLeave(repository)
-        val second = ProfileViewModel(repository)
+        val second = UserSettingsViewModel(repository)
 
         api.deleteGate?.complete(Unit)
         advanceUntilIdle()
 
-        assertEquals(ProfileUiState(email = "an@example.com", deleteFailed = true), second.uiState.value)
+        assertEquals(
+            UserSettingsUiState(email = "an@example.com", hasPassword = true, deleteFailed = true),
+            second.uiState.value,
+        )
 
         api.deleteFailure = null
         second.deleteAccount()

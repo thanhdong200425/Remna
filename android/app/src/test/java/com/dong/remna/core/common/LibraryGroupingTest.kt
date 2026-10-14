@@ -2,8 +2,10 @@
 
 package com.dong.remna.core.common
 
+import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.testing.SavedItemFixtures.contact
 import com.dong.remna.core.testing.SavedItemFixtures.event
+import com.dong.remna.core.testing.SavedItemFixtures.note
 import com.dong.remna.core.testing.SavedItemFixtures.place
 import com.dong.remna.core.testing.SavedItemFixtures.word
 import org.junit.Assert.assertEquals
@@ -55,6 +57,24 @@ class LibraryGroupingTest {
         assertEquals(listOf(lumen), filterSavedItems(all, LibraryFilter.All, "HANG BAC"))
         assertEquals(listOf(lumen), filterSavedItems(all, LibraryFilter.All, "egg"))
         assertEquals(emptyList<Any>(), filterSavedItems(all, LibraryFilter.Calendar, "lumen"))
+    }
+
+    /** A person often remembers a word of the text or the name of the website. */
+    @Test
+    fun `filters notes, and searches a note by title, text and link`() {
+        val oats = note(
+            "9",
+            title = "Overnight oats",
+            text = "½ cup rolled oats\nMix, then chill.",
+            links = listOf("https://example.com/breakfast"),
+        )
+        val all = items + oats
+
+        assertEquals(listOf(oats), filterSavedItems(all, LibraryFilter.Note, ""))
+        assertEquals(listOf(oats), filterSavedItems(all, LibraryFilter.All, "overnight"))
+        assertEquals(listOf(oats), filterSavedItems(all, LibraryFilter.All, "CHILL"))
+        assertEquals(listOf(oats), filterSavedItems(all, LibraryFilter.All, "example.com"))
+        assertEquals(emptyList<Any>(), filterSavedItems(all, LibraryFilter.Place, "oats"))
     }
 
     /** A phone number is how a person often remembers a contact, so it is searchable. */
@@ -133,5 +153,33 @@ class LibraryGroupingTest {
     @Test
     fun `nothing saved is no groups at all`() {
         assertEquals(emptyList<LibraryGroup>(), groupSavedItems(emptyList(), now))
+    }
+
+    /** Home prints these numbers on its Library tiles. A kind with no item has no entry. */
+    @Test
+    fun `counts the saved items of each kind`() {
+        val counts = countByKind(items + word("3") + place("4") + note("5"))
+
+        assertEquals(
+            mapOf(
+                AnalysisKind.Calendar to 1,
+                AnalysisKind.Vocabulary to 2,
+                AnalysisKind.Place to 1,
+                AnalysisKind.Note to 1,
+            ),
+            counts,
+        )
+        assertEquals(emptyMap<AnalysisKind, Int>(), countByKind(emptyList()))
+    }
+
+    /** Every kind has its own filter, and All has none. A tile of Home takes its colours from this. */
+    @Test
+    fun `a filter names its kind, and All names none`() {
+        assertEquals(null, LibraryFilter.All.kind)
+        assertEquals(
+            AnalysisKind.entries.toSet(),
+            LibraryFilter.entries.mapNotNull { it.kind }.toSet(),
+        )
+        assertEquals(AnalysisKind.entries.size, LibraryFilter.entries.size - 1)
     }
 }

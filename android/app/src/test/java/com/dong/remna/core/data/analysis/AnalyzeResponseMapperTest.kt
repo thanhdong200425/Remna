@@ -7,6 +7,7 @@ import com.dong.remna.core.domain.analysis.DraftAnalysis
 import com.dong.remna.core.domain.calendar.CalendarField
 import com.dong.remna.core.domain.calendar.CalendarWarning
 import com.dong.remna.core.domain.contact.ContactCard
+import com.dong.remna.core.domain.note.NoteDraft
 import com.dong.remna.core.domain.place.PlaceCard
 import com.dong.remna.core.domain.reminder.ReminderCard
 import com.dong.remna.core.domain.task.TaskCard
@@ -271,6 +272,15 @@ class AnalyzeResponseMapperTest {
         assertEquals("contact", AnalysisKind.Contact.wireName())
         assertEquals("task", AnalysisKind.Task.wireName())
         assertEquals("reminder", AnalysisKind.Reminder.wireName())
+        assertEquals("note", AnalysisKind.Note.wireName())
+    }
+
+    /** A new kind with no name here would send a switch the server does not know. */
+    @Test
+    fun `every kind has a name, and no two kinds share one`() {
+        val names = AnalysisKind.entries.map { it.wireName() }
+
+        assertEquals(AnalysisKind.entries.size, names.toSet().size)
     }
 
     // --- task and reminder ----------------------------------------------------------------------
@@ -440,6 +450,68 @@ class AnalyzeResponseMapperTest {
     @Test
     fun `a contact draft with no candidate is a failure`() {
         assertTrue(decode(contactDraftBody("[]")) is AppResult.Failure)
+    }
+
+    // --- note -----------------------------------------------------------------------------------
+
+    private fun noteDraftBody(draft: String) = """
+        {
+          "outcome": "draft",
+          "kind": "note",
+          "analysisId": "an_9",
+          "expiresAt": "2026-09-10T03:00:00.000Z",
+          "draft": $draft,
+          "alternativeKinds": []
+        }
+    """.trimIndent()
+
+    /** A note has one card and no list of candidates. The line breaks of the text stay. */
+    @Test
+    fun `a note draft maps its title, its text and its links`() {
+        val outcome = outcomeOf(
+            noteDraftBody(
+                """{
+                  "title": "Overnight oats",
+                  "text": "½ cup oats\n½ cup milk",
+                  "links": ["https://example.com/overnight-oats"]
+                }""",
+            ),
+        )
+
+        val analysis = (outcome as AnalyzeOutcome.Draft).analysis as DraftAnalysis.Note
+        assertEquals(AnalysisKind.Note, analysis.kind)
+        assertEquals("an_9", analysis.analysisId)
+        assertEquals(emptyList<AnalysisKind>(), analysis.alternativeKinds)
+        assertEquals(
+            NoteDraft(
+                title = "Overnight oats",
+                text = "½ cup oats\n½ cup milk",
+                links = listOf("https://example.com/overnight-oats"),
+            ),
+            analysis.draft,
+        )
+    }
+
+    @Test
+    fun `a note draft with no title and no link is read`() {
+        val outcome = outcomeOf(noteDraftBody("""{ "title": null, "text": "Wi-Fi: lumen2026", "links": [] }"""))
+
+        val analysis = (outcome as AnalyzeOutcome.Draft).analysis as DraftAnalysis.Note
+        assertEquals(NoteDraft(text = "Wi-Fi: lumen2026"), analysis.draft)
+    }
+
+    @Test
+    fun `a note draft of another shape is a failure`() {
+        assertTrue(
+            decode(noteDraftBody("""{ "title": null, "text": "a", "links": "example.com" }""")) is AppResult.Failure,
+        )
+    }
+
+    @Test
+    fun `an existing note item keeps its id and its kind`() {
+        val outcome = outcomeOf("""{ "outcome": "existing_item", "kind": "note", "item": { "id": "note_1" } }""")
+
+        assertEquals(AnalyzeOutcome.ExistingItem(kind = AnalysisKind.Note, itemId = "note_1"), outcome)
     }
 
     /** The same screenshot again: the server answers with the place that is saved already. */

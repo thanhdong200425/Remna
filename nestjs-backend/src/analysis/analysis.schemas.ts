@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { calendarExtractionSchema } from '../calendar/calendar.schemas';
 import { MAX_CONTACTS, contactCardSchema } from '../contact/contact.schemas';
+import { noteExtractionShape } from '../note/note.schemas';
 import { MAX_PLACES, placeCardSchema } from '../place/place.schemas';
 import {
   MAX_REMINDERS,
@@ -23,6 +24,7 @@ export const WIRE_KINDS = [
   'contact',
   'task',
   'reminder',
+  'note',
 ] as const;
 
 export const analysisKindSchema = z.enum(WIRE_KINDS);
@@ -31,6 +33,8 @@ export const analysisContextSchema = z.object({
   now: z.iso.datetime({ offset: true }),
   timeZone: z.string().min(1).max(100),
   locale: z.string().min(2).max(35),
+  /** The app sets this for an onboarding sample. See `SAMPLE_SCAN_LIMIT`. */
+  sample: z.boolean().optional(),
 });
 
 /**
@@ -64,6 +68,9 @@ export const agentExtractionSchema = z.object({
   contacts: z.array(contactCardSchema).max(MAX_CONTACTS),
   tasks: z.array(taskCardSchema).max(MAX_TASKS),
   reminders: z.array(reminderCardSchema).max(MAX_REMINDERS),
+
+  // One note per screenshot, so these are plain fields and not a list.
+  ...noteExtractionShape,
 });
 
 /** The body of `POST /analyses/:id/kind`. `context` is checked like in `POST /analyses`. */

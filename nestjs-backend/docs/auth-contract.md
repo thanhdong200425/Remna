@@ -19,7 +19,8 @@
 | Same email on password + Google | Linked automatically                                                | Every account has a verified email.                                                         |
 | Redis                           | Only short-lived data. Users and sessions stay in PostgreSQL        | Losing Redis data only means asking for a new code.                                         |
 
-Out of scope: paid plans, change password or email while logged in, "log out of all devices", MFA,
+Out of scope: the purchase of a paid plan (the plan and its scan limit are in `CLAUDE.md`, "Plan,
+scan limit and feedback"), change password or email while logged in, "log out of all devices", MFA,
 Apple sign-in, web clients, the email provider choice, the web page for account deletion requests,
 hosted deployment.
 
@@ -62,6 +63,7 @@ Continue with Google → Credential Manager ID token → POST /auth/google
 | `POST /auth/refresh`        | `refreshToken`                                  | `200` session                                      |
 | `POST /auth/logout`         | `refreshToken`                                  | `204`, also for an unknown token (idempotent)      |
 | `GET /me`                   | Bearer access token                             | `200` user                                         |
+| `PATCH /me`                 | Bearer access token; `displayName`              | `200` user                                         |
 | `DELETE /me`                | Bearer access token                             | `204`                                              |
 
 Session body:
@@ -76,7 +78,8 @@ Session body:
     "id": "…",
     "email": "an@example.com",
     "hasPassword": true,
-    "hasGoogle": false
+    "hasGoogle": false,
+    "displayName": null
   }
 }
 ```
@@ -89,6 +92,10 @@ Rules that are easy to get wrong:
 - `google`: the token must have `aud = GOOGLE_OAUTH_WEB_CLIENT_ID` and `email_verified = true`. Find
   the user by Google `sub`, else link the user with the same email, else create one. An email that is
   already linked to another Google account answers `EMAIL_TAKEN`.
+- `PATCH /me`: `displayName` is trimmed and has 1 to 50 characters; `null` removes it. Every other
+  value answers `INVALID_DISPLAY_NAME` with `fieldErrors.displayName`. The same body gives the same
+  account (idempotent). `displayName` is `null` until the user sets one; Google sign-in does not
+  fill it.
 - `DELETE /me`: the app confirms first. It deletes the user, the sessions and the Redis keys of the
   email. Events in the user's Android calendar stay. Product data follows in the ownership step.
 
@@ -171,6 +178,7 @@ Android client rules:
 | ----------------------- | ---- | ----------------------------------------------------------------------------- |
 | `INVALID_AUTH_REQUEST`  | 400  | A field or the device id header is missing or invalid (`fieldErrors`).        |
 | `WEAK_PASSWORD`         | 400  | The password fails a rule.                                                    |
+| `INVALID_DISPLAY_NAME`  | 400  | `PATCH /me`: the name is empty, longer than 50 characters, or not text.       |
 | `INVALID_CODE`          | 400  | The code is wrong, expired, used, deleted, or has no user or pending sign-up. |
 | `INVALID_CREDENTIALS`   | 401  | Wrong email or password, or the account has no password.                      |
 | `GOOGLE_TOKEN_INVALID`  | 401  | The Google ID token fails a check.                                            |
@@ -201,24 +209,28 @@ Implemented. Migration `20261010170000_product_data_owner`.
 - Another user's draft or item answers the same `404` as a missing one. A `403` would show that it
   exists.
 - The screenshot route needs both the owner's access token and `x-remna-screenshot-token`.
-- `DELETE /me` also deletes the user's product rows and screenshot files. Rows first, files second.
+- `DELETE /me` also deletes the user's product rows, scan counts, feedback messages and screenshot
+  files. Rows first, files second.
   If the process stops between the two, files with no row stay on disk; nothing can read them
   through the API. A cleanup job for such files does not exist yet.
 - The draft cleanup job runs for all users. It has no request and no user.
 
 ## Environment
 
-| Name                         | Rule                                                                 |
-| ---------------------------- | -------------------------------------------------------------------- |
-| `REDIS_URL`                  | required; `redis://` or `rediss://`                                  |
-| `JWT_ACCESS_SECRET`          | required; at least 32 characters                                     |
-| `AUTH_HMAC_SECRET`           | required; at least 32 characters; different from `JWT_ACCESS_SECRET` |
-| `GOOGLE_OAUTH_WEB_CLIENT_ID` | required in production; without it `POST /auth/google` answers 503   |
-| `EMAIL_TRANSPORT`            | only `console` (prints codes to the log); production rejects it      |
-| `EMAIL_DAILY_CAP`            | default 90, below the Resend free tier of 100 emails per day         |
+| Name                           | Rule                                                                         |
+| ------------------------------ | ---------------------------------------------------------------------------- |
+| `REDIS_URL`                    | required; `redis://` or `rediss://`                                          |
+| `JWT_ACCESS_SECRET`            | required; at least 32 characters                                             |
+| `AUTH_HMAC_SECRET`             | required; at least 32 characters; different from `JWT_ACCESS_SECRET`         |
+| `GOOGLE_OAUTH_WEB_CLIENT_ID`   | required in production; without it `POST /auth/google` answers 503           |
+| `EMAIL_TRANSPORT`              | `console` (prints codes to the log; production rejects it) or `resend`       |
+| `RESEND_API_KEY`, `EMAIL_FROM` | required with `resend`                                                       |
+| `TRUST_PROXY`                  | `loopback` behind Caddy on the same server, so rate limits see the user's IP |
+| `EMAIL_DAILY_CAP`              | default 90, below the Resend free tier of 100 emails per day                 |
 
 - None of these go into the Android app.
-- Production cannot start until a real email provider exists. This is on purpose.
+- Production needs `EMAIL_TRANSPORT=resend`. The `console` transport prints codes to the log, so
+  production refuses it on purpose.
 - Manual setup: in Google Cloud, create an OAuth **Web** client (its ID is
   `GOOGLE_OAUTH_WEB_CLIENT_ID`) and an **Android** client (package name + SHA-1 of the signing key).
 - Never log passwords, codes, tokens, ID tokens or password hashes. Log the user id, not the email.
@@ -238,7 +250,7 @@ Implemented. Migration `20261010170000_product_data_owner`.
 - Should `DELETE /me` require a recent login?
 - `externalId` (the Android event id) comes from one device. Should its unique key also include
   the device? Today it is unique per user and kind.
-- Email provider: Resend or Amazon SES.
+- Email provider: Resend (decided 2026-10-14).
 - The web page for account deletion requests (Google Play requires it before release).
 
 ## References

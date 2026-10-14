@@ -2,6 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { AnalysisStatus, type Prisma } from '../generated/prisma/client';
 import { KindRegistry } from '../items/kind-registry';
+import { ScanUsageService, type ScanTicket } from '../usage/scan-usage.service';
 import { AnalysisApiException } from './analysis-api.exception';
 import {
   type AnalysisAgent,
@@ -36,10 +37,11 @@ const SWITCH_LOCK_MS = MAX_AGENT_MS + 60_000;
 /**
  * The user picks another kind for a draft.
  *
- * Each kind costs at most one agent call per screenshot. The draft of a kind
- * the user leaves is kept in `otherDrafts`, so a switch back needs no call.
- * A kind with no result is kept as `null`, so a second request needs no call
- * too.
+ * Each kind costs at most one agent call per screenshot. That call costs one
+ * scan of the week when it has a result (`ScanUsageService`). The draft of a
+ * kind the user leaves is kept in `otherDrafts`, so a switch back needs no
+ * call. A kind with no result is kept as `null`, so a second request needs no
+ * call too.
  *
  * This also holds for requests that arrive at the same moment: a request
  * takes the switch lock of the draft before it calls the agent, and then
@@ -53,6 +55,7 @@ export class KindSwitchService {
     private readonly repository: AnalysisRepository,
     private readonly storage: ImageStorageService,
     private readonly kinds: KindRegistry,
+    private readonly usage: ScanUsageService,
     agent: LangChainAnalysisAgent,
   ) {
     this.agent = agent;
@@ -117,8 +120,22 @@ export class KindSwitchService {
       if (done) return done;
 
       const others = otherDraftsSchema.parse(fresh.otherDrafts);
-      const draft = await this.extract(fresh, target, context, others);
-      return await this.store(fresh, target, draft, others);
+      // Only this path calls the agent, so only this path costs a scan.
+      const ticket: ScanTicket = fresh.sample
+        ? { type: 'free' }
+        : await this.usage.reserve(fresh.userId, { sample: false });
+      try {
+        const draft = await this.extract(fresh, target, context, others);
+        return await this.store(fresh, target, draft, others);
+      } catch (error) {
+        // An error with a code (`KIND_NOT_FOUND`, `DRAFT_CHANGED`) comes
+        // after the agent answered. Every other error means it did not.
+        await this.usage.release(
+          ticket,
+          error instanceof AnalysisApiException ? 'no_result' : 'server_error',
+        );
+        throw error;
+      }
     } finally {
       await this.repository.unlockKindSwitch(
         analysis.userId,

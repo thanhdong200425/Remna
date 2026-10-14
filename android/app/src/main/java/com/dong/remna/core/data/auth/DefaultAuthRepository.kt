@@ -186,6 +186,31 @@ constructor(
     }
 
     /**
+     * The new user is saved only when the session is still the one the request was sent for, like
+     * the answer of a refresh. The stored session keeps its refresh token and gets the new user.
+     */
+    override suspend fun updateDisplayName(name: String?): AppResult<AuthUser> {
+        val (owner, epoch) = sessionMutex.withLock { _user.value?.id to sessionEpoch }
+        if (owner == null) return failure("no session")
+        val result = authorized(onlyFor = owner) { bearer ->
+            api.updateProfile(bearer, UpdateProfileBody(name)).toDomain()
+        }
+        return sessionMutex.withLock {
+            when {
+                result is AppResult.Failure -> result
+
+                epoch != sessionEpoch -> failure("the session changed")
+
+                else -> result.map { user ->
+                    sessions.read()?.let { stored -> sessions.write(stored.copy(user = user)) }
+                    _user.value = user
+                    user
+                }
+            }
+        }
+    }
+
+    /**
      * The work runs on [appScope], so a caller that leaves cancels only its own wait.
      *
      * Why: the user has confirmed, and the delete cannot be undone. A request that stops in the

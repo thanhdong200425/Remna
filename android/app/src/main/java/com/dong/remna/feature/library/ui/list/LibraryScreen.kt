@@ -49,12 +49,10 @@ import com.dong.remna.core.common.LibraryGroupLabel
 import com.dong.remna.core.designsystem.components.RemnaChip
 import com.dong.remna.core.designsystem.components.RemnaEmptyArt
 import com.dong.remna.core.designsystem.components.RemnaEmptyState
-import com.dong.remna.core.designsystem.components.RemnaFloatingNavBar
 import com.dong.remna.core.designsystem.components.RemnaIcon
 import com.dong.remna.core.designsystem.components.RemnaIconName
 import com.dong.remna.core.designsystem.components.RemnaListRow
 import com.dong.remna.core.designsystem.components.RemnaNavBarClearance
-import com.dong.remna.core.designsystem.components.RemnaNavTab
 import com.dong.remna.core.designsystem.components.RemnaSectionLabel
 import com.dong.remna.core.designsystem.components.RemnaTextButton
 import com.dong.remna.core.designsystem.theme.RemnaColors
@@ -64,20 +62,10 @@ import com.dong.remna.core.designsystem.theme.RemnaTheme
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.ui.domainErrorMessage
 import com.dong.remna.feature.library.ui.SavedItemPreviews
+import com.dong.remna.feature.library.ui.labelRes
 import com.dong.remna.feature.library.ui.libraryGroupLabel
 import com.dong.remna.feature.library.ui.savedItemSubtitle
 import com.dong.remna.feature.library.ui.savedItemTitle
-
-/** The chips: All, then one per kind in the order the kinds were added. */
-private val FILTERS = listOf(
-    LibraryFilter.All to R.string.library_filter_all,
-    LibraryFilter.Calendar to R.string.library_filter_events,
-    LibraryFilter.Vocabulary to R.string.library_filter_words,
-    LibraryFilter.Place to R.string.library_filter_places,
-    LibraryFilter.Contact to R.string.library_filter_contacts,
-    LibraryFilter.Task to R.string.library_filter_tasks,
-    LibraryFilter.Reminder to R.string.library_filter_reminders,
-)
 
 /**
  * The library list. Port of `expo/src/components/library-screen.tsx`.
@@ -85,15 +73,20 @@ private val FILTERS = listOf(
  * [focusSearch] is Expo's `/library?focus=search`, which Home's magnifier navigates to. It opens
  * the keyboard on the search field once, on the first composition — not on every recomposition, or
  * the keyboard would reappear after the user dismissed it.
+ *
+ * [initialFilter] is the chip that is chosen when the screen opens: a Library tile of Home opens
+ * the list on its own kind. The ViewModel takes it once, when it is created. So a chip the user
+ * taps later stays chosen after a rotation, and after Back from an item.
  */
 @Composable
 fun LibraryRoute(
     focusSearch: Boolean,
-    onTabClick: (RemnaNavTab) -> Unit,
-    onChooseScreenshotClick: () -> Unit,
+    initialFilter: LibraryFilter,
     onItemClick: (SavedItem) -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: LibraryViewModel = hiltViewModel(),
+    viewModel: LibraryViewModel = hiltViewModel<LibraryViewModel, LibraryViewModel.Factory>(
+        creationCallback = { factory -> factory.create(initialFilter) },
+    ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     // Not null while the export sheet is open. The text is built once, when the user asks for it.
@@ -110,8 +103,6 @@ fun LibraryRoute(
         onQueryChange = viewModel::onQueryChange,
         onFilterChange = viewModel::onFilterChange,
         onRefresh = viewModel::refresh,
-        onTabClick = onTabClick,
-        onChooseScreenshotClick = onChooseScreenshotClick,
         onItemClick = onItemClick,
         modifier = modifier,
         onExportClick = { exportText = viewModel.exportText() },
@@ -130,8 +121,6 @@ internal fun LibraryScreen(
     onQueryChange: (String) -> Unit = {},
     onFilterChange: (LibraryFilter) -> Unit = {},
     onRefresh: () -> Unit = {},
-    onTabClick: (RemnaNavTab) -> Unit = {},
-    onChooseScreenshotClick: () -> Unit = {},
     onItemClick: (SavedItem) -> Unit = {},
     modifier: Modifier = Modifier,
     onExportClick: () -> Unit = {},
@@ -175,9 +164,10 @@ internal fun LibraryScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                 ) {
-                    FILTERS.forEach { (filter, label) ->
+                    // All, then one chip per kind in the order the kinds were added.
+                    LibraryFilter.entries.forEach { filter ->
                         RemnaChip(
-                            label = stringResource(label),
+                            label = stringResource(filter.labelRes()),
                             selected = uiState.filter == filter,
                             onClick = { onFilterChange(filter) },
                         )
@@ -226,13 +216,6 @@ internal fun LibraryScreen(
                 }
             }
         }
-
-        RemnaFloatingNavBar(
-            active = RemnaNavTab.Library,
-            onTabClick = onTabClick,
-            onScanClick = onChooseScreenshotClick,
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
     }
 }
 
@@ -260,6 +243,8 @@ private fun LibraryUiState.noMatchMessage(): Int = when {
         LibraryFilter.Task -> R.string.library_no_tasks
 
         LibraryFilter.Reminder -> R.string.library_no_reminders
+
+        LibraryFilter.Note -> R.string.library_no_notes
 
         // Not reached: with no query and no kind filter, a library that holds anything shows it.
         LibraryFilter.All -> R.string.library_no_match_search

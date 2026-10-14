@@ -38,5 +38,16 @@ val DomainError.isAnalysisGone: Boolean
 val DomainError.isKindNotFound: Boolean
     get() = this is DomainError.Api && code == KIND_NOT_FOUND
 
+/**
+ * The backend saying the user has no scan left this week.
+ *
+ * Not a failure to retry: the same request gets the same answer until the week ends or the plan
+ * changes. The server saved nothing, and a draft that was asked to switch is still on its kind.
+ * The app shows the limit sheet and no Retry button.
+ */
+val DomainError.isScanLimitReached: Boolean
+    get() = this is DomainError.Api && code == SCAN_LIMIT_REACHED
+
 private const val ANALYSIS_NOT_FOUND = "ANALYSIS_NOT_FOUND"
 private const val KIND_NOT_FOUND = "KIND_NOT_FOUND"
+private const val SCAN_LIMIT_REACHED = "SCAN_LIMIT_REACHED"

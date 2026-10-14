@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.dong.remna.core.domain.analysis.AnalysisFlowRepository
 import com.dong.remna.core.domain.auth.AuthRepository
 import com.dong.remna.core.domain.auth.AuthUser
+import com.dong.remna.core.domain.billing.Billing
 import com.dong.remna.core.domain.library.SavedItemsRepository
+import com.dong.remna.core.domain.usage.UsageRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -13,6 +15,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /** What the session gate shows. See [RemnaSessionGate]. */
@@ -29,6 +32,10 @@ sealed interface SessionState {
  * The session as the gate needs it, and the one place that deletes a user's local data when their
  * session ends.
  *
+ * It also sends the Google Play purchases to the server once per signed-in session, with
+ * [Billing.restore]. A purchase can finish while the app is closed, or the answer of the server can
+ * be lost. The sync shows no message, and a failure only waits for the next session.
+ *
  * The delete is here and not in `AuthRepository.logOut()` for two reasons:
  *
  * - A session also ends when the server rejects the refresh token. No screen calls `logOut()`
@@ -43,7 +50,12 @@ constructor(
     auth: AuthRepository,
     private val savedItems: SavedItemsRepository,
     private val flowRepository: AnalysisFlowRepository,
+    private val usage: UsageRepository,
+    private val billing: Billing,
 ) : ViewModel() {
+
+    /** The user of the last purchase sync. It is above [state], so it exists before [state] collects. */
+    private var syncedUserId: String? = null
 
     /**
      * `onEach` runs before the value is published, and the next value waits for it. So the old
@@ -54,7 +66,10 @@ constructor(
      */
     val state: StateFlow<SessionState> = combine(auth.restored, auth.user, ::sessionStateOf)
         .distinctUntilChanged()
-        .onEach { state -> if (endsTheLastSession(state)) deleteLocalUserData() }
+        .onEach { state ->
+            if (endsTheLastSession(state)) deleteLocalUserData()
+            syncPurchasesOnce(state)
+        }
         .stateIn(viewModelScope, SharingStarted.Eagerly, SessionState.Loading)
 
     /** The user of the last [SessionState.SignedIn] this ViewModel saw. */
@@ -83,13 +98,33 @@ constructor(
     }
 
     /**
-     * The library list in memory, and the draft in DataStore with its cached screenshot.
+     * One sync for each new signed-in user. A refresh that publishes the same user again does not
+     * sync again. The result is not used: [Billing.restore] already loads the usage again, and a
+     * failure has no screen to show it.
+     */
+    private fun syncPurchasesOnce(state: SessionState) {
+        when (state) {
+            SessionState.Loading -> Unit
+
+            SessionState.SignedOut -> syncedUserId = null
+
+            is SessionState.SignedIn -> if (state.userId != syncedUserId) {
+                syncedUserId = state.userId
+                viewModelScope.launch { billing.restore() }
+            }
+        }
+    }
+
+    /**
+     * The library list and the scan usage in memory, and the draft in DataStore with its cached
+     * screenshot.
      *
      * It also runs on a start with no session. There is nothing to delete then, unless the
      * session ended while the app was not running, and that case needs it.
      */
     private suspend fun deleteLocalUserData() {
         savedItems.clear()
+        usage.clear()
         flowRepository.discardLocal()
     }
 }

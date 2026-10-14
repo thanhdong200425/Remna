@@ -1,8 +1,8 @@
 // The seven kinds of thing Remnas makes from a screenshot. The order is the order of the Android
 // intro (`IntroKind` in IntroScreen.kt). Every list of kinds on the page uses this order.
 //
-// The page shows all seven the same way. The FAQ answer says which ones work. Note is the one
-// this build cannot make yet.
+// The page shows all seven the same way. All seven work in the app since 2026-10-13, and the FAQ
+// answer says so.
 export const KINDS = [
   "event",
   "word",

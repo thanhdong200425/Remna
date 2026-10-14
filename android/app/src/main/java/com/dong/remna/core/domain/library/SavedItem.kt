@@ -157,13 +157,31 @@ sealed interface SavedItem {
     ) : SavedItem {
         override val kind: AnalysisKind get() = AnalysisKind.Reminder
     }
+
+    /**
+     * A saved note. It has a [text] or a link, and the server checks that. Every link has its
+     * scheme, `https://` when the screenshot gave none.
+     *
+     * Remnas does not know if the note is in a notes app: "Send to a notes app" only opens the
+     * share sheet. Deleting the note in Remnas is one call.
+     */
+    data class Note(
+        override val id: String,
+        val title: String?,
+        val text: String?,
+        val links: List<String>,
+        override val createdAt: Instant,
+        override val screenshot: ScreenshotAccess? = null,
+    ) : SavedItem {
+        override val kind: AnalysisKind get() = AnalysisKind.Note
+    }
 }
 
 /** A task or a reminder with [eventId] as its calendar event. Any other item comes back as it is. */
 fun SavedItem.withCalendarEvent(eventId: String?): SavedItem = when (this) {
     is SavedItem.Task -> copy(calendarEventId = eventId)
     is SavedItem.Reminder -> copy(calendarEventId = eventId)
-    is SavedItem.Event, is SavedItem.Word, is SavedItem.Place, is SavedItem.Contact -> this
+    is SavedItem.Event, is SavedItem.Word, is SavedItem.Place, is SavedItem.Contact, is SavedItem.Note -> this
 }
 
 /** The calendar event of a task or a reminder, or null for an item that has none. */
@@ -171,5 +189,5 @@ val SavedItem.calendarEventIdOrNull: String?
     get() = when (this) {
         is SavedItem.Task -> calendarEventId
         is SavedItem.Reminder -> calendarEventId
-        is SavedItem.Event, is SavedItem.Word, is SavedItem.Place, is SavedItem.Contact -> null
+        is SavedItem.Event, is SavedItem.Word, is SavedItem.Place, is SavedItem.Contact, is SavedItem.Note -> null
     }

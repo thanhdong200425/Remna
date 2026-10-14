@@ -12,6 +12,7 @@ import com.dong.remna.core.data.auth.PasswordBody
 import com.dong.remna.core.data.auth.PasswordResetBody
 import com.dong.remna.core.data.auth.RefreshBody
 import com.dong.remna.core.data.auth.SessionDto
+import com.dong.remna.core.data.auth.UpdateProfileBody
 import com.dong.remna.core.domain.auth.AuthErrorCodes
 import kotlinx.coroutines.CompletableDeferred
 import okhttp3.MediaType.Companion.toMediaType
@@ -44,6 +45,12 @@ class FakeAuthApi : AuthApi {
 
     /** This many `DELETE /me` calls answer `401 UNAUTHENTICATED` first. */
     var deleteUnauthenticatedLeft = 0
+
+    /** Thrown by every `PATCH /me`. */
+    var updateProfileFailure: Throwable? = null
+
+    /** The body of every `PATCH /me`. */
+    val profileUpdates = mutableListOf<UpdateProfileBody>()
 
     var refreshCalls = 0
     var meCalls = 0
@@ -102,6 +109,14 @@ class FakeAuthApi : AuthApi {
             throw meFailure ?: unauthenticated()
         }
         return session.user
+    }
+
+    /** Like the server: the user of the session, with the name of the body. */
+    override suspend fun updateProfile(authorization: String, body: UpdateProfileBody): AuthUserDto {
+        authorizationHeaders += authorization
+        profileUpdates += body
+        updateProfileFailure?.let { throw it }
+        return session.user.copy(displayName = body.displayName)
     }
 
     override suspend fun deleteAccount(authorization: String) {

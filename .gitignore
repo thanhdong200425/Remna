@@ -18,6 +18,9 @@ nestjs-backend/.runtime/
 *.pem
 *.key
 *.jks
+*.keystore
+# The Android upload key passwords (android/keystore.properties).
+keystore.properties
 *.p8
 *.p12
 *.mobileprovision

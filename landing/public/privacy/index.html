@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- A draft with open points. Remove this line and add the page to sitemap.xml after the review. -->
+    <meta name="robots" content="noindex" />
+    <title>Privacy policy – Remnas</title>
+    <meta name="description" content="Which data the Remnas Android app stores, how long it stays, and how to delete it." />
+    <link rel="canonical" href="https://remnas.app/privacy/" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <style>
+      * { box-sizing: border-box; }
+      html { background: #f3f5f8; }
+      body {
+        margin: 0;
+        padding: 24px 16px 48px;
+        background: #f3f5f8;
+        color: #384152;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        font-size: 16px;
+        line-height: 1.6;
+      }
+      main, nav, footer { max-width: 720px; margin: 0 auto; }
+      nav, footer { font-size: 14px; }
+      nav { padding: 0 4px 16px; }
+      footer { padding: 16px 4px 0; }
+      footer a { margin-right: 16px; }
+      main { background: #ffffff; border-radius: 16px; padding: 32px 28px; }
+      h1, h2 { color: #141a26; line-height: 1.25; }
+      h1 { margin: 0 0 8px; font-size: 30px; }
+      h2 { margin: 32px 0 8px; font-size: 20px; }
+      p { margin: 0 0 12px; }
+      ul { margin: 0 0 12px; padding-left: 22px; }
+      li { margin-bottom: 6px; }
+      a { color: #2c5293; }
+      .updated { font-size: 14px; }
+      mark { background: #fff1b8; color: #141a26; font-weight: 600; padding: 1px 4px; }
+      @media (max-width: 480px) {
+        main { padding: 24px 18px; }
+        h1 { font-size: 26px; }
+      }
+    </style>
+  </head>
+  <body>
+    <nav><a href="../">Back to the Remnas home page</a></nav>
+    <main>
+      <h1>Privacy policy</h1>
+      <p class="updated">Last updated: 14 October 2026</p>
+
+      <p>
+        Remnas is an Android app. You share a screenshot, and Remnas reads it and makes a draft:
+        an event, a word, a place, a contact, a task, a reminder or a note. This page says which
+        data Remnas stores and what happens to it.
+      </p>
+      <p>
+        Remnas is run by <mark>[TO DECIDE: legal name and address of the operator]</mark>.
+        Questions: <a href="mailto:contact@remnas.app">contact@remnas.app</a>.
+      </p>
+
+      <h2>Account data</h2>
+      <p>The server stores this for your account:</p>
+      <ul>
+        <li>Your email address, and the time it was verified.</li>
+        <li>
+          Your password as a hash (a one-way code made with argon2id), if you set a password. The
+          server does not store the password itself.
+        </li>
+        <li>Your Google account ID, if you sign in with Google.</li>
+        <li>Your display name, if you add one. It is optional.</li>
+        <li>Your plan: Free or Pro.</li>
+        <li>
+          One session per sign-in: a hash of the sign-in token, a random ID that the app creates,
+          and the dates of the session.
+        </li>
+      </ul>
+      <p>Other facts about sign-in:</p>
+      <ul>
+        <li>A session ends after 60 days without use. The server deletes ended sessions.</li>
+        <li>
+          When you choose a password, the server checks it against a public list of leaked
+          passwords (Have I Been Pwned). Only the first 5 characters of a hash of the password
+          leave the server.
+        </li>
+        <li>
+          The server uses your IP address and the random ID from the app to limit sign-in
+          attempts.
+        </li>
+        <li>
+          Sign-in codes are sent to your email address by our email provider, Resend.
+        </li>
+      </ul>
+
+      <h2>Screenshots and results</h2>
+      <ul>
+        <li>
+          Remnas gets a screenshot only when you share it with Remnas or pick it in the app. You
+          see a preview and confirm before the app uploads it.
+        </li>
+        <li>
+          The server sends the screenshot to the Gemini API of Google. Gemini reads the screenshot
+          and returns the draft.
+          <mark>[TO DECIDE: how long Google keeps the screenshot and how Google may use it, from the Gemini API terms]</mark>
+        </li>
+        <li>
+          The server stores the screenshot file, facts about the file (type, size, width, height
+          and a hash), and the draft that the AI made.
+        </li>
+        <li>
+          When you save a draft, the server stores the saved item: its kind and its fields, for
+          example the title and date of an event.
+        </li>
+        <li>
+          To open a saved screenshot, the app must be signed in to your account and must send a
+          one-time token from the server.
+        </li>
+      </ul>
+
+      <h2>How long screenshots and drafts stay</h2>
+      <ul>
+        <li>
+          A draft that you do not save expires after 24 hours. A server job runs every hour and
+          deletes expired drafts with their screenshots.
+        </li>
+        <li>When you reject a draft, the server deletes the draft and its screenshot.</li>
+        <li>
+          When Remnas finds nothing to save in a screenshot, the server deletes the uploaded
+          screenshot.
+        </li>
+        <li>
+          A saved item and its screenshot stay until you delete the item or your account.
+          <mark>[TO DECIDE: a time limit for saved screenshots, if any]</mark>
+        </li>
+        <li>
+          <mark>[TO DECIDE: how long server logs and database backups are kept]</mark>
+        </li>
+      </ul>
+
+      <h2>Scan counts and feedback</h2>
+      <ul>
+        <li>
+          The server counts your scans for each week. It uses the count for the limit of your
+          plan.
+        </li>
+        <li>
+          When you send a message from Help &amp; feedback, the server stores the message text,
+          the app version and the Android version.
+        </li>
+        <li>The server keeps both with your account. It deletes them when you delete the account.</li>
+      </ul>
+
+      <h2>Payments</h2>
+      <ul>
+        <li>Remnas Pro is sold through Google Play. Google Play processes the payment.</li>
+        <li>Remnas does not receive your card data.</li>
+        <li>
+          The server stores which plan your account has. For each purchase it also stores the
+          purchase token of Google Play, the plan (monthly or yearly), its state, the time the paid
+          period ends, and if it renews.
+        </li>
+      </ul>
+
+      <h2>Other apps on your phone</h2>
+      <p>
+        Remnas sends a saved item to another app on your phone, for example your calendar,
+        Contacts, Maps, AnkiDroid or a notes app. This hand-off happens on your device. After
+        that, the other app holds the data under its own rules.
+      </p>
+      <ul>
+        <li>
+          Calendar: Remnas asks for calendar permission. It reads the list of your calendars and
+          the events that it created. It does not read your other events.
+        </li>
+        <li>AnkiDroid: Remnas asks for permission to add cards to AnkiDroid.</li>
+        <li>
+          The server stores the ID of the calendar event or the Anki note that Remnas created, so
+          the app can find it again.
+        </li>
+      </ul>
+
+      <h2>Other companies that get data</h2>
+      <p>Today the service sends data to these companies:</p>
+      <ul>
+        <li>Google (Gemini API): the screenshot, to read it.</li>
+        <li>Google (Sign in with Google): used only if you choose this sign-in.</li>
+        <li>Google Play: your purchase of Remnas Pro.</li>
+        <li>The email provider: your email address and the sign-in code.</li>
+        <li>Have I Been Pwned: 5 characters of a password hash.</li>
+      </ul>
+      <ul>
+        <li>Amazon Web Services (AWS) hosts the server, in the United States.</li>
+        <li><mark>[TO DECIDE: analytics and crash reports in the app, if any]</mark></li>
+        <li><mark>[TO DECIDE: statement about selling or sharing data for advertising]</mark></li>
+      </ul>
+
+      <h2>Delete your data</h2>
+      <ul>
+        <li>Delete one item in the app. The server deletes the item, its result and its screenshot.</li>
+        <li>
+          Delete your account in the app: Profile → User settings → Delete account.
+        </li>
+        <li>
+          This deletes your account, sessions, screenshots, drafts, saved items, scan counts and
+          feedback messages from the server.
+        </li>
+        <li>
+          Data that Remnas already sent to other apps stays there. For example, events stay in
+          your calendar and cards stay in AnkiDroid.
+        </li>
+        <li>
+          You can also write to
+          <a href="mailto:contact@remnas.app">contact@remnas.app</a>.
+          <mark>[TO DECIDE: how an account is deleted on request without the app, and how fast]</mark>
+        </li>
+      </ul>
+
+      <h2>Your rights and age limit</h2>
+      <ul>
+        <li><mark>[TO DECIDE: user rights under the law that applies, and the governing law]</mark></li>
+        <li><mark>[TO DECIDE: minimum age to use Remnas]</mark></li>
+      </ul>
+
+      <h2>Changes to this policy</h2>
+      <p>
+        When this policy changes, this page shows the new text and a new date at the top.
+        <mark>[TO DECIDE: how users are told about important changes]</mark>
+      </p>
+
+      <h2>Contact</h2>
+      <p>
+        Write to <a href="mailto:contact@remnas.app">contact@remnas.app</a>. See also the
+        <a href="../terms/">Terms of use</a>.
+      </p>
+    </main>
+    <footer>
+      <a href="../">Home</a>
+      <a href="../terms/">Terms of use</a>
+      <a href="mailto:contact@remnas.app">contact@remnas.app</a>
+    </footer>
+  </body>
+</html>

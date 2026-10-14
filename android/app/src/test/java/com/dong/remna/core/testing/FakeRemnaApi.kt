@@ -5,6 +5,7 @@ import com.dong.remna.core.data.analysis.CalendarReserveResponseDto
 import com.dong.remna.core.data.analysis.ContactBodyDto
 import com.dong.remna.core.data.analysis.FinalizeCalendarDto
 import com.dong.remna.core.data.analysis.FinalizeEnvelopeDto
+import com.dong.remna.core.data.analysis.NoteBodyDto
 import com.dong.remna.core.data.analysis.PlaceBodyDto
 import com.dong.remna.core.data.analysis.ReminderBodyDto
 import com.dong.remna.core.data.analysis.ReservationDraftDto
@@ -15,10 +16,14 @@ import com.dong.remna.core.data.analysis.SwitchKindDto
 import com.dong.remna.core.data.analysis.TaskBodyDto
 import com.dong.remna.core.data.analysis.VocabularyCardDto
 import com.dong.remna.core.data.analysis.VocabularyDraftDto
+import com.dong.remna.core.data.billing.GooglePurchaseDto
+import com.dong.remna.core.data.billing.PurchasePlanDto
+import com.dong.remna.core.data.feedback.FeedbackDto
 import com.dong.remna.core.data.library.AnkiNoteLinkDto
 import com.dong.remna.core.data.library.CalendarEventLinkDto
 import com.dong.remna.core.data.library.SavedItemEnvelopeDto
 import com.dong.remna.core.data.network.RemnaApi
+import com.dong.remna.core.data.usage.ScanUsageDto
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
@@ -202,6 +207,20 @@ class FakeRemnaApi(private val journal: TestJournal? = null) : RemnaApi {
         return finalizeReminderResponse
     }
 
+    var finalizeNoteResponse: FinalizeEnvelopeDto = FinalizeEnvelopeDto(
+        outcome = "existing_item",
+        item = SavedItemRefDto(id = "note-1"),
+    )
+    var finalizeNoteFailure: Throwable? = null
+    val finalizedNotes = mutableListOf<NoteBodyDto>()
+
+    override suspend fun finalizeNote(analysisId: String, body: NoteBodyDto): FinalizeEnvelopeDto {
+        journal?.record("finalizeNote")
+        finalizedNotes += body
+        finalizeNoteFailure?.let { throw it }
+        return finalizeNoteResponse
+    }
+
     // The library. The list defaults to empty, which is a fresh install.
 
     var itemList: List<SavedItemEnvelopeDto> = emptyList()
@@ -258,6 +277,53 @@ class FakeRemnaApi(private val journal: TestJournal? = null) : RemnaApi {
         journal?.record("linkCalendarEvent")
         linkedCalendarEvents += id to body.eventId
         linkCalendarEventFailure?.let { throw it }
+    }
+
+    // Scan usage and feedback.
+
+    var usageResponse: ScanUsageDto = ScanUsageDto(
+        plan = "free",
+        used = 1,
+        limit = 3,
+        resetsAt = "2026-10-19T00:00:00.000Z",
+    )
+    var usageFailure: Throwable? = null
+
+    /** When set, [usage] waits for it. For a usage request that is still on the way. */
+    var usageGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    var usageCalls = 0
+
+    override suspend fun usage(): ScanUsageDto {
+        journal?.record("usage")
+        usageCalls++
+        val answer = usageResponse
+        usageGate?.await()
+        usageFailure?.let { throw it }
+        return answer
+    }
+
+    var feedbackFailure: Throwable? = null
+    val sentFeedback = mutableListOf<FeedbackDto>()
+
+    override suspend fun sendFeedback(body: FeedbackDto) {
+        sentFeedback += body
+        feedbackFailure?.let { throw it }
+    }
+
+    // Google Play purchases.
+
+    /** The answer for a token with no entry in [purchaseFailures]. */
+    var purchasePlan = "pro"
+
+    /** A failure per purchase token. */
+    val purchaseFailures = mutableMapOf<String, Throwable>()
+    val registeredPurchases = mutableListOf<String>()
+
+    override suspend fun registerGooglePurchase(body: GooglePurchaseDto): PurchasePlanDto {
+        journal?.record("registerGooglePurchase")
+        registeredPurchases += body.purchaseToken
+        purchaseFailures[body.purchaseToken]?.let { throw it }
+        return PurchasePlanDto(purchasePlan)
     }
 
     private fun notFound(code: String): HttpException =

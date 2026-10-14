@@ -3,6 +3,7 @@ package com.dong.remna.core.domain.analysis
 import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.domain.contact.ContactCard
 import com.dong.remna.core.domain.contact.ContactDraft
+import com.dong.remna.core.domain.note.NoteDraft
 import com.dong.remna.core.domain.place.PlaceCard
 import com.dong.remna.core.domain.place.PlaceDraft
 import com.dong.remna.core.domain.vocabulary.VocabularyCard
@@ -46,6 +47,25 @@ class ResumePointTest {
     fun `a calendar analysis resumes at the draft form`() {
         val flow = PersistedFlow(pendingScreenshot = screenshot, analysis = calendar)
         assertEquals(ResumePoint.Draft, resumePointOf(flow))
+    }
+
+    @Test
+    fun `a note analysis resumes at the note review`() {
+        val note = DraftAnalysis.Note(
+            analysisId = "analysis-9",
+            expiresAt = "2026-09-10T00:00:00.000Z",
+            draft = NoteDraft(text = "Wi-Fi: lumen2026"),
+        )
+
+        assertEquals(
+            ResumePoint.ReviewNote,
+            resumePointOf(PersistedFlow(pendingScreenshot = screenshot, analysis = note)),
+        )
+        // A switch with no answer yet comes first for every kind.
+        assertEquals(
+            ResumePoint.SwitchKind,
+            resumePointOf(PersistedFlow(analysis = note, pendingKindSwitch = AnalysisKind.Calendar)),
+        )
     }
 
     /** A place draft has one screen. The chosen place and the edits are inside the draft. */

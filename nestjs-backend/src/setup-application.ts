@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
 export function isSwaggerEnabled(nodeEnvironment: string): boolean {
@@ -8,8 +9,13 @@ export function isSwaggerEnabled(nodeEnvironment: string): boolean {
 export function configureApplication(
   app: INestApplication,
   nodeEnvironment: string,
+  trustProxy?: string,
 ): void {
   app.setGlobalPrefix('api');
+  // Behind a proxy, `req.ip` is the IP of the proxy unless Express trusts it.
+  if (trustProxy) {
+    (app as NestExpressApplication).set('trust proxy', trustProxy);
+  }
   app.enableShutdownHooks();
 
   if (!isSwaggerEnabled(nodeEnvironment)) {

@@ -30,6 +30,9 @@ const calendarPayload = {
   contacts: [],
   tasks: [],
   reminders: [],
+  noteTitle: null,
+  noteText: null,
+  noteLinks: [],
 };
 
 const candidate = {
@@ -101,6 +104,33 @@ describe('agentExtractionSchema', () => {
         ],
       }).success,
     ).toBe(true);
+  });
+
+  // The agent may return more text than a note keeps. `NoteDraftService` cuts
+  // it, so the schema must not refuse it.
+  it('accepts a note payload, also with a text longer than a note keeps', () => {
+    const note = {
+      ...calendarPayload,
+      title: null,
+      startDate: null,
+      startTime: null,
+      kind: 'note',
+      noteTitle: 'Overnight oats',
+      noteLinks: ['example.com/overnight-oats'],
+    };
+
+    expect(
+      agentExtractionSchema.safeParse({ ...note, noteText: '½ cup oats' })
+        .success,
+    ).toBe(true);
+    expect(
+      agentExtractionSchema.safeParse({ ...note, noteText: 'a'.repeat(6_000) })
+        .success,
+    ).toBe(true);
+    expect(
+      agentExtractionSchema.safeParse({ ...note, noteLinks: undefined })
+        .success,
+    ).toBe(false);
   });
 
   it('caps places and contacts at five, and phones at three', () => {

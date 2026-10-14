@@ -42,6 +42,9 @@ const extraction = (
   contacts: [],
   tasks: [],
   reminders: [reminder],
+  noteTitle: null,
+  noteText: null,
+  noteLinks: [],
   ...overrides,
 });
 

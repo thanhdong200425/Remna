@@ -55,6 +55,14 @@ internal fun HandOff.intents(): List<Intent> = when (this) {
             null,
         ),
     )
+
+    // `BROWSABLE` asks for an app that takes a link from outside, which is a browser or the app
+    // of that website. The link is a web link: `openLinkOf` makes no other kind.
+    is HandOff.OpenLink -> listOf(
+        Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
 }
 
 /** The three places the form has for a phone, and for an email. A fourth value has no place. */

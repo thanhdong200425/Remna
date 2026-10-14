@@ -10,6 +10,7 @@ import type { ValidatedImage } from '../src/analysis/image-validator.service';
 import { KindSwitchService } from '../src/analysis/kind-switch.service';
 import { AnalysisKind, AnalysisStatus } from '../src/generated/prisma/client';
 import { KindRegistry } from '../src/items/kind-registry';
+import { ScanUsageService } from '../src/usage/scan-usage.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 const draft = {
@@ -389,6 +390,62 @@ describe('Analysis persistence (integration)', () => {
     });
   });
 
+  // Step 5 added one enum value, with the same reason for these tests.
+  describe('note items', () => {
+    // Invented values. The domain is example.com.
+    const oats = {
+      title: 'Overnight oats',
+      text: '½ cup oats\n½ cup milk 😀',
+      links: ['https://example.com/overnight-oats'],
+    };
+
+    async function finalize(body: unknown) {
+      const analysis = await createVocabularyAnalysis({
+        kind: AnalysisKind.NOTE,
+      });
+      const handler = app.get(KindRegistry).forKind(AnalysisKind.NOTE);
+      const item = await repository.finalizeItem({
+        analysisId: analysis.id,
+        kind: AnalysisKind.NOTE,
+        ...handler.buildItem(analysis, body),
+      });
+      return { handler, item };
+    }
+
+    // The text keeps its line break and its emoji through the JSON column.
+    it('stores and reads a note item', async () => {
+      const { handler, item } = await finalize(oats);
+
+      const stored = await repository.findItem(owner, item.id);
+
+      expect(stored?.kind).toBe(AnalysisKind.NOTE);
+      expect(stored?.externalId).toBeNull();
+      expect(stored && handler.itemFields(stored)).toEqual(oats);
+    });
+
+    it('stores a link with no scheme as an https link', async () => {
+      const { handler, item } = await finalize({
+        title: null,
+        text: null,
+        links: ['example.com/a'],
+      });
+
+      const stored = await repository.findItem(owner, item.id);
+
+      expect(stored && handler.itemFields(stored)).toEqual({
+        title: null,
+        text: null,
+        links: ['https://example.com/a'],
+      });
+    });
+
+    it('does not show a note to another user', async () => {
+      const { item } = await finalize(oats);
+
+      await expect(repository.findItem(other, item.id)).resolves.toBeNull();
+    });
+  });
+
   describe('kind switch', () => {
     const eventDraft = { title: 'Team planning' };
 
@@ -699,6 +756,9 @@ describe('Analysis persistence (integration)', () => {
         contacts: [],
         tasks: [],
         reminders: [],
+        noteTitle: null,
+        noteText: null,
+        noteLinks: [],
       } as unknown as AgentExtraction;
       // The agent answers only when the test lets it, so every request below
       // is in flight at the same time.
@@ -716,6 +776,7 @@ describe('Analysis persistence (integration)', () => {
         repository,
         storage as unknown as ImageStorageService,
         kinds,
+        app.get(ScanUsageService),
         agent as unknown as LangChainAnalysisAgent,
       );
       const target = kinds.forKind(AnalysisKind.CALENDAR);

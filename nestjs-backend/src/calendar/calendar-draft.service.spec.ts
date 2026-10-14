@@ -29,6 +29,9 @@ const completeExtraction = (
   contacts: [],
   tasks: [],
   reminders: [],
+  noteTitle: null,
+  noteText: null,
+  noteLinks: [],
   ...overrides,
 });
 

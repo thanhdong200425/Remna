@@ -1,0 +1,17 @@
+# Caddy in front of the Remnas API on the staging server.
+# Caddy gets and renews the HTTPS certificate by itself.
+# Copy to /etc/caddy/Caddyfile, then: sudo systemctl reload caddy
+
+staging.remnas.app {
+	# A screenshot can be 10 MB. The form around it adds a little.
+	request_body {
+		max_size 12MB
+	}
+
+	reverse_proxy 127.0.0.1:3001 {
+		transport http {
+			# POST /api/analyses can take about 125 s (2 AI attempts of 60 s).
+			response_header_timeout 150s
+		}
+	}
+}

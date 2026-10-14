@@ -55,8 +55,8 @@ import kotlinx.coroutines.launch
 /**
  * The seven kinds the intro shows, in order, each with the app its result goes to.
  *
- * The intro names every kind, including the note, which this build cannot make yet. The reminder
- * was added on 2026-10-12. The sample picker is different: it lists only the kinds that work.
+ * The intro names every kind. The reminder was added on 2026-10-12, and the note works since
+ * step 5 (2026-10-13). The sample picker is different: it lists only the kinds that have a sample.
  */
 internal enum class IntroKind(val sticker: KindSticker, @StringRes val label: Int, @StringRes val goesTo: Int) {
     Event(KindSticker.Event, R.string.intro_kind_event, R.string.intro_to_calendar),

@@ -9,11 +9,13 @@ import com.dong.remna.core.domain.analysis.DraftAnalysis
 import com.dong.remna.core.domain.analysis.PersistedFlow
 import com.dong.remna.core.domain.analysis.ScreenshotSource
 import com.dong.remna.core.domain.analysis.VocabularySelection
+import com.dong.remna.core.domain.analysis.isScanLimitReached
 import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.domain.calendar.ConfirmOutcome
 import com.dong.remna.core.domain.calendar.PruneResult
 import com.dong.remna.core.domain.contact.ContactCard
 import com.dong.remna.core.domain.contact.ContactDraft
+import com.dong.remna.core.domain.note.NoteDraft
 import com.dong.remna.core.domain.place.PlaceCard
 import com.dong.remna.core.domain.place.PlaceDraft
 import com.dong.remna.core.domain.reminder.ReminderCard
@@ -115,6 +117,10 @@ class FakeAnalysisFlowRepository(initial: PersistedFlow = PersistedFlow()) : Ana
             ?: AppResult.Failure(DomainError.Unknown(IllegalStateException("No switch result was scripted.")))
         if (result is AppResult.Success) {
             flow.value = flow.value.copy(analysis = result.data, vocabularySelection = null, pendingKindSwitch = null)
+        }
+        // Like the real repository: a blocked switch is not pending any more.
+        if (result is AppResult.Failure && result.error.isScanLimitReached) {
+            flow.value = flow.value.copy(pendingKindSwitch = null)
         }
         return result
     }
@@ -231,6 +237,27 @@ class FakeAnalysisFlowRepository(initial: PersistedFlow = PersistedFlow()) : Ana
     override suspend fun confirmReminder(card: ReminderCard): AppResult<String> {
         confirmedReminders += card
         return confirmReminderResult
+    }
+
+    // Note.
+
+    var confirmNoteResult: AppResult<String> = AppResult.Success("note-1")
+    val persistedNoteDrafts = mutableListOf<NoteDraft>()
+    val confirmedNotes = mutableListOf<NoteDraft>()
+
+    override suspend fun updateNoteDraft(draft: NoteDraft): AppResult<Unit> {
+        persistedNoteDrafts += draft
+        val analysis = flow.value.analysis as? DraftAnalysis.Note ?: return AppResult.Success(Unit)
+        flow.value = flow.value.copy(
+            analysis = analysis.copy(draft = draft),
+            draftEdited = flow.value.draftEdited || draft != analysis.draft,
+        )
+        return AppResult.Success(Unit)
+    }
+
+    override suspend fun confirmNote(draft: NoteDraft): AppResult<String> {
+        confirmedNotes += draft
+        return confirmNoteResult
     }
 
     override suspend fun pruneExpiredFlow(): AppResult<PruneResult> {

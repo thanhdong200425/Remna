@@ -5,6 +5,7 @@ import com.dong.remna.core.data.analysis.CalendarReserveResponseDto
 import com.dong.remna.core.data.analysis.ContactBodyDto
 import com.dong.remna.core.data.analysis.FinalizeCalendarDto
 import com.dong.remna.core.data.analysis.FinalizeEnvelopeDto
+import com.dong.remna.core.data.analysis.NoteBodyDto
 import com.dong.remna.core.data.analysis.PlaceBodyDto
 import com.dong.remna.core.data.analysis.ReminderBodyDto
 import com.dong.remna.core.data.analysis.ReservationDraftDto
@@ -13,9 +14,13 @@ import com.dong.remna.core.data.analysis.SelectionResponseDto
 import com.dong.remna.core.data.analysis.SwitchKindDto
 import com.dong.remna.core.data.analysis.TaskBodyDto
 import com.dong.remna.core.data.analysis.VocabularyCardDto
+import com.dong.remna.core.data.billing.GooglePurchaseDto
+import com.dong.remna.core.data.billing.PurchasePlanDto
+import com.dong.remna.core.data.feedback.FeedbackDto
 import com.dong.remna.core.data.library.AnkiNoteLinkDto
 import com.dong.remna.core.data.library.CalendarEventLinkDto
 import com.dong.remna.core.data.library.SavedItemEnvelopeDto
+import com.dong.remna.core.data.usage.ScanUsageDto
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import retrofit2.http.Body
@@ -59,6 +64,9 @@ interface RemnaApi {
      * [idempotencyKey] must be a UUID; the backend rejects anything else with
      * `INVALID_IDEMPOTENCY_KEY`. Reusing one with the same bytes returns the existing analysis
      * instead of paying for a second model call.
+     *
+     * A user with no scan left this week gets 429 `SCAN_LIMIT_REACHED`. The server saves nothing
+     * then.
      */
     @Multipart
     @POST("analyses")
@@ -133,6 +141,9 @@ interface RemnaApi {
      * Asking for the kind the draft is already on changes nothing and answers that draft, which is
      * what makes it safe to send again after a lost response. A screenshot with nothing of the kind
      * is 422 `KIND_NOT_FOUND`, and the draft on the server stays as it was.
+     *
+     * A switch that needs the model costs a scan. With no scan left it is 429
+     * `SCAN_LIMIT_REACHED`, and the draft on the server stays as it was.
      */
     @POST("analyses/{id}/kind")
     suspend fun switchKind(@Path("id") analysisId: String, @Body body: SwitchKindDto): AnalyzeResponseDto
@@ -174,6 +185,13 @@ interface RemnaApi {
     /** Confirms a reminder draft, like [finalizeTask]. */
     @POST("analyses/{id}/finalize")
     suspend fun finalizeReminder(@Path("id") analysisId: String, @Body body: ReminderBodyDto): FinalizeEnvelopeDto
+
+    /**
+     * Confirms a note draft, like [finalizePlace]. A link the server refuses comes back in
+     * `fieldErrors` under the number of its row, for example `links.1`.
+     */
+    @POST("analyses/{id}/finalize")
+    suspend fun finalizeNote(@Path("id") analysisId: String, @Body body: NoteBodyDto): FinalizeEnvelopeDto
 
     /**
      * `GET /items` — the library, every kind in one call.
@@ -232,4 +250,32 @@ interface RemnaApi {
      */
     @PUT("items/{id}/calendar-event")
     suspend fun linkCalendarEvent(@Path("id") id: String, @Body body: CalendarEventLinkDto)
+
+    /**
+     * `GET /me/usage` — the plan, and the scans of this week: `{plan, used, limit, resetsAt}`.
+     * `resetsAt` is the next Monday 00:00 UTC.
+     */
+    @GET("me/usage")
+    suspend fun usage(): ScanUsageDto
+
+    /**
+     * `POST /feedback` — a message from the Help & feedback screen. Answers 204 with no body.
+     *
+     * A message that is empty or longer than 2,000 characters is 400 `INVALID_FEEDBACK` with
+     * `fieldErrors.message`. More than 5 messages in 24 hours is 429 `RATE_LIMITED`.
+     */
+    @POST("feedback")
+    suspend fun sendFeedback(@Body body: FeedbackDto)
+
+    /**
+     * `POST /billing/google/purchases` — a Google Play purchase token. The answer is the plan of
+     * the user after the server checked the purchase with Google: `{plan}`.
+     *
+     * Idempotent: the same token can be sent again. 400 `INVALID_PURCHASE` for a token Google does
+     * not know. 409 `PURCHASE_OF_ANOTHER_ACCOUNT` when the purchase belongs to another user. 409
+     * `PURCHASE_PENDING` while Google has not finished the payment. 503 `BILLING_UNAVAILABLE` when
+     * the server cannot reach Google.
+     */
+    @POST("billing/google/purchases")
+    suspend fun registerGooglePurchase(@Body body: GooglePurchaseDto): PurchasePlanDto
 }

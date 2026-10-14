@@ -1,16 +1,24 @@
 package com.dong.remna.navigation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -24,6 +32,8 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.dong.remna.R
+import com.dong.remna.core.common.LibraryFilter
+import com.dong.remna.core.designsystem.components.RemnaFloatingNavBar
 import com.dong.remna.core.designsystem.components.RemnaNavTab
 import com.dong.remna.core.designsystem.theme.RemnaColors
 import com.dong.remna.core.domain.analysis.AnalysisKind
@@ -36,6 +46,7 @@ import com.dong.remna.feature.draft.ui.FlowMaintenanceViewModel
 import com.dong.remna.feature.draft.ui.navigation.ChooseWord
 import com.dong.remna.feature.draft.ui.navigation.Draft
 import com.dong.remna.feature.draft.ui.navigation.ReviewContact
+import com.dong.remna.feature.draft.ui.navigation.ReviewNote
 import com.dong.remna.feature.draft.ui.navigation.ReviewPlace
 import com.dong.remna.feature.draft.ui.navigation.ReviewReminder
 import com.dong.remna.feature.draft.ui.navigation.ReviewTask
@@ -59,8 +70,17 @@ import com.dong.remna.feature.onboarding.ui.navigation.DemoResult
 import com.dong.remna.feature.onboarding.ui.navigation.SamplePicker
 import com.dong.remna.feature.onboarding.ui.navigation.ShareGuide
 import com.dong.remna.feature.onboarding.ui.navigation.onboardingEntries
+import com.dong.remna.feature.profile.ui.navigation.Feedback
 import com.dong.remna.feature.profile.ui.navigation.Profile
+import com.dong.remna.feature.profile.ui.navigation.UserSettings
 import com.dong.remna.feature.profile.ui.navigation.profileEntries
+import com.dong.remna.feature.subscription.ui.ScanLimitCause
+import com.dong.remna.feature.subscription.ui.ScanLimitSheet
+import com.dong.remna.feature.subscription.ui.navigation.Paywall
+import com.dong.remna.feature.subscription.ui.navigation.subscriptionEntries
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
 
 /**
@@ -85,6 +105,14 @@ import kotlinx.coroutines.launch
  * The snackbar host lives here for a related reason: everything it reports happens as a screen is
  * being left. "Event saved to Personal" belongs to a draft screen that has already gone, so a host
  * owned by any one screen would be torn down before it could show anything.
+ *
+ * The nav bar is drawn here too, once, above the screens (since 2026-10-13). A tap on a tab
+ * animates the bar from the old tab to the new one, and that needs a bar that stays on screen
+ * while the screen under it changes. See [TabNavBar].
+ *
+ * The limit sheet is here for the same reason as the intake dialogs: one host serves the two
+ * screens that can use up the last scan, Preview and the kind switch. After a blocked switch the
+ * switch screen has already gone when the sheet shows.
  *
  * @param sharedScreenshot the oldest unhandled Share Sheet payload, or null.
  * @param onSharedScreenshotHandled called once [sharedScreenshot] has been passed to intake, so the
@@ -154,7 +182,14 @@ private fun RemnaNavHost(
     val noContactFound = stringResource(R.string.switch_kind_not_found_contact)
     val noTaskFound = stringResource(R.string.switch_kind_not_found_task)
     val noReminderFound = stringResource(R.string.switch_kind_not_found_reminder)
+    val noNoteFound = stringResource(R.string.switch_kind_not_found_note)
     val draftExpired = stringResource(R.string.switch_kind_expired)
+    val nameSaved = stringResource(R.string.settings_name_saved)
+    val feedbackSent = stringResource(R.string.feedback_sent)
+    val proPurchased = stringResource(R.string.paywall_purchased)
+
+    // Not null while the limit sheet shows. Saved, so the sheet is still there after a rotation.
+    var scanLimit by rememberSaveable { mutableStateOf<ScanLimitCause?>(null) }
 
     LaunchedEffect(maintenanceViewModel) {
         maintenanceViewModel.messages.collect { message ->
@@ -207,10 +242,14 @@ private fun RemnaNavHost(
         }
     }
 
+    // The screens are what the glass nav bar blurs. The bar is next to NavDisplay in the Box and
+    // not inside it, because Haze cannot blur a source that contains its own effect.
+    val hazeState = rememberHazeState()
+
     Box(modifier = modifier.fillMaxSize()) {
         NavDisplay(
             backStack = backStack,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().hazeSource(hazeState),
             onBack = goBack,
             // Only these two are public API in Nav3 1.1.6 — the scene-setup decorator is internal and
             // NavDisplay installs it itself, so listing it here does not compile.
@@ -224,10 +263,10 @@ private fun RemnaNavHost(
                 libraryEntries(
                     // Search is Library with its search field focused — `/library?focus=search`.
                     onSearchClick = { backStack.openOnHome(Library(focusSearch = true)) },
-                    onTabClick = { tab -> backStack.openTab(tab) },
                     onChooseScreenshotClick = chooseScreenshot,
                     onResumeClick = { resumePoint -> backStack.add(resumePoint.destination()) },
                     onItemClick = { item -> backStack.add(item.destination()) },
+                    onFilterClick = { filter -> backStack.openLibrary(filter) },
                     onBack = { backStack.removeLastOrNull() },
                     // The item no longer exists, so its screen cannot stay on the stack. Expo does
                     // `router.replace("/")` here, which lands Home with nothing behind it.
@@ -240,11 +279,28 @@ private fun RemnaNavHost(
                         }
                     },
                 )
-                // Sign out and Delete account navigate nowhere. Both end the session, and
-                // RemnaSessionGate then replaces this whole display with the Sign in screen.
+                // Sign out and Delete account (on User settings) navigate nowhere. Both end the
+                // session, and RemnaSessionGate then replaces this whole display with the Sign in
+                // screen.
                 profileEntries(
-                    onTabClick = { tab -> backStack.openTab(tab) },
-                    onChooseScreenshotClick = chooseScreenshot,
+                    onBack = { backStack.removeLastOrNull() },
+                    onOpenSettings = { backStack.addOnce(UserSettings) },
+                    onOpenFeedback = { backStack.addOnce(Feedback) },
+                    onOpenPaywall = { backStack.addOnce(Paywall) },
+                    onNameSaved = { scope.launch { snackbarHostState.showSnackbar(nameSaved) } },
+                    onFeedbackSent = {
+                        backStack.removeTop(Feedback)
+                        scope.launch { snackbarHostState.showSnackbar(feedbackSent) }
+                    },
+                )
+                subscriptionEntries(
+                    onClose = { backStack.removeLastOrNull() },
+                    // Back to the screen that opened the paywall: the Profile tab, Preview or a
+                    // draft. On Preview the user can now tap Analyze again.
+                    onPurchased = {
+                        backStack.removeTop(Paywall)
+                        scope.launch { snackbarHostState.showSnackbar(proPurchased) }
+                    },
                 )
                 intakeEntries(
                     onOpenDraft = { kind -> backStack.replaceTop(kind.draftDestination()) },
@@ -254,6 +310,8 @@ private fun RemnaNavHost(
                     onGoHome = { backStack.popToHome() },
                     onChooseAnotherScreenshot = chooseScreenshot,
                     onSampleFinished = finishSample,
+                    // Preview stays under the sheet, with the screenshot still on the phone.
+                    onScanLimitReached = { scanLimit = ScanLimitCause.Screenshot },
                 )
                 draftEntries(
                     onSaved = { itemId, calendarTitle ->
@@ -296,8 +354,14 @@ private fun RemnaNavHost(
                             AnalysisKind.Contact -> noContactFound
                             AnalysisKind.Task -> noTaskFound
                             AnalysisKind.Reminder -> noReminderFound
+                            AnalysisKind.Note -> noNoteFound
                         }
                         scope.launch { snackbarHostState.showSnackbar(message) }
+                    },
+                    // The server did not switch, so the draft the user had is the one to show.
+                    onKindSwitchBlocked = { backTo ->
+                        backStack.replaceTop(backTo.draftDestination())
+                        scanLimit = ScanLimitCause.KindSwitch
                     },
                     onDraftExpired = {
                         backStack.popToHome()
@@ -320,6 +384,8 @@ private fun RemnaNavHost(
             },
         )
 
+        TabNavBar(backStack = backStack, hazeState = hazeState, onScanClick = chooseScreenshot)
+
         IntakeDialogs(
             uiState = intakeState,
             onConfirmReplace = intakeViewModel::confirmReplace,
@@ -327,11 +393,66 @@ private fun RemnaNavHost(
             onDismissError = intakeViewModel::dismissError,
         )
 
+        scanLimit?.let { cause ->
+            ScanLimitSheet(
+                cause = cause,
+                onSeePro = {
+                    scanLimit = null
+                    backStack.addOnce(Paywall)
+                },
+                onDismiss = { scanLimit = null },
+            )
+        }
+
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
         )
     }
+}
+
+/**
+ * The nav bar, above every screen. It shows only while the screen on top is a tab.
+ *
+ * It is one bar for the three tabs, so it stays in the composition when the tab changes. That is
+ * what lets `RemnaFloatingNavBar` animate from the old tab to the new one. A bar inside each
+ * screen would be a new bar on every tab change, with nothing to animate from.
+ *
+ * Not private, so `TabNavBarTest` can draw it over a back stack.
+ */
+@Composable
+internal fun BoxScope.TabNavBar(backStack: NavBackStack<NavKey>, hazeState: HazeState, onScanClick: () -> Unit) {
+    val tab = backStack.lastOrNull()?.navTab()
+    // The bar fades out when a screen with no bar opens. It still needs a tab to draw during the
+    // fade, so this keeps the last one.
+    var lastTab by remember { mutableStateOf(RemnaNavTab.Home) }
+    SideEffect { if (tab != null) lastTab = tab }
+
+    AnimatedVisibility(
+        visible = tab != null,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = Modifier.align(Alignment.BottomCenter),
+    ) {
+        RemnaFloatingNavBar(
+            active = tab ?: lastTab,
+            onTabClick = { backStack.openTab(it) },
+            onScanClick = onScanClick,
+            hazeState = hazeState,
+        )
+    }
+}
+
+/**
+ * The tab a destination belongs to, or null for a screen with no nav bar.
+ *
+ * Not private, so `TabBackStackTest` can call it.
+ */
+internal fun NavKey.navTab(): RemnaNavTab? = when (this) {
+    Home -> RemnaNavTab.Home
+    is Library -> RemnaNavTab.Library
+    Profile -> RemnaNavTab.Profile
+    else -> null
 }
 
 /**
@@ -347,6 +468,7 @@ private fun ResumePoint.destination(): NavKey = when (this) {
     ResumePoint.ReviewContact -> ReviewContact
     ResumePoint.ReviewTask -> ReviewTask
     ResumePoint.ReviewReminder -> ReviewReminder
+    ResumePoint.ReviewNote -> ReviewNote
     ResumePoint.SwitchKind -> SwitchKind
     ResumePoint.Preview, ResumePoint.None -> Preview
 }
@@ -363,6 +485,7 @@ private fun AnalysisKind.draftDestination(): NavKey = when (this) {
     AnalysisKind.Contact -> ReviewContact
     AnalysisKind.Task -> ReviewTask
     AnalysisKind.Reminder -> ReviewReminder
+    AnalysisKind.Note -> ReviewNote
 }
 
 /**
@@ -396,6 +519,27 @@ internal fun NavBackStack<NavKey>.openTab(tab: RemnaNavTab) = when (tab) {
     RemnaNavTab.Home -> popToHome()
     RemnaNavTab.Library -> openOnHome(Library(focusSearch = false))
     RemnaNavTab.Profile -> openOnHome(Profile)
+}
+
+/**
+ * A Library tile of Home: the list, with the chip of that tile chosen. It sits directly on Home
+ * like the Library tab, and the "All" tile opens the same key as that tab.
+ *
+ * Not private, so `TabBackStackTest` can call it.
+ */
+internal fun NavBackStack<NavKey>.openLibrary(filter: LibraryFilter) = openOnHome(Library(filter = filter))
+
+/** Opens [destination] on top. A second tap on the same row or button does not open it twice. */
+private fun NavBackStack<NavKey>.addOnce(destination: NavKey) {
+    if (lastOrNull() != destination) add(destination)
+}
+
+/**
+ * Removes [destination] when it is the screen on top. An event of a screen can arrive after the
+ * user already left it with Back, and then the screen under it must stay.
+ */
+private fun NavBackStack<NavKey>.removeTop(destination: NavKey) {
+    if (lastOrNull() == destination) removeAt(lastIndex)
 }
 
 /**

@@ -48,6 +48,30 @@ class HandOffLauncherTest {
         )
     }
 
+    /** The user picks the app each time, so the intent is the chooser with the text inside. */
+    @Test
+    fun theShareIntentIsAChooserWithThePlainText() {
+        val chooser = HandOff.ShareText("Overnight oats\n\n½ cup oats").intents().single()
+
+        assertEquals(Intent.ACTION_CHOOSER, chooser.action)
+        @Suppress("DEPRECATION")
+        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        assertEquals(Intent.ACTION_SEND, send?.action)
+        assertEquals("text/plain", send?.type)
+        assertEquals("Overnight oats\n\n½ cup oats", send?.getStringExtra(Intent.EXTRA_TEXT))
+    }
+
+    /** `BROWSABLE` asks for a browser, or the app of that website. It opens as its own task. */
+    @Test
+    fun theLinkIntentViewsTheWebLinkInABrowser() {
+        val intent = HandOff.OpenLink("https://example.com/overnight-oats").intents().single()
+
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals("https://example.com/overnight-oats", intent.dataString)
+        assertTrue(intent.hasCategory(Intent.CATEGORY_BROWSABLE))
+        assertTrue(intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+    }
+
     /** Invented values. The phone numbers are not real, and the domain is example.com. */
     private val anna = HandOff.NewContact(
         name = "Anna Tran",

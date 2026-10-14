@@ -9,6 +9,7 @@ import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.analysis.AnalyzeOutcome
 import com.dong.remna.core.domain.analysis.SampleKind
 import com.dong.remna.core.domain.analysis.isNothingToExtract
+import com.dong.remna.core.domain.analysis.isScanLimitReached
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -52,6 +53,12 @@ sealed interface PreviewEvent {
      * is no draft to review, so the demo goes on to the share guide.
      */
     data class SampleAlreadySaved(val kind: AnalysisKind) : PreviewEvent
+
+    /**
+     * The user has no scan left this week. Preview stays, and the host shows the limit sheet over
+     * it. Not an error on the screen: Retry would get the same answer.
+     */
+    data object ScanLimitReached : PreviewEvent
 }
 
 @HiltViewModel
@@ -91,12 +98,16 @@ constructor(private val repository: AnalysisFlowRepository) : ViewModel() {
                     _events.send(result.data.toEvent(isSample))
                 }
 
-                is AppResult.Failure -> _uiState.update {
-                    if (result.error.isNothingToExtract) {
-                        it.copy(analyzing = false, nothingFound = result.error)
-                    } else {
-                        it.copy(analyzing = false, error = result.error)
+                is AppResult.Failure -> when {
+                    result.error.isScanLimitReached -> {
+                        _uiState.update { it.copy(analyzing = false) }
+                        _events.send(PreviewEvent.ScanLimitReached)
                     }
+
+                    result.error.isNothingToExtract ->
+                        _uiState.update { it.copy(analyzing = false, nothingFound = result.error) }
+
+                    else -> _uiState.update { it.copy(analyzing = false, error = result.error) }
                 }
             }
         }

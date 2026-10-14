@@ -22,6 +22,7 @@ import { AuthRepository } from './auth.repository';
 import { AuthService } from './auth.service';
 import { BreachedPasswordChecker } from './breached-password.checker';
 import { ConsoleEmailSender, EmailSender } from './email-sender';
+import { ResendEmailSender } from './resend-email-sender';
 import { GoogleIdTokenVerifier } from './google-id-token.verifier';
 import { MeController } from './me.controller';
 import { PasswordService } from './password.service';
@@ -62,8 +63,14 @@ import { PasswordService } from './password.service';
     BreachedPasswordChecker,
     GoogleIdTokenVerifier,
     PasswordService,
-    // EMAIL_TRANSPORT only allows `console` until a provider is chosen.
-    { provide: EmailSender, useClass: ConsoleEmailSender },
+    {
+      provide: EmailSender,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService): EmailSender =>
+        config.get<string>('EMAIL_TRANSPORT') === 'resend'
+          ? new ResendEmailSender(config)
+          : new ConsoleEmailSender(),
+    },
     { provide: RateLimiterFactory, useClass: RedisRateLimiterFactory },
   ],
   // For the product routes: AnalysisModule and ItemsModule import this module.

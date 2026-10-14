@@ -8,8 +8,8 @@ without approval.
 
 - Global prefix: `/api` (`app.setGlobalPrefix('api')`).
 - Liveness and readiness routes are public.
-- Every product route (`/analyses`, `/items`) needs `Authorization: Bearer <access token>` and
-  works only on the rows of that user. Without a valid token it answers `401 UNAUTHENTICATED`.
+- Every product route (`/analyses`, `/items`, `/me/usage`, `/feedback`, `/billing`) needs
+  `Authorization: Bearer <access token>` and works only on the rows of that user. Without a valid token it answers `401 UNAUTHENTICATED`.
   There is no setting that opens these routes.
 - A new product route gets `AccessTokenGuard`, and every query for it has `userId` in its `where`.
   A row of another user answers the same `404` as a missing row.
@@ -20,20 +20,87 @@ without approval.
 
 ## Product API
 
-| Endpoint                         | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /analyses`                 | multipart `screenshot` + `context` JSON string, header `Idempotency-Key`. Answers `outcome: "draft"` or `outcome: "existing_item"`; an unsupported screenshot is an error with code `UNSUPPORTED_SCREENSHOT`. A draft answer has `alternativeKinds`: the other kinds the user can switch to.                                                                                                                                                                                                                            |
-| `POST /analyses/:id/reservation` | Calendar only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `POST /analyses/:id/finalize`    | Calendar sends `androidCalendarId` + `androidEventId`; vocabulary sends the card; a place sends `{ name, address, note }`; a contact sends `{ name, company, jobTitle, phones, emails }`; a task sends `{ title, dueDate, dueTime, note }`; a reminder sends `{ title, date, time, note }`. Every key is needed, also one with `null` or an empty list. A body that is not valid answers `422` with `INVALID_PLACE_DRAFT`, `INVALID_CONTACT_DRAFT`, `INVALID_TASK_DRAFT` or `INVALID_REMINDER_DRAFT` and `fieldErrors`. |
-| `POST /analyses/:id/selection`   | Vocabulary typed-word fallback only — tapping a listed candidate makes no request                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `POST /analyses/:id/kind`        | Body `{ kind, context }`. Moves the draft to another kind and answers the same draft envelope as `POST /analyses`. `KIND_NOT_FOUND` when the screenshot has nothing of that kind; the draft does not change. `KIND_SWITCH_IN_PROGRESS` (409) while another request runs the agent for this draft.                                                                                                                                                                                                                       |
-| `DELETE /analyses/:id`           | Reject / discard                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `GET`, `DELETE /items[/:id]`     | Every kind in one list, newest first. A missing item is `ITEM_NOT_FOUND`.                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `GET /items/:id/screenshot`      | See below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `PUT /items/:id/anki-note`       | Vocabulary only. Body `{ noteId }`, answer `204`. Remembers the Anki note of a saved word in `Item.externalId`; the item answer returns it as `ankiNoteId`. A new `noteId` replaces the old one. `ANKI_NOTE_ALREADY_LINKED` (409) when another word of the user has that note.                                                                                                                                                                                                                                          |
-| `PUT /items/:id/calendar-event`  | Task and reminder only. Body `{ eventId }`, answer `204`. Remembers the Android calendar event of a saved task or reminder in `Item.externalId`; the item answer returns it as `calendarEventId`. A new `eventId` replaces the old one. `CALENDAR_LINK_NOT_SUPPORTED` (409) for another kind, `CALENDAR_EVENT_ALREADY_LINKED` (409) when another item has that event.                                                                                                                                                   |
+| Endpoint                         | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /analyses`                 | multipart `screenshot` + `context` JSON string, header `Idempotency-Key`. Answers `outcome: "draft"` or `outcome: "existing_item"`; a screenshot with no text worth keeping is an error with code `UNSUPPORTED_SCREENSHOT`, and one the agent cannot read is `UNREADABLE_SCREENSHOT`. A draft answer has `alternativeKinds`: the other kinds the user can switch to.                                                                                                                                                                                                                 |
+| `POST /analyses/:id/reservation` | Calendar only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `POST /analyses/:id/finalize`    | Calendar sends `androidCalendarId` + `androidEventId`; vocabulary sends the card; a place sends `{ name, address, note }`; a contact sends `{ name, company, jobTitle, phones, emails }`; a task sends `{ title, dueDate, dueTime, note }`; a reminder sends `{ title, date, time, note }`; a note sends `{ title, text, links }`. Every key is needed, also one with `null` or an empty list. A body that is not valid answers `422` with `INVALID_PLACE_DRAFT`, `INVALID_CONTACT_DRAFT`, `INVALID_TASK_DRAFT`, `INVALID_REMINDER_DRAFT` or `INVALID_NOTE_DRAFT` and `fieldErrors`. |
+| `POST /analyses/:id/selection`   | Vocabulary typed-word fallback only — tapping a listed candidate makes no request                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `POST /analyses/:id/kind`        | Body `{ kind, context }`. Moves the draft to another kind and answers the same draft envelope as `POST /analyses`. `KIND_NOT_FOUND` when the screenshot has nothing of that kind; the draft does not change. `KIND_SWITCH_IN_PROGRESS` (409) while another request runs the agent for this draft.                                                                                                                                                                                                                                                                                    |
+| `DELETE /analyses/:id`           | Reject / discard                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `GET`, `DELETE /items[/:id]`     | Every kind in one list, newest first. A missing item is `ITEM_NOT_FOUND`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `GET /items/:id/screenshot`      | See below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `PUT /items/:id/anki-note`       | Vocabulary only. Body `{ noteId }`, answer `204`. Remembers the Anki note of a saved word in `Item.externalId`; the item answer returns it as `ankiNoteId`. A new `noteId` replaces the old one. `ANKI_NOTE_ALREADY_LINKED` (409) when another word of the user has that note.                                                                                                                                                                                                                                                                                                       |
+| `PUT /items/:id/calendar-event`  | Task and reminder only. Body `{ eventId }`, answer `204`. Remembers the Android calendar event of a saved task or reminder in `Item.externalId`; the item answer returns it as `calendarEventId`. A new `eventId` replaces the old one. `CALENDAR_LINK_NOT_SUPPORTED` (409) for another kind, `CALENDAR_EVENT_ALREADY_LINKED` (409) when another item has that event.                                                                                                                                                                                                                |
 
 Error envelope on non-2xx: `{ code, message, fieldErrors? }`. Map `code` to typed client errors.
+
+## Plan, scan limit and feedback
+
+| Endpoint                         | Notes                                                                                                                                                                                                                                                                                      |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /me/usage`                  | Answers `{ plan: "free" \| "pro", used, limit, resetsAt }`. `resetsAt` is the next Monday 00:00 UTC.                                                                                                                                                                                       |
+| `PATCH /me`                      | Body `{ displayName }`: 1 to 50 characters, or `null` to remove it. Answers the user. `INVALID_DISPLAY_NAME` (400) with `fieldErrors.displayName`. See `docs/auth-contract.md`.                                                                                                            |
+| `POST /feedback`                 | Body `{ message, appVersion?, osVersion? }`, answer `204`. The message has 1 to 2,000 characters. `INVALID_FEEDBACK` (400) with `fieldErrors`; `RATE_LIMITED` (429) after 5 in 24 hours.                                                                                                   |
+| `POST /billing/google/purchases` | Body `{ purchaseToken }`, answer `200 { plan }`. Reads the purchase from Google, stores it, acknowledges it, and sets `User.plan`. The same token can be sent again. `INVALID_PURCHASE` (400), `PURCHASE_OF_ANOTHER_ACCOUNT` (409), `PURCHASE_PENDING` (409), `BILLING_UNAVAILABLE` (503). |
+| `PUT /dev/plan`                  | Body `{ plan: "free" \| "pro" }`, answer `204`. Works only with `DEV_PLAN_SWITCH=true`, else `404`. Production refuses to start with that value.                                                                                                                                           |
+
+**A user has a number of scans per week** (`src/usage/`). A scan is a new screenshot with a result,
+or a kind switch with a result. `SCAN_LIMIT_FREE_PER_WEEK` (default 3) and `SCAN_LIMIT_PRO_PER_WEEK`
+(default 30) set the number for `User.plan`. The week starts on Monday 00:00 UTC. `POST /analyses`
+and `POST /analyses/:id/kind` answer `429 SCAN_LIMIT_REACHED` when no scan is left: before the file
+is written and before the agent runs.
+
+- The scan is taken before the agent call, in one SQL statement on `ScanUsage`, so two requests at
+  the same moment cannot both take the last scan. It is given back when there is no result
+  (`UNSUPPORTED_SCREENSHOT`, `UNREADABLE_SCREENSHOT`, `KIND_NOT_FOUND`, `DRAFT_CHANGED`, a failed
+  agent call).
+- `ScanUsage.aiCalls` counts every agent call for a scan, also one with no result. Its limit is 3
+  times the scan limit. It is given back only when the agent did not answer. `GET /me/usage` answers
+  `used = limit` when it is reached.
+- A repeated request (the same `Idempotency-Key` or the same image), a switch to a kind with a
+  stored draft, and `POST /analyses/:id/selection` cost no scan.
+- The app sends `"sample": true` in `context` for an onboarding sample. The first 2 sample scans of
+  an account are free (`User.sampleScansUsed`, `SAMPLE_SCAN_LIMIT`), and `Analysis.sample` makes a
+  kind switch on them free too. A third one counts like every other scan. The server cannot check
+  that the picture is a sample: the app draws it, with the date of the day.
+- `User.plan` is PRO while the user has a `PlaySubscription` row that is paid: `ACTIVE`,
+  `IN_GRACE_PERIOD`, or `CANCELED` with an end time in the future. `PUT /dev/plan` is for local
+  development only.
+- A feedback message is private text of the user: the log has the user id only. Nothing reads the
+  `Feedback` table yet; use Prisma Studio or SQL.
+
+**Google Play is the source of a paid plan** (`src/billing/`). The server never trusts the app about
+a purchase. It reads the purchase from the Google Play Developer API by its token
+(`PlayDeveloperApi`, faked in every test), stores a copy in `PlaySubscription`, and sets
+`User.plan` from the copies.
+
+- The app sets `obfuscatedAccountId` to the user id. A token of another account answers `409`.
+- The server acknowledges a purchase after it stored it. Google refunds a purchase that nobody
+  acknowledged within 3 days.
+- A new token with `linkedPurchaseToken` (a plan change or a new start) expires the old row.
+- `PlayNotificationsService` pulls Google notifications from Pub/Sub
+  (`GOOGLE_PLAY_PUBSUB_SUBSCRIPTION`) and reads the purchase again. It ignores the kind of the
+  notification, so a repeated or late message is safe. A failed read sends the message back
+  (`nack`).
+- `PlayRecheckService` reads again, every hour, each row past its end time that is not `EXPIRED`.
+  It covers a notification that never arrived.
+- Never log a purchase token. Log the user id and the state.
+- Setup in Play Console and Google Cloud: `docs/play-billing-setup.md`. Staging server:
+  `docs/staging-runbook.md`, files in `deploy/`.
+
+**Email codes go through `EMAIL_TRANSPORT`.** `console` prints them (local only; production
+refuses it). `resend` sends them with one `fetch` (`ResendEmailSender`), and needs `RESEND_API_KEY`
+and `EMAIL_FROM`. The email has an HTML part and a plain-text part, both from `codeEmailContent()`
+(`src/auth/code-email.ts`). Its two images are PNG files of the landing page (`landing/public/email/`,
+made by `yarn brand:images` in `landing/`), so they show only after that change is deployed to
+`remnas.app`.
+
+**Behind a proxy, set `TRUST_PROXY`** (`loopback` behind Caddy on the same server). Without it,
+`req.ip` is the IP of the proxy, and the IP rate limits of auth block every user together.
+
+**The agent logs the token counts of every model call** (`aiUsage`, `inputTokens`, `outputTokens`),
+to measure the cost of a scan. Numbers only.
 
 **Screenshots are not plain URLs.** A fresh 32-byte access token is minted on **every single-item
 read** and never on list reads; the client passes it back in the `x-remna-screenshot-token`
@@ -44,11 +111,11 @@ by design. List reads issue no token, so the library list cannot show thumbnails
 `Item.payload` (JSON). PostgreSQL does not check them, so each kind validates the payload with zod
 on every write and every read. `Item.externalId` is the id of the item in the other app: the
 Android event id of an event, set at finalize, the Anki note id of a word and the Android event id
-of a task or a reminder, both set later by the app, or null. A place and a contact have none: Maps
-has no id, and the Contacts form of the phone gives none back.
+of a task or a reminder, both set later by the app, or null. A place, a contact and a note have
+none: Maps and a notes app have no id, and the Contacts form of the phone gives none back.
 
-**Six kinds exist: `calendar`, `vocabulary`, `place`, `contact`, `task`, `reminder`.** A new kind
-needs all of this:
+**Seven kinds exist: `calendar`, `vocabulary`, `place`, `contact`, `task`, `reminder`, `note`.** A
+new kind needs all of this:
 
 - its name in `WIRE_KINDS` (`src/analysis/analysis.schemas.ts`) and in the `AnalysisKind` enum, with
   a migration that only adds the enum value;
@@ -73,6 +140,16 @@ stores the zone. A task needs a title; a due time needs a due date. A reminder n
 and a time; a time that has passed is allowed. A reminder draft can miss the date or the time, so
 the user adds them before `finalize`.
 
+**A note draft is one note, with no candidates:** `{ title, text, links }`. The agent copies the
+text of the screenshot and writes only the title. Its fields in the agent output are `noteTitle`,
+`noteText` and `noteLinks`, with wider limits than a note has: `NoteDraftService` cuts the text at
+4,000 characters and the title at 200, so a long screenshot still gives a draft. A note needs a text
+or a link, and the title can be null. A link is `http://`, `https://` or no scheme, then a host with
+a dot, with no space and no `user@host` form (`isLink` in `src/note/note.schemas.ts`; the Android
+app has the same rule). The app opens a saved link in the browser, so no other scheme may pass. A
+link with no scheme is stored with `https://`. A bad link of the agent is dropped; a bad link of the
+user answers `422` with the key of its row, for example `links.1`. At most 5 links.
+
 **The agent picks one kind and lists the others.** A date for something to attend is a calendar
 event. A business card, a profile or a signature is a contact. `alternativeKinds` has `place` only
 when the screenshot gives a street address or names a venue that a map can find (a cafe, a concert
@@ -80,6 +157,25 @@ hall; not a room or a floor), and `contact` only when it gives a phone number or
 Something to do at an exact time, or "remind me", is a reminder; something to do with only a
 deadline date or no date is a task. `task` is an alternative only for a clear to-do item or a
 deadline, and `reminder` only for a date and a time of something to do, never for an event.
+
+**A note is the last choice.** The agent picks `note` only when none of the six other kinds fits and
+the screenshot has text worth keeping: a recipe, a list, a quote, code, a link, a receipt. So every
+screenshot that gave a kind before step 5 still gives that kind. `note` is never in
+`alternativeKinds`, because almost every screenshot has text; the app offers it in its list of other
+kinds, and `POST /analyses/:id/kind` then makes a note from every screenshot with text. The answer
+is `unsupported` only for a screenshot with no text worth keeping (a photo, a game, a screen with
+only the controls of an app), or one the agent cannot read. A text that names a venue and says
+something about it is a place and not a note.
+
+**The prompt of a switch says the asked kind first and last** (`forcedKindPrompt`). With seven kinds
+the prompt is long, and with the request only in its last lines a switch to a place answered
+`calendar` in 4 of 13 cases of the test set. For a switch to `note` it also says that every
+screenshot with readable text holds a note (`FORCED_KIND_MEANING`): without that line the agent
+read "this is an event" as "this holds no note".
+
+**The agent logs only the kind of an error**, and its message only for the names in
+`SAFE_ERROR_NAMES`. The message of an answer that could not be parsed can hold text from the
+screenshot.
 
 **A draft can switch to another kind.** `Analysis.kind` is the kind of `Analysis.draft`, and
 `POST /analyses/:id/kind` can change it. The agent runs at most once per kind for one screenshot:
@@ -93,8 +189,13 @@ in the first analysis, its own choice first. `yarn eval:kinds` measures the agen
 screenshots (`test/eval/`): the kinds it finds, and the drafts it makes (title, date, times and
 place of an event; the word, its definition and its sentence; the name and address of a place; the
 name, phones, emails and company of a contact; the title and due date and time of a task; the
-title, date and time of a reminder). It calls the real model about 90 times, at most 10 times per
-minute, takes about 35 minutes, and is not part of `yarn verify`.
+title, date and time of a reminder; the title, the copied text and the links of a note). It calls
+the real model about 125 times, at most 10 times per minute, takes about 13 minutes, and is not part
+of `yarn verify`.
+
+**One model call answers at most 4,096 output tokens** (`maxOutputTokens` in
+`analysis-agent.service.ts`). A note is the kind that needs them: the prompt asks for about 3,000
+characters of copied text at most.
 
 **The model is a setting.** `GOOGLE_AI_MODEL` names the Gemini model (default
 `gemini-3.5-flash-lite`), and `Analysis.model` stores the id that answered each analysis. Run

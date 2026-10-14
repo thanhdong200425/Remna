@@ -6,9 +6,21 @@ import kotlinx.serialization.Serializable
  * The signed-in person, as `GET /me` and every session body describe them.
  *
  * No tokens live here. The access token stays in memory inside the repository, and the refresh
- * token is encrypted before it is written. The Profile tab only needs [email].
+ * token is encrypted before it is written.
+ *
+ * [displayName] is the optional name the user set in User settings: 1 to
+ * [MAX_DISPLAY_NAME_CHARS] characters, or null when it is not set.
  */
-data class AuthUser(val id: String, val email: String, val hasPassword: Boolean, val hasGoogle: Boolean)
+data class AuthUser(
+    val id: String,
+    val email: String,
+    val hasPassword: Boolean,
+    val hasGoogle: Boolean,
+    val displayName: String? = null,
+)
+
+/** The longest display name `PATCH /me` takes. The server has the same limit. */
+const val MAX_DISPLAY_NAME_CHARS = 50
 
 /**
  * What `POST /auth/email/check` answers with. The server chooses the next screen; the user does

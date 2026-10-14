@@ -20,6 +20,7 @@ import com.dong.remna.core.designsystem.components.RemnaFormField
 import com.dong.remna.core.designsystem.components.RemnaGoogleButton
 import com.dong.remna.core.designsystem.components.RemnaOrDivider
 import com.dong.remna.core.designsystem.theme.RemnaTheme
+import com.dong.remna.core.ui.domainErrorMessage
 import com.dong.remna.feature.auth.ui.AuthBanner
 import com.dong.remna.feature.auth.ui.AuthBody
 import com.dong.remna.feature.auth.ui.AuthNotice
@@ -52,6 +53,7 @@ fun WelcomeRoute(
         onEmailChange = viewModel::onEmailChange,
         onContinue = viewModel::onContinue,
         onGoogle = viewModel::onGoogle,
+        onGoogleErrorShown = viewModel::onGoogleErrorShown,
         modifier = modifier,
     )
 }
@@ -63,6 +65,7 @@ internal fun WelcomeScreen(
     onContinue: () -> Unit,
     onGoogle: () -> Unit,
     modifier: Modifier = Modifier,
+    onGoogleErrorShown: () -> Unit = {},
 ) {
     val missing = if (uiState.emailMissing) stringResource(R.string.auth_email_required) else null
     val fieldError = uiState.error?.emailFieldMessage()
@@ -71,6 +74,8 @@ internal fun WelcomeScreen(
         modifier = modifier,
         hero = { maxHeight -> WelcomeArt(heightLimit = maxHeight) },
         heroColor = colorResource(R.color.brand_cobalt),
+        toast = uiState.googleError?.let { domainErrorMessage(it) },
+        onToastDismiss = onGoogleErrorShown,
     ) {
         if (uiState.accountDeleted) AuthNotice(stringResource(R.string.auth_account_deleted))
         AuthTitle(stringResource(R.string.auth_welcome_title))

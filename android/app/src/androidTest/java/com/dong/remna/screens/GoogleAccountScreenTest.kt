@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.dong.remna.core.common.DomainError
 import com.dong.remna.feature.auth.ui.google.GoogleAccountScreen
 import com.dong.remna.feature.auth.ui.google.GoogleAccountUiState
 import com.dong.remna.support.LARGE_FONT_SCALE
@@ -52,6 +53,24 @@ class GoogleAccountScreenTest {
 
         compose.onNodeWithText("Change").performClick()
         assertEquals(1, changed)
+    }
+
+    @Test
+    fun aGoogleErrorShowsAsAToast() {
+        compose.setRemnaContent {
+            GoogleAccountScreen(
+                uiState = GoogleAccountUiState(
+                    email = "an@example.com",
+                    googleError = DomainError.GoogleSignInNotConfigured,
+                ),
+                onBack = {},
+                onChangeEmail = {},
+                onGoogle = {},
+                onEmailCode = {},
+            )
+        }
+
+        compose.onNodeWithText("Google sign-in isn't configured.").assertIsDisplayed()
     }
 
     @Test

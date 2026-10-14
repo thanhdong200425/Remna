@@ -6,6 +6,7 @@ import com.dong.remna.core.domain.calendar.ConfirmOutcome
 import com.dong.remna.core.domain.calendar.PruneResult
 import com.dong.remna.core.domain.contact.ContactCard
 import com.dong.remna.core.domain.contact.ContactDraft
+import com.dong.remna.core.domain.note.NoteDraft
 import com.dong.remna.core.domain.place.PlaceCard
 import com.dong.remna.core.domain.place.PlaceDraft
 import com.dong.remna.core.domain.reminder.ReminderCard
@@ -122,6 +123,8 @@ interface AnalysisFlowRepository {
      *   cleared with the same write.
      * - `KIND_NOT_FOUND`: the screenshot holds nothing of that kind. The pending kind is cleared
      *   and the old draft stays exactly as it was.
+     * - `SCAN_LIMIT_REACHED`: the user has no scan left this week. The pending kind is cleared and
+     *   the old draft stays, so Resume does not send the blocked request again.
      * - `ANALYSIS_NOT_FOUND`: the draft is gone on the server. The flow is cleared.
      * - Any other failure: nothing is known about the server, so the pending kind **stays** and
      *   the next call sends the same request.
@@ -242,6 +245,22 @@ interface AnalysisFlowRepository {
 
     /** Saves the reviewed reminder and clears the flow, like [confirmTask]. */
     suspend fun confirmReminder(card: ReminderCard): AppResult<String>
+
+    /**
+     * Stores the note draft as the review screen has it. The note twin of [updatePlaceDraft]. A
+     * note has one card, so every change of the draft is an edit.
+     *
+     * A no-op when the flow holds no note analysis.
+     */
+    suspend fun updateNoteDraft(draft: NoteDraft): AppResult<Unit>
+
+    /**
+     * Saves the reviewed note and clears the flow, like [confirmPlace]. The link rows go to the
+     * server as the screen has them, so the server can name a wrong row.
+     *
+     * @return the saved item's id.
+     */
+    suspend fun confirmNote(draft: NoteDraft): AppResult<String>
 
     /**
      * Drops a flow whose server-side draft has expired, and says what it had to throw away.

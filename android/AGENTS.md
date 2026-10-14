@@ -17,7 +17,8 @@ Single Gradle module (`:app`), packages by feature, three layers:
 ViewModel never sees a DTO; a repository implementation never sees a UI state class.
 
 Stack, pinned to the versions Monee already proves: Hilt + KSP, **Navigation 3**, Retrofit 3 +
-kotlinx.serialization, OkHttp 5, DataStore Preferences, Coil 3, Spotless/ktlint, JUnit 4 + Turbine.
+kotlinx.serialization, OkHttp 5, DataStore Preferences, Coil 3, Haze 1 (the blur of the glass nav bar),
+Spotless/ktlint, JUnit 4 + Turbine.
 
 - **No Room, no local database.** Repositories are the cache: a `@Singleton` holding a
   `MutableStateFlow`, serving reads from it and refreshing from the network on demand. Screens must
@@ -35,11 +36,11 @@ kotlinx.serialization, OkHttp 5, DataStore Preferences, Coil 3, Spotless/ktlint,
 
 ## Scope
 
-In: Calendar, Vocabulary, Place, Contact, Task and Reminder flows on Android, authentication UX
+In: Calendar, Vocabulary, Place, Contact, Task, Reminder and Note flows on Android, authentication UX
 (email, email code, Google), and onboarding (the intro before Sign in, a sample demo, the share
 guide, the Home checklist).
-Out, unless the user expands it: analytics, crash reporting, CI for this app, backend deployment,
-iOS, Play release infrastructure, dark mode, offline support.
+Out, unless the user expands it: analytics, crash reporting, CI for this app, iOS, dark mode,
+offline support.
 
 The app needs a session. A signed-out user sees Sign in and nothing else, except on a new install:
 there the three intro pages show first, one time. Every product API call sends the access token

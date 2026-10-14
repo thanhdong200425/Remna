@@ -8,6 +8,7 @@ import type { ItemService } from '../items/item.service';
 import { KindRegistry } from '../items/kind-registry';
 import { PlaceDraftService } from '../place/place-draft.service';
 import { PlaceHandler } from '../place/place.handler';
+import type { ScanUsageService } from '../usage/scan-usage.service';
 import { VocabularyDraftService } from '../vocabulary/vocabulary-draft.service';
 import { VocabularyHandler } from '../vocabulary/vocabulary.handler';
 import type { VocabularySelectionService } from '../vocabulary/vocabulary-selection.service';
@@ -139,6 +140,9 @@ const calendarExtraction = {
   contacts: [],
   tasks: [],
   reminders: [],
+  noteTitle: null,
+  noteText: null,
+  noteLinks: [],
 };
 
 const vocabularyExtraction = {
@@ -222,6 +226,7 @@ function analysisRecord(
     detectedKinds: [AnalysisKind.CALENDAR],
     otherDrafts: {},
     switchLockedUntil: null,
+    sample: false,
     createdAt: new Date('2026-09-02T00:00:00.000Z'),
     updatedAt: new Date('2026-09-02T00:00:00.000Z'),
     expiresAt: new Date(Date.now() + 60_000),
@@ -250,6 +255,12 @@ describe(AnalysisService.name, () => {
   const imageValidator = { validate: jest.fn() };
   const items = { envelopeWithFreshToken: jest.fn() };
   const vocabularySelection = { selectTerm: jest.fn() };
+  const usage = { reserve: jest.fn(), release: jest.fn() };
+  const ticket = {
+    type: 'weekly',
+    userId,
+    weekStart: new Date('2026-10-12T00:00:00.000Z'),
+  };
   const agent = {
     model: 'gemini-test-model',
     analyze: jest.fn(),
@@ -281,8 +292,10 @@ describe(AnalysisService.name, () => {
       repository as unknown as AnalysisRepository,
       storage as unknown as ImageStorageService,
       kinds,
+      usage as unknown as ScanUsageService,
       agent as unknown as LangChainAnalysisAgent,
     ),
+    usage as unknown as ScanUsageService,
     agent as unknown as LangChainAnalysisAgent,
   );
 
@@ -304,6 +317,8 @@ describe(AnalysisService.name, () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    // The user has scans left. `scan-usage.service.spec.ts` tests the limit.
+    usage.reserve.mockResolvedValue(ticket);
     // The switch lock is free. `kind-switch.service.spec.ts` tests a held lock.
     repository.lockKindSwitch.mockResolvedValue(new Date(Date.now() + 180_000));
     imageValidator.validate.mockResolvedValue({
@@ -336,6 +351,86 @@ describe(AnalysisService.name, () => {
     });
 
     expect(agent.analyze).not.toHaveBeenCalled();
+    // The app repeats a request whose answer it never received.
+    expect(usage.reserve).not.toHaveBeenCalled();
+  });
+
+  it('takes one scan for a new screenshot, and keeps it when there is a result', async () => {
+    agent.analyze.mockResolvedValue({
+      extraction: calendarExtraction,
+      attemptCount: 1,
+    });
+    repository.createAnalysis.mockResolvedValue(analysisRecord());
+
+    await analyze();
+
+    expect(usage.reserve).toHaveBeenCalledTimes(1);
+    expect(usage.reserve).toHaveBeenCalledWith(userId, { sample: false });
+    expect(usage.release).not.toHaveBeenCalled();
+    expect(repository.createAnalysis).toHaveBeenCalledWith(
+      expect.objectContaining({ sample: false }),
+    );
+  });
+
+  it('stores nothing and calls no agent when the user has no scan left', async () => {
+    const limit = new AnalysisApiException(
+      HttpStatus.TOO_MANY_REQUESTS,
+      'SCAN_LIMIT_REACHED',
+      'You used all your scans for this week.',
+    );
+    usage.reserve.mockRejectedValue(limit);
+
+    await expect(analyze()).rejects.toBe(limit);
+
+    expect(storage.save).not.toHaveBeenCalled();
+    expect(agent.analyze).not.toHaveBeenCalled();
+    expect(usage.release).not.toHaveBeenCalled();
+  });
+
+  it('marks the analysis of a free onboarding sample', async () => {
+    usage.reserve.mockResolvedValue({ type: 'sample', userId });
+    agent.analyze.mockResolvedValue({
+      extraction: calendarExtraction,
+      attemptCount: 1,
+    });
+    repository.createAnalysis.mockResolvedValue(analysisRecord());
+
+    await service.analyze({
+      userId,
+      file: { buffer: Buffer.from('img'), mimetype: 'image/jpeg' },
+      idempotencyKey: '550e8400-e29b-41d4-a716-446655440001',
+      context: { ...analysisContext, sample: true },
+    });
+
+    expect(usage.reserve).toHaveBeenCalledWith(userId, { sample: true });
+    expect(repository.createAnalysis).toHaveBeenCalledWith(
+      expect.objectContaining({ sample: true }),
+    );
+  });
+
+  it('gives the scan and the AI call back when the agent does not answer', async () => {
+    agent.analyze.mockRejectedValue(new Error('provider down'));
+
+    await expect(analyze()).rejects.toMatchObject({
+      response: { code: 'ANALYSIS_UNAVAILABLE' },
+    });
+
+    expect(usage.release).toHaveBeenCalledWith(ticket, 'server_error');
+  });
+
+  it('gives the scan back when another request stored the same screenshot first', async () => {
+    agent.analyze.mockResolvedValue({
+      extraction: calendarExtraction,
+      attemptCount: 1,
+    });
+    repository.findDuplicate
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(analysisRecord());
+    repository.createAnalysis.mockRejectedValue(new Error('unique'));
+
+    await expect(analyze()).resolves.toMatchObject({ reused: true });
+
+    expect(usage.release).toHaveBeenCalledWith(ticket, 'no_result');
   });
 
   // The repository filters by owner. These tests check that the service gives
@@ -655,6 +750,8 @@ describe(AnalysisService.name, () => {
 
     expect(storage.delete).toHaveBeenCalledWith('new.jpg');
     expect(repository.createAnalysis).not.toHaveBeenCalled();
+    // Only a scan with a result counts. The AI call stays counted.
+    expect(usage.release).toHaveBeenCalledWith(ticket, 'no_result');
   });
 
   it('rejects reserve and finalize after the draft expires', async () => {

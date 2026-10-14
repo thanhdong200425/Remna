@@ -8,6 +8,7 @@ import {
 } from '../../src/analysis/analysis.schemas';
 import { CalendarDraftService } from '../../src/calendar/calendar-draft.service';
 import { ContactDraftService } from '../../src/contact/contact-draft.service';
+import { NoteDraftService } from '../../src/note/note-draft.service';
 import { PlaceDraftService } from '../../src/place/place-draft.service';
 import { ReminderDraftService } from '../../src/reminder/reminder-draft.service';
 import { TaskDraftService } from '../../src/task/task-draft.service';
@@ -16,6 +17,7 @@ import {
   type ContactExpectation,
   type EventExpectation,
   type KindCase,
+  type NoteExpectation,
   type PlaceExpectation,
   type ReminderExpectation,
   type TaskExpectation,
@@ -32,11 +34,12 @@ import { renderPng } from './render';
  * the title, date, times and place of an event; the word, its definition and
  * its sentence; the name and address of a place; the name, phones, emails and
  * company of a contact; the title and the due date and time of a task; the
- * title, date and time of a reminder. A draft is built with the same services
- * as in the app, so the check reads what the user would see.
+ * title, date and time of a reminder; the title, the copied text and the links
+ * of a note. A draft is built with the same services as in the app, so the
+ * check reads what the user would see.
  *
  * Run it with `yarn eval:kinds`. It is not part of `yarn verify`: one run makes
- * about 90 Gemini calls with the API key of `.env`, and takes about 35 minutes. Run it before and after a
+ * about 125 Gemini calls with the API key of `.env`, and takes about 13 minutes. Run it before and after a
  * change to the extraction prompt or to the model, and compare the numbers.
  * The report ends with the text of every draft, because a number does not show
  * if a definition reads well.
@@ -68,6 +71,7 @@ const placeDrafts = new PlaceDraftService();
 const contactDrafts = new ContactDraftService();
 const taskDrafts = new TaskDraftService();
 const reminderDrafts = new ReminderDraftService();
+const noteDrafts = new NoteDraftService();
 
 let lastCallAt = 0;
 
@@ -374,6 +378,56 @@ function reminderRow(
   };
 }
 
+/** The text with one space for every run of spaces and line ends. */
+function oneLine(text: string): string {
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+function noteRow(
+  name: string,
+  from: DraftRow['from'],
+  extraction: AgentExtraction,
+  expected: NoteExpectation,
+): DraftRow {
+  const draft = noteDrafts.fromExtraction(extraction);
+  const text = oneLine(draft.text ?? '');
+  const missing = (expected.text ?? []).filter(
+    (part) => !text.includes(oneLine(part)),
+  );
+  const unwanted = (expected.without ?? []).filter((part) =>
+    text.includes(oneLine(part)),
+  );
+  const links = draft.links.join(', ');
+
+  return {
+    name,
+    from,
+    text: [
+      `${draft.title ?? '(no title)'} | ${links || '(no link)'} | ${(draft.text ?? '').length} characters`,
+      ...(draft.text ?? '(no text)').split('\n').slice(0, 12),
+    ],
+    fields: {
+      title: expected.title
+        ? {
+            ok: containsOne(draft.title, expected.title),
+            got: draft.title ?? 'nothing',
+          }
+        : null,
+      // Letter for letter: a note copies the text, and code or a password is
+      // of no use with one wrong sign.
+      text: expected.text
+        ? { ok: missing.length === 0, got: `missing: ${missing.join(' / ')}` }
+        : null,
+      without: expected.without
+        ? { ok: unwanted.length === 0, got: `has: ${unwanted.join(' / ')}` }
+        : null,
+      links: expected.links
+        ? { ok: links === expected.links.join(', '), got: links || 'nothing' }
+        : null,
+    },
+  };
+}
+
 /** A draft that could not be built at all: every expected field is wrong. */
 function failedRow(
   name: string,
@@ -399,6 +453,7 @@ const FIELDS: Record<AnalysisKind, string[]> = {
   contact: ['name', 'phone', 'email', 'company', 'count'],
   task: ['title', 'dueDate', 'dueTime', 'count'],
   reminder: ['title', 'date', 'time', 'count'],
+  note: ['title', 'text', 'without', 'links'],
 };
 
 type Measured = { kind: KindRow; drafts: Record<AnalysisKind, DraftRow[]> };
@@ -409,7 +464,7 @@ function rowBuilder(
   kind: AnalysisKind,
   from: DraftRow['from'],
 ): ((extraction: AgentExtraction) => DraftRow) | null {
-  const { event, word, place, contact, task, reminder } = item;
+  const { event, word, place, contact, task, reminder, note } = item;
   if (kind === 'calendar' && event) {
     return (extraction) => eventRow(item.name, from, extraction, event);
   }
@@ -427,6 +482,9 @@ function rowBuilder(
   }
   if (kind === 'reminder' && reminder) {
     return (extraction) => reminderRow(item.name, from, extraction, reminder);
+  }
+  if (kind === 'note' && note) {
+    return (extraction) => noteRow(item.name, from, extraction, note);
   }
   return null;
 }
@@ -455,6 +513,7 @@ async function measure(
     contact: [],
     task: [],
     reminder: [],
+    note: [],
   };
 
   const read = (
@@ -499,15 +558,19 @@ async function measure(
 
   // 2. Forced extractions, as a switch does. A screenshot with two kinds is
   //    read once for each kind, so both directions of a switch are checked,
-  //    also the one the model did not need this time. A kind in `absent` is
-  //    asked for where there is none, and must answer "nothing found".
+  //    also the one the model did not need this time. A kind in `found` is
+  //    one the model does not list, and a switch must still give a draft. A
+  //    kind in `absent` is asked for where there is none, and must answer
+  //    "nothing found".
+  const wanted: AnalysisKind[] = [...item.kinds, ...(item.found ?? [])];
   const forcedKinds: AnalysisKind[] = [
     ...(item.kinds.length >= 2 ? item.kinds : []),
+    ...(item.found ?? []),
     ...(item.absent ?? []),
   ];
   const answers: string[] = [];
   for (const forcedKind of forcedKinds) {
-    const wantFound = item.kinds.includes(forcedKind);
+    const wantFound = wanted.includes(forcedKind);
     let forced: AgentExtraction | null = null;
     try {
       await nextCallSlot();
@@ -617,18 +680,21 @@ function report(model: string, measured: Measured[]): string {
     draftTable('Contact drafts', FIELDS.contact, rows('contact')),
     draftTable('Task drafts', FIELDS.task, rows('task')),
     draftTable('Reminder drafts', FIELDS.reminder, rows('reminder')),
+    draftTable('Note drafts', FIELDS.note, rows('note')),
     draftTexts('What the event drafts say', rows('calendar')),
     draftTexts('What the word drafts say', rows('vocabulary')),
     draftTexts('What the place drafts say', rows('place')),
     draftTexts('What the contact drafts say', rows('contact')),
     draftTexts('What the task drafts say', rows('task')),
     draftTexts('What the reminder drafts say', rows('reminder')),
+    draftTexts('What the note drafts say', rows('note')),
   ].join('\n');
 }
 
 describe('Kind detection and drafts (real model)', () => {
-  // One call takes about 20 seconds, and a run makes about 70 calls.
-  jest.setTimeout(45 * 60 * 1_000);
+  // A run makes about 125 calls, 10 per minute at most. A slow call can take
+  // two minutes, so the limit is far above the usual 13 minutes.
+  jest.setTimeout(70 * 60 * 1_000);
 
   it('reports what the model finds in a screenshot and how good the drafts are', async () => {
     const agent = new LangChainAnalysisAgent({

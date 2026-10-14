@@ -9,6 +9,7 @@ import com.dong.remna.core.domain.analysis.SampleKind
 import com.dong.remna.core.domain.analysis.ScreenshotMimeType
 import com.dong.remna.core.domain.analysis.VocabularySelection
 import com.dong.remna.core.domain.calendar.CalendarDraft
+import com.dong.remna.core.domain.note.NoteDraft
 import com.dong.remna.core.domain.place.PlaceCard
 import com.dong.remna.core.domain.vocabulary.VocabularyCard
 import com.dong.remna.core.domain.vocabulary.VocabularyDraft
@@ -249,6 +250,58 @@ class PersistedFlowNormalizationTest {
 
         assertNull(flow.analysis)
         assertEquals(screenshot, flow.pendingScreenshot)
+    }
+
+    private val noteAnalysisJson = """
+        {
+          "kind": "note",
+          "reused": false,
+          "analysisId": "analysis-9",
+          "expiresAt": "2026-09-05T00:00:00.000Z",
+          "alternativeKinds": [],
+          "draft": {
+            "title": "Overnight oats",
+            "text": "½ cup oats\n½ cup milk",
+            "links": ["https://example.com/overnight-oats", ""]
+          }
+        }
+    """.trimIndent()
+
+    /** The edits are inside the draft, also a link row the user emptied. */
+    @Test
+    fun `round-trips a note flow with its edits`() {
+        val flow = normalizePersistedFlow(
+            """{ "pendingScreenshot": $screenshotJson, "analysis": $noteAnalysisJson, "draftEdited": true }""",
+        )
+
+        val analysis = flow.analysis as DraftAnalysis.Note
+        assertEquals(
+            NoteDraft(
+                title = "Overnight oats",
+                text = "½ cup oats\n½ cup milk",
+                links = listOf("https://example.com/overnight-oats", ""),
+            ),
+            analysis.draft,
+        )
+        assertTrue(flow.draftEdited)
+        assertEquals(screenshot, flow.pendingScreenshot)
+    }
+
+    @Test
+    fun `a note flow carries no Android event and no word selection`() {
+        val flow = normalizePersistedFlow(
+            """
+            {
+              "analysis": $noteAnalysisJson,
+              "vocabularySelection": $selectionJson,
+              "pendingFinalization": $finalizationJson
+            }
+            """.trimIndent(),
+        )
+
+        assertTrue(flow.analysis is DraftAnalysis.Note)
+        assertNull(flow.vocabularySelection)
+        assertNull(flow.pendingFinalization)
     }
 
     /** Invented values. The phone number is not real, and the domain is example.com. */

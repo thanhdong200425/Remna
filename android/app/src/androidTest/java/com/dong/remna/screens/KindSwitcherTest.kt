@@ -59,6 +59,29 @@ class KindSwitcherTest {
         compose.onNodeWithText("Place").assertIsDisplayed()
     }
 
+    /**
+     * The AI never lists a note next to another kind, because almost every screenshot has text.
+     * So "Note" is not a chip of another draft. It is always behind More.
+     */
+    @Test
+    fun aNoteIsBehindMore() {
+        setContent(state(more = listOf(AnalysisKind.Note)))
+
+        compose.onNodeWithText("Event").assertIsDisplayed()
+        compose.onNodeWithText("More").assertIsDisplayed()
+        compose.onAllNodesWithText("Note").assertCountEquals(0)
+    }
+
+    @Test
+    fun theMoreSheetNamesANoteAndHandsItBack() {
+        var chosen: AnalysisKind? = null
+        setContent(state(more = listOf(AnalysisKind.Note), showMore = true), onKindClick = { chosen = it })
+
+        compose.onNodeWithText("Note").performClick()
+
+        assertEquals(AnalysisKind.Note, chosen)
+    }
+
     @Test
     fun aKindTheModelDidNotSeeIsBehindMore() {
         setContent(state(more = listOf(AnalysisKind.Vocabulary)))
