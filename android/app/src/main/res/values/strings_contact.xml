@@ -10,7 +10,7 @@
 
     <!-- The switch screen, and the message when the screenshot holds no contact. -->
     <string name="switch_kind_title_contact">Looking for a contact</string>
-    <string name="switch_kind_not_found_contact">Remnas found no contact in this screenshot.</string>
+    <string name="switch_kind_not_found_contact">No contact in this screenshot. Try another one?</string>
 
     <!-- The review screen. A contact needs a name, and a phone number or an email. -->
     <string name="contact_title">Review contact</string>

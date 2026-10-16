@@ -23,6 +23,28 @@ data class AuthUser(
 const val MAX_DISPLAY_NAME_CHARS = 50
 
 /**
+ * One message for the screen that opens when a session starts or ends.
+ *
+ * Kept in memory only, on [AuthRepository.pendingNotice]. The screen that shows it calls
+ * [AuthRepository.consumePendingNotice]. It is not shown again after that, including after a
+ * rotation. The next session replaces it.
+ *
+ * Google's `isNewUser` is not stored on [AuthUser]. The repository turns a true value into
+ * [AccountCreated] and drops the flag. [AuthUser] is what gets written to disk, and this is not
+ * a property of the person.
+ */
+enum class AuthNotice {
+    /** Email sign-up, or a Google sign-in whose response has `isNewUser`. Shown once over Home. */
+    AccountCreated,
+
+    /** The user tapped Sign out. Shown once on the Sign in screen. */
+    SignedOut,
+
+    /** `DELETE /me` returned 204. Shown once on the Sign in screen. */
+    AccountDeleted,
+}
+
+/**
  * What `POST /auth/email/check` answers with. The server chooses the next screen; the user does
  * not pick "Log in" or "Sign up".
  */

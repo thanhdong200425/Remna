@@ -3,6 +3,7 @@ package com.dong.remna.feature.profile.ui
 import app.cash.turbine.test
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.domain.auth.AuthNotice
 import com.dong.remna.core.testing.AuthFixtures
 import com.dong.remna.core.testing.FakeAuthRepository
 import kotlinx.coroutines.CompletableDeferred
@@ -188,6 +189,18 @@ class UserSettingsViewModelTest {
         advanceUntilIdle()
 
         assertEquals("an@example.com", viewModel.uiState.value.email)
+        assertEquals(AuthNotice.SignedOut, auth.pendingNotice.value)
+    }
+
+    @Test
+    fun `sign out with no session leaves no notice`() = runTest {
+        auth.setUser(null)
+        val viewModel = UserSettingsViewModel(auth)
+
+        viewModel.signOut()
+        advanceUntilIdle()
+
+        assertNull(auth.pendingNotice.value)
     }
 
     // --- Delete account. These tests moved here from ProfileViewModelTest with the code. ---------
@@ -214,6 +227,7 @@ class UserSettingsViewModelTest {
 
         assertEquals(1, auth.deleteAccountCalls)
         assertNull(auth.user.value)
+        assertEquals(AuthNotice.AccountDeleted, auth.pendingNotice.value)
         assertTrue(viewModel.uiState.value.deleting)
         assertFalse(viewModel.uiState.value.deleteFailed)
     }

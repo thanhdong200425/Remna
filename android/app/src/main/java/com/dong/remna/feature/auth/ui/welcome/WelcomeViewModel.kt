@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.domain.auth.AuthErrorCodes
+import com.dong.remna.core.domain.auth.AuthNotice
 import com.dong.remna.core.domain.auth.AuthRepository
 import com.dong.remna.core.domain.auth.EmailNext
 import com.dong.remna.core.domain.auth.GoogleSignIn
@@ -28,8 +29,11 @@ data class WelcomeUiState(
     /** Any failure of "Continue with Google". The screen shows it as a toast, not under the form. */
     val googleError: DomainError? = null,
     val busy: Boolean = false,
-    /** The user has just deleted their account. The screen says so until the next sign-in. */
-    val accountDeleted: Boolean = false,
+    /**
+     * [AuthNotice.SignedOut] or [AuthNotice.AccountDeleted], until the screen has shown the
+     * toast. [AuthNotice.AccountCreated] is for the signed-in app and stays null here.
+     */
+    val notice: AuthNotice? = null,
 )
 
 sealed interface WelcomeEvent {
@@ -55,11 +59,22 @@ constructor(private val auth: AuthRepository, private val googleSignIn: GoogleSi
     val events: Flow<WelcomeEvent> = _events.receiveAsFlow()
 
     init {
-        // Collected, not read once. This screen can open a moment before the value turns true:
-        // a refresh that fails while the delete runs ends the session first.
+        // Collected, not read once. The delete can finish a moment after this screen opens:
+        // Sign out ends the session first, and the 204 arrives after.
         viewModelScope.launch {
-            auth.accountDeleted.collect { deleted -> _uiState.update { it.copy(accountDeleted = deleted) } }
+            auth.pendingNotice.collect { notice ->
+                val onThisScreen = when (notice) {
+                    AuthNotice.SignedOut, AuthNotice.AccountDeleted -> notice
+                    AuthNotice.AccountCreated, null -> null
+                }
+                _uiState.update { it.copy(notice = onThisScreen) }
+            }
         }
+    }
+
+    /** The toast for [notice] is on screen. A newer notice is left for the next frame. */
+    fun onNoticeShown(notice: AuthNotice) {
+        auth.consumePendingNotice(notice)
     }
 
     fun onEmailChange(value: String) {

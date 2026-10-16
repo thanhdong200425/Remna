@@ -3,6 +3,7 @@ package com.dong.remna.core.data.auth
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.domain.auth.AuthErrorCodes
+import com.dong.remna.core.domain.auth.AuthNotice
 import com.dong.remna.core.domain.auth.StoredAuthSession
 import com.dong.remna.core.testing.FakeAuthApi
 import com.dong.remna.core.testing.FakeAuthSessionStore
@@ -454,7 +455,7 @@ class DefaultAuthRepositoryTest {
         assertTrue(result is AppResult.Success)
         assertEquals(listOf("Bearer access-token"), api.authorizationHeaders)
         assertSignedOut(repository)
-        assertTrue(repository.accountDeleted.value)
+        assertEquals(AuthNotice.AccountDeleted, repository.pendingNotice.value)
     }
 
     @Test
@@ -467,7 +468,7 @@ class DefaultAuthRepositoryTest {
         assertEquals(DomainError.Unreachable, (result as AppResult.Failure).error)
         assertEquals("an@example.com", repository.user.value?.email)
         assertEquals("refresh-token", sessions.session?.refreshToken)
-        assertFalse(repository.accountDeleted.value)
+        assertNull(repository.pendingNotice.value)
     }
 
     @Test
@@ -504,7 +505,7 @@ class DefaultAuthRepositoryTest {
         assertNull(repository.user.value)
         assertNull(sessions.session)
         // No 204 arrived, so the app does not say that the account was deleted.
-        assertFalse(repository.accountDeleted.value)
+        assertNull(repository.pendingNotice.value)
     }
 
     /**
@@ -528,7 +529,7 @@ class DefaultAuthRepositoryTest {
         assertTrue(delete.await() is AppResult.Success)
         refresh.await()
         assertSignedOut(repository)
-        assertTrue(repository.accountDeleted.value)
+        assertEquals(AuthNotice.AccountDeleted, repository.pendingNotice.value)
     }
 
     @Test
@@ -545,7 +546,7 @@ class DefaultAuthRepositoryTest {
 
         assertNull(repository.user.value)
         assertNull(sessions.session)
-        assertTrue(repository.accountDeleted.value)
+        assertEquals(AuthNotice.AccountDeleted, repository.pendingNotice.value)
     }
 
     /**
@@ -570,7 +571,7 @@ class DefaultAuthRepositoryTest {
         assertEquals(1, api.deleteCalls)
         assertEquals(OTHER_USER_ID, repository.user.value?.id)
         assertEquals(OTHER_USER_ID, sessions.session?.user?.id)
-        assertFalse(repository.accountDeleted.value)
+        assertNull(repository.pendingNotice.value)
         assertFalse(repository.deletingAccount.value)
     }
 
@@ -591,7 +592,7 @@ class DefaultAuthRepositoryTest {
         assertEquals(OTHER_USER_ID, repository.user.value?.id)
         assertEquals(OTHER_USER_ID, sessions.session?.user?.id)
         assertEquals(OTHER_USER_ID, repository.current()?.userId)
-        assertFalse(repository.accountDeleted.value)
+        assertNull(repository.pendingNotice.value)
     }
 
     /** Nobody is signed in when the 204 arrives, so the Sign in screen can say what happened. */
@@ -608,7 +609,7 @@ class DefaultAuthRepositoryTest {
 
         assertTrue(delete.await() is AppResult.Success)
         assertNull(repository.user.value)
-        assertTrue(repository.accountDeleted.value)
+        assertEquals(AuthNotice.AccountDeleted, repository.pendingNotice.value)
     }
 
     /**
@@ -719,11 +720,101 @@ class DefaultAuthRepositoryTest {
     fun `the next sign-in clears the deleted account flag`() = runTest {
         val repository = signedInRepository()
         repository.deleteAccount()
-        assertTrue(repository.accountDeleted.value)
+        assertEquals(AuthNotice.AccountDeleted, repository.pendingNotice.value)
 
         repository.logIn("an@example.com", "secret")
 
-        assertFalse(repository.accountDeleted.value)
+        assertNull(repository.pendingNotice.value)
+    }
+
+    @Test
+    fun `email sign-up leaves a notice that the account was created`() = runTest {
+        val repository = repository()
+        sessions.writeGate = CompletableDeferred()
+        val signUp = async { repository.verifySignUp("an@example.com", "123456", "secret") }
+        runCurrent()
+
+        // Set before the user is published, so Home already sees it when the gate switches.
+        assertEquals(AuthNotice.AccountCreated, repository.pendingNotice.value)
+        assertNull(repository.user.value)
+
+        sessions.writeGate?.complete(Unit)
+        assertTrue(signUp.await() is AppResult.Success)
+        assertEquals("an@example.com", repository.user.value?.email)
+        assertEquals(AuthNotice.AccountCreated, repository.pendingNotice.value)
+
+        repository.consumePendingNotice(AuthNotice.AccountCreated)
+        assertNull(repository.pendingNotice.value)
+    }
+
+    @Test
+    fun `login, an email code and a password reset leave no created-account notice`() = runTest {
+        val repository = repository()
+        api.session = api.session.copy(isNewUser = true)
+
+        repository.logIn("an@example.com", "secret")
+        assertNull(repository.pendingNotice.value)
+
+        repository.logInWithCode("an@example.com", "123456")
+        assertNull(repository.pendingNotice.value)
+
+        repository.resetPassword("an@example.com", "123456", "a new password")
+        assertNull(repository.pendingNotice.value)
+    }
+
+    @Test
+    fun `a google sign-in reports a new user and not an existing one`() = runTest {
+        val repository = repository()
+        api.session = api.session.copy(isNewUser = true)
+        repository.signInWithGoogle("id-token")
+        assertEquals(AuthNotice.AccountCreated, repository.pendingNotice.value)
+
+        api.session = api.session.copy(isNewUser = false)
+        repository.signInWithGoogle("id-token")
+        assertNull(repository.pendingNotice.value)
+    }
+
+    @Test
+    fun `sign out leaves a notice that is shown once`() = runTest {
+        val repository = signedInRepository()
+        repository.logOut()
+        assertEquals(AuthNotice.SignedOut, repository.pendingNotice.value)
+
+        // The screen that showed a different toast must not clear this one.
+        repository.consumePendingNotice(AuthNotice.AccountDeleted)
+        assertEquals(AuthNotice.SignedOut, repository.pendingNotice.value)
+
+        repository.consumePendingNotice(AuthNotice.SignedOut)
+        assertNull(repository.pendingNotice.value)
+
+        repository.logOut()
+        assertNull(repository.pendingNotice.value)
+    }
+
+    @Test
+    fun `delete leaves a notice that is shown once`() = runTest {
+        val repository = signedInRepository()
+        repository.deleteAccount()
+        assertEquals(AuthNotice.AccountDeleted, repository.pendingNotice.value)
+
+        repository.consumePendingNotice(AuthNotice.AccountDeleted)
+        assertNull(repository.pendingNotice.value)
+    }
+
+    @Test
+    fun `a rejected refresh token leaves no notice`() = runTest {
+        val repository = signedInRepository()
+        api.meFailuresLeft = 1
+        api.meFailure = authHttp(401, AuthErrorCodes.UNAUTHENTICATED, "Log in to continue.")
+        api.refreshFailure =
+            authHttp(401, AuthErrorCodes.INVALID_REFRESH_TOKEN, "Your session has ended. Log in again.")
+
+        val result = repository.me()
+
+        assertTrue(result is AppResult.Failure)
+        assertNull(repository.user.value)
+        assertNull(sessions.session)
+        assertNull(repository.pendingNotice.value)
     }
 
     private suspend fun signInAsAnotherUser(repository: DefaultAuthRepository) {

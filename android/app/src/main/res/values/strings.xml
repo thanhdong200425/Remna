@@ -181,9 +181,9 @@
     <string name="switch_kind_title_calendar">Looking for an event</string>
     <string name="switch_kind_title_vocabulary">Looking for a word</string>
     <string name="switch_kind_retry">Retry</string>
-    <string name="switch_kind_not_found_calendar">Remnas found no event in this screenshot.</string>
-    <string name="switch_kind_not_found_vocabulary">Remnas found no word to learn in this screenshot.</string>
-    <string name="switch_kind_expired">This draft expired. Share the screenshot again.</string>
+    <string name="switch_kind_not_found_calendar">No event in this screenshot. Try another one?</string>
+    <string name="switch_kind_not_found_vocabulary">No word to learn in this screenshot. Try another one?</string>
+    <string name="switch_kind_expired">This draft timed out. Share the screenshot again to pick up where you left off.</string>
 
     <!--
       Word choice — expo/src/components/word-choice-screen.tsx.
@@ -233,7 +233,7 @@
     <string name="dialog_ok">OK</string>
     <string name="dialog_cancel">Cancel</string>
 
-    <!-- Confirmations shown on Home after the draft screen has closed. -->
+    <!-- Confirmations shown after the draft screen has closed. Toasts, at the top of the app. -->
     <string name="snackbar_event_saved">Event saved to %1$s</string>
     <string name="snackbar_already_saved">That screenshot was already saved.</string>
     <!--
@@ -242,15 +242,17 @@
     -->
     <string name="snackbar_pending_event_saved">Your last event finished saving.</string>
     <!--
-      Shown after an expired draft is cleaned up, from the confirm and from the start-up prune
-      alike. Named for the error rather than for the snackbar, because DomainErrorMessages maps
-      DraftExpiredWithEvent onto it too.
+      The DomainError banner. The toast uses toast_draft_expired_with_event, a different sentence,
+      so a banner and a toast about the same moment do not have to share wording.
     -->
     <string name="error_draft_expired_with_event">A draft expired before Remnas could save it. The calendar event it had already added has been removed.</string>
+    <string name="toast_draft_expired_with_event">A draft timed out before it was saved. Remnas tidied up the calendar event it had added.</string>
+    <string name="toast_draft_expired_event_left">A draft timed out before it was saved. Please delete the event Remnas added to your calendar.</string>
     <!--
-      The same moment, but the event could not be deleted - usually a calendar permission that has
-      gone. Remnas has just thrown away the only copy of that event's id, so the user is the only one
-      who can finish the job, and the text says which event to look for.
+      The DomainError banner for the same moment, when the event could not be deleted - usually a
+      calendar permission that has gone. Remnas has just thrown away the only copy of that event's
+      id, so the user is the only one who can finish the job. The toast uses
+      toast_draft_expired_event_left.
     -->
     <string name="error_draft_expired_event_left">A draft expired before Remnas could save it. Remnas could not remove the calendar event it had added, so please delete it yourself.</string>
 
@@ -377,7 +379,11 @@
     <string name="auth_error_invalid_code">That code is wrong or has expired.</string>
     <string name="auth_error_google">Google sign-in didn\'t work. Try again.</string>
     <string name="auth_google_not_configured">Google sign-in isn\'t configured.</string>
-    <!-- On Sign in after Delete account, until the next sign-in. Approved on 2026-10-10. -->
+    <!-- Shown once, as a toast, over Home after an email sign-up or a new Google account. 2026-10-16. -->
+    <string name="auth_account_created">Account created.</string>
+    <!-- Shown once, as a toast, on Sign in after the user taps Sign out. 2026-10-16. -->
+    <string name="auth_signed_out">Signed out.</string>
+    <!-- Shown once, as a toast, on Sign in after Delete account. Approved on 2026-10-10, toast on 2026-10-16. -->
     <string name="auth_account_deleted">Your account was deleted.</string>
     <plurals name="auth_error_rate_limited_minutes">
         <item quantity="one">Too many tries. Try again in %d minute.</item>

@@ -22,10 +22,15 @@ interface AuthRepository {
     val restored: StateFlow<Boolean>
 
     /**
-     * True after [deleteAccount] succeeded, until the next session starts. The Sign in screen
-     * reads it to say that the account was deleted. It is kept in memory only.
+     * A message the next screen shows once, then calls [consumePendingNotice].
+     *
+     * Set before [user] changes, so the screen that opens already sees it. In memory only.
+     * [AuthNotice.AccountCreated] is an email sign-up, or a Google sign-in with `isNewUser`.
+     * [AuthNotice.SignedOut] is only [logOut], and only when a session was actually ended.
+     * [AuthNotice.AccountDeleted] is only a successful [deleteAccount]. A rejected refresh
+     * token sets nothing. The next session replaces whatever is here.
      */
-    val accountDeleted: StateFlow<Boolean>
+    val pendingNotice: StateFlow<AuthNotice?>
 
     /**
      * True while [deleteAccount] runs. It goes back to false when the request failed. After a
@@ -49,7 +54,10 @@ interface AuthRepository {
 
     suspend fun signUp(email: String, password: String): AppResult<CodeSent>
 
-    /** The account exists only after this succeeds. [password] is saved with Credential Manager. */
+    /**
+     * The account exists only after this succeeds. [password] is saved with Credential Manager.
+     * [pendingNotice] is then [AuthNotice.AccountCreated], before [user] is set.
+     */
     suspend fun verifySignUp(email: String, code: String, password: String): AppResult<AuthUser>
 
     /** Saves [password] with Credential Manager after a successful session. */
@@ -65,11 +73,24 @@ interface AuthRepository {
      */
     suspend fun resetPassword(email: String, code: String, newPassword: String): AppResult<AuthUser>
 
+    /**
+     * `POST /auth/google`. When the response has `isNewUser`, [pendingNotice] is
+     * [AuthNotice.AccountCreated] before [user] is set. An existing Google user sets no notice.
+     */
     suspend fun signInWithGoogle(idToken: String): AppResult<AuthUser>
+
+    /**
+     * Drops [pendingNotice] when it is still [notice]. A newer notice is left alone, so a toast
+     * that has already been replaced is not cleared by the screen that showed the old one.
+     */
+    fun consumePendingNotice(notice: AuthNotice)
 
     /**
      * `POST /auth/logout` is idempotent. The local session is deleted first, so [user] becomes
      * null before the server answers, and also when it never answers.
+     *
+     * When a session was ended, [pendingNotice] is [AuthNotice.SignedOut] before [user] becomes
+     * null. A rejected refresh token does not call this, and does not set that notice.
      *
      * The request does not stop when the caller is cancelled.
      */

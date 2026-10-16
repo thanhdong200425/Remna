@@ -10,6 +10,7 @@ import com.dong.remna.core.data.network.ConnectivityChecker
 import com.dong.remna.core.data.network.apiCall
 import com.dong.remna.core.data.network.bearer
 import com.dong.remna.core.domain.auth.AuthErrorCodes
+import com.dong.remna.core.domain.auth.AuthNotice
 import com.dong.remna.core.domain.auth.AuthRepository
 import com.dong.remna.core.domain.auth.AuthSessionStore
 import com.dong.remna.core.domain.auth.AuthUser
@@ -95,8 +96,8 @@ constructor(
     private val _restored = MutableStateFlow(false)
     override val restored: StateFlow<Boolean> = _restored.asStateFlow()
 
-    private val _accountDeleted = MutableStateFlow(false)
-    override val accountDeleted: StateFlow<Boolean> = _accountDeleted.asStateFlow()
+    private val _pendingNotice = MutableStateFlow<AuthNotice?>(null)
+    override val pendingNotice: StateFlow<AuthNotice?> = _pendingNotice.asStateFlow()
 
     private val _deletingAccount = MutableStateFlow(false)
     override val deletingAccount: StateFlow<Boolean> = _deletingAccount.asStateFlow()
@@ -126,6 +127,7 @@ constructor(
                 api.verifySignUp(deviceIds.getOrCreate(), EmailCodeBody(normalizeEmail(email), code))
             },
             password,
+            accountCreated = true,
         )
 
     override suspend fun logIn(email: String, password: String): AppResult<AuthUser> = acceptSession(
@@ -155,9 +157,15 @@ constructor(
             newPassword,
         )
 
-    override suspend fun signInWithGoogle(idToken: String): AppResult<AuthUser> = acceptSession(
-        authCall { api.signInWithGoogle(deviceIds.getOrCreate(), GoogleBody(idToken)) },
-    )
+    override suspend fun signInWithGoogle(idToken: String): AppResult<AuthUser> {
+        val result = authCall { api.signInWithGoogle(deviceIds.getOrCreate(), GoogleBody(idToken)) }
+        val created = (result as? AppResult.Success)?.data?.isNewUser == true
+        return acceptSession(result, accountCreated = created)
+    }
+
+    override fun consumePendingNotice(notice: AuthNotice) {
+        _pendingNotice.compareAndSet(notice, null)
+    }
 
     /**
      * The local session is deleted first, and the server is told after.
@@ -173,7 +181,14 @@ constructor(
         // The answer of a running refresh has a new refresh token. Waiting gives that token to
         // the request below, so the server ends the newest session.
         awaitRefreshInFlight()
-        val token = sessionMutex.withLock { sessions.read()?.refreshToken.also { endSession() } }
+        val token = sessionMutex.withLock {
+            val refresh = sessions.read()?.refreshToken
+            // Before endSession, so the Sign in screen already sees it when the user becomes null.
+            // A rejected refresh calls endSession and does not come through here.
+            if (_user.value != null) _pendingNotice.value = AuthNotice.SignedOut
+            endSession()
+            refresh
+        }
         if (token != null) {
             // Best effort. An unknown token is already 204.
             apiCall(connectivity) { api.logOut(deviceIds.getOrCreate(), RefreshBody(token)) }
@@ -248,8 +263,9 @@ constructor(
                 // Skipped only when another user is signed in now. Their session stays.
                 current == null || current.id == owner -> {
                     // Set before endSession(): the Sign in screen opens when the user becomes
-                    // null, and it must already see this value.
-                    _accountDeleted.value = true
+                    // null, and it must already see this value. This replaces a SignedOut notice
+                    // when the user signed out while the delete was still on the way.
+                    _pendingNotice.value = AuthNotice.AccountDeleted
                     // Stays on until the next sign-in. The Profile screen is still showing for a
                     // moment, and its actions must not come back.
                     _deletingAccount.value = true
@@ -367,19 +383,31 @@ constructor(
      * reaches the store. The app then looks signed in, but the next refresh and the next app
      * start find no session.
      */
-    private suspend fun acceptSession(result: AppResult<SessionDto>, password: String? = null): AppResult<AuthUser> =
-        result
-            .flatMap { dto -> appScopeAsync { AppResult.Success(sessionMutex.withLock { startSession(dto) }) }.await() }
-            .map { user ->
-                // Not under the lock: Credential Manager can wait for the user here.
-                if (!password.isNullOrEmpty()) passwordSaver.save(user.email, password)
-                user
-            }
+    private suspend fun acceptSession(
+        result: AppResult<SessionDto>,
+        password: String? = null,
+        accountCreated: Boolean = false,
+    ): AppResult<AuthUser> = result
+        .flatMap { dto ->
+            appScopeAsync { AppResult.Success(sessionMutex.withLock { startSession(dto, accountCreated) }) }.await()
+        }
+        .map { user ->
+            // Not under the lock: Credential Manager can wait for the user here.
+            if (!password.isNullOrEmpty()) passwordSaver.save(user.email, password)
+            user
+        }
 
-    /** A sign-in: a new session starts. Call only under [sessionMutex]. */
-    private suspend fun startSession(dto: SessionDto): AuthUser {
+    /**
+     * A sign-in: a new session starts. Call only under [sessionMutex].
+     *
+     * [accountCreated] is true for email sign-up, and for Google when `isNewUser` was true.
+     * Login, an email code, a password reset and an existing Google user pass false, so they
+     * clear whatever notice was waiting. The notice is set before [saveSession] publishes the
+     * user.
+     */
+    private suspend fun startSession(dto: SessionDto, accountCreated: Boolean): AuthUser {
         sessionEpoch++
-        _accountDeleted.value = false
+        _pendingNotice.value = if (accountCreated) AuthNotice.AccountCreated else null
         _deletingAccount.value = false
         return saveSession(dto)
     }
@@ -399,7 +427,10 @@ constructor(
         return user
     }
 
-    /** Call only under [sessionMutex]. */
+    /**
+     * Call only under [sessionMutex]. Does not clear [pendingNotice]: the caller sets that
+     * first, and the Sign in screen has to see it when [user] becomes null.
+     */
     private suspend fun endSession() {
         sessionEpoch++
         accessToken = null

@@ -11,7 +11,7 @@
 
     <!-- The switch screen, and the message when the screenshot holds no text worth keeping. -->
     <string name="switch_kind_title_note">Looking for a note</string>
-    <string name="switch_kind_not_found_note">Remnas found no text to keep in this screenshot.</string>
+    <string name="switch_kind_not_found_note">No text to keep in this screenshot. Try another one?</string>
 
     <!-- The review screen. -->
     <string name="note_title">Review note</string>

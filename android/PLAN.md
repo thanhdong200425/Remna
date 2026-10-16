@@ -847,6 +847,22 @@ Built:
   while signed out and `RemnaNavDisplay` while signed in. A screenshot shared while signed out
   waits in the Activity and intake runs after sign-in. On a new install the onboarding intro shows
   before `AuthNavDisplay`: see "Onboarding".
+- Toasts (2026-10-16). The signed-in app used to show a Material snackbar at the bottom. Those
+  messages are now toasts at the top centre, below the status bar, in the same shape as the auth
+  error toast: white text and icon, slide in from the top, 4 seconds, one at a time (a new
+  message replaces the one on screen). The background and the icon change with the tone.
+  Success is `#0F4C52` with a check: event saved, already saved, last event finished saving,
+  name saved, feedback sent, Remnas Pro, "Account created.", "Signed out.", and "Your account
+  was deleted." Info is `#7A5900` with an info icon: the seven "nothing of this kind" lines,
+  a draft that timed out, and the two timed-out drafts that had added a calendar event. Those
+  two event sentences are their own strings. The DomainError banners keep the older wording.
+  Error is unchanged: red, with an alert icon, for a Google failure on an auth screen.
+  "Account created." shows once over the signed-in app after an email sign-up, and after a
+  Google sign-in whose response has `isNewUser`. Not after login, a password reset, or an
+  existing Google user. "Signed out." shows once on Sign in after Sign out. A rejected refresh
+  token does not show it. "Your account was deleted." shows once on Sign in after a successful
+  delete. Each is an in-memory `AuthRepository.pendingNotice`, consumed when the toast is shown,
+  so a rotation or a later visit does not show it again.
 - When a session ends, `SessionViewModel` deletes that user's local data: the library list in
   memory, and the draft in DataStore with its cached screenshot and its pending Android event
   (`AnalysisFlowRepository.discardLocal()`). The draft on the server is not cancelled, because
@@ -877,8 +893,9 @@ Built:
     screen.
   - After a `204` the repository deletes the local session. The session gate then opens the
     Sign in screen, and `SessionViewModel` deletes the local data, the same as after Sign out.
-  - The Sign in screen says "Your account was deleted." until the next sign-in
-    (`AuthRepository.accountDeleted`, in memory only).
+  - After a `204` the Sign in screen shows "Your account was deleted." once, as a toast
+    (2026-10-16). It does not stay until the next sign-in. See "Toasts" above.
+    `AuthRepository.pendingNotice` holds it, in memory only, until the screen consumes it.
   - A failure keeps the session and shows one sentence. The user can tap Delete account again.
   - `AuthRepository.deletingAccount` is true while the request runs (2026-10-11). The request
     continues when the user leaves the Profile tab, so a Profile screen that opens during it
@@ -906,9 +923,9 @@ Built:
     `RemnaNavDisplay.openTab()` is the one place that maps a tab to the back stack.
 - Known limit: a delete that fails while the Profile tab is closed shows no sentence later. The
   user sees only that the account is still there.
-- Known limit: the app says "Your account was deleted." only after a `204`. When the first
+- Known limit: the app shows "Your account was deleted." only after a `204`. When the first
   request deleted the account but its answer was lost, the second request is rejected and the
-  user is signed out with no sentence.
+  user is signed out with no toast.
 
 Still open:
 

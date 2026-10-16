@@ -5,6 +5,7 @@ import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.domain.auth.AuthErrorCodes
 import com.dong.remna.core.domain.auth.AuthFields
+import com.dong.remna.core.domain.auth.AuthNotice
 import com.dong.remna.core.domain.auth.CodePurpose
 import com.dong.remna.core.domain.auth.CodeSent
 import com.dong.remna.core.domain.auth.EmailNext
@@ -78,17 +79,88 @@ class AuthViewModelsTest {
         }
     }
 
-    /** The value can turn true a moment after the screen opens, so the screen follows it. */
+    /** The value can turn up a moment after the screen opens, so the screen follows it. */
     @Test
-    fun `welcome says that the account was deleted`() = runTest {
+    fun `welcome shows that the account was deleted once`() = runTest {
         val viewModel = WelcomeViewModel(auth, google)
         advanceUntilIdle()
-        assertEquals(false, viewModel.uiState.value.accountDeleted)
+        assertNull(viewModel.uiState.value.notice)
 
-        auth.setAccountDeleted(true)
+        auth.setPendingNotice(AuthNotice.AccountDeleted)
         advanceUntilIdle()
+        assertEquals(AuthNotice.AccountDeleted, viewModel.uiState.value.notice)
 
-        assertTrue(viewModel.uiState.value.accountDeleted)
+        viewModel.onNoticeShown(AuthNotice.AccountDeleted)
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.notice)
+        assertNull(auth.pendingNotice.value)
+
+        val again = WelcomeViewModel(auth, google)
+        advanceUntilIdle()
+        assertNull(again.uiState.value.notice)
+    }
+
+    @Test
+    fun `welcome shows sign out once and ignores a created account`() = runTest {
+        auth.setPendingNotice(AuthNotice.SignedOut)
+        val viewModel = WelcomeViewModel(auth, google)
+        advanceUntilIdle()
+        assertEquals(AuthNotice.SignedOut, viewModel.uiState.value.notice)
+
+        viewModel.onNoticeShown(AuthNotice.SignedOut)
+        advanceUntilIdle()
+        assertNull(auth.pendingNotice.value)
+
+        auth.setPendingNotice(AuthNotice.AccountCreated)
+        val signedInNotice = WelcomeViewModel(auth, google)
+        advanceUntilIdle()
+        assertNull(signedInNotice.uiState.value.notice)
+        assertEquals(AuthNotice.AccountCreated, auth.pendingNotice.value)
+    }
+
+    @Test
+    fun `a new google user leaves a created-account notice and an existing one does not`() = runTest {
+        auth.googleIsNewUser = true
+        val created = WelcomeViewModel(auth, google)
+        created.onGoogle()
+        advanceUntilIdle()
+        assertEquals(AuthNotice.AccountCreated, auth.pendingNotice.value)
+
+        auth.googleIsNewUser = false
+        auth.setPendingNotice(null)
+        val existing = WelcomeViewModel(auth, google)
+        existing.onGoogle()
+        advanceUntilIdle()
+        assertNull(auth.pendingNotice.value)
+    }
+
+    @Test
+    fun `a verified sign-up leaves a created-account notice and a code login does not`() = runTest {
+        passwords.remember("an@example.com", "correct horse")
+        val signUp = EnterCodeViewModel(
+            email = "an@example.com",
+            purpose = CodePurpose.Signup,
+            resendAfterSeconds = 60,
+            auth = auth,
+            passwords = passwords,
+            rejections = rejections,
+        )
+        signUp.onCodeChange("482913")
+        advanceUntilIdle()
+        assertEquals(AuthNotice.AccountCreated, auth.pendingNotice.value)
+
+        auth.setPendingNotice(null)
+        val login = EnterCodeViewModel(
+            email = "an@example.com",
+            purpose = CodePurpose.Login,
+            resendAfterSeconds = 60,
+            auth = auth,
+            passwords = passwords,
+            rejections = rejections,
+        )
+        login.onCodeChange("482913")
+        advanceUntilIdle()
+        assertNull(auth.pendingNotice.value)
     }
 
     @Test

@@ -11,9 +11,9 @@
 
     <!-- The switch screen, and the message when the screenshot holds nothing of that kind. -->
     <string name="switch_kind_title_task">Looking for a task</string>
-    <string name="switch_kind_not_found_task">Remnas found no task in this screenshot.</string>
+    <string name="switch_kind_not_found_task">No task in this screenshot. Try another one?</string>
     <string name="switch_kind_title_reminder">Looking for a reminder</string>
-    <string name="switch_kind_not_found_reminder">Remnas found no reminder in this screenshot.</string>
+    <string name="switch_kind_not_found_reminder">No reminder in this screenshot. Try another one?</string>
 
     <!-- The review screen of a task. A task needs a title. A due time needs a due date. -->
     <string name="task_title">Review task</string>

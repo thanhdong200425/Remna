@@ -11,7 +11,7 @@
 
     <!-- The switch screen, and the message when the screenshot holds no place. -->
     <string name="switch_kind_title_place">Looking for a place</string>
-    <string name="switch_kind_not_found_place">Remnas found no place in this screenshot.</string>
+    <string name="switch_kind_not_found_place">No place in this screenshot. Try another one?</string>
 
     <!-- The review screen. A place needs a name or an address. -->
     <string name="place_title">Review place</string>

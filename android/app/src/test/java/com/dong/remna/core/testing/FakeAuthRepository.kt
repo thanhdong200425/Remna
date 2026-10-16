@@ -2,6 +2,7 @@ package com.dong.remna.core.testing
 
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.domain.auth.AuthNotice
 import com.dong.remna.core.domain.auth.AuthRepository
 import com.dong.remna.core.domain.auth.AuthUser
 import com.dong.remna.core.domain.auth.CodePurpose
@@ -20,8 +21,11 @@ class FakeAuthRepository : AuthRepository {
     private val restoredFlag = MutableStateFlow(true)
     override val restored: StateFlow<Boolean> = restoredFlag.asStateFlow()
 
-    private val accountDeletedFlag = MutableStateFlow(false)
-    override val accountDeleted: StateFlow<Boolean> = accountDeletedFlag.asStateFlow()
+    private val pendingNoticeFlag = MutableStateFlow<AuthNotice?>(null)
+    override val pendingNotice: StateFlow<AuthNotice?> = pendingNoticeFlag.asStateFlow()
+
+    /** When true, a successful [signInWithGoogle] leaves [AuthNotice.AccountCreated]. */
+    var googleIsNewUser: Boolean = false
 
     private val deletingAccountFlag = MutableStateFlow(false)
     override val deletingAccount: StateFlow<Boolean> = deletingAccountFlag.asStateFlow()
@@ -65,8 +69,12 @@ class FakeAuthRepository : AuthRepository {
         restoredFlag.value = restored
     }
 
-    fun setAccountDeleted(deleted: Boolean) {
-        accountDeletedFlag.value = deleted
+    fun setPendingNotice(notice: AuthNotice?) {
+        pendingNoticeFlag.value = notice
+    }
+
+    override fun consumePendingNotice(notice: AuthNotice) {
+        pendingNoticeFlag.compareAndSet(notice, null)
     }
 
     /** For a delete that another screen started. */
@@ -90,12 +98,22 @@ class FakeAuthRepository : AuthRepository {
 
     override suspend fun verifySignUp(email: String, code: String, password: String): AppResult<AuthUser> {
         verifyCalls += email to code
-        return verifyResult.also { if (it is AppResult.Success) users.value = it.data }
+        return verifyResult.also {
+            if (it is AppResult.Success) {
+                pendingNoticeFlag.value = AuthNotice.AccountCreated
+                users.value = it.data
+            }
+        }
     }
 
     override suspend fun logIn(email: String, password: String): AppResult<AuthUser> {
         logins += email to password
-        return loginResult.also { if (it is AppResult.Success) users.value = it.data }
+        return loginResult.also {
+            if (it is AppResult.Success) {
+                pendingNoticeFlag.value = null
+                users.value = it.data
+            }
+        }
     }
 
     override suspend fun requestCode(email: String, purpose: CodePurpose): AppResult<CodeSent> {
@@ -105,21 +123,37 @@ class FakeAuthRepository : AuthRepository {
 
     override suspend fun logInWithCode(email: String, code: String): AppResult<AuthUser> {
         codeLogins += email to code
-        return codeLoginResult.also { if (it is AppResult.Success) users.value = it.data }
+        return codeLoginResult.also {
+            if (it is AppResult.Success) {
+                pendingNoticeFlag.value = null
+                users.value = it.data
+            }
+        }
     }
 
     override suspend fun resetPassword(email: String, code: String, newPassword: String): AppResult<AuthUser> {
         resets += Triple(email, code, newPassword)
-        return resetResult.also { if (it is AppResult.Success) users.value = it.data }
+        return resetResult.also {
+            if (it is AppResult.Success) {
+                pendingNoticeFlag.value = null
+                users.value = it.data
+            }
+        }
     }
 
     override suspend fun signInWithGoogle(idToken: String): AppResult<AuthUser> {
         googleTokens += idToken
-        return googleResult.also { if (it is AppResult.Success) users.value = it.data }
+        return googleResult.also {
+            if (it is AppResult.Success) {
+                pendingNoticeFlag.value = if (googleIsNewUser) AuthNotice.AccountCreated else null
+                users.value = it.data
+            }
+        }
     }
 
     override suspend fun logOut(): AppResult<Unit> {
         signOuts++
+        if (users.value != null) pendingNoticeFlag.value = AuthNotice.SignedOut
         users.value = null
         return AppResult.Success(Unit)
     }
@@ -131,7 +165,7 @@ class FakeAuthRepository : AuthRepository {
         deleteAccountGate?.await()
         return deleteAccountResult.also {
             if (it is AppResult.Success) {
-                accountDeletedFlag.value = true
+                pendingNoticeFlag.value = AuthNotice.AccountDeleted
                 users.value = null
             } else {
                 deletingAccountFlag.value = false
