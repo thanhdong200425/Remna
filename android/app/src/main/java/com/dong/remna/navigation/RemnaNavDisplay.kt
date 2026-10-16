@@ -7,16 +7,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,10 +31,15 @@ import com.dong.remna.R
 import com.dong.remna.core.common.LibraryFilter
 import com.dong.remna.core.designsystem.components.RemnaFloatingNavBar
 import com.dong.remna.core.designsystem.components.RemnaNavTab
+import com.dong.remna.core.designsystem.components.RemnaToastHost
+import com.dong.remna.core.designsystem.components.RemnaToastMessage
+import com.dong.remna.core.designsystem.components.RemnaToastTone
+import com.dong.remna.core.designsystem.components.rememberRemnaToastState
 import com.dong.remna.core.designsystem.theme.RemnaColors
 import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.analysis.ResumePoint
 import com.dong.remna.core.domain.analysis.ScreenshotSource
+import com.dong.remna.core.domain.auth.AuthNotice
 import com.dong.remna.core.domain.onboarding.ChecklistStep
 import com.dong.remna.core.domain.onboarding.OnboardingMilestone
 import com.dong.remna.feature.draft.ui.FlowMaintenanceMessage
@@ -81,7 +82,6 @@ import com.dong.remna.feature.subscription.ui.navigation.subscriptionEntries
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
-import kotlinx.coroutines.launch
 
 /**
  * The app's one back stack, and the one file allowed to know how features connect to each other.
@@ -102,9 +102,10 @@ import kotlinx.coroutines.launch
  * Remna's own on display — a cold start from the Share Sheet — and the question it may have to ask
  * (throw away the draft?) has to be answered before anything is discarded.
  *
- * The snackbar host lives here for a related reason: everything it reports happens as a screen is
+ * The toast host lives here for a related reason: everything it reports happens as a screen is
  * being left. "Event saved to Personal" belongs to a draft screen that has already gone, so a host
- * owned by any one screen would be torn down before it could show anything.
+ * owned by any one screen would be torn down before it could show anything. One toast at a time,
+ * at the top centre below the status bar. A new message replaces the one on screen.
  *
  * The nav bar is drawn here too, once, above the screens (since 2026-10-13). A tap on a tab
  * animates the bar from the old tab to the new one, and that needs a bar that stays on screen
@@ -167,14 +168,15 @@ private fun RemnaNavHost(
     val intakeViewModel: IntakeViewModel = hiltViewModel()
     val intakeState by intakeViewModel.uiState.collectAsStateWithLifecycle()
     val chooseScreenshot = rememberScreenshotPicker(onPicked = intakeViewModel::onScreenshotChosen)
-    val scope = rememberCoroutineScope()
     val maintenanceViewModel: FlowMaintenanceViewModel = hiltViewModel()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val noticeViewModel: AuthNoticeViewModel = hiltViewModel()
+    val notice by noticeViewModel.notice.collectAsStateWithLifecycle()
+    val toasts = rememberRemnaToastState()
 
     val eventSaved = stringResource(R.string.snackbar_event_saved)
     val alreadySaved = stringResource(R.string.snackbar_already_saved)
-    val expiredWithEvent = stringResource(R.string.error_draft_expired_with_event)
-    val expiredEventLeft = stringResource(R.string.error_draft_expired_event_left)
+    val expiredWithEvent = stringResource(R.string.toast_draft_expired_with_event)
+    val expiredEventLeft = stringResource(R.string.toast_draft_expired_event_left)
     val pendingEventSaved = stringResource(R.string.snackbar_pending_event_saved)
     val noEventFound = stringResource(R.string.switch_kind_not_found_calendar)
     val noWordFound = stringResource(R.string.switch_kind_not_found_vocabulary)
@@ -187,16 +189,30 @@ private fun RemnaNavHost(
     val nameSaved = stringResource(R.string.settings_name_saved)
     val feedbackSent = stringResource(R.string.feedback_sent)
     val proPurchased = stringResource(R.string.paywall_purchased)
+    val accountCreated = stringResource(R.string.auth_account_created)
+
+    val showToast: (String, RemnaToastTone) -> Unit = { text, tone ->
+        toasts.show(RemnaToastMessage(text, tone))
+    }
 
     // Not null while the limit sheet shows. Saved, so the sheet is still there after a rotation.
     var scanLimit by rememberSaveable { mutableStateOf<ScanLimitCause?>(null) }
 
+    // Account created is set before the user, so it is already here when this display opens.
+    // Consumed once it is on screen. Sign out and delete are for the Sign in screen.
+    LaunchedEffect(notice) {
+        if (notice == AuthNotice.AccountCreated) {
+            showToast(accountCreated, RemnaToastTone.Success)
+            noticeViewModel.consume(AuthNotice.AccountCreated)
+        }
+    }
+
     LaunchedEffect(maintenanceViewModel) {
         maintenanceViewModel.messages.collect { message ->
             when (message) {
-                FlowMaintenanceMessage.OrphanedEventRemoved -> snackbarHostState.showSnackbar(expiredWithEvent)
-                FlowMaintenanceMessage.OrphanedEventLeft -> snackbarHostState.showSnackbar(expiredEventLeft)
-                FlowMaintenanceMessage.PendingEventSaved -> snackbarHostState.showSnackbar(pendingEventSaved)
+                FlowMaintenanceMessage.OrphanedEventRemoved -> showToast(expiredWithEvent, RemnaToastTone.Info)
+                FlowMaintenanceMessage.OrphanedEventLeft -> showToast(expiredEventLeft, RemnaToastTone.Info)
+                FlowMaintenanceMessage.PendingEventSaved -> showToast(pendingEventSaved, RemnaToastTone.Success)
             }
         }
     }
@@ -287,10 +303,10 @@ private fun RemnaNavHost(
                     onOpenSettings = { backStack.addOnce(UserSettings) },
                     onOpenFeedback = { backStack.addOnce(Feedback) },
                     onOpenPaywall = { backStack.addOnce(Paywall) },
-                    onNameSaved = { scope.launch { snackbarHostState.showSnackbar(nameSaved) } },
+                    onNameSaved = { showToast(nameSaved, RemnaToastTone.Success) },
                     onFeedbackSent = {
                         backStack.removeTop(Feedback)
-                        scope.launch { snackbarHostState.showSnackbar(feedbackSent) }
+                        showToast(feedbackSent, RemnaToastTone.Success)
                     },
                 )
                 subscriptionEntries(
@@ -299,7 +315,7 @@ private fun RemnaNavHost(
                     // draft. On Preview the user can now tap Analyze again.
                     onPurchased = {
                         backStack.removeTop(Paywall)
-                        scope.launch { snackbarHostState.showSnackbar(proPurchased) }
+                        showToast(proPurchased, RemnaToastTone.Success)
                     },
                 )
                 intakeEntries(
@@ -316,26 +332,26 @@ private fun RemnaNavHost(
                 draftEntries(
                     onSaved = { itemId, calendarTitle ->
                         onboardingViewModel.mark(OnboardingMilestone.SavedOwnItem)
-                        // The saved event's own screen, as Expo opens. The snackbar still shows over
+                        // The saved event's own screen, as Expo opens. The toast still shows over
                         // it: this host is above NavDisplay, not inside any one screen.
                         backStack.openOnHome(CalendarItemDetail(itemId))
-                        scope.launch { snackbarHostState.showSnackbar(eventSaved.format(calendarTitle)) }
+                        showToast(eventSaved.format(calendarTitle), RemnaToastTone.Success)
                     },
                     onAlreadySaved = {
                         backStack.popToHome()
-                        scope.launch { snackbarHostState.showSnackbar(alreadySaved) }
+                        showToast(alreadySaved, RemnaToastTone.Success)
                     },
                     onExpiredWithEvent = { eventRemoved ->
                         backStack.popToHome()
                         val message = if (eventRemoved) expiredWithEvent else expiredEventLeft
-                        scope.launch { snackbarHostState.showSnackbar(message) }
+                        showToast(message, RemnaToastTone.Info)
                     },
                     onLeft = { backStack.popToHome() },
                     onOpenChooseWord = { backStack.openChooseWord() },
                     // `add`, not `replaceTop`: Back from the review card belongs at word choice, so
                     // the user can pick a different word without losing the flow.
                     onOpenReview = { backStack.add(ReviewWord) },
-                    // No snackbar, as in Expo: the item's own screen opening is the confirmation.
+                    // No toast, as in Expo: the item's own screen opening is the confirmation.
                     onItemSaved = { kind, itemId ->
                         onboardingViewModel.mark(OnboardingMilestone.SavedOwnItem)
                         backStack.openOnHome(savedItemDestination(kind, itemId))
@@ -356,7 +372,7 @@ private fun RemnaNavHost(
                             AnalysisKind.Reminder -> noReminderFound
                             AnalysisKind.Note -> noNoteFound
                         }
-                        scope.launch { snackbarHostState.showSnackbar(message) }
+                        showToast(message, RemnaToastTone.Info)
                     },
                     // The server did not switch, so the draft the user had is the one to show.
                     onKindSwitchBlocked = { backTo ->
@@ -365,7 +381,7 @@ private fun RemnaNavHost(
                     },
                     onDraftExpired = {
                         backStack.popToHome()
-                        scope.launch { snackbarHostState.showSnackbar(draftExpired) }
+                        showToast(draftExpired, RemnaToastTone.Info)
                     },
                     onBack = { backStack.removeLastOrNull() },
                     onSampleFinished = finishSample,
@@ -404,10 +420,7 @@ private fun RemnaNavHost(
             )
         }
 
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
-        )
+        RemnaToastHost(toasts)
     }
 }
 

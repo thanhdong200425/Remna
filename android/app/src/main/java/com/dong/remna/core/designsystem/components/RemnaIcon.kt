@@ -15,6 +15,7 @@ import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.LocationOn
@@ -62,6 +63,9 @@ enum class RemnaIconName {
     Sparkle,
     Check,
     Alert,
+
+    // The info toast. Icons.Outlined.Info is in material-icons-core.
+    Info,
     Trash,
     Back,
     Close,
@@ -128,6 +132,7 @@ private fun glyphOf(name: RemnaIconName): Painter = when (name) {
     RemnaIconName.Sparkle -> rememberVectorPainter(Icons.Outlined.Star)
     RemnaIconName.Check -> rememberVectorPainter(Icons.Outlined.Check)
     RemnaIconName.Alert -> rememberVectorPainter(Icons.Outlined.Warning)
+    RemnaIconName.Info -> rememberVectorPainter(Icons.Outlined.Info)
     RemnaIconName.Trash -> rememberVectorPainter(Icons.Outlined.Delete)
     RemnaIconName.Back -> rememberVectorPainter(Icons.AutoMirrored.Outlined.KeyboardArrowLeft)
     RemnaIconName.Close -> rememberVectorPainter(Icons.Outlined.Close)

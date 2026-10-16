@@ -5,7 +5,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
@@ -19,11 +23,13 @@ import com.dong.remna.core.designsystem.components.RemnaButton
 import com.dong.remna.core.designsystem.components.RemnaFormField
 import com.dong.remna.core.designsystem.components.RemnaGoogleButton
 import com.dong.remna.core.designsystem.components.RemnaOrDivider
+import com.dong.remna.core.designsystem.components.RemnaToastMessage
+import com.dong.remna.core.designsystem.components.RemnaToastTone
 import com.dong.remna.core.designsystem.theme.RemnaTheme
+import com.dong.remna.core.domain.auth.AuthNotice
 import com.dong.remna.core.ui.domainErrorMessage
 import com.dong.remna.feature.auth.ui.AuthBanner
 import com.dong.remna.feature.auth.ui.AuthBody
-import com.dong.remna.feature.auth.ui.AuthNotice
 import com.dong.remna.feature.auth.ui.AuthScaffold
 import com.dong.remna.feature.auth.ui.AuthTitle
 import com.dong.remna.feature.auth.ui.emailFieldMessage
@@ -54,6 +60,7 @@ fun WelcomeRoute(
         onContinue = viewModel::onContinue,
         onGoogle = viewModel::onGoogle,
         onGoogleErrorShown = viewModel::onGoogleErrorShown,
+        onNoticeShown = viewModel::onNoticeShown,
         modifier = modifier,
     )
 }
@@ -66,18 +73,20 @@ internal fun WelcomeScreen(
     onGoogle: () -> Unit,
     modifier: Modifier = Modifier,
     onGoogleErrorShown: () -> Unit = {},
+    onNoticeShown: (AuthNotice) -> Unit = {},
 ) {
     val missing = if (uiState.emailMissing) stringResource(R.string.auth_email_required) else null
     val fieldError = uiState.error?.emailFieldMessage()
     val fieldText = missing ?: fieldError
+    val toast = rememberWelcomeToast(uiState, onNoticeShown, onGoogleErrorShown)
     AuthScaffold(
         modifier = modifier,
         hero = { maxHeight -> WelcomeArt(heightLimit = maxHeight) },
         heroColor = colorResource(R.color.brand_cobalt),
-        toast = uiState.googleError?.let { domainErrorMessage(it) },
-        onToastDismiss = onGoogleErrorShown,
+        toast = toast.message?.text,
+        toastTone = toast.message?.tone ?: RemnaToastTone.Error,
+        onToastDismiss = toast.onDismiss,
     ) {
-        if (uiState.accountDeleted) AuthNotice(stringResource(R.string.auth_account_deleted))
         AuthTitle(stringResource(R.string.auth_welcome_title))
         AuthBody(stringResource(R.string.auth_welcome_body))
         Spacer(Modifier.height(8.dp))
@@ -109,12 +118,60 @@ internal fun WelcomeScreen(
     }
 }
 
+private class WelcomeToast(val message: RemnaToastMessage?, val onDismiss: () -> Unit)
+
+/**
+ * The one toast on Sign in.
+ *
+ * A Google error is copied in on the first frame, so its timer starts with the composition.
+ * A later Google error, or a sign-out / deleted-account notice, replaces whatever is showing:
+ * the one that arrived last wins. The notice is consumed when it is copied onto the toast, so a
+ * rotation does not show it again. The toast itself is remembered here, not in the ViewModel.
+ */
+@Composable
+private fun rememberWelcomeToast(
+    uiState: WelcomeUiState,
+    onNoticeShown: (AuthNotice) -> Unit,
+    onGoogleErrorShown: () -> Unit,
+): WelcomeToast {
+    val signedOut = stringResource(R.string.auth_signed_out)
+    val deleted = stringResource(R.string.auth_account_deleted)
+    val googleText = uiState.googleError?.let { domainErrorMessage(it) }
+    var toast by remember { mutableStateOf(googleText?.let { RemnaToastMessage(it, RemnaToastTone.Error) }) }
+    var seenGoogle by remember { mutableStateOf(googleText) }
+    SideEffect {
+        if (googleText != seenGoogle) {
+            seenGoogle = googleText
+            if (googleText != null) toast = RemnaToastMessage(googleText, RemnaToastTone.Error)
+        }
+    }
+    LaunchedEffect(uiState.notice) {
+        val notice = uiState.notice
+        val text = when (notice) {
+            AuthNotice.SignedOut -> signedOut
+            AuthNotice.AccountDeleted -> deleted
+            AuthNotice.AccountCreated, null -> null
+        }
+        if (notice != null && text != null) {
+            toast = RemnaToastMessage(text, RemnaToastTone.Success)
+            onNoticeShown(notice)
+        }
+    }
+    return WelcomeToast(
+        message = toast,
+        onDismiss = {
+            toast = null
+            onGoogleErrorShown()
+        },
+    )
+}
+
 @Preview(showBackground = true, widthDp = 360, heightDp = 760)
 @Composable
 private fun WelcomeScreenAccountDeletedPreview() {
     RemnaTheme {
         WelcomeScreen(
-            uiState = WelcomeUiState(accountDeleted = true),
+            uiState = WelcomeUiState(notice = AuthNotice.AccountDeleted),
             onEmailChange = {},
             onContinue = {},
             onGoogle = {},

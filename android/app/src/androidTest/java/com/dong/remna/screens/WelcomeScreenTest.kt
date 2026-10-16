@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.DpSize
 import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.designsystem.components.REMNA_TOAST_MILLIS
+import com.dong.remna.core.domain.auth.AuthNotice
 import com.dong.remna.feature.auth.ui.welcome.WelcomeScreen
 import com.dong.remna.feature.auth.ui.welcome.WelcomeUiState
 import com.dong.remna.support.LARGE_FONT_SCALE
@@ -46,9 +47,12 @@ class WelcomeScreenTest {
     }
 
     @Test
-    fun aDeletedAccountIsConfirmedAboveTheTitle() {
-        setWelcome(WelcomeUiState(accountDeleted = true))
+    fun aDeletedAccountIsConfirmedWithAToast() {
+        // The toast dismisses itself. Leave the clock stopped so the assertion sees it.
+        compose.mainClock.autoAdvance = false
+        setWelcome(WelcomeUiState(notice = AuthNotice.AccountDeleted))
 
+        compose.mainClock.advanceTimeBy(500)
         compose.onNodeWithText("Your account was deleted.").assertIsDisplayed()
         compose.onNodeWithText("Sign in or sign up").assertIsDisplayed()
     }

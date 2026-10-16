@@ -2,6 +2,7 @@ package com.dong.remna.feature.profile.ui
 
 import androidx.lifecycle.viewModelScope
 import com.dong.remna.core.data.auth.DefaultAuthRepository
+import com.dong.remna.core.domain.auth.AuthNotice
 import com.dong.remna.core.testing.FakeAuthApi
 import com.dong.remna.core.testing.FakeAuthSessionStore
 import com.dong.remna.core.testing.FakeConnectivityChecker
@@ -92,7 +93,7 @@ class UserSettingsDeleteAcrossScreensTest {
         advanceUntilIdle()
 
         assertNull(repository.user.value)
-        assertTrue(repository.accountDeleted.value)
+        assertEquals(AuthNotice.AccountDeleted, repository.pendingNotice.value)
         assertTrue(second.uiState.value.deleting)
         assertFalse(second.uiState.value.deleteFailed)
     }
