@@ -37,6 +37,6 @@
 
 On a booted agent, Postgres listens on `127.0.0.1:5433`, Redis on `127.0.0.1:6380`, the API on `http://127.0.0.1:3001`, and the landing page on `http://127.0.0.1:5173`. `yarn nestjs:db:start` and `yarn nestjs:db:migrate:deploy` are idempotent. Docker is already running; this VM has no systemd, so do not try to `systemctl start docker`.
 
-`node` and `yarn` on `PATH` are Node 24 and Yarn 1.22.22 from `/usr/local/bin`. The Android SDK is `/opt/android-sdk` (platform `android-37.2`, build-tools `37.0.0`). `android/local.properties` is gitignored and points `sdk.dir` there. JVM unit tests are `cd android && ./gradlew :app:testDebugUnitTest`. The environment does not start an emulator.
+`node` and `yarn` on `PATH` are Node 24 and Yarn 1.22.22 from `/usr/local/bin`. The Android SDK is `/opt/android-sdk` (platform `android-37.2`, build-tools `37.0.0`). `android/local.properties` is gitignored and points `sdk.dir` there. JVM unit tests are `cd android && ./gradlew :app:testDebugUnitTest`. The environment does not start an emulator. A debug APK calls this machine's LAN address unless `debug.apiBaseUrl` in that file is an http(s) URL ending in `/api/`.
 
 `nestjs-backend/.env` is created from `.env.example` when it is missing. That file is enough for health checks and local email-code sign-up (`EMAIL_TRANSPORT=console` prints the code in the API log). Screenshot analysis needs a paid `GOOGLE_API_KEY` in that file. Do not commit it.
