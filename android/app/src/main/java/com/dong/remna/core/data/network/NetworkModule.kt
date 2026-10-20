@@ -176,8 +176,8 @@ object NetworkModule {
     @AnalyzeClient
     fun providesAnalyzeRemnaApi(@AnalyzeClient retrofit: Retrofit): RemnaApi = retrofit.create(RemnaApi::class.java)
 
-    // ApiBaseUrl.VALUE is generated per build by GenerateLanApiBaseUrlTask: this machine's LAN IPv4
-    // (or 10.0.2.2 for the emulator) on the NestJS port, ending in /api/.
+    // ApiBaseUrl.VALUE is generated per build by GenerateLanApiBaseUrlTask and always ends in /api/.
+    // Default is this machine's LAN IPv4 (or 10.0.2.2). debug.apiBaseUrl in local.properties replaces it.
     private fun retrofit(client: OkHttpClient, json: Json): Retrofit = Retrofit.Builder()
         .baseUrl(ApiBaseUrl.VALUE)
         .client(client)
