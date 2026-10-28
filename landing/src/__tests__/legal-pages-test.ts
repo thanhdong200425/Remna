@@ -45,7 +45,10 @@ describe.each(pages)("%s page", (slug, html) => {
     const providerPolicies = slug === "privacy" ? [
       "https://ai.google.dev/gemini-api/terms",
       "https://ai.google.dev/gemini-api/docs/usage-policies",
-    ] : [];
+    ] : [
+      "https://support.google.com/googleplay/answer/7018481",
+      "https://support.google.com/googleplay/answer/2479637",
+    ];
     const links = [...html.matchAll(/(?:href|src)="([^"]*)"/g)].map((match) => match[1]);
 
     for (const link of links) {
@@ -93,5 +96,30 @@ describe("reviewed privacy policy", () => {
     expect(text).toContain("from your registered email address");
     expect(text).toContain("verify account ownership before deleting");
     expect(text).toContain("does not cancel a Google Play subscription");
+  });
+});
+
+describe("reviewed terms of use", () => {
+  const text = terms.replace(/\s+/g, " ");
+
+  it("has no unresolved draft content or fixed prices and trial promises", () => {
+    expect(terms).not.toMatch(/TO DECIDE|TODO|<mark\b|\[.*?\]/i);
+    expect(terms).not.toMatch(/\$\d|7 free days/);
+    expect(text).toContain("at least 18 years old");
+    expect(text).toContain("purchase screen shows the price, currency");
+  });
+
+  it("states the approved scan limits and separate subscription cancellation", () => {
+    expect(text).toContain("Free plan includes 3 scans per week");
+    expect(text).toContain("Remnas Pro includes 30 scans per week");
+    expect(text).toContain("Monday at 00:00 UTC");
+    expect(text).toContain("does not cancel your Google Play subscription");
+    expect(terms).toContain('href="https://support.google.com/googleplay/answer/2479637"');
+  });
+
+  it("preserves mandatory rights and gives a way to dispute restrictions", () => {
+    expect(text).toContain("do not limit any refund rights");
+    expect(text).toContain("mandatory consumer rights");
+    expect(text).toContain("If you believe a restriction was made in error");
   });
 });
