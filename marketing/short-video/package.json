@@ -1,0 +1,33 @@
+{
+  "name": "remna-short-video",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Short vertical marketing videos for Remnas (Remotion).",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts RemnaPov out/remna-pov-screenshots.mp4 --codec=h264 --pixel-format=yuv420p",
+    "render:parents": "remotion render src/index.ts RemnaParents out/remna-parents-school-play.mp4 --codec=h264 --pixel-format=yuv420p",
+    "stills": "mkdir -p out/stills && for f in 0 45 100 160 200 250 300 340 375 420 480 509; do remotion still src/index.ts RemnaPov out/stills/frame-$f.png --frame=$f || exit 1; done",
+    "stills:parents": "mkdir -p out/stills-parents && for f in 0 45 100 160 200 250 300 340 375 420 480 509; do remotion still src/index.ts RemnaParents out/stills-parents/frame-$f.png --frame=$f || exit 1; done",
+    "stills:debug": "mkdir -p out/stills-debug && for f in 0 135 232 390 420; do remotion still src/index.ts RemnaPov out/stills-debug/frame-$f.png --frame=$f --props='{\"debug\":true}' || exit 1; done",
+    "stills:debug:parents": "mkdir -p out/stills-debug-parents && for f in 0 135 232 390 420; do remotion still src/index.ts RemnaParents out/stills-debug-parents/frame-$f.png --frame=$f --props='{\"debug\":true}' || exit 1; done",
+    "cover": "mkdir -p out && remotion still src/index.ts RemnaPov out/cover.png --frame=0",
+    "cover:parents": "mkdir -p out && remotion still src/index.ts RemnaParents out/cover-parents.png --frame=0",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.532",
+    "@remotion/google-fonts": "4.0.532",
+    "react": "19",
+    "react-dom": "19",
+    "remotion": "4.0.532"
+  },
+  "devDependencies": {
+    "@types/react": "19",
+    "@types/react-dom": "19",
+    "typescript": "^7.0.2"
+  }
+}
