@@ -25,11 +25,13 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.dong.remna.R
 import com.dong.remna.core.designsystem.theme.RemnaColors
 import com.dong.remna.core.designsystem.theme.RemnaControlHeight
 import com.dong.remna.core.designsystem.theme.RemnaRadii
@@ -43,15 +45,28 @@ enum class RemnaButtonVariant {
     Tonal,
     Outlined,
     Danger,
+
+    /**
+     * Lime with an ink label, for a screen with a cobalt background: the paywall. The Harbor Blue
+     * fill of [Filled] is hard to see on cobalt. Not in the Expo set.
+     */
+    Brand,
 }
 
 private data class ButtonTone(val background: Color, val border: Color?, val label: Color)
 
+@Composable
 private fun toneOf(variant: RemnaButtonVariant): ButtonTone = when (variant) {
     RemnaButtonVariant.Filled -> ButtonTone(RemnaColors.Primary, null, RemnaColors.OnPrimary)
+
     RemnaButtonVariant.Tonal -> ButtonTone(RemnaColors.PrimarySoft, null, RemnaColors.OnPrimarySoft)
+
     RemnaButtonVariant.Outlined -> ButtonTone(Color.Transparent, RemnaColors.Outline, RemnaColors.Body)
+
     RemnaButtonVariant.Danger -> ButtonTone(Color.Transparent, RemnaColors.Outline, RemnaColors.Error)
+
+    RemnaButtonVariant.Brand ->
+        ButtonTone(colorResource(R.color.brand_lime), null, colorResource(R.color.brand_ink))
 }
 
 /**
@@ -152,6 +167,7 @@ fun RemnaTextButton(
         RemnaTextButtonTone.Primary -> RemnaColors.PrimaryInk
         RemnaTextButtonTone.Danger -> RemnaColors.Error
         RemnaTextButtonTone.Muted -> RemnaColors.Body
+        RemnaTextButtonTone.OnDark -> Color.White
     }
 
     Box(
@@ -183,6 +199,9 @@ enum class RemnaTextButtonTone {
     Primary,
     Danger,
     Muted,
+
+    /** White, for a dark or cobalt background: the paywall. */
+    OnDark,
 }
 
 /**

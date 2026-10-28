@@ -23,6 +23,7 @@ import com.dong.remna.support.Screen
 import com.dong.remna.support.assertTextNotCut
 import com.dong.remna.support.setRemnaContent
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -54,6 +55,37 @@ class PaywallScreenTest {
         compose.onNodeWithText("Save 50%", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("$2.50 per month", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("Restore purchase").assertIsDisplayed()
+    }
+
+    /** The monthly offer has no price per month, so its card says "per month" under the price. */
+    @Test
+    fun theMonthlyCardSaysPerMonth() {
+        setPaywall(loaded)
+
+        compose.onNodeWithText("per month", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    /** The plans are in the panel at the bottom, under the title and the benefits. */
+    @Test
+    fun thePlansAreUnderTheBenefits() {
+        setPaywall(loaded)
+
+        val benefitBounds = compose.onNodeWithText("Cancel anytime in Google Play").fetchSemanticsNode().boundsInRoot
+        val yearlyBounds = compose.onNode(yearlyRow).fetchSemanticsNode().boundsInRoot
+        assertTrue(benefitBounds.bottom < yearlyBounds.top)
+    }
+
+    @Test
+    fun plansSitSideBySideAndCloseIsAtTheTopRight() {
+        setPaywall(loaded)
+
+        val yearlyBounds = compose.onNode(yearlyRow).fetchSemanticsNode().boundsInRoot
+        val monthlyBounds = compose.onNode(monthlyRow).fetchSemanticsNode().boundsInRoot
+        val closeBounds = compose.onNodeWithContentDescription("Close").fetchSemanticsNode().boundsInRoot
+        assertEquals(yearlyBounds.top, monthlyBounds.top, 1f)
+        assertEquals(yearlyBounds.bottom, monthlyBounds.bottom, 1f)
+        assertTrue(yearlyBounds.right < monthlyBounds.left)
+        assertTrue(closeBounds.center.x > monthlyBounds.center.x)
     }
 
     /** The yearly plan has the free days, so the button offers them and the line says the price after. */
@@ -193,14 +225,13 @@ class PaywallScreenTest {
     fun noTextIsCutOnANarrowPhoneAtLargeText() {
         setPaywall(loaded.copy(error = DomainError.Network), size = Screen.Compact, fontScale = LARGE_FONT_SCALE)
 
-        listOf("Yearly", "Save 50%", "$29.99", "Monthly", "$4.99").forEach { label ->
-            compose.onNodeWithText(label, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
-                .assertTextNotCut()
-        }
         compose.onNodeWithText("Something went wrong. Check your connection, then try again.")
             .performScrollTo()
             .assertIsDisplayed()
-        // The button and the two lines under it do not scroll.
+        // The plans, the button and the two lines under it are in the panel, which does not scroll.
+        listOf("Yearly", "Save 50%", "$29.99", "Monthly", "$4.99", "per month").forEach { label ->
+            compose.onNodeWithText(label, useUnmergedTree = true).assertIsDisplayed().assertTextNotCut()
+        }
         compose.onNodeWithText("Try 7 days free", useUnmergedTree = true).assertIsDisplayed().assertTextNotCut()
         compose.onNodeWithText("7 days free, then $29.99 per year").assertIsDisplayed()
         compose.onNodeWithText("Restore purchase", useUnmergedTree = true).assertIsDisplayed().assertTextNotCut()
