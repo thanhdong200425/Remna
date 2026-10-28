@@ -41,14 +41,19 @@ describe.each(pages)("%s page", (slug, html) => {
 
   // The page is served at https://remnas.app/ and at a GitHub Pages sub-path, so a link that
   // starts with "/" opens the wrong address on one of them.
-  it("uses only relative links, a mail link, or its own canonical URL", () => {
+  it("uses portable site links and only reviewed external policy links", () => {
+    const providerPolicies = slug === "privacy" ? [
+      "https://ai.google.dev/gemini-api/terms",
+      "https://ai.google.dev/gemini-api/docs/usage-policies",
+    ] : [];
     const links = [...html.matchAll(/(?:href|src)="([^"]*)"/g)].map((match) => match[1]);
 
     for (const link of links) {
       expect(
         link.startsWith("../") ||
           link.startsWith("mailto:") ||
-          link === `${siteUrl}${slug}/`,
+          link === `${siteUrl}${slug}/` ||
+          providerPolicies.includes(link),
       ).toBe(true);
     }
   });
@@ -66,5 +71,27 @@ describe.each(pages)("%s page", (slug, html) => {
     expect(text).not.toContain("discarded");
     expect(text).not.toContain("never sold");
     expect(text).not.toContain("nothing else in your camera roll");
+  });
+});
+
+describe("reviewed privacy policy", () => {
+  it("has no unresolved draft content", () => {
+    expect(privacy).not.toMatch(/TO DECIDE|TODO|<mark\b|\[.*?\]/i);
+    expect(privacy).toContain("Last updated: 28 October 2026");
+  });
+
+  it("discloses paid AI processing and links to Google's data handling policies", () => {
+    expect(privacy).toContain("paid\n        Gemini API");
+    expect(privacy).toContain('href="https://ai.google.dev/gemini-api/terms"');
+    expect(privacy).toContain('href="https://ai.google.dev/gemini-api/docs/usage-policies"');
+  });
+
+  it("keeps retention and deletion choices accessible without the app", () => {
+    const text = privacy.replace(/\s+/g, " ");
+    expect(text).toContain("Unsaved drafts expire after 24 hours");
+    expect(text).toContain("Saved items and their screenshots stay until you delete the item or your account");
+    expect(text).toContain("from your registered email address");
+    expect(text).toContain("verify account ownership before deleting");
+    expect(text).toContain("does not cancel a Google Play subscription");
   });
 });

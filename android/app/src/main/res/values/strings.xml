@@ -541,6 +541,8 @@
     <!-- The argument is a price from the store, with its currency sign: "$2.50 per month". -->
     <string name="paywall_price_per_month">%1$s per month</string>
     <string name="paywall_price_per_year">%1$s per year</string>
+    <!-- Under the price of the monthly card. The yearly card shows paywall_price_per_month there. -->
+    <string name="paywall_monthly_card_note">per month</string>
     <!-- The line under the button for the yearly plan: the free days, then the yearly price. -->
     <plurals name="paywall_yearly_note">
         <item quantity="one">%1$d day free, then %2$s per year</item>

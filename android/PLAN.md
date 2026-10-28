@@ -578,6 +578,11 @@ The paywall:
   opens by itself, and not at the first start.
 - The yearly plan is first and it is selected first. The button says "Try 7 days free" for a plan
   with free days and "Subscribe" for a plan with none. The line under it says what the user pays.
+- Layout "C2", chosen by the user on 2026-10-28 from rendered options: a cobalt page like the
+  onboarding intro. The title, the three benefits and the notice scroll and sit in the middle of
+  the free space. An ink panel at the bottom does not scroll: two plan cards (height from their
+  content), a lime button (`RemnaButtonVariant.Brand`), the price line and Restore purchase
+  (`RemnaTextButtonTone.OnDark`). Peek peeks over the top edge of the panel.
 - **Restore purchase** calls `Billing.restore()` (step 2). A Pro plan closes the paywall. A free plan shows "Remnas found no purchase for this account."
 - A purchase closes the paywall and shows "You have Remnas Pro now."
 - `FakeBilling.buy()` calls `PUT /dev/plan` and then loads the usage again. The server has that
