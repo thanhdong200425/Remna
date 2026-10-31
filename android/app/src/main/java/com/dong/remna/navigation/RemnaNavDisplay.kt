@@ -163,6 +163,7 @@ private fun RemnaNavHost(
     // whatever the value of startOnSamplePicker is after the restore.
     val initialStack: Array<NavKey> = if (startOnSamplePicker) arrayOf(Home, SamplePicker()) else arrayOf(Home)
     val backStack = rememberNavBackStack(*initialStack)
+    TrackScreen(backStack.lastOrNull()?.analyticsScreen())
 
     // Scoped to the Activity, not to a nav entry: it outlives every screen it can be triggered from.
     val intakeViewModel: IntakeViewModel = hiltViewModel()
@@ -220,7 +221,7 @@ private fun RemnaNavHost(
     LaunchedEffect(sharedScreenshot) {
         val source = sharedScreenshot ?: return@LaunchedEffect
         onboardingViewModel.onShareReceived()
-        intakeViewModel.onScreenshotChosen(source)
+        intakeViewModel.onScreenshotShared(source)
         onSharedScreenshotHandled()
     }
 

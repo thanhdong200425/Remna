@@ -3,6 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
     <!-- Read by AndroidConnectivityChecker, so apiCall() can tell "no internet" from
          "the backend is not running". Nothing else in the app inspects the network state. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -54,6 +55,12 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Remna"
         tools:ignore="CredManMissingDal">
+        <meta-data android:name="firebase_analytics_collection_enabled" android:value="${analyticsCollectionEnabled}" />
+        <meta-data android:name="google_analytics_automatic_screen_reporting_enabled" android:value="false" />
+        <meta-data android:name="google_analytics_adid_collection_enabled" android:value="false" />
+        <meta-data android:name="google_analytics_default_allow_ad_personalization_signals" android:value="false" />
+        <meta-data android:name="google_analytics_default_allow_ad_storage" android:value="false" />
+        <meta-data android:name="google_analytics_default_allow_ad_user_data" android:value="false" />
         <!--
           CredManMissingDal is suppressed on purpose. Credential Manager's password save wants a
           Digital Asset Links file so a website can share the password. Remna has no web client

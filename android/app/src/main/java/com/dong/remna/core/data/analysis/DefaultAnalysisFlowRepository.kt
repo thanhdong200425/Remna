@@ -25,6 +25,9 @@ import com.dong.remna.core.domain.analysis.VocabularySelection
 import com.dong.remna.core.domain.analysis.isAnalysisGone
 import com.dong.remna.core.domain.analysis.isKindNotFound
 import com.dong.remna.core.domain.analysis.isScanLimitReached
+import com.dong.remna.core.domain.analytics.AnalyticsEvent
+import com.dong.remna.core.domain.analytics.AnalyticsTracker
+import com.dong.remna.core.domain.analytics.track
 import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.domain.calendar.ConfirmOutcome
 import com.dong.remna.core.domain.calendar.NewCalendarEvent
@@ -80,6 +83,7 @@ constructor(
     private val connectivity: ConnectivityChecker,
     private val calendars: AndroidCalendars,
     private val usage: UsageRepository,
+    private val analytics: AnalyticsTracker = AnalyticsTracker.None,
     private val clock: Clock,
     private val json: Json,
     @param:Dispatcher(RemnaDispatcher.IO) private val ioDispatcher: CoroutineDispatcher,
@@ -110,10 +114,26 @@ constructor(
         val screenshot = current.pendingScreenshot
             ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("No screenshot to analyze.")))
 
+        analytics.track(AnalyticsEvent.analysisStarted())
         upload(screenshot, sample = current.sample != null)
             .also { answer -> refreshUsageAfter(answer) }
             .flatMap { response -> response.toAnalyzeOutcome(json) }
             .flatMap { outcome -> store(outcome, current) }
+            .also { result ->
+                when (result) {
+                    is AppResult.Success -> when (val outcome = result.data) {
+                        is AnalyzeOutcome.Draft -> analytics.track(
+                            AnalyticsEvent.analysisCompleted(outcome.analysis.kind, false),
+                        )
+
+                        is AnalyzeOutcome.ExistingItem -> analytics.track(
+                            AnalyticsEvent.analysisCompleted(outcome.kind, true),
+                        )
+                    }
+
+                    is AppResult.Failure -> analytics.track(AnalyticsEvent.analysisFailed(result.error))
+                }
+            }
     }
 
     override suspend fun reject(): AppResult<Unit> = writeLock.withLock {
@@ -355,7 +375,10 @@ constructor(
             ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("Finalize returned no item.")))
 
         screenshots.delete(current.pendingScreenshot?.uri)
-        return dataStore.clear().map { itemId }
+        return dataStore.clear().map {
+            current.analysis?.let { analytics.track(AnalyticsEvent.itemSaved(it.kind)) }
+            itemId
+        }
     }
 
     /** The place twin of [updateCalendarDraft], written straight through for the same reason. */
@@ -391,7 +414,10 @@ constructor(
             ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("Finalize returned no item.")))
 
         screenshots.delete(current.pendingScreenshot?.uri)
-        return dataStore.clear().map { itemId }
+        return dataStore.clear().map {
+            current.analysis?.let { analytics.track(AnalyticsEvent.itemSaved(it.kind)) }
+            itemId
+        }
     }
 
     /** The contact twin of [updatePlaceDraft]. */
@@ -425,7 +451,10 @@ constructor(
             ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("Finalize returned no item.")))
 
         screenshots.delete(current.pendingScreenshot?.uri)
-        return dataStore.clear().map { itemId }
+        return dataStore.clear().map {
+            current.analysis?.let { analytics.track(AnalyticsEvent.itemSaved(it.kind)) }
+            itemId
+        }
     }
 
     /** The task twin of [updatePlaceDraft]. */
@@ -506,7 +535,10 @@ constructor(
             ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("Finalize returned no item.")))
 
         screenshots.delete(current.pendingScreenshot?.uri)
-        return dataStore.clear().map { itemId }
+        return dataStore.clear().map {
+            current.analysis?.let { analytics.track(AnalyticsEvent.itemSaved(it.kind)) }
+            itemId
+        }
     }
 
     override suspend fun pruneExpiredFlow(): AppResult<PruneResult> = writeLock.withLock {
@@ -578,7 +610,10 @@ constructor(
             ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("Finalize returned no item.")))
 
         screenshots.delete(current.pendingScreenshot?.uri)
-        return dataStore.clear().map { ConfirmOutcome.Saved(itemId) }
+        return dataStore.clear().map {
+            analytics.track(AnalyticsEvent.itemSaved(AnalysisKind.Calendar))
+            ConfirmOutcome.Saved(itemId)
+        }
     }
 
     /**

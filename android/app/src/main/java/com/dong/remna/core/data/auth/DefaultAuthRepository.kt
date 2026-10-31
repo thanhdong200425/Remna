@@ -9,6 +9,9 @@ import com.dong.remna.core.common.map
 import com.dong.remna.core.data.network.ConnectivityChecker
 import com.dong.remna.core.data.network.apiCall
 import com.dong.remna.core.data.network.bearer
+import com.dong.remna.core.domain.analytics.AnalyticsEvent
+import com.dong.remna.core.domain.analytics.AnalyticsTracker
+import com.dong.remna.core.domain.analytics.track
 import com.dong.remna.core.domain.auth.AuthErrorCodes
 import com.dong.remna.core.domain.auth.AuthNotice
 import com.dong.remna.core.domain.auth.AuthRepository
@@ -65,6 +68,7 @@ constructor(
     private val passwords: SignUpPasswordStore,
     private val passwordSaver: PasswordSaver,
     private val connectivity: ConnectivityChecker,
+    private val analytics: AnalyticsTracker = AnalyticsTracker.None,
     @param:Dispatcher(RemnaDispatcher.IO) private val ioDispatcher: CoroutineDispatcher,
 ) : AuthRepository,
     AccessTokenProvider {
@@ -128,11 +132,13 @@ constructor(
             },
             password,
             accountCreated = true,
+            method = AnalyticsEvent.AuthMethod.Password,
         )
 
     override suspend fun logIn(email: String, password: String): AppResult<AuthUser> = acceptSession(
         authCall { api.logIn(deviceIds.getOrCreate(), PasswordBody(normalizeEmail(email), password)) },
         password,
+        method = AnalyticsEvent.AuthMethod.Password,
     )
 
     override suspend fun requestCode(email: String, purpose: CodePurpose): AppResult<CodeSent> = authCall {
@@ -144,6 +150,7 @@ constructor(
 
     override suspend fun logInWithCode(email: String, code: String): AppResult<AuthUser> = acceptSession(
         authCall { api.logInWithCode(deviceIds.getOrCreate(), EmailCodeBody(normalizeEmail(email), code)) },
+        method = AnalyticsEvent.AuthMethod.EmailCode,
     )
 
     override suspend fun resetPassword(email: String, code: String, newPassword: String): AppResult<AuthUser> =
@@ -160,7 +167,7 @@ constructor(
     override suspend fun signInWithGoogle(idToken: String): AppResult<AuthUser> {
         val result = authCall { api.signInWithGoogle(deviceIds.getOrCreate(), GoogleBody(idToken)) }
         val created = (result as? AppResult.Success)?.data?.isNewUser == true
-        return acceptSession(result, accountCreated = created)
+        return acceptSession(result, accountCreated = created, method = AnalyticsEvent.AuthMethod.Google)
     }
 
     override fun consumePendingNotice(notice: AuthNotice) {
@@ -387,9 +394,18 @@ constructor(
         result: AppResult<SessionDto>,
         password: String? = null,
         accountCreated: Boolean = false,
+        method: AnalyticsEvent.AuthMethod? = null,
     ): AppResult<AuthUser> = result
         .flatMap { dto ->
-            appScopeAsync { AppResult.Success(sessionMutex.withLock { startSession(dto, accountCreated) }) }.await()
+            appScopeAsync {
+                AppResult.Success(
+                    sessionMutex.withLock {
+                        val user = startSession(dto, accountCreated)
+                        if (method != null) analytics.track(AnalyticsEvent.auth(method, accountCreated))
+                        user
+                    },
+                )
+            }.await()
         }
         .map { user ->
             // Not under the lock: Credential Manager can wait for the user here.

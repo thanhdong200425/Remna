@@ -26,6 +26,7 @@ import com.dong.remna.feature.auth.ui.navigation.authEntries
 @Composable
 fun AuthNavDisplay(modifier: Modifier = Modifier) {
     val backStack = rememberNavBackStack(AuthWelcome)
+    TrackScreen(backStack.lastOrNull()?.analyticsScreen())
     NavDisplay(
         backStack = backStack,
         modifier = modifier,

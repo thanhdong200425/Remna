@@ -2,8 +2,12 @@ package com.dong.remna.core.datastore
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.dong.remna.core.common.AppResult
+import com.dong.remna.core.domain.analytics.AnalyticsEvent
+import com.dong.remna.core.domain.analytics.AnalyticsTracker
 import com.dong.remna.core.domain.onboarding.OnboardingMilestone
 import com.dong.remna.core.domain.onboarding.OnboardingProgress
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -14,8 +18,19 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 class OnboardingDataStoreTest {
+    private val tracked = mutableListOf<AnalyticsEvent>()
+    private val analytics = AnalyticsTracker { tracked.add(it) }
+
     @get:Rule
     val temporaryFolder = TemporaryFolder()
+
+    @Test
+    fun `concurrent marks emit one milestone event after persistence`() = runTest {
+        val store = store()
+        List(5) { async { store.mark(OnboardingMilestone.SampleTried) } }.awaitAll()
+        assertEquals(setOf(OnboardingMilestone.SampleTried), store.progress.first().reached)
+        assertEquals(listOf("onboarding_milestone"), tracked.map { it.name })
+    }
 
     @Test
     fun `a new install has reached nothing`() = runTest {
@@ -40,6 +55,7 @@ class OnboardingDataStoreTest {
         store.mark(OnboardingMilestone.SamplePickerDone)
 
         assertEquals(setOf(OnboardingMilestone.SamplePickerDone), store.progress.first().reached)
+        assertEquals(listOf("onboarding_milestone"), tracked.map { it.name })
     }
 
     /** One key per milestone, so two marks never overwrite each other. */
@@ -98,5 +114,6 @@ class OnboardingDataStoreTest {
             scope = backgroundScope,
             produceFile = { temporaryFolder.newFile("remna_preferences.preferences_pb") },
         ),
+        analytics = analytics,
     )
 }

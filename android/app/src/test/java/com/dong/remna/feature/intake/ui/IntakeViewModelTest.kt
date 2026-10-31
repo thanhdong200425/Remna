@@ -7,8 +7,11 @@ import com.dong.remna.core.domain.analysis.DraftAnalysis
 import com.dong.remna.core.domain.analysis.PendingFinalization
 import com.dong.remna.core.domain.analysis.PendingScreenshot
 import com.dong.remna.core.domain.analysis.PersistedFlow
+import com.dong.remna.core.domain.analysis.SampleKind
 import com.dong.remna.core.domain.analysis.ScreenshotMimeType
 import com.dong.remna.core.domain.analysis.ScreenshotSource
+import com.dong.remna.core.domain.analytics.AnalyticsEvent
+import com.dong.remna.core.domain.analytics.AnalyticsTracker
 import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.testing.FakeAnalysisFlowRepository
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +35,35 @@ import org.junit.Test
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class IntakeViewModelTest {
+
+    @Test
+    fun `intake records each source without retaining its private uri`() = runTest {
+        val events = mutableListOf<AnalyticsEvent>()
+        val repository = FakeAnalysisFlowRepository()
+        val viewModel = IntakeViewModel(repository, AnalyticsTracker { events.add(it) })
+        viewModel.onScreenshotChosen(ScreenshotSource("content://private/picked.png"))
+        advanceUntilIdle()
+        viewModel.onScreenshotShared(ScreenshotSource("content://private/shared.png"))
+        advanceUntilIdle()
+        viewModel.onScreenshotChosen(
+            ScreenshotSource("file:///private/sample.png", sample = SampleKind.entries.first()),
+        )
+        advanceUntilIdle()
+        assertEquals(listOf("picker", "share", "sample"), events.map { it.parameters["source"] })
+        assertTrue(events.all { it.name == "screenshot_selected" && it.parameters.keys == setOf("source") })
+    }
+
+    @Test
+    fun `confirming replacement does not log a second selection`() = runTest {
+        val events = mutableListOf<AnalyticsEvent>()
+        val repository = FakeAnalysisFlowRepository(PersistedFlow(pendingScreenshot = screenshot, analysis = analysis))
+        val viewModel = IntakeViewModel(repository, AnalyticsTracker { events.add(it) })
+        viewModel.onScreenshotShared(ScreenshotSource("content://private/shared.png"))
+        advanceUntilIdle()
+        viewModel.confirmReplace()
+        advanceUntilIdle()
+        assertEquals(listOf("screenshot_selected"), events.map { it.name })
+    }
 
     private val dispatcher = StandardTestDispatcher()
 

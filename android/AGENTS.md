@@ -39,7 +39,10 @@ Spotless/ktlint, JUnit 4 + Turbine.
 In: Calendar, Vocabulary, Place, Contact, Task, Reminder and Note flows on Android, authentication UX
 (email, email code, Google), and onboarding (the intro before Sign in, a sample demo, the share
 guide, the Home checklist).
-Out, unless the user expands it: analytics, crash reporting, CI for this app, iOS, dark mode,
+Firebase Analytics is in scope since 2026-10-31. See `docs/firebase-analytics.md` for the approved
+tracking plan, build configuration and DebugView setup.
+
+Out, unless the user expands it: crash reporting, CI for this app, iOS, dark mode,
 offline support.
 
 The app needs a session. A signed-out user sees Sign in and nothing else, except on a new install:

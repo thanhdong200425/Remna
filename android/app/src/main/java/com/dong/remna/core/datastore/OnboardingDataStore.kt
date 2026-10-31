@@ -6,6 +6,9 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.datastore.di.RemnaPreferencesStore
+import com.dong.remna.core.domain.analytics.AnalyticsEvent
+import com.dong.remna.core.domain.analytics.AnalyticsTracker
+import com.dong.remna.core.domain.analytics.track
 import com.dong.remna.core.domain.onboarding.OnboardingMilestone
 import com.dong.remna.core.domain.onboarding.OnboardingProgress
 import com.dong.remna.core.domain.onboarding.OnboardingRepository
@@ -32,6 +35,7 @@ class OnboardingDataStore
 @Inject
 constructor(
     @param:RemnaPreferencesStore private val dataStore: DataStore<Preferences>,
+    private val analytics: AnalyticsTracker = AnalyticsTracker.None,
 ) : OnboardingRepository {
 
     override val progress: Flow<OnboardingProgress> = dataStore.data.map { preferences ->
@@ -41,7 +45,14 @@ constructor(
     }
 
     override suspend fun mark(milestone: OnboardingMilestone): AppResult<Unit> = dataStoreResultOf {
-        dataStore.edit { preferences -> preferences[keyOf(milestone)] = true }
+        var newlyReached = false
+        dataStore.edit { preferences ->
+            val key = keyOf(milestone)
+            newlyReached = preferences[key] != true
+            preferences[key] = true
+        }
+        // Only after the write succeeds. DataStore serializes concurrent marks of the same flag.
+        if (newlyReached) analytics.track(AnalyticsEvent.milestone(milestone))
     }
 
     private companion object {

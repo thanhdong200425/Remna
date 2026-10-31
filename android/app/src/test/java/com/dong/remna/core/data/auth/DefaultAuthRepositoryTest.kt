@@ -2,6 +2,8 @@ package com.dong.remna.core.data.auth
 
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.domain.analytics.AnalyticsEvent
+import com.dong.remna.core.domain.analytics.AnalyticsTracker
 import com.dong.remna.core.domain.auth.AuthErrorCodes
 import com.dong.remna.core.domain.auth.AuthNotice
 import com.dong.remna.core.domain.auth.StoredAuthSession
@@ -31,6 +33,9 @@ import org.junit.Test
 import java.io.IOException
 
 class DefaultAuthRepositoryTest {
+    private val tracked = mutableListOf<AnalyticsEvent>()
+    private val analytics = AnalyticsTracker { tracked.add(it) }
+
     private val api = FakeAuthApi()
     private val sessions = FakeAuthSessionStore()
     private val passwords = FakePasswordSaver()
@@ -38,6 +43,7 @@ class DefaultAuthRepositoryTest {
 
     private fun TestScope.repository() = DefaultAuthRepository(
         api = api,
+        analytics = analytics,
         deviceIds = FakeDeviceIdStore(deviceId),
         sessions = sessions,
         passwords = FakeSignUpPasswordStore(),
@@ -47,6 +53,20 @@ class DefaultAuthRepositoryTest {
     )
 
     private suspend fun TestScope.signedInRepository() = repository().also { it.logIn("an@example.com", "secret") }
+
+    @Test
+    fun `auth analytics distinguishes signup from login and ignores refresh and password reset`() = runTest {
+        val repository = repository()
+        repository.verifySignUp("synthetic@example.com", "123456", "password")
+        repository.logIn("synthetic@example.com", "password")
+        repository.logInWithCode("synthetic@example.com", "123456")
+        api.session = api.session.copy(isNewUser = true)
+        repository.signInWithGoogle("synthetic-token")
+        repository.refresh()
+        repository.resetPassword("synthetic@example.com", "123456", "new-password")
+        assertEquals(listOf("sign_up", "login", "login", "sign_up"), tracked.map { it.name })
+        assertEquals(listOf("password", "password", "email_code", "google"), tracked.map { it.parameters["method"] })
+    }
 
     private fun assertSignedOut(repository: DefaultAuthRepository) {
         assertNull(repository.user.value)
@@ -114,6 +134,7 @@ class DefaultAuthRepositoryTest {
         assertEquals("refresh-token", sessions.session?.refreshToken)
         assertEquals("an@example.com", repository.user.value?.email)
         assertEquals("access-token", repository.current()?.value)
+        assertEquals(listOf("login"), tracked.map { it.name })
     }
 
     /** A screen that opens for the new user can need the stored session at once. */

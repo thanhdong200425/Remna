@@ -64,6 +64,9 @@ fun RemnaSessionGate(
         session = session,
         splashShowing = splashShowing,
         signedOut = {
+            if (showsIntro(progress, sharedScreenshot != null) == true) {
+                TrackScreen(com.dong.remna.core.domain.analytics.AnalyticsScreen.Intro)
+            }
             SignedOutContent(
                 showIntro = showsIntro(progress, hasSharedScreenshot = sharedScreenshot != null),
                 onIntroDone = { onboardingViewModel.mark(OnboardingMilestone.IntroSeen) },
@@ -90,7 +93,11 @@ fun RemnaSessionGate(
 internal fun SignedOutContent(showIntro: Boolean?, onIntroDone: () -> Unit) {
     when (showIntro) {
         null -> Unit
-        true -> IntroScreen(onDone = onIntroDone, modifier = Modifier.fillMaxSize())
+
+        true -> {
+            IntroScreen(onDone = onIntroDone, modifier = Modifier.fillMaxSize())
+        }
+
         false -> AuthNavDisplay(modifier = Modifier.fillMaxSize())
     }
 }

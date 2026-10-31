@@ -19,6 +19,8 @@ import com.dong.remna.core.domain.analysis.isAnalysisGone
 import com.dong.remna.core.domain.analysis.isKindNotFound
 import com.dong.remna.core.domain.analysis.isNothingToExtract
 import com.dong.remna.core.domain.analysis.isScanLimitReached
+import com.dong.remna.core.domain.analytics.AnalyticsEvent
+import com.dong.remna.core.domain.analytics.AnalyticsTracker
 import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.domain.calendar.ConfirmOutcome
 import com.dong.remna.core.domain.calendar.PruneResult
@@ -66,6 +68,8 @@ import java.time.ZoneId
  * Everything with an Android or a network dependency is a hand-written fake.
  */
 class DefaultAnalysisFlowRepositoryTest {
+    private val tracked = mutableListOf<AnalyticsEvent>()
+    private val analytics = AnalyticsTracker { tracked.add(it) }
 
     @get:Rule
     val temporaryFolder = TemporaryFolder()
@@ -260,6 +264,8 @@ class DefaultAnalysisFlowRepositoryTest {
 
         val outcome = (result as AppResult.Success).data as AnalyzeOutcome.Draft
         assertEquals("an_new", outcome.analysis.analysisId)
+        assertEquals(listOf("analysis_started", "analysis_completed"), tracked.map { it.name })
+        assertEquals(mapOf("kind" to "calendar", "outcome" to "draft"), tracked.last().parameters)
         val stored = store.read()
         assertEquals(staged, stored.pendingScreenshot)
         assertEquals("an_new", stored.analysis?.analysisId)
@@ -419,6 +425,8 @@ class DefaultAnalysisFlowRepositoryTest {
         cache.fileExists = false
 
         assertEquals(AppResult.Failure(DomainError.ScreenshotCopyFailed), repository.analyze())
+        assertEquals(listOf("analysis_started", "analysis_failed"), tracked.map { it.name })
+        assertEquals("screenshot_copy_failed", tracked.last().parameters["error_code"])
         assertEquals(0, api.analyzeCalls)
     }
 
@@ -1083,6 +1091,8 @@ class DefaultAnalysisFlowRepositoryTest {
 
         val edited = skepticism.card.copy(definition = "A doubting attitude.")
         assertEquals(AppResult.Success("word-1"), repository.confirmVocabulary(edited))
+        assertEquals(listOf("item_saved"), tracked.map { it.name })
+        assertEquals(mapOf("kind" to "vocabulary"), tracked.single().parameters)
 
         assertEquals("A doubting attitude.", api.finalizedCards.single().definition)
         assertEquals(emptyFlow, store.read())
@@ -1106,6 +1116,7 @@ class DefaultAnalysisFlowRepositoryTest {
         val repository = repository(store)
 
         assertTrue(repository.confirmVocabulary(skepticism.card) is AppResult.Failure)
+        assertTrue(tracked.isEmpty())
         assertEquals(before, store.read())
         assertTrue(cache.deleted.isEmpty())
     }
@@ -1910,6 +1921,7 @@ class DefaultAnalysisFlowRepositoryTest {
         return DefaultAnalysisFlowRepository(
             analyzeApi = analyzeApi,
             api = api,
+            analytics = analytics,
             dataStore = store,
             screenshots = cache,
             contextFactory = AnalysisContextFactory(FIXED_CLOCK),

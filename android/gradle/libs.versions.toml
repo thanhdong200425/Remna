@@ -1,13 +1,17 @@
 # Every version here is Monee's (/Users/thanh/PSCD/moneyup-android-native), at its pins.
 # `android/CLAUDE.md` makes that catalogue the allowlist: nothing outside it without approval.
 #
-# Dropped from Monee's copy because Remna has no use for them: firebase-bom / firebase-messaging
-# and the google-services plugin (no push), commonmark (no markdown), coil-svg (screenshots are
+# Firebase BoM and google-services return for Analytics (2026-10-31), without messaging.
+# Dropped from Monee's copy: commonmark (no markdown), coil-svg (screenshots are
 # PNG/JPEG/WebP), and desugar_jdk_libs (see below).
 # androidx-credentials and googleid are back for email/password saving and Google sign-in.
 # credentials 1.6.0 is the newest stable line this Kotlin 2.2 compiler can read.
 # googleid 1.2.1 is built with Kotlin 2.4 metadata, which 2.2 rejects, so 1.2.0 is the pin.
 [versions]
+# Firebase Analytics integration approved 2026-10-31.
+# 35.x Analytics uses Kotlin 2.4 metadata; keep compatibility with Kotlin 2.2.10.
+firebaseBom = "34.0.0"
+googleServices = "4.5.0"
 agp = "9.3.1"
 kotlin = "2.2.10"
 # KSP is a Kotlin compiler plugin: the prefix MUST equal the Kotlin version exactly.
@@ -56,6 +60,8 @@ espressoCore = "3.7.0"
 turbine = "1.2.1"
 
 [libraries]
+firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
+firebase-analytics = { module = "com.google.firebase:firebase-analytics" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 
@@ -113,6 +119,7 @@ androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "j
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
 
 [plugins]
+google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

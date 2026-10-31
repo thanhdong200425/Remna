@@ -6,6 +6,9 @@ import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.domain.analysis.AnalysisFlowRepository
 import com.dong.remna.core.domain.analysis.ScreenshotSource
+import com.dong.remna.core.domain.analytics.AnalyticsEvent
+import com.dong.remna.core.domain.analytics.AnalyticsTracker
+import com.dong.remna.core.domain.analytics.track
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
@@ -50,7 +53,10 @@ sealed interface IntakeEvent {
 @HiltViewModel
 class IntakeViewModel
 @Inject
-constructor(private val repository: AnalysisFlowRepository) : ViewModel() {
+constructor(
+    private val repository: AnalysisFlowRepository,
+    private val analytics: AnalyticsTracker = AnalyticsTracker.None,
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(IntakeUiState())
     val uiState: StateFlow<IntakeUiState> = _uiState.asStateFlow()
@@ -69,7 +75,12 @@ constructor(private val repository: AnalysisFlowRepository) : ViewModel() {
      * the ordinary way to change their mind. Prompting there would turn every "Try another" into a
      * dialog about nothing.
      */
-    fun onScreenshotChosen(source: ScreenshotSource) {
+    fun onScreenshotChosen(source: ScreenshotSource) = screenshotChosen(source, AnalyticsEvent.Source.Picker)
+
+    fun onScreenshotShared(source: ScreenshotSource) = screenshotChosen(source, AnalyticsEvent.Source.Share)
+
+    private fun screenshotChosen(source: ScreenshotSource, origin: AnalyticsEvent.Source) {
+        analytics.track(AnalyticsEvent.screenshot(if (source.sample != null) AnalyticsEvent.Source.Sample else origin))
         viewModelScope.launch {
             val current = repository.flow.first()
             val hasDraft = current.analysis != null || current.pendingFinalization != null

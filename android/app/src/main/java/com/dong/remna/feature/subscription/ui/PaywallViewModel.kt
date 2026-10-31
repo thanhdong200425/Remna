@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.domain.analytics.AnalyticsEvent
+import com.dong.remna.core.domain.analytics.AnalyticsTracker
+import com.dong.remna.core.domain.analytics.track
 import com.dong.remna.core.domain.billing.Billing
 import com.dong.remna.core.domain.billing.PlanId
 import com.dong.remna.core.domain.billing.PlanOffer
@@ -52,7 +55,10 @@ sealed interface PaywallEvent {
 @HiltViewModel
 class PaywallViewModel
 @Inject
-constructor(private val billing: Billing) : ViewModel() {
+constructor(
+    private val billing: Billing,
+    private val analytics: AnalyticsTracker = AnalyticsTracker.None,
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PaywallUiState())
     val uiState: StateFlow<PaywallUiState> = _uiState.asStateFlow()
@@ -79,6 +85,7 @@ constructor(private val billing: Billing) : ViewModel() {
 
     fun select(plan: PlanId) {
         if (_uiState.value.buying) return
+        if (_uiState.value.selected != plan) analytics.track(AnalyticsEvent.planSelected(plan))
         _uiState.update { it.copy(selected = plan) }
     }
 
@@ -87,22 +94,32 @@ constructor(private val billing: Billing) : ViewModel() {
         val offer = state.selectedOffer
         if (offer == null || state.buying || state.restoring) return
         _uiState.update { it.copy(buying = true, error = null, nothingToRestore = false) }
+        analytics.track(AnalyticsEvent.purchase(AnalyticsEvent.PurchaseStage.Started, offer.id))
         viewModelScope.launch {
             when (val result = billing.buy(offer.id)) {
                 is AppResult.Success -> {
+                    analytics.track(AnalyticsEvent.purchase(AnalyticsEvent.PurchaseStage.Completed, offer.id))
                     _uiState.update { it.copy(buying = false) }
                     _events.send(PaywallEvent.Purchased)
                 }
 
                 // The user closed the Google sheet on purpose. That is not an error.
-                is AppResult.Failure -> _uiState.update {
-                    it.copy(
-                        buying = false,
-                        error = result.error.takeUnless { error ->
-                            error ==
-                                DomainError.PurchaseCancelled
-                        },
-                    )
+                is AppResult.Failure -> {
+                    val stage = when (result.error) {
+                        DomainError.PurchaseCancelled -> AnalyticsEvent.PurchaseStage.Cancelled
+                        DomainError.PurchasePending -> AnalyticsEvent.PurchaseStage.Pending
+                        else -> AnalyticsEvent.PurchaseStage.Failed
+                    }
+                    analytics.track(AnalyticsEvent.purchase(stage, offer.id))
+                    _uiState.update {
+                        it.copy(
+                            buying = false,
+                            error = result.error.takeUnless { error ->
+                                error ==
+                                    DomainError.PurchaseCancelled
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -113,15 +130,20 @@ constructor(private val billing: Billing) : ViewModel() {
         val state = _uiState.value
         if (state.buying || state.restoring) return
         _uiState.update { it.copy(restoring = true, error = null, nothingToRestore = false) }
+        analytics.track(AnalyticsEvent.restore(AnalyticsEvent.RestoreStage.Started))
         viewModelScope.launch {
             when (val result = billing.restore()) {
                 is AppResult.Success -> {
                     val isPro = result.data
+                    analytics.track(AnalyticsEvent.restore(AnalyticsEvent.RestoreStage.Completed, isPro))
                     _uiState.update { it.copy(restoring = false, nothingToRestore = !isPro) }
                     if (isPro) _events.send(PaywallEvent.Purchased)
                 }
 
-                is AppResult.Failure -> _uiState.update { it.copy(restoring = false, error = result.error) }
+                is AppResult.Failure -> {
+                    analytics.track(AnalyticsEvent.restore(AnalyticsEvent.RestoreStage.Failed))
+                    _uiState.update { it.copy(restoring = false, error = result.error) }
+                }
             }
         }
     }
