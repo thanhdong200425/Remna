@@ -29,6 +29,12 @@ enum Plan {
   PRO
 }
 
+enum FeedbackCategory {
+  BUG
+  ENHANCEMENT
+  OTHER
+}
+
 /// `subscriptionState` of the Google Play Developer API, without its prefix.
 enum PlaySubscriptionState {
   PENDING
@@ -189,13 +195,14 @@ model ScanUsage {
 
 /// A message from the Help & feedback form.
 model Feedback {
-  id         String   @id @default(uuid()) @db.Uuid
-  userId     String   @db.Uuid
+  id         String           @id @default(uuid()) @db.Uuid
+  userId     String           @db.Uuid
   message    String
+  category   FeedbackCategory @default(OTHER)
   appVersion String?
   osVersion  String?
-  createdAt  DateTime @default(now()) @db.Timestamptz(3)
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime         @default(now()) @db.Timestamptz(3)
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
 }

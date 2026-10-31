@@ -259,10 +259,12 @@ interface RemnaApi {
     suspend fun usage(): ScanUsageDto
 
     /**
-     * `POST /feedback` — a message from the Help & feedback screen. Answers 204 with no body.
+     * `POST /feedback` — a message and its category (`bug`, `enhancement`, `other`) from Help &
+     * feedback. Answers 204 with no body.
      *
      * A message that is empty or longer than 2,000 characters is 400 `INVALID_FEEDBACK` with
-     * `fieldErrors.message`. More than 5 messages in 24 hours is 429 `RATE_LIMITED`.
+     * `fieldErrors.message`; an invalid category has `fieldErrors.category`.
+     * More than 5 messages in 24 hours is 429 `RATE_LIMITED`.
      */
     @POST("feedback")
     suspend fun sendFeedback(@Body body: FeedbackDto)

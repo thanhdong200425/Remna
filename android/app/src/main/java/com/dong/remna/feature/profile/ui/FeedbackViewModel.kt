@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.domain.feedback.FEEDBACK_MESSAGE_FIELD
+import com.dong.remna.core.domain.feedback.FeedbackCategory
 import com.dong.remna.core.domain.feedback.FeedbackRepository
 import com.dong.remna.core.domain.feedback.MAX_FEEDBACK_CHARS
 import com.dong.remna.core.domain.feedback.isFeedbackRateLimited
@@ -32,7 +33,12 @@ sealed interface FeedbackError {
     data object Failed : FeedbackError
 }
 
-data class FeedbackUiState(val message: String = "", val sending: Boolean = false, val error: FeedbackError? = null) {
+data class FeedbackUiState(
+    val message: String = "",
+    val category: FeedbackCategory = FeedbackCategory.Other,
+    val sending: Boolean = false,
+    val error: FeedbackError? = null,
+) {
     /** The count under the field turns red, and Send is off. The text is not cut for the user. */
     val tooLong: Boolean get() = message.length > MAX_FEEDBACK_CHARS
 
@@ -56,7 +62,13 @@ constructor(private val feedback: FeedbackRepository) : ViewModel() {
     private val _events = Channel<FeedbackEvent>(capacity = Channel.BUFFERED)
     val events: Flow<FeedbackEvent> = _events.receiveAsFlow()
 
-    fun onMessageChange(message: String) = _uiState.update { it.copy(message = message, error = null) }
+    fun onMessageChange(message: String) = _uiState.update {
+        if (it.sending) it else it.copy(message = message, error = null)
+    }
+
+    fun onCategoryChange(category: FeedbackCategory) = _uiState.update {
+        if (it.sending) it else it.copy(category = category, error = null)
+    }
 
     /**
      * `POST /feedback`. `sending` stays true after a success, so a second tap cannot send the
@@ -67,7 +79,7 @@ constructor(private val feedback: FeedbackRepository) : ViewModel() {
         if (!state.canSend) return
         _uiState.update { it.copy(sending = true, error = null) }
         viewModelScope.launch {
-            when (val result = feedback.send(state.message.trim())) {
+            when (val result = feedback.send(state.message.trim(), state.category)) {
                 is AppResult.Success -> _events.send(FeedbackEvent.Sent)
 
                 is AppResult.Failure ->
@@ -81,7 +93,7 @@ private fun DomainError.toFeedbackError(): FeedbackError = when {
     isFeedbackRateLimited -> FeedbackError.RateLimited
 
     this is DomainError.Api && isInvalidFeedback ->
-        FeedbackError.Refused(fieldErrors[FEEDBACK_MESSAGE_FIELD] ?: message)
+        FeedbackError.Refused(fieldErrors[FEEDBACK_MESSAGE_FIELD] ?: fieldErrors["category"] ?: message)
 
     else -> FeedbackError.Failed
 }

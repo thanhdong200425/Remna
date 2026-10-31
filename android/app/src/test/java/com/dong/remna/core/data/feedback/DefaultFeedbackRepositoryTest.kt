@@ -2,6 +2,7 @@ package com.dong.remna.core.data.feedback
 
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.domain.feedback.FeedbackCategory
 import com.dong.remna.core.domain.feedback.isFeedbackRateLimited
 import com.dong.remna.core.domain.feedback.isInvalidFeedback
 import com.dong.remna.core.testing.FakeConnectivityChecker
@@ -27,21 +28,36 @@ class DefaultFeedbackRepositoryTest {
 
     @Test
     fun `the message goes with the app version and the Android version`() = runTest {
-        val result = repository().send("The word card shows the wrong example.")
+        val result = repository().send("The word card shows the wrong example.", FeedbackCategory.Bug)
 
         assertEquals(AppResult.Success(Unit), result)
         assertEquals(
-            listOf(FeedbackDto("The word card shows the wrong example.", "1.0 (1)", "Android 16")),
+            listOf(FeedbackDto("The word card shows the wrong example.", "1.0 (1)", "Android 16", "bug")),
             api.sentFeedback,
         )
     }
 
     /** The key names are the contract with `POST /feedback`. */
     @Test
-    fun `the body has the three keys of the contract`() {
-        val body = Json.encodeToString(FeedbackDto.serializer(), FeedbackDto("Hello", "1.0 (1)", "Android 16"))
+    fun `the body has the four keys of the contract`() {
+        val body = Json.encodeToString(
+            FeedbackDto.serializer(),
+            FeedbackDto("Hello", "1.0 (1)", "Android 16", "enhancement"),
+        )
 
-        assertEquals("""{"message":"Hello","appVersion":"1.0 (1)","osVersion":"Android 16"}""", body)
+        assertEquals(
+            """{"message":"Hello","appVersion":"1.0 (1)","osVersion":"Android 16","category":"enhancement"}""",
+            body,
+        )
+    }
+
+    @Test
+    fun `each feedback type uses its API value`() = runTest {
+        FeedbackCategory.entries.forEach { category ->
+            repository().send("Hello", category)
+        }
+
+        assertEquals(listOf("bug", "enhancement", "other"), api.sentFeedback.map { it.category })
     }
 
     @Test
@@ -51,7 +67,7 @@ class DefaultFeedbackRepositoryTest {
             """{"code":"RATE_LIMITED","message":"Too many requests."}""",
         )
 
-        val result = repository().send("Hello")
+        val result = repository().send("Hello", FeedbackCategory.Other)
 
         assertTrue((result as AppResult.Failure).error.isFeedbackRateLimited)
     }
@@ -64,7 +80,7 @@ class DefaultFeedbackRepositoryTest {
                 """"fieldErrors":{"message":"Write 1 to 2,000 characters."}}""",
         )
 
-        val error = (repository().send("Hello") as AppResult.Failure).error
+        val error = (repository().send("Hello", FeedbackCategory.Other) as AppResult.Failure).error
 
         assertTrue(error.isInvalidFeedback)
         assertEquals("Write 1 to 2,000 characters.", (error as DomainError.Api).fieldErrors["message"])

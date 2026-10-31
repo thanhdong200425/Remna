@@ -177,7 +177,7 @@ Base URL ends `/api`. One `RemnaApi` Retrofit interface, one file.
 | Finalize (task, reminder) | same path as the other finalize calls, body `{title, dueDate, dueTime, note}` or `{title, date, time, note}`. The server adds the time zone of its draft. |
 | Link a calendar event | `PUT("items/{id}/calendar-event")` with `{eventId}` → 204, no body. Task and reminder only, for the same reason as the Anki link. |
 | Scan usage | `GET("me/usage")` → `{plan, used, limit, resetsAt}`. `plan` is `free` or `pro`. `resetsAt` is the next Monday 00:00 UTC. |
-| Feedback | `POST("feedback")` with `{message, appVersion, osVersion}` → 204, no body. `400 INVALID_FEEDBACK` with `fieldErrors.message`, `429 RATE_LIMITED`. |
+| Feedback | `POST("feedback")` with `{message, category, appVersion, osVersion}` → 204, no body. `400 INVALID_FEEDBACK` with `fieldErrors.message` or `fieldErrors.category`, `429 RATE_LIMITED`. |
 | Display name | `PATCH("me")` with `{displayName}` → the user. In `AuthApi`, with the token by hand, like `GET /me`. A null value removes the name, so the key is always sent. `400 INVALID_DISPLAY_NAME` with `fieldErrors.displayName`. |
 | Register a purchase | `POST("billing/google/purchases")` with `{purchaseToken}` → `{plan}`. Idempotent. `400 INVALID_PURCHASE`, `409 PURCHASE_OF_ANOTHER_ACCOUNT`, `409 PURCHASE_PENDING`, `503 BILLING_UNAVAILABLE`. Only `PlayBilling` calls it. |
 | Change the plan (debug) | `PUT("dev/plan")` with `{plan}` → 204. `DevApi` is in `src/debug` only, and only `FakeBilling` calls it. |
@@ -585,8 +585,11 @@ User settings and Help & feedback:
     field differs from the saved name.
   - A name over 50 characters is refused on the phone. A name the server refuses shows the
     sentence of the server under the field.
-- `Feedback` — one text field, the character count, **Send**. The field takes more than 2,000
-  characters: the count then turns red and Send is off, so the user loses no text.
+- `Feedback` — a **Feedback type** dropdown (Bug report, Feature request, Other; default Other),
+  one text field, the character count, **Send**. The request sends `category` as `bug`,
+  `enhancement`, or `other`; older clients and existing feedback default to `other`.
+  The field takes more than 2,000 characters: the count then turns red and Send is off, so the user
+  loses no text. Both fields stay disabled while sending; a failure keeps the message and type.
   - The request adds the app version ("1.0 (1)") and the Android version ("Android 16").
   - After a success the app goes back to the Profile tab and says "Thanks. Your message was sent."
 - Both screens have a back arrow and no nav bar: `navTab()` answers null for their keys.

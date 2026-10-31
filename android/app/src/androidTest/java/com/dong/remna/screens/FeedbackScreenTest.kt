@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import com.dong.remna.core.domain.feedback.FeedbackCategory
 import com.dong.remna.feature.profile.ui.FeedbackError
 import com.dong.remna.feature.profile.ui.FeedbackScreen
 import com.dong.remna.feature.profile.ui.FeedbackUiState
@@ -36,8 +37,33 @@ class FeedbackScreenTest {
         compose.onNodeWithText("Help & feedback").assertIsDisplayed()
         compose.onNodeWithText("Tell us about a problem or an idea.").assertIsDisplayed()
         compose.onNodeWithContentDescription("Your message").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Feedback type").assertIsDisplayed()
+        compose.onNodeWithText("Other").assertIsDisplayed()
         compose.onNodeWithText("0 / 2000").assertIsDisplayed()
         compose.onNodeWithText("Send").assertIsDisplayed().assertIsNotEnabled()
+    }
+
+    @Test
+    fun selectingEachFeedbackTypeKeepsTheMessage() {
+        var category by mutableStateOf(FeedbackCategory.Other)
+        compose.setRemnaContent {
+            FeedbackScreen(
+                uiState = FeedbackUiState(message = "Hello", category = category),
+                onCategoryChange = { category = it },
+            )
+        }
+
+        listOf(
+            "Bug report" to FeedbackCategory.Bug,
+            "Feature request" to FeedbackCategory.Enhancement,
+            "Other" to FeedbackCategory.Other,
+        ).forEach { (label, expected) ->
+            compose.onNodeWithContentDescription("Feedback type").performClick()
+            compose.onNodeWithText(label).performClick()
+            compose.onNodeWithText(label).assertIsDisplayed()
+            assertEquals(expected, category)
+            compose.onNodeWithText("Hello").assertIsDisplayed()
+        }
     }
 
     @Test
@@ -80,6 +106,7 @@ class FeedbackScreenTest {
 
         compose.onNodeWithText("Send").assertDoesNotExist()
         compose.onNodeWithContentDescription("Your message").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Feedback type").assertIsNotEnabled()
     }
 
     /** The shared network texts end with "tap Retry". This screen has Send, so it has its own text. */
@@ -125,6 +152,6 @@ class FeedbackScreenTest {
         }
 
         compose.onNodeWithText("Send", useUnmergedTree = true).assertIsDisplayed().assertTextNotCut()
-        compose.onNodeWithText("5 / 2000").assertIsDisplayed()
+        compose.onNodeWithText("5 / 2000").performScrollTo().assertIsDisplayed()
     }
 }

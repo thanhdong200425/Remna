@@ -169,6 +169,26 @@ describe('Scan usage (integration)', () => {
     });
   });
 
+  it.each([
+    ['bug', 'BUG'],
+    ['enhancement', 'ENHANCEMENT'],
+    ['other', 'OTHER'],
+    [undefined, 'OTHER'],
+  ])(
+    'persists feedback category %s in PostgreSQL',
+    async (category, stored) => {
+      const user = await createUser();
+      await feedback.send(user, { message: 'Hello', category });
+
+      await expect(
+        prisma.feedback.findFirstOrThrow({
+          where: { userId: user },
+          select: { message: true, category: true },
+        }),
+      ).resolves.toEqual({ message: 'Hello', category: stored });
+    },
+  );
+
   // What `DELETE /me` relies on for the two new tables.
   it('deletes the scan counts and the feedback of a user with the user', async () => {
     const user = await createUser();

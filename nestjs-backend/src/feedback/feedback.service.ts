@@ -2,6 +2,13 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { AuthApiException } from '../auth/auth-api.exception';
 import { PrismaService } from '../prisma/prisma.service';
 import { feedbackSchema } from './feedback.schemas';
+import { FeedbackCategory } from '../generated/prisma/enums';
+
+const feedbackCategories = {
+  bug: FeedbackCategory.BUG,
+  enhancement: FeedbackCategory.ENHANCEMENT,
+  other: FeedbackCategory.OTHER,
+};
 
 /** Messages one user can send in `FEEDBACK_WINDOW_MS`. */
 export const FEEDBACK_LIMIT = 5;
@@ -55,6 +62,7 @@ export class FeedbackService {
       data: {
         userId,
         message: body.data.message,
+        category: feedbackCategories[body.data.category],
         appVersion: body.data.appVersion ?? null,
         osVersion: body.data.osVersion ?? null,
       },

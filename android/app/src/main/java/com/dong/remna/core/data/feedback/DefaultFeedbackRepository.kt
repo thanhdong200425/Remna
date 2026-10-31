@@ -6,6 +6,7 @@ import com.dong.remna.core.common.RemnaDispatcher
 import com.dong.remna.core.data.network.ConnectivityChecker
 import com.dong.remna.core.data.network.RemnaApi
 import com.dong.remna.core.data.network.apiCall
+import com.dong.remna.core.domain.feedback.FeedbackCategory
 import com.dong.remna.core.domain.feedback.FeedbackRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -23,15 +24,21 @@ constructor(
     @param:Dispatcher(RemnaDispatcher.IO) private val ioDispatcher: CoroutineDispatcher,
 ) : FeedbackRepository {
 
-    override suspend fun send(message: String): AppResult<Unit> = withContext(ioDispatcher) {
-        apiCall(connectivity) {
-            api.sendFeedback(
-                FeedbackDto(
-                    message = message,
-                    appVersion = buildInfo.appVersion,
-                    osVersion = buildInfo.osVersion,
-                ),
-            )
+    override suspend fun send(message: String, category: FeedbackCategory): AppResult<Unit> =
+        withContext(ioDispatcher) {
+            apiCall(connectivity) {
+                api.sendFeedback(
+                    FeedbackDto(
+                        message = message,
+                        appVersion = buildInfo.appVersion,
+                        osVersion = buildInfo.osVersion,
+                        category = when (category) {
+                            FeedbackCategory.Bug -> "bug"
+                            FeedbackCategory.Enhancement -> "enhancement"
+                            FeedbackCategory.Other -> "other"
+                        },
+                    ),
+                )
+            }
         }
-    }
 }

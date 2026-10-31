@@ -523,6 +523,10 @@
     <!-- Help & feedback. Its title is profile_row_feedback. -->
     <string name="feedback_body">Tell us about a problem or an idea.</string>
     <string name="feedback_label">Your message</string>
+    <string name="feedback_type">Feedback type</string>
+    <string name="feedback_type_bug">Bug report</string>
+    <string name="feedback_type_enhancement">Feature request</string>
+    <string name="feedback_type_other">Other</string>
     <!-- "120 / 2000": the characters typed, then the limit. -->
     <string name="feedback_count">%1$d / %2$d</string>
     <string name="feedback_send">Send</string>

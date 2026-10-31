@@ -1,6 +1,7 @@
 package com.dong.remna.core.testing
 
 import com.dong.remna.core.common.AppResult
+import com.dong.remna.core.domain.feedback.FeedbackCategory
 import com.dong.remna.core.domain.feedback.FeedbackRepository
 import kotlinx.coroutines.CompletableDeferred
 
@@ -12,9 +13,11 @@ class FakeFeedbackRepository : FeedbackRepository {
     var sendGate: CompletableDeferred<Unit>? = null
 
     val sent = mutableListOf<String>()
+    val sentCategories = mutableListOf<FeedbackCategory>()
 
-    override suspend fun send(message: String): AppResult<Unit> {
+    override suspend fun send(message: String, category: FeedbackCategory): AppResult<Unit> {
         sent += message
+        sentCategories += category
         sendGate?.await()
         return sendResult
     }

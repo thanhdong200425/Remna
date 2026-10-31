@@ -9,13 +9,20 @@ const val MAX_FEEDBACK_CHARS = 2_000
 /** JSON name of the message in the `fieldErrors` of `INVALID_FEEDBACK`. */
 const val FEEDBACK_MESSAGE_FIELD = "message"
 
+/** The three types offered by Help & feedback. */
+enum class FeedbackCategory {
+    Bug,
+    Enhancement,
+    Other,
+}
+
 /** The message a user writes on the Help & feedback screen. */
 interface FeedbackRepository {
     /**
      * `POST /feedback`. The app version and the Android version go with the message, so a report
      * of a problem says where it happened.
      */
-    suspend fun send(message: String): AppResult<Unit>
+    suspend fun send(message: String, category: FeedbackCategory): AppResult<Unit>
 }
 
 /** The server takes at most 5 messages per 24 hours from one user. */

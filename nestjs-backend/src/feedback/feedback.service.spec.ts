@@ -31,11 +31,47 @@ describe(FeedbackService.name, () => {
       data: {
         userId,
         message: 'The date was wrong.',
+        category: 'OTHER',
         appVersion: '1.0 (1)',
         osVersion: 'Android 16',
       },
     });
   });
+
+  it.each([
+    ['bug', 'BUG'],
+    ['enhancement', 'ENHANCEMENT'],
+    ['other', 'OTHER'],
+  ])('stores category %s with the message', async (category, stored) => {
+    await service.send(userId, { message: 'Hello', category }, now);
+
+    expect(feedback.create).toHaveBeenCalledWith({
+      data: {
+        userId,
+        message: 'Hello',
+        category: stored,
+        appVersion: null,
+        osVersion: null,
+      },
+    });
+  });
+
+  it.each(['unknown', '', 'BUG', null, 5, ['bug']])(
+    'rejects invalid category %j before accessing the database',
+    async (category) => {
+      await expect(
+        service.send(userId, { message: 'Hello', category }, now),
+      ).rejects.toMatchObject({
+        status: HttpStatus.BAD_REQUEST,
+        response: {
+          code: 'INVALID_FEEDBACK',
+          fieldErrors: { category: 'Choose a feedback type.' },
+        },
+      });
+      expect(feedback.findMany).not.toHaveBeenCalled();
+      expect(feedback.create).not.toHaveBeenCalled();
+    },
+  );
 
   it('counts only the messages of this user in the last 24 hours', async () => {
     await service.send(userId, { message: 'Hello' }, now);

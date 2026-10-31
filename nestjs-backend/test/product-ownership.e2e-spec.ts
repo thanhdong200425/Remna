@@ -184,13 +184,16 @@ describe('Product API ownership (e2e)', () => {
     await request(httpServer)
       .post('/api/feedback')
       .set('Authorization', bearer)
-      .send({ message: 'Hello' })
+      .send({ message: 'Hello', category: 'bug' })
       .expect(204);
 
     expect(auth.updateProfile).toHaveBeenCalledWith(userId, {
       displayName: 'An',
     });
-    expect(feedback.send).toHaveBeenCalledWith(userId, { message: 'Hello' });
+    expect(feedback.send).toHaveBeenCalledWith(userId, {
+      message: 'Hello',
+      category: 'bug',
+    });
   });
 
   it('gives the purchase to the service with the user of the token', async () => {
