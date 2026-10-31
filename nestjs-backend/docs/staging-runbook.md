@@ -202,19 +202,62 @@ $ curl -s https://staging.remnas.app/api/health/ready
 
 ## 9. Every later deploy
 
+Run the deployment script **on the server**, as `ubuntu` (the user that owns `remnas-api`):
+
 ```sh
 cd ~/Remna
-git pull
-cd nestjs-backend
-yarn install --frozen-lockfile
-yarn build
-yarn db:migrate:deploy
-pm2 reload remnas-api
-curl -s http://127.0.0.1:3001/api/health/ready
+bash nestjs-backend/deploy/deploy.sh
 ```
 
-- `yarn db:migrate:deploy` only runs migrations that are new. It never resets data.
-- If the new version fails to start, check out the last good commit, then run the same steps again.
+The first time, pull `main` manually to obtain the script. From then on it pulls for you. It can
+also be invoked by its absolute path from any directory.
+
+- Requires Node 24, Yarn 1.22.22, Git, PM2, curl and `flock` (Ubuntu's `util-linux` package).
+  Complete the first-start steps above first: `.env`, PostgreSQL, Redis and the PM2 process must
+  already exist. The script does not start or reconfigure Docker or Caddy.
+- Requires a clean checkout on `main`. Pulls `origin/main` with fast-forward only; local commits,
+  a diverged branch or local changes stop deployment. `.env` stays ignored and is never sourced
+  as shell code. Concurrent runs are blocked by a file lock.
+- The first scripted deployment installs dependencies, generates Prisma, applies committed
+  migrations, builds and restarts PM2. Later runs compare against the **last successful deployment**
+  recorded in `.git/remnas-deploy/last-successful-commit`, including when code was pulled manually
+  or the previous deployment failed.
+- Runs `yarn install --frozen-lockfile --production=false` when the backend's `package.json`,
+  `yarn.lock`, `.yarnrc` or `.npmrc` changed, or `node_modules` is absent. Dev dependencies are
+  needed for the Nest build and Prisma CLI, even on a production host.
+- Runs `yarn prisma:generate` when the schema, Prisma configuration or dependencies changed,
+  or the generated client is absent. The package's existing `postinstall` also generates Prisma
+  during installation.
+- Runs `yarn db:migrate:deploy` when the schema, Prisma configuration or migration directory
+  changed. It applies only committed migrations and never resets data. Migration files must be
+  created and reviewed during development, not on the server.
+- Runs `yarn build`, then `pm2 restart deploy/ecosystem.config.cjs --only remnas-api --update-env`.
+  The ecosystem file keeps one process and loads `.env` from `nestjs-backend/`.
+- Polls `http://127.0.0.1:3001/api/health/ready` for `200 READY`, up to 30 attempts, two seconds
+  apart, with a two-second request timeout. Advances the successful-deploy marker only after
+  readiness succeeds. A failure exits with a nonzero status; later steps are not run.
+- If the backend is unchanged and build dependencies/output are present, skips build and restart.
+  For an `.env` edit or an intentional retry/rebuild without code changes, run:
+
+  ```sh
+  bash nestjs-backend/deploy/deploy.sh --force
+  ```
+
+If a command fails, fix the cause and rerun. If readiness fails, inspect
+`pm2 logs remnas-api --lines 50`. The script does not roll back code or database migrations;
+migrations may already have been applied when a later build or restart fails. Recovery must account
+for the current database schema. It never writes the last-successful marker for a failed deploy.
+
+The script can be checked locally without accessing staging:
+
+```sh
+cd nestjs-backend
+bash -n deploy/deploy.sh
+node --test deploy/deploy.test.mjs
+```
+
+These tests use temporary local Git repositories and stub Yarn, PM2, curl and flock. They do not
+install dependencies, run real migrations, restart a service or contact the staging server.
 
 ## 10. Daily use
 
