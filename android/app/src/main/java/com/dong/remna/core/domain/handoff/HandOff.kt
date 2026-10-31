@@ -6,7 +6,7 @@ import com.dong.remna.core.domain.note.withScheme
 import java.net.URLEncoder
 
 /**
- * What another app gets from a saved item: plain values, and no Android class.
+ * What another app gets from Remnas: plain values, and no Android class.
  *
  * A screen asks an item for its hand-off and gives it to the launcher in `core/ui/handoff`, which
  * turns it into an Intent. The values are here so that a JVM test can check them, and so that the
@@ -16,6 +16,9 @@ import java.net.URLEncoder
  * permission first, so it has its own code in `core/domain/anki`.
  */
 sealed interface HandOff {
+    /** The published Remnas listing, where the user can leave a Google Play review. */
+    data object PlayStoreReview : HandOff
+
     /** One event in the calendar app of the phone. */
     data class CalendarEvent(val eventId: String) : HandOff
 

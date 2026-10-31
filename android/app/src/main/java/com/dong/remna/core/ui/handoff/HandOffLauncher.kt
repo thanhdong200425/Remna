@@ -16,6 +16,17 @@ import com.dong.remna.core.domain.handoff.mapsWebUrl
  * It is a function of its own, so a test can read the intents and start no app.
  */
 internal fun HandOff.intents(): List<Intent> = when (this) {
+    // Always use the published id, also in debug (whose application id ends in `.debug`).
+    // Google Play handles the first intent; a phone without it can use the web listing.
+    HandOff.PlayStoreReview -> listOf(
+        Intent(Intent.ACTION_VIEW, Uri.parse(PLAY_STORE_URL))
+            .setPackage("com.android.vending")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        Intent(Intent.ACTION_VIEW, Uri.parse(PLAY_STORE_URL))
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
+
     // `NEW_TASK`: the calendar app opens as its own task, not inside the task of Remnas. The
     // screen did the same before this type existed.
     is HandOff.CalendarEvent -> listOf(
@@ -64,6 +75,8 @@ internal fun HandOff.intents(): List<Intent> = when (this) {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     )
 }
+
+private const val PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.dong.remnas"
 
 /** The three places the form has for a phone, and for an email. A fourth value has no place. */
 private val PHONE_SLOTS = listOf(

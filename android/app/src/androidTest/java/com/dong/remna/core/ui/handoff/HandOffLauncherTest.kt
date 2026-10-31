@@ -25,6 +25,48 @@ class HandOffLauncherTest {
     private val appContext: Context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
+    fun aReviewOpensThePublishedListingInPlayStoreFirst() {
+        val context = RecordingContext(appContext)
+
+        assertTrue(context.open(HandOff.PlayStoreReview))
+
+        val intent = context.started.single()
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals("com.android.vending", intent.`package`)
+        assertEquals("https://play.google.com/store/apps/details?id=com.dong.remnas", intent.dataString)
+        assertTrue(intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+    }
+
+    @Test
+    fun aReviewFallsBackToTheWebListingWhenPlayStoreIsMissingOrRefusesTheStart() {
+        listOf(
+            { android.content.ActivityNotFoundException("no Play Store") },
+            { SecurityException("not exported") },
+        ).forEach { refusal ->
+            val context = RecordingContext(appContext, refuse = { it.`package` != null }, refusal = refusal)
+
+            assertTrue(context.open(HandOff.PlayStoreReview))
+
+            assertEquals(2, context.started.size)
+            val web = context.started.last()
+            assertEquals(Intent.ACTION_VIEW, web.action)
+            assertEquals(null, web.`package`)
+            assertEquals("https://play.google.com/store/apps/details?id=com.dong.remnas", web.dataString)
+            assertTrue(web.hasCategory(Intent.CATEGORY_BROWSABLE))
+            assertTrue(web.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+        }
+    }
+
+    @Test
+    fun aReviewWithNeitherPlayStoreNorABrowserAnswersFalse() {
+        val context = RecordingContext(appContext, refuse = { true })
+
+        assertFalse(context.open(HandOff.PlayStoreReview))
+
+        assertEquals(2, context.started.size)
+    }
+
+    @Test
     fun theCalendarIntentViewsTheEvent() {
         val intent = HandOff.CalendarEvent(eventId = "42").intents().single()
 

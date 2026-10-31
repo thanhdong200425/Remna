@@ -94,6 +94,7 @@ fun ProfileRoute(
             if (uiState.usage?.plan == Plan.Pro) openLink(PLAY_SUBSCRIPTIONS_URL) else onOpenPaywall()
         },
         onOpenFeedback = onOpenFeedback,
+        onLeaveReview = { linkFailed = !context.open(HandOff.PlayStoreReview) },
         onOpenPaywall = onOpenPaywall,
         onOpenPrivacy = { openLink(PRIVACY_URL) },
         onOpenTerms = { openLink(TERMS_URL) },
@@ -122,6 +123,7 @@ internal fun ProfileScreen(
     onOpenSettings: () -> Unit = {},
     onOpenSubscription: () -> Unit = {},
     onOpenFeedback: () -> Unit = {},
+    onLeaveReview: () -> Unit = {},
     onOpenPaywall: () -> Unit = {},
     onOpenPrivacy: () -> Unit = {},
     onOpenTerms: () -> Unit = {},
@@ -166,6 +168,10 @@ internal fun ProfileScreen(
                 RemnaNavRow(
                     label = stringResource(R.string.profile_row_feedback),
                     onClick = onOpenFeedback,
+                )
+                RemnaNavRow(
+                    label = stringResource(R.string.profile_row_review),
+                    onClick = onLeaveReview,
                     last = true,
                 )
             }

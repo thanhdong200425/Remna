@@ -59,7 +59,14 @@ class ProfileScreenTest {
         compose.onNodeWithText("2 of 3 scans left this week").assertIsDisplayed()
         // The emulator can be in any zone, so the test builds the day and the time the same way.
         compose.onNodeWithText("New scans on ${scanResetLabel(resetsAt)}").assertIsDisplayed()
-        listOf("User settings", "Subscription", "Help & feedback", "Privacy policy", "Terms").forEach { row ->
+        listOf(
+            "User settings",
+            "Subscription",
+            "Help & feedback",
+            "Leave a review",
+            "Privacy policy",
+            "Terms",
+        ).forEach { row ->
             compose.onNodeWithText(row).performScrollTo().assertIsDisplayed()
         }
     }
@@ -121,6 +128,7 @@ class ProfileScreenTest {
                 onOpenSettings = { taps += "settings" },
                 onOpenSubscription = { taps += "subscription" },
                 onOpenFeedback = { taps += "feedback" },
+                onLeaveReview = { taps += "review" },
                 onOpenPaywall = { taps += "paywall" },
                 onOpenPrivacy = { taps += "privacy" },
                 onOpenTerms = { taps += "terms" },
@@ -131,10 +139,11 @@ class ProfileScreenTest {
         compose.onNodeWithText("User settings").performScrollTo().performClick()
         compose.onNodeWithText("Subscription").performScrollTo().performClick()
         compose.onNodeWithText("Help & feedback").performScrollTo().performClick()
+        compose.onNodeWithText("Leave a review").performScrollTo().performClick()
         compose.onNodeWithText("Privacy policy").performScrollTo().performClick()
         compose.onNodeWithText("Terms").performScrollTo().performClick()
 
-        assertEquals(listOf("paywall", "settings", "subscription", "feedback", "privacy", "terms"), taps)
+        assertEquals(listOf("paywall", "settings", "subscription", "feedback", "review", "privacy", "terms"), taps)
     }
 
     @Test
@@ -186,7 +195,14 @@ class ProfileScreenTest {
         compose.onNodeWithText("See plans", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
             .assertTextNotCut()
         compose.onNodeWithText("Free", useUnmergedTree = true).performScrollTo().assertIsDisplayed().assertTextNotCut()
-        listOf("User settings", "Subscription", "Help & feedback", "Privacy policy", "Terms").forEach { row ->
+        listOf(
+            "User settings",
+            "Subscription",
+            "Help & feedback",
+            "Leave a review",
+            "Privacy policy",
+            "Terms",
+        ).forEach { row ->
             compose.onNodeWithText(row).performScrollTo().assertIsDisplayed()
         }
         // The long texts go to a second line. They are still whole.

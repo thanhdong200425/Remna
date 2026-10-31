@@ -567,7 +567,10 @@ The Profile tab, from top to bottom:
 - The usage card: "2 of 3 scans left this week", a bar (`RemnaUsageBar`), "New scans on Monday,
   07:00". It shows nothing until the first load.
 - A row group (`RemnaNavRow`): User settings, Subscription with the value "Free" or "Pro", Help &
-  feedback.
+  feedback, Leave a review.
+- **Leave a review** (2026-10-31) opens the published `com.dong.remnas` listing in Google Play,
+  with the web listing as a fallback when Play Store cannot open. Debug uses the same listing.
+  If neither intent opens, the existing link failure message shows under the rows.
 - A row group: Privacy policy (`https://remnas.app/privacy/`) and Terms
   (`https://remnas.app/terms/`). Both open in the browser with `HandOff.OpenLink`.
 - The screen scrolls, and it leaves `RemnaNavBarClearance` free under the last row.
