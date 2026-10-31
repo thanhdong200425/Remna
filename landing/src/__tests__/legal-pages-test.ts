@@ -45,6 +45,8 @@ describe.each(pages)("%s page", (slug, html) => {
     const providerPolicies = slug === "privacy" ? [
       "https://ai.google.dev/gemini-api/terms",
       "https://ai.google.dev/gemini-api/docs/usage-policies",
+      "https://support.google.com/analytics/answer/11582702?hl=en",
+      "https://firebase.google.com/support/privacy",
     ] : [
       "https://support.google.com/googleplay/answer/7018481",
       "https://support.google.com/googleplay/answer/2479637",
@@ -80,13 +82,26 @@ describe.each(pages)("%s page", (slug, html) => {
 describe("reviewed privacy policy", () => {
   it("has no unresolved draft content", () => {
     expect(privacy).not.toMatch(/TO DECIDE|TODO|<mark\b|\[.*?\]/i);
-    expect(privacy).toContain("Last updated: 28 October 2026");
+    expect(privacy).toContain("Last updated: 31 October 2026");
   });
 
   it("discloses paid AI processing and links to Google's data handling policies", () => {
     expect(privacy).toContain("paid\n        Gemini API");
     expect(privacy).toContain('href="https://ai.google.dev/gemini-api/terms"');
     expect(privacy).toContain('href="https://ai.google.dev/gemini-api/docs/usage-policies"');
+  });
+
+  it("discloses enabled Analytics and separates it from account data and advertising", () => {
+    const text = privacy.replace(/\s+/g, " ");
+    expect(text).toContain("Google Analytics for Firebase");
+    expect(text).toContain("enabled by default in the released Android app");
+    expect(text).toContain("app-instance identifier");
+    expect(text).toContain("approximate location derived from IP addresses");
+    expect(text).toContain("automatic purchase or subscription events");
+    expect(text).toContain("We do not send screenshots, extracted text, saved item content");
+    expect(text).toContain("Advertising ID collection and advertising personalization signals are disabled");
+    expect(text).toContain("does not automatically delete Analytics records");
+    expect(text).not.toContain("does not use analytics");
   });
 
   it("keeps retention and deletion choices accessible without the app", () => {
