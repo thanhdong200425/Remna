@@ -1,6 +1,5 @@
 import React from "react";
-import {AbsoluteFill, Freeze, interpolate, spring, useCurrentFrame, useVideoConfig} from "remotion";
-import {useCopy} from "../audience";
+import {AbsoluteFill, Freeze, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig} from "remotion";
 import {END_CARD} from "../copy";
 import {RemnaIcon} from "../components/AppIcons";
 import {COLORS, FONT_BODY, FONT_HEAD, SAFE} from "../theme";
@@ -9,11 +8,15 @@ import {SceneHook} from "./SceneHook";
 
 const smooth = (x: number): number => x * x * (3 - 2 * x);
 
-// Scene 5: end card. In the last frames the scene-1 poster comes back behind the end card (for the loop).
+// The official badge is 646 x 250 with clear space around the black badge. The clear space stays:
+// Google asks for it, so this width is the width of the file, not of the black part.
+const BADGE_WIDTH = 560;
+
+// Scene 6: end card with the Google Play badge. In the last frames the scene-1 poster comes back
+// behind the end card (for the loop).
 export const SceneEnd: React.FC = () => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
-  const {endHeadline} = useCopy();
 
   const pop = (delay: number) =>
     spring({frame: frame - delay, fps, config: {damping: 14, stiffness: 170}, durationInFrames: 18});
@@ -23,12 +26,12 @@ export const SceneEnd: React.FC = () => {
   const loop = smooth(interpolate(frame, [last - (LOOP_FRAMES - 1), last], [0, 1], {extrapolateLeft: "clamp", extrapolateRight: "clamp"}));
 
   const bob = Math.sin(frame / 9) * 6;
-  const pulse = 1 + Math.sin(frame / 6) * 0.025;
+  const pulse = 1 + Math.sin(frame / 6) * 0.02;
 
   const iconP = pop(0);
   const nameP = pop(5);
   const headP = pop(10);
-  const waitP = pop(18);
+  const badgeP = pop(18);
   const smallP = pop(24);
 
   const item = (p: number): React.CSSProperties => ({
@@ -62,66 +65,59 @@ export const SceneEnd: React.FC = () => {
         }}
       >
         <div style={{...item(iconP), transform: `translateY(${(1 - iconP) * 50 + bob}px) scale(${0.6 + 0.4 * iconP})`}}>
-          <RemnaIcon size={230} />
+          <RemnaIcon size={190} ring={6} />
         </div>
-        <div
-          style={{
-            ...item(nameP),
-            marginTop: 30,
-            fontFamily: FONT_HEAD,
-            fontWeight: 800,
-            fontSize: 96,
-            letterSpacing: "-0.05em",
-            color: COLORS.primaryInk,
-            lineHeight: 1,
-          }}
-        >
-          {END_CARD.appName}
-        </div>
+        <Img
+          src={staticFile("wordmark-white.svg")}
+          style={{...item(nameP), marginTop: 46, height: 52}}
+        />
         <div
           style={{
             ...item(headP),
             marginTop: 44,
             fontFamily: FONT_HEAD,
             fontWeight: 800,
-            fontSize: 92,
+            fontSize: 88,
             lineHeight: 1.04,
             letterSpacing: "-0.04em",
-            color: COLORS.heading,
+            color: COLORS.white,
             textWrap: "balance",
           }}
         >
-          {endHeadline}
+          {END_CARD.headline}
         </div>
+        <Img
+          src={staticFile("google-play-badge.png")}
+          style={{
+            ...item(badgeP),
+            marginTop: 26,
+            width: BADGE_WIDTH,
+            transform: `${item(badgeP).transform} scale(${pulse})`,
+          }}
+        />
         <div
           style={{
-            ...item(waitP),
-            marginTop: 54,
-            transform: `${item(waitP).transform} scale(${pulse})`,
-            padding: "22px 40px",
-            borderRadius: 60,
-            background: COLORS.primary,
-            color: "#FFFFFF",
+            ...item(smallP),
+            marginTop: 6,
             fontFamily: FONT_BODY,
-            fontWeight: 700,
-            fontSize: 48,
-            letterSpacing: "-0.01em",
-            boxShadow: "0 18px 40px rgba(59,104,174,0.35)",
+            fontWeight: 600,
+            fontSize: 38,
+            color: COLORS.lime,
           }}
         >
-          {END_CARD.waitlist}
+          {END_CARD.plan}
         </div>
         <div
           style={{
             ...item(smallP),
-            marginTop: 38,
+            marginTop: 34,
             fontFamily: FONT_BODY,
-            fontWeight: 600,
-            fontSize: 44,
-            color: COLORS.muted,
+            fontWeight: 500,
+            fontSize: 20,
+            color: "rgba(255,255,255,0.7)",
           }}
         >
-          {END_CARD.platform}
+          {END_CARD.legal}
         </div>
       </div>
     </AbsoluteFill>

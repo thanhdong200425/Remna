@@ -1,11 +1,11 @@
 import React from "react";
 import {AbsoluteFill, Easing, interpolate, spring, useCurrentFrame, useVideoConfig} from "remotion";
-import {useCopy} from "../audience";
+import {CAPTIONS} from "../copy";
+import {AppScreen, CREATE_EVENT_TAP, slideIn} from "../components/AppScreen";
 import {Caption} from "../components/Caption";
 import {Gallery, LIFT, PILE_FINAL_TIME, posterFocusScroll} from "../components/Gallery";
 import {PhoneFrame} from "../components/PhoneFrame";
 import {Poster, POSTER} from "../components/Poster";
-import {BUTTON_TAP, RemnaScreen} from "../components/RemnaScreen";
 import {REMNA_TAP, ShareSheet} from "../components/ShareSheet";
 import {TapRipple} from "../components/TapRipple";
 import {COLORS} from "../theme";
@@ -15,19 +15,19 @@ const T = {
   sheetIn: 20,
   highlight: 36,
   tapRemna: 58,
-  open: 64,
-  ready: 64 + 44, // the result card appears
-  tapButton: 136,
-  added: 144,
+  open: 64, // the "Analyzing" screen opens
+  review: 106, // the event draft comes in
+  tapButton: 140,
+  saved: 148, // the saved event comes in, with its toast
 } as const;
 
 const clamp = {extrapolateLeft: "clamp", extrapolateRight: "clamp"} as const;
 
-// Scene 4: the poster is in color again, then share sheet, tap on Remna, scan, result card, tap on the button.
+// Scene 4: the poster is in color again, then the share sheet, a tap on Remnas, the real
+// "Analyzing" screen, the real event draft, a tap on "Create event" and the saved event.
 export const SceneFix: React.FC = () => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
-  const {captions} = useCopy();
 
   // The grey card from scene 3 grows to full screen and gets its color back.
   const grow = spring({frame, fps, config: {damping: 15, stiffness: 170}, durationInFrames: 16});
@@ -40,17 +40,21 @@ export const SceneFix: React.FC = () => {
   const pulse = frame < T.highlight ? 0 : ((frame - T.highlight) % 20) / 20;
   const press = interpolate(frame, [T.tapRemna, T.tapRemna + 3, T.tapRemna + 8], [0, 1, 0], clamp);
 
-  const openRadius = interpolate(frame, [T.open, T.open + 16], [0, 1400], {
+  const openRadius = interpolate(frame, [T.open, T.open + 16], [0, 1100], {
     ...clamp,
     easing: Easing.in(Easing.quad),
   });
   const appOpen = frame >= T.open;
+  const slide = (start: number) =>
+    interpolate(frame, [start, start + 12], [0, 1], {...clamp, easing: Easing.out(Easing.cubic)});
 
+  const caption = frame < T.review ? CAPTIONS.fix : frame < T.saved ? CAPTIONS.fixReview : CAPTIONS.fixSaved;
+  const captionStart = frame < T.review ? 0 : frame < T.saved ? T.review : T.saved;
 
   return (
     <AbsoluteFill>
-      <Caption parts={captions.fix} fontSize={80} />
-      <PhoneFrame statusTone={frame > T.sheetIn + 8 && frame < T.open + 10 ? "light" : "dark"} gestureTone={appOpen ? "dark" : "light"}>
+      <Caption key={captionStart} parts={caption} fontSize={76} startFrame={captionStart} />
+      <PhoneFrame statusTone={frame < T.open + 10 ? "light" : "dark"} gestureTone={appOpen ? "dark" : "light"}>
         {/* Background grid, the same as the end of scene 3. It is hidden when the poster grows. */}
         <Gallery t={PILE_FINAL_TIME} scrollY={posterFocusScroll()} dim={0.72} hidePoster />
         <div
@@ -88,7 +92,7 @@ export const SceneFix: React.FC = () => {
           }}
         />
         <ShareSheet slide={sheet} highlight={highlight} press={press} pulse={pulse} />
-        {/* zIndex 22: above the share sheet (20), below the Remna screen (25), so the opening screen covers the ripple. */}
+        {/* zIndex 22: above the share sheet (20), below the app (25), so the opening app covers the ripple. */}
         <div style={{position: "absolute", inset: 0, zIndex: 22, pointerEvents: "none"}}>
           <TapRipple x={REMNA_TAP.x} y={REMNA_TAP.y} startFrame={T.tapRemna} />
         </div>
@@ -99,14 +103,25 @@ export const SceneFix: React.FC = () => {
               position: "absolute",
               inset: 0,
               zIndex: 25,
+              overflow: "hidden",
               clipPath: `circle(${openRadius}px at ${REMNA_TAP.x}px ${REMNA_TAP.y}px)`,
             }}
           >
-            <RemnaScreen f={frame - T.open} readyAt={T.ready - T.open} addedAt={T.added - T.open} />
+            <AppScreen name="analyzing" />
+            {frame >= T.review ? (
+              <div style={slideIn(slide(T.review))}>
+                <AppScreen name="review-event" />
+              </div>
+            ) : null}
+            {frame >= T.saved ? (
+              <div style={slideIn(slide(T.saved))}>
+                <AppScreen name="saved-event" />
+              </div>
+            ) : null}
           </div>
         ) : null}
         <div style={{position: "absolute", inset: 0, zIndex: 60, pointerEvents: "none"}}>
-          <TapRipple x={BUTTON_TAP.x} y={BUTTON_TAP.y} startFrame={T.tapButton} />
+          <TapRipple x={CREATE_EVENT_TAP.x} y={CREATE_EVENT_TAP.y} startFrame={T.tapButton} color={COLORS.white} />
         </div>
       </PhoneFrame>
     </AbsoluteFill>

@@ -10,10 +10,10 @@ import {ScreenshotTile} from "./ScreenshotTile";
 export const GRID = {
   columns: 4,
   gap: 3,
-  headerHeight: 104,
+  headerHeight: 92,
   tileWidth: (PHONE.screenWidth - 3 * 3) / 4,
   tileHeight: ((PHONE.screenWidth - 3 * 3) / 4) * (POSTER.height / POSTER.width),
-  viewHeight: PHONE.screenHeight - 104,
+  viewHeight: PHONE.screenHeight - 92,
   oldTiles: 11, // the poster is the 12th picture, so the counter starts at 12
 } as const;
 
@@ -133,7 +133,7 @@ export const Gallery: React.FC<{
     });
   }
   return (
-    <div style={{position: "absolute", inset: 0, background: COLORS.background, isolation: "isolate"}}>
+    <div style={{position: "absolute", inset: 0, background: COLORS.screen, isolation: "isolate"}}>
       <div
         style={{
           position: "absolute",
@@ -154,14 +154,14 @@ export const Gallery: React.FC<{
           right: 0,
           top: 0,
           height: GRID.headerHeight,
-          background: COLORS.background,
+          background: COLORS.screen,
           zIndex: 10,
           display: "flex",
           alignItems: "flex-end",
-          padding: "0 26px 16px",
+          padding: "0 20px 14px",
           fontFamily: FONT_BODY,
           fontWeight: 700,
-          fontSize: 36,
+          fontSize: 28,
           color: COLORS.heading,
           letterSpacing: "-0.02em",
         }}

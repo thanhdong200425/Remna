@@ -1,18 +1,19 @@
 import React from "react";
 import {COLORS, FONT_BODY, VIDEO} from "../theme";
 
-// A phone, centered on the canvas. Outer size 580 x 975 (screen 552 x 947).
-// The bottom edge is at y = 1485. With the small zoom effects it stays inside the safe area (limit 1500).
+// A phone, centered on the canvas. Outer size 448 x 966 (screen 424 x 942).
+// The screen has the ratio of the app captures (412 x 915 dp), so a capture fills it exactly.
+// The bottom edge is at y = 1481. With the small zoom effects it stays inside the safe area (limit 1500).
 export const PHONE = {
-  width: 580,
-  height: 975,
-  bezel: 14,
-  screenWidth: 552,
-  screenHeight: 947,
-  left: (VIDEO.width - 580) / 2, // 250
-  top: 510,
-  outerRadius: 70,
-  screenRadius: 56,
+  width: 448,
+  height: 966,
+  bezel: 12,
+  screenWidth: 424,
+  screenHeight: 942,
+  left: (VIDEO.width - 448) / 2, // 316
+  top: 515,
+  outerRadius: 58,
+  screenRadius: 46,
 } as const;
 
 export type StatusTone = "light" | "dark" | "none";
@@ -29,20 +30,20 @@ const StatusBar: React.FC<{tone: StatusTone}> = ({tone}) => {
         left: 0,
         right: 0,
         top: 0,
-        height: 52,
+        height: 44,
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
-        padding: "0 40px 0 38px",
+        padding: "0 30px 0 30px",
         color,
         fontFamily: FONT_BODY,
         fontWeight: 600,
-        fontSize: 21,
+        fontSize: 17,
         zIndex: 30,
       }}
     >
       <span>9:41</span>
-      <span style={{display: "flex", alignItems: "center", gap: 8}}>
+      <span style={{display: "flex", alignItems: "center", gap: 6, transform: "scale(0.8)", transformOrigin: "100% 50%"}}>
         <svg width="22" height="16" viewBox="0 0 22 16" fill={color}>
           <rect x="0" y="10" width="4" height="6" rx="1" />
           <rect x="6" y="6" width="4" height="10" rx="1" />
@@ -85,7 +86,7 @@ export const PhoneFrame: React.FC<{
       height: PHONE.height,
       borderRadius: PHONE.outerRadius,
       background: COLORS.phoneBody,
-      boxShadow: "0 40px 80px rgba(20, 26, 38, 0.28), 0 0 0 2px rgba(255,255,255,0.08) inset",
+      boxShadow: "0 40px 90px rgba(5, 10, 40, 0.45), 0 0 0 2px #3B4257 inset",
       transform: `translateY(${translateY}px) scale(${scale})`,
       transformOrigin: "50% 50%",
       opacity,
@@ -100,7 +101,7 @@ export const PhoneFrame: React.FC<{
         height: PHONE.screenHeight,
         borderRadius: PHONE.screenRadius,
         overflow: "hidden",
-        background: COLORS.background,
+        background: COLORS.screen,
       }}
     >
       {children}
@@ -109,11 +110,11 @@ export const PhoneFrame: React.FC<{
         <div
           style={{
             position: "absolute",
-            bottom: 12,
+            bottom: 10,
             left: "50%",
-            width: 170,
-            height: 6,
-            marginLeft: -85,
+            width: 130,
+            height: 5,
+            marginLeft: -65,
             borderRadius: 3,
             background: gestureTone === "dark" ? "rgba(20,26,38,0.55)" : "rgba(255,255,255,0.8)",
             zIndex: 40,
@@ -124,11 +125,11 @@ export const PhoneFrame: React.FC<{
       <div
         style={{
           position: "absolute",
-          top: 16,
+          top: 13,
           left: "50%",
-          width: 20,
-          height: 20,
-          marginLeft: -10,
+          width: 17,
+          height: 17,
+          marginLeft: -8.5,
           borderRadius: "50%",
           background: "#05070B",
           zIndex: 41,

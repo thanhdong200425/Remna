@@ -10,7 +10,7 @@ export const TapRipple: React.FC<{
   startFrame: number;
   color?: string;
   size?: number;
-}> = ({x, y, startFrame, color = COLORS.primary, size = 96}) => {
+}> = ({x, y, startFrame, color = COLORS.cobalt, size = 96}) => {
   const local = useCurrentFrame() - startFrame;
   if (local < 0 || local > 26) {
     return null;

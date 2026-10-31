@@ -4,17 +4,17 @@ import {COLORS} from "../theme";
 import {AppLabel, MailIcon, MessagesIcon, NotesIcon, RemnaIcon} from "./AppIcons";
 import {PHONE} from "./PhoneFrame";
 
-// An Android share sheet with one row of apps. All numbers are in screen coordinates (552 x 947).
+// An Android share sheet with one row of apps. All numbers are in screen coordinates (424 x 942).
 export const SHEET = {
-  height: 280,
-  top: PHONE.screenHeight - 280,
-  cellWidth: 126,
-  cellLeft: 24,
-  iconSize: 92,
-  iconTop: 70, // inside the sheet
+  height: 230,
+  top: PHONE.screenHeight - 230,
+  cellWidth: 98,
+  cellLeft: 16,
+  iconSize: 66,
+  iconTop: 52, // inside the sheet
 } as const;
 
-// Center of the Remna icon on the screen. The tap ripple uses it.
+// Center of the Remnas icon on the screen. The tap ripple uses it.
 export const REMNA_TAP = {
   x: SHEET.cellLeft + SHEET.cellWidth * 3.5,
   y: SHEET.top + SHEET.iconTop + SHEET.iconSize / 2,
@@ -41,7 +41,7 @@ export const ShareSheet: React.FC<{
         width: PHONE.screenWidth,
         height: SHEET.height + 40,
         background: COLORS.card,
-        borderRadius: "40px 40px 0 0",
+        borderRadius: "32px 32px 0 0",
         boxShadow: "0 -12px 40px rgba(20,26,38,0.25)",
         transform: `translateY(${(1 - slide) * (SHEET.height + 80)}px)`,
         zIndex: 20,
@@ -51,10 +51,10 @@ export const ShareSheet: React.FC<{
         style={{
           position: "absolute",
           left: "50%",
-          top: 16,
-          width: 64,
-          height: 6,
-          marginLeft: -32,
+          top: 14,
+          width: 50,
+          height: 5,
+          marginLeft: -25,
           borderRadius: 3,
           background: COLORS.outline,
         }}
@@ -80,17 +80,17 @@ export const ShareSheet: React.FC<{
                 <div
                   style={{
                     position: "absolute",
-                    inset: -9,
-                    borderRadius: SHEET.iconSize * 0.26 + 9,
-                    border: `5px solid ${COLORS.primary}`,
+                    inset: -7,
+                    borderRadius: SHEET.iconSize * 0.26 + 7,
+                    border: `4px solid ${COLORS.cobalt}`,
                     opacity: highlight,
-                    boxShadow: `0 0 0 ${6 + pulse * 14}px rgba(59,104,174,${0.22 * (1 - pulse) * highlight})`,
+                    boxShadow: `0 0 0 ${5 + pulse * 12}px rgba(43,75,255,${0.25 * (1 - pulse) * highlight})`,
                   }}
                 />
               ) : null}
               {icons[i]}
             </div>
-            <AppLabel color={isRemna ? COLORS.primaryInk : COLORS.muted} weight={isRemna ? 700 : 500}>
+            <AppLabel color={isRemna ? COLORS.cobalt : COLORS.muted} weight={isRemna ? 700 : 500}>
               {name}
             </AppLabel>
           </div>

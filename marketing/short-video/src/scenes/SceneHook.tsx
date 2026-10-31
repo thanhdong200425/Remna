@@ -1,6 +1,6 @@
 import React from "react";
 import {AbsoluteFill, Easing, interpolate, spring, useCurrentFrame, useVideoConfig} from "remotion";
-import {useCopy} from "../audience";
+import {CAPTIONS} from "../copy";
 import {Caption} from "../components/Caption";
 import {PhoneFrame, PHONE} from "../components/PhoneFrame";
 import {Poster} from "../components/Poster";
@@ -12,7 +12,6 @@ export const FLASH_FRAME = 36; // 1.2 s
 export const SceneHook: React.FC = () => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
-  const {captions} = useCopy();
 
   // Slow breathing, so the first 1.2 s are not still.
   const breathe = interpolate(frame, [0, FLASH_FRAME, 75], [1, 1.02, 1.02], {extrapolateRight: "clamp"});
@@ -34,8 +33,8 @@ export const SceneHook: React.FC = () => {
 
   return (
     <AbsoluteFill>
-      <Caption parts={captions.hook} instant />
-      <PhoneFrame scale={breathe} statusTone="dark">
+      <Caption parts={CAPTIONS.hook} instant />
+      <PhoneFrame scale={breathe} statusTone="light">
         {/* The live screen under the thumbnail */}
         <div style={{position: "absolute", inset: 0, transform: `scale(${inner})`, transformOrigin: "50% 40%"}}>
           <Poster />

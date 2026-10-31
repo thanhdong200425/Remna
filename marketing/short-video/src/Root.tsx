@@ -1,19 +1,16 @@
 import React from "react";
-import {AbsoluteFill, Composition, Sequence} from "remotion";
-import {CopyProvider} from "./audience";
+import {AbsoluteFill, Audio, Composition, Sequence, interpolate, staticFile} from "remotion";
 import {Background} from "./components/Background";
-import type {Audience} from "./copy";
 import {SceneEnd} from "./scenes/SceneEnd";
 import {SceneFix} from "./scenes/SceneFix";
 import {SceneHook} from "./scenes/SceneHook";
+import {SceneKinds} from "./scenes/SceneKinds";
 import {ScenePain} from "./scenes/ScenePain";
 import {ScenePile} from "./scenes/ScenePile";
 import {SAFE, VIDEO} from "./theme";
-import {SCENES} from "./timing";
+import {MUSIC, SCENES} from "./timing";
 
 type VideoProps = {
-  // Which text the video shows. See COPY in copy.ts.
-  audience: Audience;
   // Draws the unsafe zones in red. Use it only to check a still frame.
   debug: boolean;
 };
@@ -45,50 +42,50 @@ const SafeZoneOverlay: React.FC = () => (
   </AbsoluteFill>
 );
 
-// One video for both audiences. The scenes and the timing are the same. Only the text is different.
-export const RemnaVideo: React.FC<VideoProps> = ({audience, debug}) => (
-  <CopyProvider audience={audience}>
-    <AbsoluteFill>
-      <Background />
-      <Sequence from={SCENES.hook.from} durationInFrames={SCENES.hook.duration}>
-        <SceneHook />
-      </Sequence>
-      <Sequence from={SCENES.pile.from} durationInFrames={SCENES.pile.duration}>
-        <ScenePile />
-      </Sequence>
-      <Sequence from={SCENES.pain.from} durationInFrames={SCENES.pain.duration}>
-        <ScenePain />
-      </Sequence>
-      <Sequence from={SCENES.fix.from} durationInFrames={SCENES.fix.duration}>
-        <SceneFix />
-      </Sequence>
-      <Sequence from={SCENES.end.from} durationInFrames={SCENES.end.duration}>
-        <SceneEnd />
-      </Sequence>
-      {debug ? <SafeZoneOverlay /> : null}
-    </AbsoluteFill>
-  </CopyProvider>
+// Fades in at the start and out at the end, so the loop back to frame 0 is quiet.
+const musicVolume = (frame: number): number =>
+  interpolate(
+    frame,
+    [0, MUSIC.fadeInFrames, VIDEO.durationInFrames - MUSIC.fadeOutFrames, VIDEO.durationInFrames - 1],
+    [0, 1, 1, 0],
+    {extrapolateLeft: "clamp", extrapolateRight: "clamp"},
+  );
+
+export const RemnaVideo: React.FC<VideoProps> = ({debug}) => (
+  <AbsoluteFill>
+    <Audio src={staticFile(MUSIC.file)} trimBefore={MUSIC.startSeconds * VIDEO.fps} volume={musicVolume} />
+    <Background />
+    <Sequence from={SCENES.hook.from} durationInFrames={SCENES.hook.duration}>
+      <SceneHook />
+    </Sequence>
+    <Sequence from={SCENES.pile.from} durationInFrames={SCENES.pile.duration}>
+      <ScenePile />
+    </Sequence>
+    <Sequence from={SCENES.pain.from} durationInFrames={SCENES.pain.duration}>
+      <ScenePain />
+    </Sequence>
+    <Sequence from={SCENES.fix.from} durationInFrames={SCENES.fix.duration}>
+      <SceneFix />
+    </Sequence>
+    <Sequence from={SCENES.kinds.from} durationInFrames={SCENES.kinds.duration}>
+      <SceneKinds />
+    </Sequence>
+    <Sequence from={SCENES.end.from} durationInFrames={SCENES.end.duration}>
+      <SceneEnd />
+    </Sequence>
+    {debug ? <SafeZoneOverlay /> : null}
+  </AbsoluteFill>
 );
 
-// One composition per audience. The id is the name you pass to `remotion render`.
-const COMPOSITIONS: {id: string; audience: Audience}[] = [
-  {id: "RemnaPov", audience: "adults"},
-  {id: "RemnaParents", audience: "parents"},
-];
-
+// The id is the name you pass to `remotion render`.
 export const RemnaRoot: React.FC = () => (
-  <>
-    {COMPOSITIONS.map(({id, audience}) => (
-      <Composition
-        key={id}
-        id={id}
-        component={RemnaVideo}
-        durationInFrames={VIDEO.durationInFrames}
-        fps={VIDEO.fps}
-        width={VIDEO.width}
-        height={VIDEO.height}
-        defaultProps={{audience, debug: false}}
-      />
-    ))}
-  </>
+  <Composition
+    id="Remnas"
+    component={RemnaVideo}
+    durationInFrames={VIDEO.durationInFrames}
+    fps={VIDEO.fps}
+    width={VIDEO.width}
+    height={VIDEO.height}
+    defaultProps={{debug: false}}
+  />
 );

@@ -2,30 +2,19 @@ import React from "react";
 import {Img, staticFile} from "remotion";
 import {FONT_BODY} from "../theme";
 
-// The Remna app icon: the Android launcher background and foreground layers, drawn in a rounded square.
-// Android shows only the middle two thirds of each layer, so we zoom in by 1.5.
-export const RemnaIcon: React.FC<{size: number}> = ({size}) => (
-  <div
+// The Remnas app icon: Peek on cobalt, the Play Store icon (512 x 512), in a rounded square.
+export const RemnaIcon: React.FC<{size: number; ring?: number}> = ({size, ring = 0}) => (
+  <Img
+    src={staticFile("icon.png")}
     style={{
       width: size,
       height: size,
       borderRadius: size * 0.26,
-      overflow: "hidden",
-      position: "relative",
-      background: "#E4F3FD",
-      boxShadow: "0 6px 18px rgba(20, 26, 38, 0.18)",
       flex: "0 0 auto",
+      display: "block",
+      boxShadow: `0 0 0 ${ring}px #FFFFFF, 0 6px 18px rgba(20, 26, 38, 0.18)`,
     }}
-  >
-    <Img
-      src={staticFile("ic_launcher_background.png")}
-      style={{position: "absolute", inset: 0, width: size, height: size, transform: "scale(1.5)"}}
-    />
-    <Img
-      src={staticFile("ic_launcher_foreground.png")}
-      style={{position: "absolute", inset: 0, width: size, height: size, transform: "scale(1.5)"}}
-    />
-  </div>
+  />
 );
 
 // Generic icons for the other apps in the share sheet. They are drawn here and are not real logos.
@@ -78,5 +67,18 @@ export const AppLabel: React.FC<{children: React.ReactNode; color: string; weigh
   color,
   weight = 500,
 }) => (
-  <div style={{fontFamily: FONT_BODY, fontSize: 22, fontWeight: weight, color, marginTop: 12}}>{children}</div>
+  <div
+    style={{
+      fontFamily: FONT_BODY,
+      fontSize: 16,
+      lineHeight: 1.2,
+      fontWeight: weight,
+      color,
+      marginTop: 9,
+      textAlign: "center",
+      width: 90,
+    }}
+  >
+    {children}
+  </div>
 );

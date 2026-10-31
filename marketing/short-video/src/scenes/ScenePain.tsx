@@ -1,6 +1,6 @@
 import React from "react";
 import {AbsoluteFill, Easing, interpolate, spring, useCurrentFrame, useVideoConfig} from "remotion";
-import {useCopy} from "../audience";
+import {CAPTIONS} from "../copy";
 import {Caption} from "../components/Caption";
 import {Gallery, LIFT, PILE_FINAL_TIME, posterFocusScroll} from "../components/Gallery";
 import {PhoneFrame, PHONE} from "../components/PhoneFrame";
@@ -39,7 +39,6 @@ export const LiftedPoster: React.FC<{q: number; grey: number; rotate: number}> =
 export const ScenePain: React.FC = () => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
-  const {captions} = useCopy();
 
   const scrollProgress = interpolate(frame, [0, 10], [0, 1], {
     extrapolateRight: "clamp",
@@ -57,7 +56,7 @@ export const ScenePain: React.FC = () => {
 
   return (
     <AbsoluteFill>
-      <Caption parts={captions.pain} fontSize={80} />
+      <Caption parts={CAPTIONS.pain} fontSize={80} />
       <PhoneFrame statusTone="dark">
         <Gallery
           t={PILE_FINAL_TIME}

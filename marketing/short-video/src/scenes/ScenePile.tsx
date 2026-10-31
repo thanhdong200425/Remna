@@ -1,7 +1,6 @@
 import React from "react";
 import {AbsoluteFill, Easing, interpolate, spring, useCurrentFrame, useVideoConfig} from "remotion";
-import {useCopy} from "../audience";
-import {COUNTER} from "../copy";
+import {CAPTIONS, COUNTER} from "../copy";
 import {Caption} from "../components/Caption";
 import {Gallery} from "../components/Gallery";
 import {PhoneFrame} from "../components/PhoneFrame";
@@ -13,7 +12,6 @@ const NOTE_AT = 66; // frame when the second caption starts
 export const ScenePile: React.FC = () => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
-  const {captions} = useCopy();
 
   const count = Math.round(
     interpolate(frame, [2, 52], [COUNTER.from, COUNTER.to], {
@@ -38,16 +36,16 @@ export const ScenePile: React.FC = () => {
               fontSize: 168,
               lineHeight: 1,
               letterSpacing: "-0.05em",
-              color: COLORS.primaryInk,
+              color: COLORS.lime,
               fontVariantNumeric: "tabular-nums",
             }}
           >
             {count.toLocaleString("en-US")}
           </div>
-          <div style={{marginTop: 6}}>{captions.pileCounterLabel}</div>
+          <div style={{marginTop: 6}}>{CAPTIONS.pileCounterLabel}</div>
         </Caption>
       ) : (
-        <Caption key="note" parts={captions.pileNote} fontSize={80} />
+        <Caption key="note" parts={CAPTIONS.pileNote} fontSize={80} />
       )}
       <PhoneFrame scale={scale} statusTone="dark">
         <Gallery t={frame} />

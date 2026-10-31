@@ -1,2 +1,4 @@
 node_modules/
 out/
+# Music from the YouTube Audio Library. Do not share the file in a public repository.
+public/music/
