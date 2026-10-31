@@ -318,6 +318,28 @@ class WordExportTest {
     }
 
     @Test
+    fun `comma and custom separators preserve content and cell sanitization`() {
+        val word = SavedItemFixtures.word("w1", term = "a,b", definition = "good; @SUM(A1) | fine")
+        assertEquals("a,b,good; '@SUM(A1) | fine", wordsAsSeparatedText(listOf(word), ","))
+        assertEquals("a,b|good; '@SUM(A1) | fine", wordsAsSeparatedText(listOf(word), "|"))
+    }
+
+    @Test
+    fun `custom separators preserve card ordering and newlines`() {
+        val words = listOf(
+            SavedItemFixtures.word("1", term = "a", definition = "one"),
+            SavedItemFixtures.word("2", term = "b", definition = "two"),
+        )
+        assertEquals("a;one\nb;two", wordsAsSeparatedText(words, ";"))
+        assertEquals("a one\nb two", wordsAsSeparatedText(words, " "))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `invalid separators are refused at the formatter boundary`() {
+        wordsAsSeparatedText(emptyList(), "\n")
+    }
+
+    @Test
     fun `no words gives an empty text`() {
         assertEquals("", wordsAsTabSeparatedText(emptyList()))
     }

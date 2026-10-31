@@ -182,7 +182,7 @@ class LibraryViewModelTest {
 
     /** The user chose "all saved words": the filter and the search change the list, not the export. */
     @Test
-    fun `exportText has every word, whatever the filter and the search show`() = runTest {
+    fun `exportWords has every word, whatever the filter and the search show`() = runTest {
         repository.refreshed = words
         val viewModel = viewModel()
         advanceUntilIdle()
@@ -193,8 +193,8 @@ class LibraryViewModelTest {
         assertEquals(2, viewModel.uiState.value.wordCount)
         // Newest first, the order the library has.
         assertEquals(
-            "resilient\tAble to recover.\nubiquitous\tPresent everywhere at once.",
-            viewModel.exportText(),
+            listOf("resilient", "ubiquitous"),
+            viewModel.exportWords().map { it.term },
         )
     }
 

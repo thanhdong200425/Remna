@@ -10,7 +10,6 @@ import com.dong.remna.core.common.LibraryFilter
 import com.dong.remna.core.common.LibraryGroup
 import com.dong.remna.core.common.filterSavedItems
 import com.dong.remna.core.common.groupSavedItems
-import com.dong.remna.core.common.wordsAsTabSeparatedText
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.domain.library.SavedItemsRepository
 import dagger.assisted.Assisted
@@ -103,11 +102,8 @@ constructor(
 
     fun onFilterChange(value: LibraryFilter) = filter.update { value }
 
-    /**
-     * Every saved word as tab-separated text, newest first. Built when the user asks for it, and
-     * never part of the state: the text can be long, and the list does not need it.
-     */
-    fun exportText(): String = wordsAsTabSeparatedText(repository.items.value.filterIsInstance<SavedItem.Word>())
+    /** A snapshot of every saved word, independent of the current search and filter. */
+    fun exportWords(): List<SavedItem.Word> = repository.items.value.filterIsInstance<SavedItem.Word>()
 
     fun refresh() {
         viewModelScope.launch {

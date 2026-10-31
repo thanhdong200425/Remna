@@ -315,8 +315,26 @@ Each of these is Kotlin-in, Kotlin-out with a JUnit suite ported from its Jest c
 | Add to calendar (task, reminder) | A direct write with `CalendarContract`, like a saved event, and the same two permissions, asked when the user taps the button. An all-day event has `ALL_DAY = 1`, starts at midnight UTC and has the zone `UTC`. `eventExists` reads one event and skips one marked `DELETED`. |
 | Permissions | `READ_CALENDAR`/`WRITE_CALENDAR` requested at confirm time, with a rationale. **Denial UX is undefined — see open questions.** |
 | AnkiDroid | Its content provider (`com.ichi2.anki.flashcards`), called from `core/data/anki/ContentProviderAnkiDroid.kt` with no library. Permission `com.ichi2.anki.permission.READ_WRITE_DATABASE`, asked at run time, and a `<queries>` entry for `com.ichi2.anki`. See "Anki" below. |
-| Export | `LocalClipboard` for Copy, `ACTION_SEND` with `text/plain` for Share. No manifest entry is needed. |
+| Export | `LocalClipboard` for Copy, `ACTION_SEND` with `text/plain` for Share. No manifest entry is needed. Preview and selectable separator added 2026-10-31; see below. |
 | Screenshots | `ImageRequest.httpHeaders` attaching `x-remna-screenshot-token`, disk cache off (`core/ui/ScreenshotImage.kt`). Coil 3 sets a per-request header, so the custom fetcher this row used to call for is not needed. The token arrives with each single-item read and rotates. |
+
+## Vocabulary export
+
+Updated 2026-10-31 (option A approved): the library export bottom sheet shows Tab, Comma and
+Custom chips above a scrollable text preview, with Copy and Share below. Both actions receive
+exactly the preview text. All saved words are snapshotted when opening, independent of search or
+filter; one word per line, term and definition only, in library order.
+
+- Tab is the first-install default. Separator choice and the last valid custom character are
+  stored in the device preferences DataStore for later openings and app restarts.
+- Custom accepts one Unicode character, including a space or supplementary character, without
+  control characters or line breaks. Empty or multiple-character input shows validation, clears
+  the preview and disables Copy/Share. Invalid input is never persisted; reopening uses the last
+  valid format.
+- Existing cell sanitization stays in place. A separator already present in a term or definition
+  is kept; fields are not CSV-quoted (user decision). Words are still separated by newline boundaries.
+- The existing export size limit is checked against the current formatted text. No file export
+  is introduced. The preview and controls scroll on a short screen while the actions stay below.
 
 ## Anki
 

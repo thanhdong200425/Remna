@@ -1,88 +1,124 @@
+@file:OptIn(ExperimentalTime::class)
+
 package com.dong.remna.screens
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextLayoutResult
+import com.dong.remna.core.domain.vocabulary.WordExportFormat
+import com.dong.remna.core.domain.vocabulary.WordExportSeparator
+import com.dong.remna.feature.library.ui.SavedItemPreviews
 import com.dong.remna.feature.library.ui.list.ExportWordsContent
 import com.dong.remna.support.LARGE_FONT_SCALE
 import com.dong.remna.support.Screen
 import com.dong.remna.support.setRemnaContent
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import kotlin.time.ExperimentalTime
 
-/** The export sheet of the library. New in step 2. */
 class ExportWordsSheetTest {
-
     @get:Rule
     val compose = createComposeRule()
+    private val words = listOf(SavedItemPreviews.word.copy(term = "resilient", definition = "Able to recover."))
 
     @Test
-    fun theSheetSaysHowManyWordsAndWhatTheTextLooksLike() {
-        compose.setRemnaContent { ExportWordsContent(wordCount = 12, tooLong = false) }
-
-        compose.onNodeWithText("Export 12 words").assertIsDisplayed()
-        compose
-            .onNodeWithText(
-                "One word per line: the word, a tab, then the definition. " +
-                    "Paste it into Quizlet, Anki or a spreadsheet.",
-            )
-            .assertIsDisplayed()
-        compose.onNodeWithText("Copy").assertIsDisplayed().assertIsEnabled()
-        compose.onNodeWithText("Share").assertIsDisplayed().assertIsEnabled()
-    }
-
-    @Test
-    fun oneWordIsNotCalledWords() {
-        compose.setRemnaContent { ExportWordsContent(wordCount = 1, tooLong = false) }
-
-        compose.onNodeWithText("Export 1 word").assertIsDisplayed()
-    }
-
-    @Test
-    fun copyAndShareCallBack() {
-        val taps = mutableListOf<String>()
+    fun previewAndBothActionsUseTheChosenSeparator() {
+        val copied = mutableListOf<String>()
+        val shared = mutableListOf<String>()
         compose.setRemnaContent {
-            ExportWordsContent(wordCount = 12, tooLong = false, onCopy = {
-                taps += "copy"
-            }, onShare = { taps += "share" })
+            ExportWordsContent(words = words, onCopy = { copied += it }, onShare = { shared += it })
         }
-
-        compose.onNodeWithText("Copy").performClick()
-        compose.onNodeWithText("Share").performClick()
-
-        assertEquals(listOf("copy", "share"), taps)
+        compose.onNodeWithText("Export 1 word").assertIsDisplayed()
+        compose.onNodeWithTag("export_preview").assertTextEquals("resilient\tAble to recover.")
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithTag("export_preview").performSemanticsAction(SemanticsActions.GetTextLayoutResult) {
+            it(layouts)
+        }
+        // Regression: Android previously laid out the tab with no visible gap.
+        val tab = layouts.single().layoutInput.text.text.indexOf('\t')
+        assertTrue(layouts.single().getBoundingBox(tab).width > 0f)
+        compose.onNodeWithText("Comma").performClick()
+        compose.onNodeWithTag("export_preview").assertTextEquals("resilient,Able to recover.")
+        compose.onNodeWithText("Copy").assertIsEnabled().performClick()
+        compose.onNodeWithText("Share").assertIsEnabled().performClick()
+        assertEquals(listOf("resilient,Able to recover."), copied)
+        assertEquals(copied, shared)
     }
 
-    /** Android refuses a clipboard text or a share above about 1 MB. The sheet says so first. */
     @Test
-    fun copyAndShareAreOffWhenTheTextIsTooLong() {
-        val taps = mutableListOf<String>()
+    fun customRequiresExactlyOneCharacterAndUpdatesBothActions() {
+        val saved = mutableListOf<WordExportFormat>()
+        val copied = mutableListOf<String>()
+        val shared = mutableListOf<String>()
         compose.setRemnaContent {
-            ExportWordsContent(wordCount = 1_840, tooLong = true, onCopy = { taps += "copy" }, onShare = {
-                taps +=
-                    "share"
+            ExportWordsContent(words = words, onFormatChange = { saved += it }, onCopy = { copied += it }, onShare = {
+                shared +=
+                    it
             })
         }
-
-        compose.onNodeWithText("Too many words to export at once.").assertIsDisplayed()
-        compose.onNodeWithText("Copy").assertIsNotEnabled().performClick()
-        compose.onNodeWithText("Share").assertIsNotEnabled().performClick()
-
-        assertEquals(emptyList<String>(), taps)
+        compose.onNodeWithText("Custom").performClick()
+        compose.onNodeWithText("Copy").assertIsNotEnabled()
+        compose.onNodeWithText("Share").assertIsNotEnabled()
+        val field = compose.onNodeWithContentDescription("Custom separator")
+        field.performTextReplacement("||")
+        compose.onNodeWithText("Copy").assertIsNotEnabled()
+        field.performTextReplacement("|")
+        compose.onNodeWithTag("export_preview").assertTextEquals("resilient|Able to recover.")
+        compose.onNodeWithText("Copy").performClick()
+        compose.onNodeWithText("Share").performClick()
+        assertEquals(listOf("resilient|Able to recover."), copied)
+        assertEquals(copied, shared)
+        assertEquals(listOf(WordExportFormat(WordExportSeparator.Custom, "|")), saved)
+        field.performTextReplacement("")
+        compose.onNodeWithTag("export_preview").assertTextEquals("")
+        compose.onNodeWithText("Copy").assertIsNotEnabled()
+        compose.onNodeWithText("Tab").performClick()
+        compose.onNodeWithTag("export_preview").assertTextEquals("resilient\tAble to recover.")
+        compose.onNodeWithText("Copy").assertIsEnabled()
     }
 
     @Test
-    fun bothButtonsFitANarrowScreenWithLargeText() {
-        compose.setRemnaContent(size = Screen.Compact, fontScale = LARGE_FONT_SCALE) {
-            ExportWordsContent(wordCount = 1_840, tooLong = true)
+    fun restoresSavedCustomFormat() {
+        compose.setRemnaContent {
+            ExportWordsContent(words = words, initialFormat = WordExportFormat(WordExportSeparator.Custom, ";"))
         }
+        compose.onNodeWithTag("export_preview").assertTextEquals("resilient;Able to recover.")
+    }
 
-        compose.onNodeWithText("Export 1840 words").assertIsDisplayed()
+    @Test
+    fun exportLimitUsesTheCurrentFormattedText() {
+        val longWords = listOf(words.first().copy(definition = "x".repeat(100_000)))
+        compose.setRemnaContent { ExportWordsContent(words = longWords) }
+        compose.onNodeWithText("Copy").assertIsNotEnabled()
+        compose.onNodeWithText("Share").assertIsNotEnabled()
+    }
+
+    @Test
+    fun controlsAndActionsFitANarrowScreenWithLargeText() {
+        compose.setRemnaContent(size = Screen.Compact, fontScale = LARGE_FONT_SCALE) {
+            ExportWordsContent(words = words, initialFormat = WordExportFormat(WordExportSeparator.Custom, "|"))
+        }
+        compose.onNodeWithText("Export 1 word").assertIsDisplayed()
         compose.onNodeWithText("Copy").assertIsDisplayed()
         compose.onNodeWithText("Share").assertIsDisplayed()
+    }
+
+    @Test
+    fun refusedExportKeepsActionsDisabled() {
+        compose.setRemnaContent { ExportWordsContent(words = words, tooLong = true) }
+        compose.onNodeWithText("Copy").assertIsNotEnabled()
+        compose.onNodeWithText("Share").assertIsNotEnabled()
     }
 }

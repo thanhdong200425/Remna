@@ -10,7 +10,19 @@
         <item quantity="one">Export %d word</item>
         <item quantity="other">Export %d words</item>
     </plurals>
-    <string name="export_body">One word per line: the word, a tab, then the definition. Paste it into Quizlet, Anki or a spreadsheet.</string>
+    <string name="export_body">One word per line, with its definition.</string>
+    <string name="export_separator">Separator</string>
+    <string name="export_tab">Tab</string>
+    <string name="export_comma">Comma</string>
+    <string name="export_custom">Custom</string>
+    <string name="export_custom_separator">Custom separator</string>
+    <string name="export_custom_error">Enter one character, without a line break.</string>
+    <string name="export_preview">Preview</string>
+    <string name="export_settings_failed">Could not remember export settings on this device.</string>
+    <plurals name="export_word_count">
+        <item quantity="one">%d word</item>
+        <item quantity="other">%d words</item>
+    </plurals>
     <string name="export_copy">Copy</string>
     <string name="export_share">Share</string>
     <!-- Shown by Remnas on Android 12 and older. Android 13 and later show their own notice. -->

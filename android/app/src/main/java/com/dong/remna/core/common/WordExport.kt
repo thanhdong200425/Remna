@@ -1,6 +1,7 @@
 package com.dong.remna.core.common
 
 import com.dong.remna.core.domain.library.SavedItem
+import com.dong.remna.core.domain.vocabulary.isValidCustomWordSeparator
 import java.text.Normalizer
 
 /**
@@ -37,8 +38,14 @@ const val MAX_EXPORT_CHARS = 100_000
  *
  * The order is the order of [words]. The library gives them newest first.
  */
-fun wordsAsTabSeparatedText(words: List<SavedItem.Word>): String = words.joinToString(separator = "\n") { word ->
-    "${word.term.asCell(startsTheLine = true)}\t${word.definition.asCell(startsTheLine = false)}"
+fun wordsAsTabSeparatedText(words: List<SavedItem.Word>): String = wordsAsSeparatedText(words, "\t")
+
+/** Keep the existing cell sanitization; only the separator between fields changes. */
+fun wordsAsSeparatedText(words: List<SavedItem.Word>, separator: String): String {
+    require(separator == "\t" || isValidCustomWordSeparator(separator))
+    return words.joinToString(separator = "\n") { word ->
+        "${word.term.asCell(startsTheLine = true)}$separator${word.definition.asCell(startsTheLine = false)}"
+    }
 }
 
 private fun String.asCell(startsTheLine: Boolean): String =

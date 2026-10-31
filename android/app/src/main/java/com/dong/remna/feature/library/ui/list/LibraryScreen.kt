@@ -89,8 +89,8 @@ fun LibraryRoute(
     ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    // Not null while the export sheet is open. The text is built once, when the user asks for it.
-    var exportText by remember { mutableStateOf<String?>(null) }
+    // Keep the same words while the user changes the export format and reviews its preview.
+    var exportWords by remember { mutableStateOf<List<SavedItem.Word>?>(null) }
 
     LifecycleResumeEffect(viewModel) {
         viewModel.refresh()
@@ -105,11 +105,11 @@ fun LibraryRoute(
         onRefresh = viewModel::refresh,
         onItemClick = onItemClick,
         modifier = modifier,
-        onExportClick = { exportText = viewModel.exportText() },
+        onExportClick = { exportWords = viewModel.exportWords() },
     )
 
-    exportText?.let { text ->
-        ExportWordsSheet(wordCount = uiState.wordCount, text = text, onDismiss = { exportText = null })
+    exportWords?.let { words ->
+        ExportWordsSheet(words = words, onDismiss = { exportWords = null })
     }
 }
 
