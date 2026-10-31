@@ -57,6 +57,7 @@ describe.each(pages)("%s page", (slug, html) => {
       expect(
         link.startsWith("../") ||
           link.startsWith("mailto:") ||
+          (slug === "privacy" && link === "#account-deletion") ||
           link === `${siteUrl}${slug}/` ||
           providerPolicies.includes(link),
       ).toBe(true);
@@ -89,6 +90,15 @@ describe("reviewed privacy policy", () => {
     expect(privacy).toContain("paid\n        Gemini API");
     expect(privacy).toContain('href="https://ai.google.dev/gemini-api/terms"');
     expect(privacy).toContain('href="https://ai.google.dev/gemini-api/docs/usage-policies"');
+  });
+
+  it("provides a prominent direct link to account deletion instructions", () => {
+    expect(privacy).toContain('href="#account-deletion"');
+    expect(privacy).toContain('<h2 id="account-deletion">Account and data deletion</h2>');
+    expect(privacy.indexOf('href="#account-deletion"')).toBeLessThan(privacy.indexOf("Data we collect and why"));
+    const deletion = privacy.slice(privacy.indexOf('<h2 id="account-deletion">'));
+    expect(deletion).toContain(`mailto:${contactEmail}`);
+    expect(deletion.replace(/\s+/g, " ")).toContain("from your registered email address");
   });
 
   it("discloses enabled Analytics and separates it from account data and advertising", () => {
