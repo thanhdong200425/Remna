@@ -18,6 +18,7 @@ import type { AnalysisRecord, AnalysisRepository } from './analysis.repository';
 import type { AgentExtraction } from './analysis.schemas';
 import type { ImageStorageService } from './image-storage.service';
 import type { ScanUsageService } from '../usage/scan-usage.service';
+import { AnalysisApiException } from './analysis-api.exception';
 import { KindSwitchService } from './kind-switch.service';
 
 const context = {
@@ -178,7 +179,11 @@ describe(KindSwitchService.name, () => {
   const lockedUntil = new Date('2026-09-02T00:03:00.000Z');
   const storage = { read: jest.fn() };
   const agent = { analyzeAs: jest.fn() };
-  const usage = { reserve: jest.fn(), release: jest.fn() };
+  const usage = {
+    reserve: jest.fn(),
+    reserveSampleSwitch: jest.fn(),
+    release: jest.fn(),
+  };
   const ticket = {
     type: 'weekly',
     userId,
@@ -203,6 +208,10 @@ describe(KindSwitchService.name, () => {
   beforeEach(() => {
     jest.resetAllMocks();
     usage.reserve.mockResolvedValue(ticket);
+    usage.reserveSampleSwitch.mockResolvedValue({
+      ...ticket,
+      type: 'sample_switch',
+    });
     storage.read.mockResolvedValue(Buffer.from('img'));
     repository.switchKind.mockResolvedValue(
       analysisRecord({ kind: AnalysisKind.VOCABULARY }),
@@ -279,7 +288,25 @@ describe(KindSwitchService.name, () => {
     );
 
     expect(usage.reserve).not.toHaveBeenCalled();
+    expect(usage.reserveSampleSwitch).toHaveBeenCalledWith(userId);
     expect(agent.analyzeAs).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not call the AI for a sample switch over the independent limit', async () => {
+    repository.findAnalysis.mockResolvedValue(analysisRecord({ sample: true }));
+    const limit = new AnalysisApiException(
+      429,
+      'SAMPLE_LIMIT_REACHED',
+      'Sample limit reached.',
+    );
+    usage.reserveSampleSwitch.mockRejectedValue(limit);
+
+    await expect(
+      service.switchTo(analysisRecord({ sample: true }), vocabulary, context),
+    ).rejects.toBe(limit);
+
+    expect(agent.analyzeAs).not.toHaveBeenCalled();
+    expect(repository.unlockKindSwitch).toHaveBeenCalled();
   });
 
   // An invitation with a street address: the chips offer "Place".
@@ -331,6 +358,7 @@ describe(KindSwitchService.name, () => {
 
   it('uses the stored draft on a switch back, with no agent call', async () => {
     const analysis = analysisRecord({
+      sample: true,
       kind: AnalysisKind.VOCABULARY,
       draft: vocabularyDraft,
       otherDrafts: { calendar: calendarDraft },
@@ -340,6 +368,7 @@ describe(KindSwitchService.name, () => {
 
     expect(agent.analyzeAs).not.toHaveBeenCalled();
     expect(usage.reserve).not.toHaveBeenCalled();
+    expect(usage.reserveSampleSwitch).not.toHaveBeenCalled();
     expect(repository.switchKind).toHaveBeenCalledWith({
       userId,
       id: 'analysis-1',

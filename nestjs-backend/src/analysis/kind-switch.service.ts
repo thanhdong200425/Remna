@@ -122,7 +122,7 @@ export class KindSwitchService {
       const others = otherDraftsSchema.parse(fresh.otherDrafts);
       // Only this path calls the agent, so only this path costs a scan.
       const ticket: ScanTicket = fresh.sample
-        ? { type: 'free' }
+        ? await this.usage.reserveSampleSwitch(fresh.userId)
         : await this.usage.reserve(fresh.userId, { sample: false });
       try {
         const draft = await this.extract(fresh, target, context, others);

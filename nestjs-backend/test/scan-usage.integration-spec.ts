@@ -147,7 +147,7 @@ describe('Scan usage (integration)', () => {
     const user = await createUser();
 
     const tickets = await Promise.all(
-      Array.from({ length: 4 }, () =>
+      Array.from({ length: 3 }, () =>
         usage.reserve(user, { sample: true }, now),
       ),
     );
@@ -155,7 +155,115 @@ describe('Scan usage (integration)', () => {
     expect(tickets.filter((ticket) => ticket.type === 'sample')).toHaveLength(
       2,
     );
-    await expect(row(user)).resolves.toEqual({ used: 2, aiCalls: 2 });
+    await expect(row(user)).resolves.toEqual({ used: 1, aiCalls: 1 });
+  });
+
+  it('stops unsuccessful sample responses at three without consuming free successful samples', async () => {
+    const user = await createUser();
+    for (let call = 0; call < 3; call += 1) {
+      const ticket = await usage.reserve(user, { sample: true }, now);
+      expect(ticket.type).toBe('sample');
+      await usage.release(ticket, 'no_result');
+    }
+
+    await expect(
+      usage.reserve(user, { sample: true }, now),
+    ).rejects.toMatchObject({
+      response: { code: 'SAMPLE_LIMIT_REACHED' },
+    });
+    await expect(
+      prisma.user.findUnique({
+        where: { id: user },
+        select: { sampleScansUsed: true },
+      }),
+    ).resolves.toEqual({ sampleScansUsed: 0 });
+    await expect(row(user)).resolves.toEqual({ used: 0, aiCalls: 0 });
+    // The sample budget is independent: own screenshots can still use normal scans.
+    await expect(
+      usage.reserve(user, { sample: false }, now),
+    ).resolves.toMatchObject({ type: 'weekly' });
+    await expect(usage.usageOf(user, now)).resolves.toMatchObject({
+      used: 1,
+      limit: 3,
+    });
+
+    await expect(
+      usage.reserve(
+        user,
+        { sample: true },
+        new Date('2026-10-19T00:00:00.000Z'),
+      ),
+    ).resolves.toMatchObject({ type: 'sample' });
+  });
+
+  it('gives the sample AI reservation back only for server errors, to its own week', async () => {
+    const user = await createUser();
+    const ticket = await usage.reserve(user, { sample: true }, now);
+    const nextWeek = new Date('2026-10-19T00:00:00.000Z');
+    await usage.reserveSampleSwitch(user, nextWeek);
+    await usage.release(ticket, 'server_error');
+
+    await expect(
+      prisma.scanUsage.findUnique({
+        where: { userId_weekStart: { userId: user, weekStart } },
+        select: { sampleAiCalls: true },
+      }),
+    ).resolves.toEqual({ sampleAiCalls: 0 });
+    await expect(
+      prisma.scanUsage.findUnique({
+        where: { userId_weekStart: { userId: user, weekStart: nextWeek } },
+        select: { sampleAiCalls: true },
+      }),
+    ).resolves.toEqual({ sampleAiCalls: 1 });
+    await expect(
+      prisma.user.findUnique({
+        where: { id: user },
+        select: { sampleScansUsed: true },
+      }),
+    ).resolves.toEqual({ sampleScansUsed: 0 });
+  });
+
+  it('gives only three sample AI reservations to ten simultaneous requests', async () => {
+    const user = await createUser();
+    const results = await Promise.allSettled(
+      Array.from({ length: 10 }, () =>
+        usage.reserve(user, { sample: true }, now),
+      ),
+    );
+    expect(
+      results.filter((result) => result.status === 'fulfilled'),
+    ).toHaveLength(3);
+    for (const result of results) {
+      if (result.status === 'rejected')
+        expect(result.reason).toMatchObject({
+          response: { code: 'SAMPLE_LIMIT_REACHED' },
+        });
+    }
+    await expect(
+      prisma.scanUsage.findUnique({
+        where: { userId_weekStart: { userId: user, weekStart } },
+        select: { sampleAiCalls: true },
+      }),
+    ).resolves.toEqual({ sampleAiCalls: 3 });
+  });
+
+  it('shares the sample AI budget with kind switches without counting normal scans', async () => {
+    const user = await createUser();
+    await usage.reserve(user, { sample: true }, now);
+    await usage.reserveSampleSwitch(user, now);
+    const ticket = await usage.reserveSampleSwitch(user, now);
+    await usage.release(ticket, 'no_result');
+
+    await expect(usage.reserveSampleSwitch(user, now)).rejects.toMatchObject({
+      response: { code: 'SAMPLE_LIMIT_REACHED' },
+    });
+    await expect(row(user)).resolves.toEqual({ used: 0, aiCalls: 0 });
+    await expect(
+      prisma.user.findUnique({
+        where: { id: user },
+        select: { sampleScansUsed: true },
+      }),
+    ).resolves.toEqual({ sampleScansUsed: 1 });
   });
 
   it('counts scans of one user only', async () => {

@@ -372,20 +372,23 @@ describe(AnalysisService.name, () => {
     );
   });
 
-  it('stores nothing and calls no agent when the user has no scan left', async () => {
-    const limit = new AnalysisApiException(
-      HttpStatus.TOO_MANY_REQUESTS,
-      'SCAN_LIMIT_REACHED',
-      'You used all your scans for this week.',
-    );
-    usage.reserve.mockRejectedValue(limit);
+  it.each(['SCAN_LIMIT_REACHED', 'SAMPLE_LIMIT_REACHED'])(
+    'stores nothing and calls no agent for %s',
+    async (code) => {
+      const limit = new AnalysisApiException(
+        HttpStatus.TOO_MANY_REQUESTS,
+        code,
+        'You used all your scans for this week.',
+      );
+      usage.reserve.mockRejectedValue(limit);
 
-    await expect(analyze()).rejects.toBe(limit);
+      await expect(analyze()).rejects.toBe(limit);
 
-    expect(storage.save).not.toHaveBeenCalled();
-    expect(agent.analyze).not.toHaveBeenCalled();
-    expect(usage.release).not.toHaveBeenCalled();
-  });
+      expect(storage.save).not.toHaveBeenCalled();
+      expect(agent.analyze).not.toHaveBeenCalled();
+      expect(usage.release).not.toHaveBeenCalled();
+    },
+  );
 
   it('marks the analysis of a free onboarding sample', async () => {
     usage.reserve.mockResolvedValue({ type: 'sample', userId });

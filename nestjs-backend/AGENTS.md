@@ -64,6 +64,12 @@ is written and before the agent runs.
   an account are free (`User.sampleScansUsed`, `SAMPLE_SCAN_LIMIT`), and `Analysis.sample` makes a
   kind switch on them free too. A third one counts like every other scan. The server cannot check
   that the picture is a sample: the app draws it, with the date of the day.
+- Sample AI processing has a separate limit of 3 responses per account per week
+  (`ScanUsage.sampleAiCalls`, `SAMPLE_AI_CALL_LIMIT_PER_WEEK`), resetting Monday 00:00 UTC.
+  It covers new sample uploads and AI-backed switches on sample drafts. No-result responses keep
+  the AI count but return the free successful-sample slot; server errors return both. Cached results
+  use no AI budget. At the limit, these routes answer `429 SAMPLE_LIMIT_REACHED`; normal screenshot
+  scans and their weekly usage are independent of this limit.
 - `User.plan` is PRO while the user has a `PlaySubscription` row that is paid: `ACTIVE`,
   `IN_GRACE_PERIOD`, or `CANCELED` with an end time in the future. `PUT /dev/plan` is for local
   development only.

@@ -10,6 +10,8 @@ import { UsageRepository } from './usage.repository';
  * a changed app can get for free.
  */
 export const SAMPLE_SCAN_LIMIT = 2;
+/** Independent of the two successful free samples. Monday 00:00 UTC reset. */
+export const SAMPLE_AI_CALL_LIMIT_PER_WEEK = 3;
 
 /**
  * AI calls per week = this factor × the scan limit. A scan with no result is
@@ -21,14 +23,13 @@ const AI_CALL_FACTOR = 3;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1_000;
 
 /**
- * What `reserve` took. `release` gives exactly that back, also when the AI
- * call ends in the next week.
+ * The budgets reserved for a request. Releases use the ticket's original
+ * week, even when the AI call finishes after the next week has started.
  */
 export type ScanTicket =
-  | { type: 'weekly'; userId: string; weekStart: Date }
-  | { type: 'sample'; userId: string }
-  // A kind switch on a sample. It takes nothing.
-  | { type: 'free' };
+  | { type: 'weekly'; userId: string; weekStart: Date; sampleAiCall?: true }
+  | { type: 'sample'; userId: string; weekStart: Date }
+  | { type: 'sample_switch'; userId: string; weekStart: Date };
 
 /** Why a reserved scan is given back. */
 export type ReleaseReason =
@@ -64,14 +65,59 @@ export class ScanUsageService {
     options: { sample: boolean },
     now = new Date(),
   ): Promise<ScanTicket> {
-    if (
-      options.sample &&
-      (await this.repository.takeSample(userId, SAMPLE_SCAN_LIMIT))
-    ) {
-      return { type: 'sample', userId };
-    }
-
     const weekStart = weekStartOf(now);
+    if (options.sample) {
+      await this.reserveSampleAiCall(userId, weekStart);
+      try {
+        if (await this.repository.takeSample(userId, SAMPLE_SCAN_LIMIT)) {
+          return { type: 'sample', userId, weekStart };
+        }
+        return {
+          ...(await this.reserveWeekly(userId, weekStart)),
+          sampleAiCall: true,
+        };
+      } catch (error) {
+        // No AI call ran if the normal quota refused the request.
+        await this.repository.giveSampleAiCallBack(userId, weekStart);
+        throw error;
+      }
+    }
+    return this.reserveWeekly(userId, weekStart);
+  }
+
+  /** Sample kind switches share the sample budget, but cost no normal scan. */
+  async reserveSampleSwitch(
+    userId: string,
+    now = new Date(),
+  ): Promise<ScanTicket> {
+    const weekStart = weekStartOf(now);
+    await this.reserveSampleAiCall(userId, weekStart);
+    return { type: 'sample_switch', userId, weekStart };
+  }
+
+  private async reserveSampleAiCall(
+    userId: string,
+    weekStart: Date,
+  ): Promise<void> {
+    if (
+      !(await this.repository.takeSampleAiCall(
+        userId,
+        weekStart,
+        SAMPLE_AI_CALL_LIMIT_PER_WEEK,
+      ))
+    ) {
+      throw new AnalysisApiException(
+        HttpStatus.TOO_MANY_REQUESTS,
+        'SAMPLE_LIMIT_REACHED',
+        'You have reached the sample limit for this week. Try again next week.',
+      );
+    }
+  }
+
+  private async reserveWeekly(
+    userId: string,
+    weekStart: Date,
+  ): Promise<Extract<ScanTicket, { type: 'weekly' }>> {
     const limit = this.limitOf(await this.repository.planOf(userId));
     const taken = await this.repository.take(
       userId,
@@ -85,16 +131,22 @@ export class ScanUsageService {
 
   /** Idempotent only per ticket: call it once for one `reserve`. */
   async release(ticket: ScanTicket, reason: ReleaseReason): Promise<void> {
-    if (ticket.type === 'free') return;
     if (ticket.type === 'sample') {
       await this.repository.giveSampleBack(ticket.userId);
-      return;
+    } else if (ticket.type === 'weekly') {
+      await this.repository.giveBack(
+        ticket.userId,
+        ticket.weekStart,
+        reason === 'server_error',
+      );
     }
-    await this.repository.giveBack(
-      ticket.userId,
-      ticket.weekStart,
-      reason === 'server_error',
-    );
+    const sampleCall = ticket.type !== 'weekly' || ticket.sampleAiCall === true;
+    if (sampleCall && reason === 'server_error') {
+      await this.repository.giveSampleAiCallBack(
+        ticket.userId,
+        ticket.weekStart,
+      );
+    }
   }
 
   async usageOf(userId: string, now = new Date()): Promise<UsageResponse> {

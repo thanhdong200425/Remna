@@ -74,6 +74,30 @@ export class UsageRepository {
     });
   }
 
+  /** Atomically takes one call from the independent weekly sample budget. */
+  async takeSampleAiCall(
+    userId: string,
+    weekStart: Date,
+    limit: number,
+  ): Promise<boolean> {
+    const rows = await this.prisma.$queryRaw<{ sampleAiCalls: number }[]>`
+      INSERT INTO "ScanUsage" ("userId", "weekStart", "sampleAiCalls")
+      VALUES (${userId}::uuid, ${weekStart}::date, 1)
+      ON CONFLICT ("userId", "weekStart") DO UPDATE
+        SET "sampleAiCalls" = "ScanUsage"."sampleAiCalls" + 1
+        WHERE "ScanUsage"."sampleAiCalls" < ${limit}
+      RETURNING "sampleAiCalls"
+    `;
+    return rows.length === 1;
+  }
+
+  async giveSampleAiCallBack(userId: string, weekStart: Date): Promise<void> {
+    await this.prisma.scanUsage.updateMany({
+      where: { userId, weekStart, sampleAiCalls: { gt: 0 } },
+      data: { sampleAiCalls: { decrement: 1 } },
+    });
+  }
+
   /** Takes one free sample scan. Returns false when none is left. */
   async takeSample(userId: string, limit: number): Promise<boolean> {
     const { count } = await this.prisma.user.updateMany({

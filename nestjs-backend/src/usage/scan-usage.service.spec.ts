@@ -47,6 +47,8 @@ describe(ScanUsageService.name, () => {
     giveBack: jest.fn(),
     takeSample: jest.fn(),
     giveSampleBack: jest.fn(),
+    takeSampleAiCall: jest.fn(),
+    giveSampleAiCallBack: jest.fn(),
   };
   const limits: Record<string, number> = {
     SCAN_LIMIT_FREE_PER_WEEK: 3,
@@ -62,6 +64,7 @@ describe(ScanUsageService.name, () => {
     jest.resetAllMocks();
     repository.planOf.mockResolvedValue(Plan.FREE);
     repository.take.mockResolvedValue(true);
+    repository.takeSampleAiCall.mockResolvedValue(true);
   });
 
   it('takes a scan of this week with the free limit, and 3 times as many AI calls', async () => {
@@ -97,7 +100,7 @@ describe(ScanUsageService.name, () => {
 
     await expect(
       service.reserve(userId, { sample: true }, now),
-    ).resolves.toEqual({ type: 'sample', userId });
+    ).resolves.toEqual({ type: 'sample', userId, weekStart });
 
     expect(repository.takeSample).toHaveBeenCalledWith(
       userId,
@@ -135,12 +138,95 @@ describe(ScanUsageService.name, () => {
     );
   });
 
-  it('gives a sample scan back, and nothing for a free ticket', async () => {
-    await service.release({ type: 'sample', userId }, 'no_result');
-    await service.release({ type: 'free' }, 'no_result');
+  it('returns the free sample slot after no result, but keeps the AI call', async () => {
+    await service.release({ type: 'sample', userId, weekStart }, 'no_result');
 
     expect(repository.giveSampleBack).toHaveBeenCalledTimes(1);
     expect(repository.giveBack).not.toHaveBeenCalled();
+    expect(repository.giveSampleAiCallBack).not.toHaveBeenCalled();
+  });
+
+  it('returns both sample budgets after a server error, to the original week', async () => {
+    await service.release(
+      { type: 'sample', userId, weekStart },
+      'server_error',
+    );
+
+    expect(repository.giveSampleBack).toHaveBeenCalledWith(userId);
+    expect(repository.giveSampleAiCallBack).toHaveBeenCalledWith(
+      userId,
+      weekStart,
+    );
+    expect(repository.giveBack).not.toHaveBeenCalled();
+  });
+
+  it('refuses a sample before taking any scan when the sample AI limit is reached', async () => {
+    repository.takeSampleAiCall.mockResolvedValue(false);
+
+    await expect(
+      service.reserve(userId, { sample: true }, now),
+    ).rejects.toMatchObject({
+      status: 429,
+      response: { code: 'SAMPLE_LIMIT_REACHED' },
+    });
+
+    expect(repository.takeSampleAiCall).toHaveBeenCalledWith(
+      userId,
+      weekStart,
+      3,
+    );
+    expect(repository.takeSample).not.toHaveBeenCalled();
+    expect(repository.take).not.toHaveBeenCalled();
+  });
+
+  it('returns the sample AI reservation when the normal scan quota refuses a sample', async () => {
+    repository.takeSample.mockResolvedValue(false);
+    repository.take.mockResolvedValue(false);
+
+    await expect(
+      service.reserve(userId, { sample: true }, now),
+    ).rejects.toMatchObject({
+      response: { code: 'SCAN_LIMIT_REACHED' },
+    });
+
+    expect(repository.giveSampleAiCallBack).toHaveBeenCalledWith(
+      userId,
+      weekStart,
+    );
+  });
+
+  it('returns both weekly reservations after a counted sample has a server error', async () => {
+    repository.takeSample.mockResolvedValue(false);
+    const ticket = await service.reserve(userId, { sample: true }, now);
+    expect(ticket).toMatchObject({ type: 'weekly', sampleAiCall: true });
+
+    await service.release(ticket, 'server_error');
+
+    expect(repository.giveBack).toHaveBeenCalledWith(userId, weekStart, true);
+    expect(repository.giveSampleAiCallBack).toHaveBeenCalledWith(
+      userId,
+      weekStart,
+    );
+  });
+
+  it('counts a sample kind switch in the same AI budget without taking a scan', async () => {
+    const ticket = await service.reserveSampleSwitch(userId, now);
+    expect(ticket).toEqual({ type: 'sample_switch', userId, weekStart });
+    expect(repository.takeSampleAiCall).toHaveBeenCalledWith(
+      userId,
+      weekStart,
+      3,
+    );
+    expect(repository.takeSample).not.toHaveBeenCalled();
+    expect(repository.take).not.toHaveBeenCalled();
+
+    await service.release(ticket, 'no_result');
+    expect(repository.giveSampleAiCallBack).not.toHaveBeenCalled();
+    await service.release(ticket, 'server_error');
+    expect(repository.giveSampleAiCallBack).toHaveBeenCalledWith(
+      userId,
+      weekStart,
+    );
   });
 
   it('answers the plan, the scans and the next Monday', async () => {
