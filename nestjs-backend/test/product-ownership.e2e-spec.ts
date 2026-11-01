@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { Server } from 'node:http';
+import { gzipSync } from 'node:zlib';
 import request from 'supertest';
 import { AnalysisService } from '../src/analysis/analysis.service';
 import { ImageStorageService } from '../src/analysis/image-storage.service';
@@ -196,6 +197,47 @@ describe('Product API ownership (e2e)', () => {
     });
   });
 
+  it('parses URL-encoded form values before passing them to the service', async () => {
+    const body = { displayName: 'An & QA' };
+    auth.updateProfile.mockResolvedValue({ id: userId, ...body });
+
+    await request(httpServer)
+      .patch('/api/me')
+      .set('Authorization', bearer)
+      .type('form')
+      .send(body)
+      .expect(200);
+
+    expect(auth.updateProfile).toHaveBeenCalledWith(userId, body);
+  });
+
+  it('parses compressed JSON before passing it to the service', async () => {
+    auth.updateProfile.mockResolvedValue({ id: userId, displayName: 'An' });
+    const body = { displayName: 'An' };
+
+    const call = request(httpServer)
+      .patch('/api/me')
+      .set('Authorization', bearer)
+      .set('Content-Type', 'application/json')
+      .set('Content-Encoding', 'gzip');
+    // Write bytes directly so Superagent does not JSON-serialize the Buffer.
+    call.write(gzipSync(JSON.stringify(body)));
+    await call.expect(200);
+
+    expect(auth.updateProfile).toHaveBeenCalledWith(userId, body);
+  });
+
+  it('rejects malformed JSON before calling the service', async () => {
+    await request(httpServer)
+      .patch('/api/me')
+      .set('Authorization', bearer)
+      .set('Content-Type', 'application/json')
+      .send('{"displayName":')
+      .expect(400);
+
+    expectNoServiceCall();
+  });
+
   it('gives the purchase to the service with the user of the token', async () => {
     billing.register.mockResolvedValue({ plan: 'pro' });
 
@@ -245,8 +287,41 @@ describe('Product API ownership (e2e)', () => {
         .expect(201);
 
       expect(analyses.analyze).toHaveBeenCalledWith(
-        expect.objectContaining({ userId, idempotencyKey: id }),
+        expect.objectContaining({
+          userId,
+          idempotencyKey: id,
+          context: {},
+          file: expect.objectContaining({
+            buffer: Buffer.from('img'),
+            mimetype: 'image/png',
+            size: 3,
+          }) as unknown,
+        }),
       );
+    });
+
+    it('rejects a screenshot over 10 MB before calling the service', async () => {
+      await request(httpServer)
+        .post('/api/analyses')
+        .set('Authorization', bearer)
+        .set('Idempotency-Key', id)
+        .field('context', '{}')
+        .attach('screenshot', Buffer.alloc(10 * 1024 * 1024 + 1), 'shot.png')
+        .expect(413);
+
+      expectNoServiceCall();
+    });
+
+    it('rejects an unexpected multipart file field before calling the service', async () => {
+      await request(httpServer)
+        .post('/api/analyses')
+        .set('Authorization', bearer)
+        .set('Idempotency-Key', id)
+        .field('context', '{}')
+        .attach('other', Buffer.from('img'), 'shot.png')
+        .expect(400);
+
+      expectNoServiceCall();
     });
 
     it.each([

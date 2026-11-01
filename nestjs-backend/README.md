@@ -64,6 +64,10 @@ yarn verify
 
 `yarn verify` runs formatting checks, linting, strict type checking, unit tests, mocked end-to-end tests, and a production build without requiring Docker.
 
+The Yarn `resolutions` in `package.json` pin `body-parser` to 2.4.0 and `multer` to 2.5.0 for their HTTP parser and upload security fixes. The NestJS Express adapter requires at least 11.2.8 to map the patched Multer's upload errors correctly; that version still pins an older Multer, so adding the patched package as a direct dependency alone would leave the adapter's copy vulnerable. Keep these resolutions until the resolved Express and NestJS adapter dependencies include the fixes, then check the installed dependency tree and run `yarn verify` before removing them.
+
+The remaining security resolutions keep `qs` at 6.17.1, Zod (including LangChain's copy) at 4.6.7, and Swagger's `js-yaml` at 5.4.1. The YAML override is scoped to Swagger because the build tools use other major versions. Sharp requires at least 0.35.5 for its bundled librsvg fix; deploy with the committed lockfile and the matching platform packages so the native libraries are updated too.
+
 With PostgreSQL and Redis already running, run the integration tests separately. They use Redis logical database 15 and flush it:
 
 ```bash

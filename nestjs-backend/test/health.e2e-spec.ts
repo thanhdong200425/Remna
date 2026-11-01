@@ -80,6 +80,14 @@ describe('Health API (e2e)', () => {
     expect(document).toContain('multipart/form-data');
     expect(document).toContain('"format":"binary"');
     expect(document).toContain('Idempotency-Key');
+
+    const yaml = await request(httpServer)
+      .get('/api/docs-yaml')
+      .expect('Content-Type', /text\/yaml/)
+      .expect(200);
+    expect(yaml.text).toContain('openapi:');
+    expect(yaml.text).toContain('/api/analyses:');
+    expect(yaml.text).toContain('multipart/form-data');
   });
 
   // The health routes are public. The product routes are not, and no setting

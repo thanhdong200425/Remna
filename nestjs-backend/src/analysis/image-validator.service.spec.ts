@@ -5,33 +5,40 @@ import { ImageValidatorService } from './image-validator.service';
 describe(ImageValidatorService.name, () => {
   const service = new ImageValidatorService();
 
-  it('accepts a decoded image and records trusted metadata', async () => {
-    const buffer = await sharp({
-      create: {
+  it.each([
+    ['png', 'image/png'],
+    ['jpeg', 'image/jpeg'],
+    ['webp', 'image/webp'],
+  ] as const)(
+    'accepts %s and records trusted metadata',
+    async (format, mimeType) => {
+      const buffer = await sharp({
+        create: {
+          width: 32,
+          height: 24,
+          channels: 3,
+          background: '#ffffff',
+        },
+      })
+        .toFormat(format)
+        .toBuffer();
+
+      const result = await service.validate({
+        buffer,
+        mimetype: mimeType,
+        size: buffer.length,
+      });
+
+      expect(result).toMatchObject({
+        bytes: buffer,
+        mimeType,
+        byteSize: buffer.length,
         width: 32,
         height: 24,
-        channels: 3,
-        background: '#ffffff',
-      },
-    })
-      .png()
-      .toBuffer();
-
-    const result = await service.validate({
-      buffer,
-      mimetype: 'image/png',
-      size: buffer.length,
-    });
-
-    expect(result).toMatchObject({
-      bytes: buffer,
-      mimeType: 'image/png',
-      byteSize: buffer.length,
-      width: 32,
-      height: 24,
-    });
-    expect(result.sha256).toMatch(/^[a-f0-9]{64}$/);
-  });
+      });
+      expect(result.sha256).toMatch(/^[a-f0-9]{64}$/);
+    },
+  );
 
   it('rejects a claimed MIME type that does not match the bytes', async () => {
     const buffer = await sharp({
