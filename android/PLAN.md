@@ -862,6 +862,10 @@ Built:
   so Home can show the email. Single-flight refresh. `401 UNAUTHENTICATED` refreshes once and
   retries once; `401 INVALID_REFRESH_TOKEN` deletes the tokens. Other refresh failures keep the
   token. Startup refreshes when a token is stored.
+- Startup session-read failures show a retry screen (approved 2026-11-01). They keep the stored
+  session and local draft, do not publish SignedOut, and do not start onboarding's reader of the
+  same preferences file. Try again repeats the read; concurrent retries share one restore. A
+  successful read opens the normal session gate and is not repeated. Cancellation stays cancellation.
 - Password sign-up, login, and reset save the password with Credential Manager
   `CreatePasswordRequest`. Google uses `GetSignInWithGoogleOption`, then `GetGoogleIdOption`, with
   `serverClientId` from `local.properties` key `remna.googleWebClientId` (BuildConfig, empty

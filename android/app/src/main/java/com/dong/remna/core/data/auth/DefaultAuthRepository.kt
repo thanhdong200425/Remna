@@ -22,6 +22,7 @@ import com.dong.remna.core.domain.auth.CodeSent
 import com.dong.remna.core.domain.auth.DeviceIdStore
 import com.dong.remna.core.domain.auth.EmailNext
 import com.dong.remna.core.domain.auth.PasswordSaver
+import com.dong.remna.core.domain.auth.SessionRestoration
 import com.dong.remna.core.domain.auth.SignUpPasswordStore
 import com.dong.remna.core.domain.auth.StoredAuthSession
 import com.dong.remna.core.domain.auth.normalizeEmail
@@ -89,7 +90,7 @@ constructor(
      * session is still there. Read and written only under [sessionMutex].
      */
     private var sessionEpoch = 0
-    private val restoreStarted = AtomicBoolean(false)
+    private val restoreRunning = AtomicBoolean(false)
 
     @Volatile
     private var accessToken: AccessToken? = null
@@ -97,8 +98,8 @@ constructor(
     private val _user = MutableStateFlow<AuthUser?>(null)
     override val user: StateFlow<AuthUser?> = _user.asStateFlow()
 
-    private val _restored = MutableStateFlow(false)
-    override val restored: StateFlow<Boolean> = _restored.asStateFlow()
+    private val _restoration = MutableStateFlow(SessionRestoration.Loading)
+    override val restoration: StateFlow<SessionRestoration> = _restoration.asStateFlow()
 
     private val _pendingNotice = MutableStateFlow<AuthNotice?>(null)
     override val pendingNotice: StateFlow<AuthNotice?> = _pendingNotice.asStateFlow()
@@ -107,12 +108,30 @@ constructor(
     override val deletingAccount: StateFlow<Boolean> = _deletingAccount.asStateFlow()
 
     override fun restoreSession() {
-        if (!restoreStarted.compareAndSet(false, true)) return
+        if (!restoreRunning.compareAndSet(false, true)) return
+        if (_restoration.value == SessionRestoration.Ready) {
+            restoreRunning.set(false)
+            return
+        }
+        _restoration.value = SessionRestoration.Loading
         appScope.launch {
-            val stored = sessions.read()
-            if (stored != null) _user.value = stored.user
-            _restored.value = true
-            if (stored != null) refreshSingleFlight()
+            var readFailed = false
+            try {
+                val stored = sessions.read()
+                if (stored != null) _user.value = stored.user
+                _restoration.value = SessionRestoration.Ready
+                if (stored != null) refreshSingleFlight()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // A read failure does not prove there is no session. Keep the bytes and the
+                // local draft; publishing SignedOut here would trigger their cleanup.
+                readFailed = true
+            } finally {
+                // Make a retry possible before publishing the retry action to the UI.
+                restoreRunning.set(false)
+                if (readFailed) _restoration.value = SessionRestoration.Failed
+            }
         }
     }
 

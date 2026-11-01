@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.dong.remna.core.domain.analysis.AnalysisFlowRepository
 import com.dong.remna.core.domain.auth.AuthRepository
 import com.dong.remna.core.domain.auth.AuthUser
+import com.dong.remna.core.domain.auth.SessionRestoration
 import com.dong.remna.core.domain.billing.Billing
 import com.dong.remna.core.domain.library.SavedItemsRepository
 import com.dong.remna.core.domain.usage.UsageRepository
@@ -22,6 +23,9 @@ import javax.inject.Inject
 sealed interface SessionState {
     /** The stored session has not been read yet. */
     data object Loading : SessionState
+
+    /** The stored session could not be read. Neither signed-out cleanup nor product UI runs. */
+    data object RestoreFailed : SessionState
 
     data object SignedOut : SessionState
 
@@ -47,7 +51,7 @@ sealed interface SessionState {
 class SessionViewModel
 @Inject
 constructor(
-    auth: AuthRepository,
+    private val auth: AuthRepository,
     private val savedItems: SavedItemsRepository,
     private val flowRepository: AnalysisFlowRepository,
     private val usage: UsageRepository,
@@ -64,7 +68,7 @@ constructor(
      * Started eagerly, not while subscribed: deleting data is not UI work, and it must also
      * happen when the session ends while the app is in the background.
      */
-    val state: StateFlow<SessionState> = combine(auth.restored, auth.user, ::sessionStateOf)
+    val state: StateFlow<SessionState> = combine(auth.restoration, auth.user, ::sessionStateOf)
         .distinctUntilChanged()
         .onEach { state ->
             if (endsTheLastSession(state)) deleteLocalUserData()
@@ -75,6 +79,10 @@ constructor(
     /** The user of the last [SessionState.SignedIn] this ViewModel saw. */
     private var lastUserId: String? = null
 
+    fun retryRestore() {
+        if (state.value == SessionState.RestoreFailed) auth.restoreSession()
+    }
+
     /**
      * True for signed out, and also for a different user with no signed-out state in between.
      *
@@ -82,7 +90,7 @@ constructor(
      * signs out and user B signs in before this collector runs, it sees A and then B, never null.
      */
     private fun endsTheLastSession(state: SessionState): Boolean = when (state) {
-        SessionState.Loading -> false
+        SessionState.Loading, SessionState.RestoreFailed -> false
 
         SessionState.SignedOut -> {
             // The data is deleted now, so the next user does not have to delete it again.
@@ -104,7 +112,7 @@ constructor(
      */
     private fun syncPurchasesOnce(state: SessionState) {
         when (state) {
-            SessionState.Loading -> Unit
+            SessionState.Loading, SessionState.RestoreFailed -> Unit
 
             SessionState.SignedOut -> syncedUserId = null
 
@@ -129,8 +137,8 @@ constructor(
     }
 }
 
-private fun sessionStateOf(restored: Boolean, user: AuthUser?): SessionState = when {
-    !restored -> SessionState.Loading
-    user == null -> SessionState.SignedOut
-    else -> SessionState.SignedIn(user.id)
+private fun sessionStateOf(restoration: SessionRestoration, user: AuthUser?): SessionState = when (restoration) {
+    SessionRestoration.Loading -> SessionState.Loading
+    SessionRestoration.Failed -> SessionState.RestoreFailed
+    SessionRestoration.Ready -> if (user == null) SessionState.SignedOut else SessionState.SignedIn(user.id)
 }

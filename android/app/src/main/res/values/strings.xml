@@ -1,4 +1,7 @@
 <resources>
+    <string name="session_restore_error_title">Couldn\'t open your saved session</string>
+    <string name="session_restore_error_body">Your saved data has been kept. Try again to continue.</string>
+    <string name="session_restore_retry">Try again</string>
     <string name="app_name">Remnas</string>
 
     <!--

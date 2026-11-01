@@ -5,6 +5,7 @@ import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.domain.analysis.PendingScreenshot
 import com.dong.remna.core.domain.analysis.PersistedFlow
 import com.dong.remna.core.domain.analysis.ScreenshotMimeType
+import com.dong.remna.core.domain.auth.SessionRestoration
 import com.dong.remna.core.testing.AuthFixtures
 import com.dong.remna.core.testing.FakeAnalysisFlowRepository
 import com.dong.remna.core.testing.FakeAuthRepository
@@ -62,6 +63,43 @@ class SessionViewModelTest {
 
         assertEquals(SessionState.Loading, viewModel.state.value)
         assertEquals(0, flow.discardLocalCalls)
+    }
+
+    @Test
+    fun `a startup read failure keeps local data and does not sync purchases`() = runTest(dispatcher) {
+        auth.setRestoration(SessionRestoration.Failed)
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        assertEquals(SessionState.RestoreFailed, viewModel.state.value)
+        assertEquals(0, flow.discardLocalCalls)
+        assertEquals(0, savedItems.clearCalls)
+        assertEquals(UsageFixtures.free, usage.usage.value)
+        assertEquals(0, billing.restoreCalls)
+    }
+
+    @Test
+    fun `retrying a failed restore keeps the draft until the session is known`() = runTest(dispatcher) {
+        auth.setRestoration(SessionRestoration.Failed)
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        viewModel.retryRestore()
+        assertEquals(1, auth.restoreCalls)
+
+        auth.setRestoration(SessionRestoration.Loading)
+        advanceUntilIdle()
+        assertEquals(SessionState.Loading, viewModel.state.value)
+        assertEquals(0, flow.discardLocalCalls)
+
+        auth.setUser(AuthFixtures.user)
+        auth.setRestoration(SessionRestoration.Ready)
+        advanceUntilIdle()
+        assertEquals(SessionState.SignedIn(AuthFixtures.user.id), viewModel.state.value)
+        assertEquals(0, flow.discardLocalCalls)
+        assertEquals(0, savedItems.clearCalls)
+        assertEquals(1, billing.restoreCalls)
+        viewModel.retryRestore()
+        assertEquals(1, auth.restoreCalls)
     }
 
     @Test

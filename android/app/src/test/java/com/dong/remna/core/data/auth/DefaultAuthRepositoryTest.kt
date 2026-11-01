@@ -6,6 +6,7 @@ import com.dong.remna.core.domain.analytics.AnalyticsEvent
 import com.dong.remna.core.domain.analytics.AnalyticsTracker
 import com.dong.remna.core.domain.auth.AuthErrorCodes
 import com.dong.remna.core.domain.auth.AuthNotice
+import com.dong.remna.core.domain.auth.SessionRestoration
 import com.dong.remna.core.domain.auth.StoredAuthSession
 import com.dong.remna.core.testing.FakeAuthApi
 import com.dong.remna.core.testing.FakeAuthSessionStore
@@ -14,6 +15,7 @@ import com.dong.remna.core.testing.FakeDeviceIdStore
 import com.dong.remna.core.testing.FakePasswordSaver
 import com.dong.remna.core.testing.FakeSignUpPasswordStore
 import com.dong.remna.core.testing.authHttp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -72,6 +74,118 @@ class DefaultAuthRepositoryTest {
         assertNull(repository.user.value)
         assertNull(sessions.session)
         assertNull(repository.current())
+    }
+
+    @Test
+    fun `a failed startup read is retryable and keeps the stored session`() = runTest {
+        val stored = StoredAuthSession("synthetic-refresh-token", api.session.user.toDomain())
+        sessions.session = stored
+        sessions.readFailure = IOException("Synthetic disk read failure")
+        val repository = repository()
+
+        repository.restoreSession()
+        advanceUntilIdle()
+
+        assertEquals(SessionRestoration.Failed, repository.restoration.value)
+        assertEquals(stored, sessions.session)
+        assertEquals(0, sessions.clearCalls)
+        assertEquals(0, api.refreshCalls)
+        assertNull(repository.user.value)
+        assertNull(repository.current())
+
+        sessions.readFailure = null
+        repository.restoreSession()
+        advanceUntilIdle()
+
+        assertEquals(SessionRestoration.Ready, repository.restoration.value)
+        assertEquals(stored.user, repository.user.value)
+        assertEquals("access-1", repository.current()?.value)
+        assertEquals(1, api.refreshCalls)
+        assertEquals(0, sessions.clearCalls)
+    }
+
+    @Test
+    fun `a startup refresh failure keeps the restored session instead of showing a read error`() = runTest {
+        val stored = StoredAuthSession("synthetic-refresh-token", api.session.user.toDomain())
+        sessions.session = stored
+        api.refreshFailure = authHttp(503, "AUTH_UNAVAILABLE", "Synthetic service outage")
+        val repository = repository()
+        repository.restoreSession()
+        advanceUntilIdle()
+
+        assertEquals(SessionRestoration.Ready, repository.restoration.value)
+        assertEquals(stored.user, repository.user.value)
+        assertEquals(stored, sessions.session)
+        assertEquals(0, sessions.clearCalls)
+        assertNull(repository.current())
+    }
+
+    @Test
+    fun `an invalid refresh token during startup still ends the session`() = runTest {
+        sessions.session = StoredAuthSession("synthetic-refresh-token", api.session.user.toDomain())
+        api.refreshFailure = authHttp(401, "INVALID_REFRESH_TOKEN", "Synthetic invalid token")
+        val repository = repository()
+        repository.restoreSession()
+        advanceUntilIdle()
+
+        assertEquals(SessionRestoration.Ready, repository.restoration.value)
+        assertSignedOut(repository)
+    }
+
+    @Test
+    fun `repeated startup read failures keep the session and allow further retries`() = runTest {
+        val stored = StoredAuthSession("synthetic-refresh-token", api.session.user.toDomain())
+        sessions.session = stored
+        sessions.readFailure = androidx.datastore.core.CorruptionException("Synthetic corrupt preferences")
+        val repository = repository()
+
+        repeat(2) {
+            repository.restoreSession()
+            advanceUntilIdle()
+            assertEquals(SessionRestoration.Failed, repository.restoration.value)
+            assertEquals(stored, sessions.session)
+        }
+
+        assertEquals(2, sessions.readCalls)
+        assertEquals(0, sessions.clearCalls)
+    }
+
+    @Test
+    fun `multiple startup retries share one read and a successful restore is not repeated`() = runTest {
+        sessions.readFailure = IOException("Synthetic disk read failure")
+        val repository = repository()
+        repository.restoreSession()
+        advanceUntilIdle()
+
+        sessions.readFailure = null
+        sessions.readGate = CompletableDeferred()
+        repeat(5) { repository.restoreSession() }
+        runCurrent()
+        assertEquals(SessionRestoration.Loading, repository.restoration.value)
+        assertEquals(2, sessions.readCalls)
+
+        sessions.readGate?.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(SessionRestoration.Ready, repository.restoration.value)
+        assertNull(repository.user.value)
+        repository.restoreSession()
+        advanceUntilIdle()
+        assertEquals(2, sessions.readCalls)
+    }
+
+    @Test
+    fun `cancelling the startup read is not reported as a storage failure`() = runTest {
+        sessions.readFailure = CancellationException("Synthetic cancellation")
+        val repository = repository()
+        repository.restoreSession()
+        advanceUntilIdle()
+        assertEquals(SessionRestoration.Loading, repository.restoration.value)
+        assertEquals(0, sessions.clearCalls)
+
+        sessions.readFailure = null
+        repository.restoreSession()
+        advanceUntilIdle()
+        assertEquals(SessionRestoration.Ready, repository.restoration.value)
     }
 
     @Test

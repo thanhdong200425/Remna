@@ -8,6 +8,7 @@ import com.dong.remna.core.domain.auth.AuthUser
 import com.dong.remna.core.domain.auth.CodePurpose
 import com.dong.remna.core.domain.auth.CodeSent
 import com.dong.remna.core.domain.auth.EmailNext
+import com.dong.remna.core.domain.auth.SessionRestoration
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,8 +19,8 @@ class FakeAuthRepository : AuthRepository {
     private val users = MutableStateFlow<AuthUser?>(null)
     override val user: StateFlow<AuthUser?> = users.asStateFlow()
 
-    private val restoredFlag = MutableStateFlow(true)
-    override val restored: StateFlow<Boolean> = restoredFlag.asStateFlow()
+    private val restorationState = MutableStateFlow(SessionRestoration.Ready)
+    override val restoration: StateFlow<SessionRestoration> = restorationState.asStateFlow()
 
     private val pendingNoticeFlag = MutableStateFlow<AuthNotice?>(null)
     override val pendingNotice: StateFlow<AuthNotice?> = pendingNoticeFlag.asStateFlow()
@@ -66,7 +67,11 @@ class FakeAuthRepository : AuthRepository {
     }
 
     fun setRestored(restored: Boolean) {
-        restoredFlag.value = restored
+        restorationState.value = if (restored) SessionRestoration.Ready else SessionRestoration.Loading
+    }
+
+    fun setRestoration(state: SessionRestoration) {
+        restorationState.value = state
     }
 
     fun setPendingNotice(notice: AuthNotice?) {

@@ -16,10 +16,10 @@ interface AuthRepository {
     val user: StateFlow<AuthUser?>
 
     /**
-     * True once the process has read the stored session, so the session gate can show Sign in
-     * or the app without flashing the wrong one while DataStore opens.
+     * The stored-session read. A failure keeps the launch gate closed without signing out or
+     * deleting local data. [restoreSession] retries a failed read.
      */
-    val restored: StateFlow<Boolean>
+    val restoration: StateFlow<SessionRestoration>
 
     /**
      * A message the next screen shows once, then calls [consumePendingNotice].
@@ -47,6 +47,8 @@ interface AuthRepository {
      * Called from [android.app.Application.onCreate]. If a refresh token is stored, refreshes
      * once to restore the access token. A failure other than `INVALID_REFRESH_TOKEN` keeps the
      * stored token; that code deletes it.
+     * Also called by the launch gate's retry action after a read failure. Calls while a restore
+     * is running or after a successful read do nothing.
      */
     fun restoreSession()
 

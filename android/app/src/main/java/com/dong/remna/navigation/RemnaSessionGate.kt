@@ -1,18 +1,35 @@
 package com.dong.remna.navigation
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.SingletonImageLoader
+import com.dong.remna.R
+import com.dong.remna.core.designsystem.components.RemnaButton
+import com.dong.remna.core.designsystem.components.RemnaCard
 import com.dong.remna.core.designsystem.theme.RemnaColors
+import com.dong.remna.core.designsystem.theme.RemnaTextStyles
 import com.dong.remna.core.domain.analysis.ScreenshotSource
 import com.dong.remna.core.domain.onboarding.OnboardingMilestone
 import com.dong.remna.core.domain.onboarding.OnboardingProgress
@@ -43,15 +60,8 @@ fun RemnaSessionGate(
     sharedScreenshot: ScreenshotSource? = null,
     onSharedScreenshotHandled: () -> Unit = {},
     viewModel: SessionViewModel = hiltViewModel(),
-    onboardingViewModel: OnboardingViewModel = hiltViewModel(),
 ) {
     val session by viewModel.state.collectAsStateWithLifecycle()
-    val progress by onboardingViewModel.progress.collectAsStateWithLifecycle()
-
-    val signedIn = session is SessionState.SignedIn
-    LaunchedEffect(signedIn) {
-        if (signedIn) onboardingViewModel.mark(OnboardingMilestone.IntroSeen)
-    }
 
     // Screenshots are private. Coil keeps the ones it has shown in memory, so they are removed
     // when the session ends. Nothing is on disk: ScreenshotImage turns the disk cache off.
@@ -63,7 +73,12 @@ fun RemnaSessionGate(
     SessionGate(
         session = session,
         splashShowing = splashShowing,
+        onRetryRestore = viewModel::retryRestore,
         signedOut = {
+            // Onboarding reads the same preferences file as the session. Do not start that
+            // reader while session restoration is loading or has failed.
+            val onboardingViewModel: OnboardingViewModel = hiltViewModel()
+            val progress by onboardingViewModel.progress.collectAsStateWithLifecycle()
             if (showsIntro(progress, sharedScreenshot != null) == true) {
                 TrackScreen(com.dong.remna.core.domain.analytics.AnalyticsScreen.Intro)
             }
@@ -73,6 +88,8 @@ fun RemnaSessionGate(
             )
         },
         signedIn = {
+            val onboardingViewModel: OnboardingViewModel = hiltViewModel()
+            LaunchedEffect(Unit) { onboardingViewModel.mark(OnboardingMilestone.IntroSeen) }
             RemnaNavDisplay(
                 sharedScreenshot = sharedScreenshot,
                 onSharedScreenshotHandled = onSharedScreenshotHandled,
@@ -129,16 +146,46 @@ internal fun SessionGate(
     signedOut: @Composable () -> Unit,
     signedIn: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    onRetryRestore: () -> Unit = {},
 ) {
-    // The background is here for SessionState.Loading, which draws nothing of its own.
-    Box(modifier = modifier.fillMaxSize().background(RemnaColors.Background)) {
+    Box(modifier = modifier.fillMaxSize().background(RemnaColors.Background), contentAlignment = Alignment.Center) {
         when (session) {
-            SessionState.Loading -> Unit
+            SessionState.Loading -> if (!splashShowing) CircularProgressIndicator(color = RemnaColors.Primary)
+
+            SessionState.RestoreFailed -> if (!splashShowing) SessionRestoreError(onRetryRestore)
 
             SessionState.SignedOut -> if (!splashShowing) signedOut()
 
             // A new user gets a new back stack and new screens. Nothing of the last user is kept.
             is SessionState.SignedIn -> key(session.userId) { signedIn() }
         }
+    }
+}
+
+@Composable
+private fun SessionRestoreError(onRetry: () -> Unit) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier.safeDrawingPadding().widthIn(
+            max = 480.dp,
+        ).verticalScroll(rememberScrollState()).padding(20.dp),
+    ) {
+        RemnaCard {
+            Text(
+                text = stringResource(R.string.session_restore_error_title),
+                style = RemnaTextStyles.DetailPrimary,
+                color = RemnaColors.Heading,
+            )
+            Text(
+                text = stringResource(R.string.session_restore_error_body),
+                style = RemnaTextStyles.EmptyBody,
+                color = RemnaColors.Muted,
+            )
+        }
+        RemnaButton(
+            label = stringResource(R.string.session_restore_retry),
+            onClick = onRetry,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }

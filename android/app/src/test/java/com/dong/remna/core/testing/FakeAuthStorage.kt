@@ -12,6 +12,10 @@ class FakeDeviceIdStore(private val id: String = "11111111-1111-4111-8111-111111
 
 class FakeAuthSessionStore : AuthSessionStore {
     var session: StoredAuthSession? = null
+    var readFailure: Throwable? = null
+    var readGate: CompletableDeferred<Unit>? = null
+    var readCalls = 0
+    var clearCalls = 0
 
     /** When set, [write] throws it. This stands in for a Keystore or disk failure. */
     var writeFailure: Throwable? = null
@@ -22,7 +26,12 @@ class FakeAuthSessionStore : AuthSessionStore {
      */
     var writeGate: CompletableDeferred<Unit>? = null
 
-    override suspend fun read(): StoredAuthSession? = session
+    override suspend fun read(): StoredAuthSession? {
+        readCalls++
+        readGate?.await()
+        readFailure?.let { throw it }
+        return session
+    }
 
     override suspend fun write(session: StoredAuthSession) {
         writeGate?.await()
@@ -31,6 +40,7 @@ class FakeAuthSessionStore : AuthSessionStore {
     }
 
     override suspend fun clear() {
+        clearCalls++
         session = null
     }
 }

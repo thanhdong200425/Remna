@@ -8,8 +8,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.dong.remna.navigation.SessionGate
 import com.dong.remna.navigation.SessionState
+import com.dong.remna.support.LARGE_FONT_SCALE
+import com.dong.remna.support.Screen
 import com.dong.remna.support.setRemnaContent
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -24,6 +27,7 @@ class SessionGateTest {
 
     /** How many times the signed-in content started from nothing. */
     private var appStarts = 0
+    private var retryCalls = 0
 
     private fun setGate() {
         compose.setRemnaContent {
@@ -35,6 +39,10 @@ class SessionGateTest {
                     remember { appStarts++ }
                     Text("the app")
                 },
+                onRetryRestore = {
+                    retryCalls++
+                    session = SessionState.Loading
+                },
             )
         }
     }
@@ -45,6 +53,42 @@ class SessionGateTest {
 
         compose.onNodeWithText("auth screens").assertDoesNotExist()
         compose.onNodeWithText("the app").assertDoesNotExist()
+    }
+
+    @Test
+    fun aFailedReadOffersRetryWithoutOpeningTheAuthOrProductScreens() {
+        session = SessionState.RestoreFailed
+        setGate()
+        compose.onNodeWithText("Couldn't open your saved session").assertIsDisplayed()
+        compose.onNodeWithText("auth screens").assertDoesNotExist()
+        compose.onNodeWithText("the app").assertDoesNotExist()
+        compose.onNodeWithText("Try again").assertIsDisplayed().performClick()
+        assertEquals(1, retryCalls)
+        compose.onNodeWithText("Try again").assertDoesNotExist()
+        session = SessionState.SignedIn("user_1")
+        compose.onNodeWithText("the app").assertIsDisplayed()
+    }
+
+    @Test
+    fun theRestoreFailureWaitsForTheSplashToEnd() {
+        session = SessionState.RestoreFailed
+        splashShowing = true
+        setGate()
+        compose.onNodeWithText("Try again").assertDoesNotExist()
+        splashShowing = false
+        compose.onNodeWithText("Try again").assertIsDisplayed()
+    }
+
+    @Test
+    fun theRetryFitsOnASmallScreenWithLargeText() {
+        compose.setRemnaContent(size = Screen.Compact, fontScale = LARGE_FONT_SCALE) {
+            SessionGate(session = SessionState.RestoreFailed, splashShowing = false, signedIn = {
+                Text("the app")
+            }, signedOut = { Text("auth screens") }, onRetryRestore = { retryCalls++ })
+        }
+        compose.onNodeWithText("Couldn't open your saved session").assertIsDisplayed()
+        compose.onNodeWithText("Try again").assertIsDisplayed().performClick()
+        assertEquals(1, retryCalls)
     }
 
     @Test
