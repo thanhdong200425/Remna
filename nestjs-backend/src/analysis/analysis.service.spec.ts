@@ -520,6 +520,17 @@ describe(AnalysisService.name, () => {
     expect(storage.delete).not.toHaveBeenCalled();
   });
 
+  it('keeps the screenshot file when finalize wins during cancellation', async () => {
+    repository.findAnalysis.mockResolvedValue(analysisRecord());
+    // The repository rechecks under its lock and finds the confirmed item.
+    repository.deleteDraft.mockResolvedValue(null);
+
+    await expect(service.cancel(userId, 'analysis-1')).resolves.toBeUndefined();
+
+    expect(repository.deleteDraft).toHaveBeenCalledWith(userId, 'analysis-1');
+    expect(storage.delete).not.toHaveBeenCalled();
+  });
+
   it('deletes an expired unconfirmed duplicate so the same image can be analyzed again', async () => {
     repository.findDuplicate.mockResolvedValue(
       analysisRecord({ expiresAt: new Date(Date.now() - 1_000) }),

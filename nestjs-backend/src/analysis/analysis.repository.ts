@@ -28,6 +28,14 @@ export type ItemRecord = Prisma.ItemGetPayload<{
   include: typeof itemInclude;
 }>;
 
+/** The draft was deleted after the service read it but before it could save. */
+export class AnalysisNotFoundError extends Error {
+  constructor() {
+    super('Analysis no longer exists');
+    this.name = 'AnalysisNotFoundError';
+  }
+}
+
 /**
  * Product rows belong to one user. A method that reads or deletes a row for a
  * request takes `userId` and puts it in the `where`, so a row of another user
@@ -231,6 +239,9 @@ export class AnalysisRepository {
     externalId: string | null;
   }): Promise<ItemRecord> {
     return this.prisma.$transaction(async (transaction) => {
+      if (!(await this.lockScreenshot(transaction, input.analysisId))) {
+        throw new AnalysisNotFoundError();
+      }
       const existing = await transaction.item.findUnique({
         where: { analysisId: input.analysisId },
         include: itemInclude,
@@ -321,14 +332,21 @@ export class AnalysisRepository {
   }
 
   async deleteDraft(userId: string, id: string): Promise<string | null> {
-    const analysis = await this.findAnalysis(userId, id);
-    if (!analysis || analysis.status === AnalysisStatus.CONFIRMED) {
-      return null;
-    }
-    await this.prisma.screenshot.delete({
-      where: { id: analysis.screenshotId },
+    return this.prisma.$transaction(async (transaction) => {
+      if (!(await this.lockScreenshot(transaction, id, userId))) return null;
+      // Read after the lock: finalize may have committed while we waited.
+      const analysis = await transaction.analysis.findFirst({
+        where: { id, userId },
+        include: { screenshot: true },
+      });
+      if (!analysis || analysis.status === AnalysisStatus.CONFIRMED) {
+        return null;
+      }
+      await transaction.screenshot.delete({
+        where: { id: analysis.screenshotId },
+      });
+      return analysis.screenshot.storageKey;
     });
-    return analysis.screenshot.storageKey;
   }
 
   async deleteItem(userId: string, id: string): Promise<string | null> {
@@ -347,6 +365,32 @@ export class AnalysisRepository {
       },
       include: analysisInclude,
     });
+  }
+
+  /**
+   * Finalize and draft deletion take the same parent-row lock before reading
+   * or writing children. Keeping the screenshot locked also prevents its
+   * cascade from deleting an item while finalize is still committing.
+   * PostgreSQL releases the lock when the surrounding transaction ends.
+   */
+  private async lockScreenshot(
+    transaction: Prisma.TransactionClient,
+    analysisId: string,
+    userId?: string,
+  ): Promise<boolean> {
+    const owner =
+      userId === undefined
+        ? Prisma.empty
+        : Prisma.sql`AND a."userId" = ${userId}::uuid`;
+    const rows = await transaction.$queryRaw<{ id: string }[]>`
+      SELECT s.id
+      FROM "Screenshot" AS s
+      JOIN "Analysis" AS a ON a."screenshotId" = s.id
+      WHERE a.id = ${analysisId}::uuid
+        ${owner}
+      FOR UPDATE OF s
+    `;
+    return rows.length > 0;
   }
 
   /** Flip retention from transient to permanent once an item exists. */

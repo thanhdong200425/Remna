@@ -12,7 +12,11 @@ import {
   type AnalysisAgent,
   LangChainAnalysisAgent,
 } from './analysis-agent.service';
-import { type AnalysisRecord, AnalysisRepository } from './analysis.repository';
+import {
+  type AnalysisRecord,
+  AnalysisNotFoundError,
+  AnalysisRepository,
+} from './analysis.repository';
 import {
   type AnalysisContext,
   analysisContextSchema,
@@ -236,12 +240,21 @@ export class AnalysisService {
     this.assertDraftActive(analysis);
 
     const handler = this.kinds.forKind(analysis.kind);
-    const item = await this.repository.finalizeItem({
-      analysisId: analysis.id,
-      kind: analysis.kind,
-      ...handler.buildItem(analysis, input),
-    });
-    return this.items.envelopeWithFreshToken(item);
+    try {
+      const item = await this.repository.finalizeItem({
+        analysisId: analysis.id,
+        kind: analysis.kind,
+        ...handler.buildItem(analysis, input),
+      });
+      return this.items.envelopeWithFreshToken(item);
+    } catch (error) {
+      if (!(error instanceof AnalysisNotFoundError)) throw error;
+      throw new AnalysisApiException(
+        HttpStatus.NOT_FOUND,
+        'ANALYSIS_NOT_FOUND',
+        'Draft was not found or has expired.',
+      );
+    }
   }
 
   async cancel(userId: string, id: string): Promise<void> {

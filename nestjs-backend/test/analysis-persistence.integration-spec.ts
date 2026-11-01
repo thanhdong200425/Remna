@@ -4,6 +4,7 @@ import type { INestApplication } from '@nestjs/common';
 import { AppModule } from '../src/app.module';
 import type { LangChainAnalysisAgent } from '../src/analysis/analysis-agent.service';
 import { AnalysisRepository } from '../src/analysis/analysis.repository';
+import { AnalysisService } from '../src/analysis/analysis.service';
 import type { AgentExtraction } from '../src/analysis/analysis.schemas';
 import type { ImageStorageService } from '../src/analysis/image-storage.service';
 import type { ValidatedImage } from '../src/analysis/image-validator.service';
@@ -174,6 +175,178 @@ describe('Analysis persistence (integration)', () => {
 
     expect(second.id).toBe(first.id);
     expect(second.payload).toMatchObject({ definition: 'First definition.' });
+  });
+
+  describe('finalize and draft deletion at the same time', () => {
+    function gate() {
+      let resolve!: () => void;
+      const promise = new Promise<void>((done) => {
+        resolve = done;
+      });
+      return { promise, resolve: () => resolve() };
+    }
+
+    async function waitForGate(promise: Promise<void>): Promise<void> {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          promise,
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(
+              () => reject(new Error('The transaction did not reach the gate')),
+              2_000,
+            );
+          }),
+        ]);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+
+    // Observe PostgreSQL, rather than assume a request is blocked after a sleep.
+    async function waitForScreenshotLock(): Promise<void> {
+      const deadline = Date.now() + 2_000;
+      while (Date.now() < deadline) {
+        const [row] = await prisma.$queryRaw<{ count: number }[]>`
+          SELECT count(*)::int AS count
+          FROM pg_stat_activity
+          WHERE datname = current_database()
+            AND wait_event_type = 'Lock'
+            AND query LIKE '%FOR UPDATE OF s%'
+        `;
+        if (row.count > 0) return;
+        await new Promise<void>((resolve) => setTimeout(resolve, 10));
+      }
+      throw new Error(
+        'The second request did not wait for the screenshot lock',
+      );
+    }
+
+    it('keeps the item and screenshot when finalize takes the lock first', async () => {
+      const analysis = await createVocabularyAnalysis({});
+      const entered = gate();
+      const release = gate();
+      const held = prisma.$extends({
+        query: {
+          item: {
+            async create({ args, query }) {
+              entered.resolve();
+              await release.promise;
+              return query(args);
+            },
+          },
+        },
+      });
+      const saving = new AnalysisRepository(
+        held as unknown as PrismaService,
+      ).finalizeItem({
+        analysisId: analysis.id,
+        kind: AnalysisKind.VOCABULARY,
+        payload,
+        externalId: null,
+      });
+      const saved = Promise.allSettled([saving]);
+      let deleting: Promise<string | null> | undefined;
+      try {
+        await waitForGate(entered.promise);
+        deleting = repository.deleteDraft(owner, analysis.id);
+        const results = Promise.allSettled([saving, deleting]);
+        await waitForScreenshotLock();
+        release.resolve();
+        await results;
+
+        const item = await saving;
+        await expect(deleting).resolves.toBeNull();
+        await expect(
+          repository.findAnalysis(owner, analysis.id),
+        ).resolves.toMatchObject({
+          status: AnalysisStatus.CONFIRMED,
+          item: { id: item.id },
+          screenshot: { id: analysis.screenshotId },
+        });
+      } finally {
+        release.resolve();
+        await saved;
+        if (deleting) await Promise.allSettled([deleting]);
+      }
+    });
+
+    it('answers ANALYSIS_NOT_FOUND when deletion takes the lock first', async () => {
+      const analysis = await createVocabularyAnalysis({});
+      const entered = gate();
+      const release = gate();
+      const held = prisma.$extends({
+        query: {
+          screenshot: {
+            async delete({ args, query }) {
+              entered.resolve();
+              await release.promise;
+              return query(args);
+            },
+          },
+        },
+      });
+      const deleting = new AnalysisRepository(
+        held as unknown as PrismaService,
+      ).deleteDraft(owner, analysis.id);
+      const deleted = Promise.allSettled([deleting]);
+      let saving: Promise<unknown> | undefined;
+      try {
+        await waitForGate(entered.promise);
+        saving = app.get(AnalysisService).finalize(owner, analysis.id, payload);
+        const results = Promise.allSettled([deleting, saving]);
+        await waitForScreenshotLock();
+        release.resolve();
+        await results;
+
+        await expect(deleting).resolves.toBe(analysis.screenshot.storageKey);
+        await expect(saving).rejects.toMatchObject({
+          status: 404,
+          response: { code: 'ANALYSIS_NOT_FOUND' },
+        });
+        await expect(
+          repository.findAnalysis(owner, analysis.id),
+        ).resolves.toBeNull();
+        await expect(
+          prisma.item.count({ where: { analysisId: analysis.id } }),
+        ).resolves.toBe(0);
+        await expect(
+          prisma.screenshot.count({ where: { id: analysis.screenshotId } }),
+        ).resolves.toBe(0);
+      } finally {
+        release.resolve();
+        await deleted;
+        if (saving) await Promise.allSettled([saving]);
+      }
+    });
+
+    it('returns one item to two concurrent finalizations', async () => {
+      const analysis = await createVocabularyAnalysis({});
+
+      const [first, second] = await Promise.all([
+        finalizeWord(analysis.id),
+        finalizeWord(analysis.id),
+      ]);
+
+      expect(second.id).toBe(first.id);
+      await expect(
+        prisma.item.count({ where: { analysisId: analysis.id } }),
+      ).resolves.toBe(1);
+    });
+
+    it('returns the file key only once to two concurrent deletions', async () => {
+      const analysis = await createVocabularyAnalysis({});
+
+      const results = await Promise.all([
+        repository.deleteDraft(owner, analysis.id),
+        repository.deleteDraft(owner, analysis.id),
+      ]);
+
+      expect(results).toContain(null);
+      expect(results.filter((key) => key !== null)).toEqual([
+        analysis.screenshot.storageKey,
+      ]);
+    });
   });
 
   // The rule `CalendarItem.androidEventId @unique` enforced before the generic
