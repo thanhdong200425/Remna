@@ -45,9 +45,11 @@ class RedisConnection implements OnApplicationBootstrap, OnApplicationShutdown {
   constructor(@Inject(REDIS_CLIENT) private readonly client: Redis) {}
 
   onApplicationBootstrap(): void {
-    // Do not block startup: only auth routes need Redis.
+    // Do not block startup: auth and AI-backed word lookups fail closed without Redis.
     this.client.connect().catch(() => {
-      this.logger.warn('Redis is not reachable yet; auth routes answer 503');
+      this.logger.warn(
+        'Redis is not reachable yet; dependent routes answer 503',
+      );
     });
   }
 

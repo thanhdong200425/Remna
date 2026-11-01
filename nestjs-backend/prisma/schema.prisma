@@ -182,15 +182,17 @@ model PlaySubscription {
 
 /// The scans of one user in one week. The week starts on Monday 00:00 UTC.
 model ScanUsage {
-  userId        String   @db.Uuid
-  weekStart     DateTime @db.Date
+  userId          String   @db.Uuid
+  weekStart       DateTime @db.Date
   /// Scans with a result. The user sees this number.
-  used          Int      @default(0)
+  used            Int      @default(0)
   /// Every AI call for a scan, also one with no result. Not shown.
-  aiCalls       Int      @default(0)
+  aiCalls         Int      @default(0)
   /// Sample AI responses, including unsuccessful samples and kind switches.
-  sampleAiCalls Int      @default(0)
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sampleAiCalls   Int      @default(0)
+  /// Typed-word AI responses, independent of scans and sample processing.
+  wordLookupCalls Int      @default(0)
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, weekStart])
 }

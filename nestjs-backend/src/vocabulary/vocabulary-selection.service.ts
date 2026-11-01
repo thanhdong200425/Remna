@@ -9,6 +9,7 @@ import {
   AnalysisRepository,
 } from '../analysis/analysis.repository';
 import { VocabularyDraftService } from './vocabulary-draft.service';
+import { WordLookupUsageService } from '../usage/word-lookup-usage.service';
 import {
   MAX_STORED_CANDIDATES,
   type StoredCandidate,
@@ -28,11 +29,14 @@ import {
 @Injectable()
 export class VocabularySelectionService {
   private readonly agent: AnalysisAgent;
+  /** Only in-flight work; no word or definition is cached outside the draft. */
+  private readonly pending = new Map<string, Promise<unknown>>();
 
   constructor(
     private readonly repository: AnalysisRepository,
     private readonly draftService: VocabularyDraftService,
     agent: LangChainAnalysisAgent,
+    private readonly usage: WordLookupUsageService,
   ) {
     this.agent = agent;
   }
@@ -65,21 +69,53 @@ export class VocabularySelectionService {
       });
     }
 
-    const definition = await this.define(term, draft.sourceSentence);
-    const candidate = this.draftService.fromDefinition(definition);
-    if (!candidate) {
-      throw new AnalysisApiException(
-        HttpStatus.UNPROCESSABLE_ENTITY,
-        'TERM_NOT_DEFINABLE',
-        'Remnas could not define that word. Check the spelling and try again.',
-      );
+    // The deployed API has one process. Coalesce before reserving either budget.
+    // Account + draft version keep separate users and contexts apart.
+    const key = JSON.stringify([
+      analysis.userId,
+      analysis.id,
+      analysis.updatedAt.toISOString(),
+      term.toLocaleLowerCase(),
+    ]);
+    const pending = this.pending.get(key);
+    if (pending) return pending;
+    const work = this.defineAndPersist(analysis, draft, term);
+    this.pending.set(key, work);
+    try {
+      return await work;
+    } finally {
+      this.pending.delete(key);
     }
+  }
 
-    return this.persist(analysis.id, {
-      sourceSentence: draft.sourceSentence,
-      candidates: this.append(draft.candidates, candidate),
-      selectedTerm: candidate.term,
-    });
+  private async defineAndPersist(
+    analysis: AnalysisRecord,
+    draft: VocabularyDraft,
+    term: string,
+  ): Promise<unknown> {
+    const ticket = await this.usage.reserve(analysis.userId);
+    let noDefinition = false;
+    try {
+      const definition = await this.define(term, draft.sourceSentence);
+      const candidate = this.draftService.fromDefinition(definition);
+      if (!candidate) {
+        noDefinition = true;
+        throw new AnalysisApiException(
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          'TERM_NOT_DEFINABLE',
+          'Remnas could not define that word. Check the spelling and try again.',
+        );
+      }
+
+      return await this.persist(analysis.id, {
+        sourceSentence: draft.sourceSentence,
+        candidates: this.append(draft.candidates, candidate),
+        selectedTerm: candidate.term,
+      });
+    } catch (error) {
+      if (!noDefinition) await this.usage.release(ticket);
+      throw error;
+    }
   }
 
   private async define(term: string, sourceSentence: string | null) {

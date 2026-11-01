@@ -98,6 +98,30 @@ export class UsageRepository {
     });
   }
 
+  /** Reserve before the model call, including calls with no useful definition. */
+  async takeWordLookup(
+    userId: string,
+    weekStart: Date,
+    limit: number,
+  ): Promise<boolean> {
+    const rows = await this.prisma.$queryRaw<{ wordLookupCalls: number }[]>`
+      INSERT INTO "ScanUsage" ("userId", "weekStart", "wordLookupCalls")
+      VALUES (${userId}::uuid, ${weekStart}::date, 1)
+      ON CONFLICT ("userId", "weekStart") DO UPDATE
+        SET "wordLookupCalls" = "ScanUsage"."wordLookupCalls" + 1
+        WHERE "ScanUsage"."wordLookupCalls" < ${limit}
+      RETURNING "wordLookupCalls"
+    `;
+    return rows.length === 1;
+  }
+
+  async giveWordLookupBack(userId: string, weekStart: Date): Promise<void> {
+    await this.prisma.scanUsage.updateMany({
+      where: { userId, weekStart, wordLookupCalls: { gt: 0 } },
+      data: { wordLookupCalls: { decrement: 1 } },
+    });
+  }
+
   /** Takes one free sample scan. Returns false when none is left. */
   async takeSample(userId: string, limit: number): Promise<boolean> {
     const { count } = await this.prisma.user.updateMany({

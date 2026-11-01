@@ -70,6 +70,16 @@ is written and before the agent runs.
   the AI count but return the free successful-sample slot; server errors return both. Cached results
   use no AI budget. At the limit, these routes answer `429 SAMPLE_LIMIT_REACHED`; normal screenshot
   scans and their weekly usage are independent of this limit.
+- Typed-word lookups have a separate weekly budget of 3 AI responses for Free and 30 for Pro
+  (`ScanUsage.wordLookupCalls`), also resetting Monday 00:00 UTC. It applies across all drafts,
+  including samples, and never consumes scans or successful free samples. A response with no
+  definition still counts; system errors refund the original week's reservation.
+- AI-backed word lookups additionally allow 5 attempts per account in a 60-second Redis window.
+  System errors do not refund this minute limit. Cached candidates bypass both limits. Concurrent
+  requests for the same word and draft version share in-flight work within one API process (the
+  deployment runs one process); PostgreSQL and Redis enforce both limits across processes.
+  Weekly exhaustion answers `429 WORD_LOOKUP_LIMIT_REACHED`; minute exhaustion answers
+  `429 RATE_LIMITED` with `Retry-After`. Redis failure answers `503 ANALYSIS_UNAVAILABLE` before AI.
 - `User.plan` is PRO while the user has a `PlaySubscription` row that is paid: `ACTIVE`,
   `IN_GRACE_PERIOD`, or `CANCELED` with an end time in the future. `PUT /dev/plan` is for local
   development only.

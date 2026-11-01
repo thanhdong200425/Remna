@@ -7,6 +7,8 @@ import type {
 import { AnalysisKind, AnalysisStatus } from '../generated/prisma/client';
 import { VocabularyDraftService } from './vocabulary-draft.service';
 import { VocabularySelectionService } from './vocabulary-selection.service';
+import type { WordLookupUsageService } from '../usage/word-lookup-usage.service';
+import { AnalysisApiException } from '../analysis/analysis-api.exception';
 import type { StoredCandidate } from './vocabulary.schemas';
 
 const detected = (term: string): StoredCandidate => ({
@@ -67,15 +69,22 @@ function analysisRecord(candidates: StoredCandidate[]): AnalysisRecord {
 describe(VocabularySelectionService.name, () => {
   const repository = { updateDraft: jest.fn() };
   const agent = { analyze: jest.fn(), defineTerm: jest.fn() };
+  const usage = { reserve: jest.fn(), release: jest.fn() };
 
   const service = new VocabularySelectionService(
     repository as unknown as AnalysisRepository,
     new VocabularyDraftService(),
     agent as unknown as LangChainAnalysisAgent,
+    usage as unknown as WordLookupUsageService,
   );
 
   beforeEach(() => {
     jest.resetAllMocks();
+    usage.reserve.mockResolvedValue({
+      userId: 'user',
+      weekStart: new Date('2026-10-26T00:00:00Z'),
+    });
+    usage.release.mockResolvedValue(undefined);
     repository.updateDraft.mockImplementation((id: string, draft: unknown) =>
       Promise.resolve({ id, draft } as AnalysisRecord),
     );
@@ -95,6 +104,7 @@ describe(VocabularySelectionService.name, () => {
     });
 
     expect(agent.defineTerm).not.toHaveBeenCalled();
+    expect(usage.reserve).not.toHaveBeenCalled();
   });
 
   it('defines a word Remna did not list, using the stored sentence', async () => {
@@ -149,6 +159,8 @@ describe(VocabularySelectionService.name, () => {
     });
 
     expect(repository.updateDraft).not.toHaveBeenCalled();
+    expect(usage.reserve).toHaveBeenCalledTimes(1);
+    expect(usage.release).not.toHaveBeenCalled();
   });
 
   it('bounds the stored list by evicting the oldest typed word, never a detected one', async () => {
@@ -200,5 +212,107 @@ describe(VocabularySelectionService.name, () => {
     });
 
     expect(agent.defineTerm).not.toHaveBeenCalled();
+    expect(usage.reserve).not.toHaveBeenCalled();
+  });
+
+  it('refuses a new word before calling AI when a limit is reached', async () => {
+    usage.reserve.mockRejectedValue(
+      new AnalysisApiException(
+        429,
+        'WORD_LOOKUP_LIMIT_REACHED',
+        'Limit reached.',
+      ),
+    );
+    await expect(
+      service.selectTerm(analysisRecord([detected('one')]), { term: 'two' }),
+    ).rejects.toMatchObject({
+      response: { code: 'WORD_LOOKUP_LIMIT_REACHED' },
+    });
+    expect(agent.defineTerm).not.toHaveBeenCalled();
+    expect(repository.updateDraft).not.toHaveBeenCalled();
+    expect(usage.release).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['TimeoutError', 'ANALYSIS_TIMEOUT'],
+    ['Error', 'ANALYSIS_UNAVAILABLE'],
+  ])(
+    'refunds one weekly lookup after %s and lets the user retry',
+    async (name, code) => {
+      const error = new Error('Synthetic provider failure');
+      error.name = name;
+      agent.defineTerm.mockRejectedValue(error);
+      const analysis = analysisRecord([detected('one')]);
+      await expect(
+        service.selectTerm(analysis, { term: 'two' }),
+      ).rejects.toMatchObject({ response: { code } });
+      expect(usage.release).toHaveBeenCalledTimes(1);
+      expect(usage.release).toHaveBeenCalledWith(
+        await usage.reserve.mock.results[0].value,
+      );
+      await expect(
+        service.selectTerm(analysis, { term: 'two' }),
+      ).rejects.toMatchObject({ response: { code } });
+      expect(agent.defineTerm).toHaveBeenCalledTimes(2);
+      expect(usage.release).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('shares one AI request and budget across simultaneous case-insensitive lookups', async () => {
+    let finish!: (value: unknown) => void;
+    agent.defineTerm.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const analysis = analysisRecord([detected('one')]);
+    const requests = Array.from({ length: 10 }, (_, index) =>
+      service.selectTerm(analysis, { term: index % 2 ? 'two' : ' TWO ' }),
+    );
+    finish({
+      found: true,
+      term: 'two',
+      surfaceForm: 'two',
+      definition: 'One plus one.',
+      partOfSpeech: 'noun',
+      pronunciation: null,
+      example: null,
+    });
+    const results = await Promise.all(requests);
+    expect(results.every((result) => result === results[0])).toBe(true);
+    expect(agent.defineTerm).toHaveBeenCalledTimes(1);
+    expect(usage.reserve).toHaveBeenCalledTimes(1);
+    expect(repository.updateDraft).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps simultaneous requests for separate accounts independent', async () => {
+    agent.defineTerm.mockResolvedValue({ found: false });
+    const first = analysisRecord([detected('one')]);
+    const second = { ...first, userId: 'another-user' };
+    await Promise.allSettled([
+      service.selectTerm(first, { term: 'two' }),
+      service.selectTerm(second, { term: 'two' }),
+    ]);
+    expect(agent.defineTerm).toHaveBeenCalledTimes(2);
+    expect(usage.reserve).toHaveBeenCalledTimes(2);
+  });
+
+  it('refunds the weekly lookup if saving the definition fails', async () => {
+    agent.defineTerm.mockResolvedValue({
+      found: true,
+      term: 'two',
+      surfaceForm: 'two',
+      definition: 'One plus one.',
+      partOfSpeech: 'noun',
+      pronunciation: null,
+      example: null,
+    });
+    repository.updateDraft.mockRejectedValue(
+      new Error('Synthetic database failure'),
+    );
+    await expect(
+      service.selectTerm(analysisRecord([detected('one')]), { term: 'two' }),
+    ).rejects.toThrow('Synthetic database failure');
+    expect(usage.release).toHaveBeenCalledTimes(1);
   });
 });
