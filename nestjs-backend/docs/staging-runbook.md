@@ -191,6 +191,9 @@ sudo caddy validate --config /etc/caddy/Caddyfile
 sudo systemctl reload caddy
 ```
 
+- The Caddyfile also imports `/etc/caddy/lexio*.caddy`, the site of the Lexio API on the same server.
+  So copying this file keeps the Lexio site. Do not remove that line.
+
 Check from your Mac:
 
 ```sh
