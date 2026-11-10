@@ -3,6 +3,7 @@ package com.dong.remna.core.ui.handoff
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.os.Bundle
 import android.provider.ContactsContract
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -218,4 +219,7 @@ internal class RecordingContext(
         started += intent
         if (refuse(intent)) throw refusal()
     }
+
+    /** `CustomTabsIntent.launchUrl` starts with options. Without this, the real start would run. */
+    override fun startActivity(intent: Intent, options: Bundle?) = startActivity(intent)
 }

@@ -583,7 +583,14 @@ The Profile tab, from top to bottom:
   with the web listing as a fallback when Play Store cannot open. Debug uses the same listing.
   If neither intent opens, the existing link failure message shows under the rows.
 - A row group: Privacy policy (`https://remnas.app/privacy/`) and Terms
-  (`https://remnas.app/terms/`). Both open in the browser with `HandOff.OpenLink`.
+  (`https://remnas.app/terms/`). Both open in a Custom Tab (2026-11-10, tester feedback #5):
+  `openCustomTab` in `core/ui/handoff`, with `androidx.browser` 1.10.0.
+  - The page opens over the app. Back returns to Profile.
+  - The tab shows the page title. It keeps the colors of the browser: no toolbar color is set.
+  - A browser with no Custom Tabs opens the page as a normal page. If no app can open it, the
+    link failure message shows under the rows.
+  - Before 2026-11-10 both opened in the browser with `HandOff.OpenLink`. A link of a saved note
+    still does: that is a hand-off to another app on purpose.
 - The screen scrolls, and it leaves `RemnaNavBarClearance` free under the last row.
 - **Subscription** opens the paywall on the free plan. On Pro it opens
   `https://play.google.com/store/account/subscriptions?sku=remnas_pro&package=com.dong.remnas`

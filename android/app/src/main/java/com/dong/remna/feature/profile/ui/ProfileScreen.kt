@@ -50,13 +50,18 @@ import com.dong.remna.core.domain.handoff.HandOff
 import com.dong.remna.core.domain.usage.Plan
 import com.dong.remna.core.domain.usage.ScanUsage
 import com.dong.remna.core.ui.handoff.open
+import com.dong.remna.core.ui.handoff.openCustomTab
 import com.dong.remna.core.ui.scanResetLabel
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
 /**
  * The two legal pages of the landing site, and the page of Google Play that ends a subscription.
- * The subscription page opens on Remnas Pro: `sku` is the product id, `package` the app id.
+ *
+ * - The legal pages open in a Custom Tab, over the app. Back returns to Profile (2026-11-10).
+ * - The subscription page goes to Google Play with `HandOff.OpenLink`. Only Google Play can end a
+ *   subscription.
+ * - The subscription page opens on Remnas Pro: `sku` is the product id, `package` the app id.
  */
 internal const val PRIVACY_URL = "https://remnas.app/privacy/"
 internal const val TERMS_URL = "https://remnas.app/terms/"
@@ -80,6 +85,7 @@ fun ProfileRoute(
     val context = LocalContext.current
     var linkFailed by remember { mutableStateOf(false) }
     val openLink: (String) -> Unit = { url -> linkFailed = !context.open(HandOff.OpenLink(url)) }
+    val openPage: (String) -> Unit = { url -> linkFailed = !context.openCustomTab(url) }
 
     // Also when the user comes back from the paywall or from another app, like the list of Home.
     LifecycleResumeEffect(viewModel) {
@@ -97,8 +103,8 @@ fun ProfileRoute(
         onOpenFeedback = onOpenFeedback,
         onLeaveReview = { linkFailed = !context.open(HandOff.PlayStoreReview) },
         onOpenPaywall = onOpenPaywall,
-        onOpenPrivacy = { openLink(PRIVACY_URL) },
-        onOpenTerms = { openLink(TERMS_URL) },
+        onOpenPrivacy = { openPage(PRIVACY_URL) },
+        onOpenTerms = { openPage(TERMS_URL) },
         linkFailed = linkFailed,
         modifier = modifier,
     )

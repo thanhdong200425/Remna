@@ -456,6 +456,10 @@ dependencies {
     // Google Play Billing, for Remnas Pro. Only GooglePlayBillingGateway.kt imports it.
     implementation(libs.billing.ktx)
 
+    // Custom Tabs: the Privacy policy and Terms pages open over the app. Only
+    // CustomTabLauncher.kt imports it.
+    implementation(libs.androidx.browser)
+
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
