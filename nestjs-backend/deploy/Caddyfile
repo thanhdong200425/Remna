@@ -15,3 +15,9 @@ staging.remnas.app {
 		}
 	}
 }
+
+# Lexio API (lexio-api.remnas.app) runs on the same server. Its site block lives in
+# /etc/caddy/lexio.caddy, copied from the Lexio repository (backend/deploy/Caddyfile).
+# Keep this line: copying this file over /etc/caddy/Caddyfile must not remove the Lexio site.
+# The pattern is a glob, so Caddy does not fail when the Lexio file is not there yet.
+import /etc/caddy/lexio*.caddy
