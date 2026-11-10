@@ -198,6 +198,14 @@ Errors: `{code, message, fieldErrors?}` → `DomainError`, mapped once in `core/
 `UNSUPPORTED_SCREENSHOT` is a normal outcome the UI explains, not a crash. `fieldErrors` maps onto
 the draft form fields.
 
+The "Nothing to save in this one" screen (`UNSUPPORTED_SCREENSHOT` and `UNREADABLE_SCREENSHOT`)
+has a row above its buttons since 2026-11-10 (tester feedback, option B):
+
+- "No scan used. 2 of 3 scans left this week." The server gives the scan back for both codes.
+- Only "No scan used." while the usage is not loaded.
+- Known case: the server keeps the AI call (cap: 3 × the scan limit per week). The call that hits
+  the cap can show "No scan used. 0 of 3 scans left this week." This is true, but it can confuse.
+
 ## The analysis flow state machine
 
 Ported from `expo/src/components/analysis-flow-provider.tsx`. This is the highest-risk part of the
@@ -566,6 +574,9 @@ The Profile tab, from top to bottom:
 - The Pro banner, on the free plan only: "Remnas Pro", one sentence, **See plans**.
 - The usage card: "2 of 3 scans left this week", a bar (`RemnaUsageBar`), "New scans on Monday,
   07:00". It shows nothing until the first load.
+  - The bar fills by the scans **left**, like the text (2026-11-10, tester feedback, option A).
+    The empty part is `Outline`. With no scan left, the bar is `WarningFill` with a `WarningRing`
+    border, and the "New scans on…" line is bold `Warning`.
 - A row group (`RemnaNavRow`): User settings, Subscription with the value "Free" or "Pro", Help &
   feedback, Leave a review.
 - **Leave a review** (2026-10-31) opens the published `com.dong.remnas` listing in Google Play,
@@ -584,6 +595,9 @@ User settings and Help & feedback:
 
 - `UserSettings` — a Name field with **Save**, the email, the sign-in method ("Google", "Email" or
   "Google and email"), **Sign out**, and **Delete account** at the end.
+  - **Sign out** asks first (2026-11-10, tester feedback, option A): "Sign out?", "You can sign in
+    again any time. Your saved items stay in your account.", **Cancel** and **Sign out**. The
+    confirm button is not red, because nothing is lost (`RemnaConfirmDialog`).
   - The name is optional, 1 to 50 characters. An empty field removes it. Save is on only when the
     field differs from the saved name.
   - A name over 50 characters is refused on the phone. A name the server refuses shows the

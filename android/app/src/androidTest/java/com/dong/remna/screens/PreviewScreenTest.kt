@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTime::class)
+
 package com.dong.remna.screens
 
 import androidx.compose.ui.test.assertIsDisplayed
@@ -7,6 +9,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.domain.analysis.SampleKind
+import com.dong.remna.core.domain.usage.Plan
+import com.dong.remna.core.domain.usage.ScanUsage
 import com.dong.remna.feature.intake.ui.preview.PreviewScreen
 import com.dong.remna.feature.intake.ui.preview.PreviewUiState
 import com.dong.remna.support.LARGE_FONT_SCALE
@@ -15,12 +19,28 @@ import com.dong.remna.support.setRemnaContent
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
 /** The last screen before anything is uploaded, so its copy is the promise Remna makes. */
 class PreviewScreenTest {
 
     @get:Rule
     val compose = createComposeRule()
+
+    private val nothingFound = PreviewUiState(
+        nothingFound = DomainError.Api(
+            422,
+            "UNSUPPORTED_SCREENSHOT",
+            "Remnas found nothing to save in this screenshot.",
+        ),
+    )
+    private val freeUsage = ScanUsage(
+        plan = Plan.Free,
+        used = 1,
+        limit = 3,
+        resetsAt = Instant.parse("2026-11-16T00:00:00Z"),
+    )
 
     @Test
     fun theIdleScreenPromisesNothingHasBeenUploadedYet() {
@@ -66,6 +86,32 @@ class PreviewScreenTest {
 
         compose.onNodeWithText("Nothing to save in this one").assertIsDisplayed()
         compose.onNodeWithText("Nothing to extract.").assertIsDisplayed()
+        compose.onNodeWithText("Try another").assertIsDisplayed()
+        compose.onNodeWithText("Back home").assertIsDisplayed()
+    }
+
+    /** The server gives the scan back for this answer. Testers thought it was lost. */
+    @Test
+    fun anUnsupportedScreenshotSaysNoScanWasUsedAndHowManyAreLeft() {
+        compose.setRemnaContent { PreviewScreen(nothingFound.copy(scanUsage = freeUsage), {}, {}, {}) }
+
+        compose.onNodeWithText("No scan used. 2 of 3 scans left this week.").assertIsDisplayed()
+    }
+
+    @Test
+    fun withNoUsageLoadedItSaysOnlyThatNoScanWasUsed() {
+        compose.setRemnaContent { PreviewScreen(nothingFound, {}, {}, {}) }
+
+        compose.onNodeWithText("No scan used.").assertIsDisplayed()
+    }
+
+    @Test
+    fun theNoScanRowAndBothActionsStayOnScreenAtTheLargeFontSize() {
+        compose.setRemnaContent(size = Screen.Compact, fontScale = LARGE_FONT_SCALE) {
+            PreviewScreen(nothingFound.copy(scanUsage = freeUsage), {}, {}, {})
+        }
+
+        compose.onNodeWithText("No scan used. 2 of 3 scans left this week.").assertIsDisplayed()
         compose.onNodeWithText("Try another").assertIsDisplayed()
         compose.onNodeWithText("Back home").assertIsDisplayed()
     }

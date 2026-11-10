@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -246,20 +247,31 @@ private fun ProBanner(onOpenPaywall: () -> Unit) {
     }
 }
 
-/** "2 of 3 scans left this week", the bar, and when the next week starts. */
+/**
+ * "2 of 3 scans left this week", the bar, and when the next week starts.
+ *
+ * - The bar fills by the scans left, like the text above it.
+ * - With no scan left, the bar has the warning look, and the line with the next week is bold
+ *   [RemnaColors.Warning]: that line is then the most useful fact on the card.
+ */
 @Composable
 private fun UsageCard(usage: ScanUsage) {
+    val noneLeft = usage.left == 0
     RemnaCard(gap = RemnaSpacing.Small, modifier = Modifier.fillMaxWidth()) {
         Text(
             text = stringResource(R.string.profile_usage_left, usage.left, usage.limit),
             style = RemnaTextStyles.RowTitle,
             color = RemnaColors.Heading,
         )
-        RemnaUsageBar(used = usage.used, limit = usage.limit)
+        RemnaUsageBar(left = usage.left, limit = usage.limit)
         Text(
             text = stringResource(R.string.profile_usage_reset, scanResetLabel(usage.resetsAt)),
-            style = RemnaTextStyles.RowSubtitle,
-            color = RemnaColors.Muted,
+            style = if (noneLeft) {
+                RemnaTextStyles.RowSubtitle.copy(fontWeight = FontWeight.SemiBold)
+            } else {
+                RemnaTextStyles.RowSubtitle
+            },
+            color = if (noneLeft) RemnaColors.Warning else RemnaColors.Muted,
         )
     }
 }
@@ -293,6 +305,14 @@ private fun ProfileScreenProPreview() {
                 usage = PreviewUsage.copy(plan = Plan.Pro, used = 12, limit = 30),
             ),
         )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 760)
+@Composable
+private fun ProfileScreenNoScanLeftPreview() {
+    RemnaTheme {
+        ProfileScreen(uiState = ProfileUiState(email = "an@example.com", usage = PreviewUsage.copy(used = 3)))
     }
 }
 

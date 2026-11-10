@@ -91,6 +91,13 @@
     <string name="preview_unsupported_title">Nothing to save in this one</string>
     <string name="preview_back_home">Back home</string>
     <string name="preview_try_another">Try another</string>
+    <!--
+      The row above the buttons of "Nothing to save in this one". The server gives the scan back
+      for this answer. Chosen by the user on 2026-11-10 (option B). The second one is used when
+      the scan usage is loaded: "No scan used. 2 of 3 scans left this week."
+    -->
+    <string name="preview_no_scan_used">No scan used.</string>
+    <string name="preview_no_scan_used_left">No scan used. %1$d of %2$d scans left this week.</string>
 
     <!--
       The replace-screenshot confirmation. New in the Compose app: the Expo provider discards an
@@ -332,6 +339,9 @@
     -->
     <string name="profile_title">Profile</string>
     <string name="profile_sign_out">Sign out</string>
+    <!-- The question before Sign out. Chosen by the user on 2026-11-10 (option A). -->
+    <string name="profile_sign_out_title">Sign out?</string>
+    <string name="profile_sign_out_body">You can sign in again any time. Your saved items stay in your account.</string>
     <string name="profile_delete_account">Delete account</string>
     <string name="profile_deleting_account">Deleting your account…</string>
     <string name="profile_delete_account_title">Delete your account?</string>

@@ -47,11 +47,15 @@ import com.dong.remna.core.designsystem.theme.RemnaTextStyles
 import com.dong.remna.core.designsystem.theme.RemnaTheme
 import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.analysis.SampleKind
+import com.dong.remna.core.domain.usage.Plan
+import com.dong.remna.core.domain.usage.ScanUsage
 import com.dong.remna.core.ui.DemoHeader
 import com.dong.remna.core.ui.DemoStep
 import com.dong.remna.core.ui.ScanOverlay
 import com.dong.remna.core.ui.SkeletonCard
 import com.dong.remna.core.ui.domainErrorMessage
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
 /** `expo/src/components/preview-screen.tsx`'s `IMAGE_HEIGHT`. */
 private val ImageHeight = 356.dp
@@ -114,6 +118,7 @@ internal fun PreviewScreen(
         if (uiState.nothingFound != null) {
             NothingFoundContent(
                 error = uiState.nothingFound,
+                scanUsage = uiState.scanUsage,
                 onCancel = onCancel,
                 onChooseAnotherScreenshot = onChooseAnotherScreenshot,
             )
@@ -180,7 +185,7 @@ internal fun PreviewScreen(
             if (uiState.analyzing) {
                 SkeletonCard(modifier = Modifier.fillMaxWidth())
             } else {
-                PrivacyRow()
+                NoticeRow(icon = RemnaIconName.Lock, text = stringResource(R.string.preview_privacy))
             }
 
             uiState.error?.let { error ->
@@ -220,10 +225,17 @@ internal fun PreviewScreen(
  *
  * There is no Retry here, and that is the point — the backend deletes the upload before answering
  * this way, so the only useful next step is a different screenshot.
+ *
+ * The row above the buttons says that no scan was used:
+ * - The server gives the scan back for this answer, but testers thought the scan was lost.
+ * - With [scanUsage], the row also says how many scans are left. Without it (the usage never
+ *   loaded), it says only "No scan used."
+ * - The user chose this row on 2026-11-10 (option B of three rendered options).
  */
 @Composable
 private fun ColumnScope.NothingFoundContent(
     error: DomainError,
+    scanUsage: ScanUsage?,
     onCancel: () -> Unit,
     onChooseAnotherScreenshot: () -> Unit,
 ) {
@@ -235,6 +247,15 @@ private fun ColumnScope.NothingFoundContent(
             body = domainErrorMessage(error),
         )
     }
+    NoticeRow(
+        icon = RemnaIconName.Check,
+        text = if (scanUsage == null) {
+            stringResource(R.string.preview_no_scan_used)
+        } else {
+            stringResource(R.string.preview_no_scan_used_left, scanUsage.left, scanUsage.limit)
+        },
+        modifier = Modifier.padding(horizontal = 20.dp),
+    )
     RemnaActionRow(
         modifier = Modifier
             .navigationBarsPadding()
@@ -254,20 +275,21 @@ private fun ColumnScope.NothingFoundContent(
     }
 }
 
+/** A white row with a calm icon: the privacy promise, and the "no scan used" line. */
 @Composable
-private fun PrivacyRow() {
+private fun NoticeRow(icon: RemnaIconName, text: String, modifier: Modifier = Modifier) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .clip(PRIVACY_SHAPE)
+            .clip(NOTICE_SHAPE)
             .background(RemnaColors.Card)
             .padding(12.dp),
     ) {
-        RemnaIcon(name = RemnaIconName.Lock, size = 19.dp, tint = RemnaColors.Success)
+        RemnaIcon(name = icon, size = 19.dp, tint = RemnaColors.Success)
         Text(
-            text = stringResource(R.string.preview_privacy),
+            text = text,
             style = RemnaTextStyles.FieldNote,
             color = RemnaColors.Body,
             modifier = Modifier.weight(1f),
@@ -276,7 +298,7 @@ private fun PrivacyRow() {
 }
 
 /** Both literal in the Expo stylesheet: a 16dp corner and a border tone used nowhere else. */
-private val PRIVACY_SHAPE = RoundedCornerShape(16.dp)
+private val NOTICE_SHAPE = RoundedCornerShape(16.dp)
 private val IMAGE_BORDER = Color(0xFFD9DCE8)
 
 @Preview(showBackground = true, widthDp = 360, heightDp = 760)
@@ -305,6 +327,7 @@ private fun PreviewScreenAnalyzingPreview() {
     }
 }
 
+@OptIn(ExperimentalTime::class)
 @Preview(showBackground = true, widthDp = 360, heightDp = 760)
 @Composable
 private fun PreviewScreenNothingFoundPreview() {
@@ -314,7 +337,13 @@ private fun PreviewScreenNothingFoundPreview() {
                 nothingFound = DomainError.Api(
                     status = 422,
                     code = "UNSUPPORTED_SCREENSHOT",
-                    message = "Remnas can only create calendar events and vocabulary items in this first version.",
+                    message = "Remnas found nothing to save in this screenshot.",
+                ),
+                scanUsage = ScanUsage(
+                    plan = Plan.Free,
+                    used = 1,
+                    limit = 3,
+                    resetsAt = Instant.parse("2026-11-16T00:00:00Z"),
                 ),
             ),
             onAnalyze = {},

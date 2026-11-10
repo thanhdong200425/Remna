@@ -26,6 +26,7 @@ import com.dong.remna.R
 import com.dong.remna.core.designsystem.components.RemnaButton
 import com.dong.remna.core.designsystem.components.RemnaButtonVariant
 import com.dong.remna.core.designsystem.components.RemnaCard
+import com.dong.remna.core.designsystem.components.RemnaConfirmDialog
 import com.dong.remna.core.designsystem.components.RemnaDeleteDialog
 import com.dong.remna.core.designsystem.components.RemnaFormField
 import com.dong.remna.core.designsystem.components.RemnaLabeledBlock
@@ -78,6 +79,8 @@ fun UserSettingsRoute(
  *
  * Delete account is far from Sign out on purpose, so a tap that misses Sign out does not open
  * the delete dialog.
+ *
+ * Both actions ask first. See [SignOutDialog] and [DeleteAccountDialog].
  */
 @Composable
 internal fun UserSettingsScreen(
@@ -89,7 +92,8 @@ internal fun UserSettingsScreen(
     onSignOut: () -> Unit = {},
     onDeleteAccount: () -> Unit = {},
 ) {
-    var confirming by remember { mutableStateOf(false) }
+    var confirmingSignOut by remember { mutableStateOf(false) }
+    var confirmingDelete by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxSize().background(RemnaColors.Background)) {
         RemnaScreenHeader(title = stringResource(R.string.profile_row_settings), onLeadingClick = onBack)
@@ -125,7 +129,7 @@ internal fun UserSettingsScreen(
 
             RemnaButton(
                 label = stringResource(R.string.profile_sign_out),
-                onClick = onSignOut,
+                onClick = { confirmingSignOut = true },
                 variant = RemnaButtonVariant.Outlined,
                 enabled = !uiState.deleting,
                 modifier = Modifier.fillMaxWidth(),
@@ -153,7 +157,7 @@ internal fun UserSettingsScreen(
                             R.string.profile_delete_account
                         },
                     ),
-                    onClick = { confirming = true },
+                    onClick = { confirmingDelete = true },
                     tone = RemnaTextButtonTone.Danger,
                     enabled = !uiState.deleting,
                     modifier = Modifier.fillMaxWidth(),
@@ -162,13 +166,23 @@ internal fun UserSettingsScreen(
         }
     }
 
-    if (confirming) {
+    if (confirmingSignOut) {
+        SignOutDialog(
+            onConfirm = {
+                confirmingSignOut = false
+                onSignOut()
+            },
+            onDismiss = { confirmingSignOut = false },
+        )
+    }
+
+    if (confirmingDelete) {
         DeleteAccountDialog(
             onConfirm = {
-                confirming = false
+                confirmingDelete = false
                 onDeleteAccount()
             },
-            onDismiss = { confirming = false },
+            onDismiss = { confirmingDelete = false },
         )
     }
 }
@@ -200,6 +214,25 @@ private fun NameCard(uiState: UserSettingsUiState, onNameChange: (String) -> Uni
             modifier = Modifier.fillMaxWidth(),
         )
     }
+}
+
+/**
+ * The confirmation before Sign out.
+ *
+ * - Why it asks: a tap by mistake ends the session on the server, so there is no undo. The user
+ *   then signs in again with Google, a password or an email code.
+ * - Sign out loses nothing: the saved items stay on the server. So the confirm button is not red.
+ * - Added on 2026-11-10 after tester feedback. The user chose this short text (option A of three).
+ */
+@Composable
+internal fun SignOutDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    RemnaConfirmDialog(
+        title = stringResource(R.string.profile_sign_out_title),
+        body = stringResource(R.string.profile_sign_out_body),
+        confirmLabel = stringResource(R.string.profile_sign_out),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+    )
 }
 
 /**
@@ -246,6 +279,12 @@ private fun UserSettingsScreenFailuresPreview() {
             ),
         )
     }
+}
+
+@Preview
+@Composable
+private fun SignOutDialogPreview() {
+    RemnaTheme { SignOutDialog(onConfirm = {}, onDismiss = {}) }
 }
 
 @Preview

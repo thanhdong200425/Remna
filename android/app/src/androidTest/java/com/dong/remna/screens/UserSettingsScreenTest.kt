@@ -38,6 +38,9 @@ class UserSettingsScreenTest {
     /** "Delete account" is on the screen and in the dialog. This is the one in the dialog. */
     private val confirmInDialog = hasText("Delete account") and hasAnyAncestor(isDialog())
 
+    /** "Sign out" is on the screen and in its dialog. This is the one in the dialog. */
+    private val signOutInDialog = hasText("Sign out") and hasAnyAncestor(isDialog())
+
     @Test
     fun theNameTheEmailTheSignInMethodAndBothActionsAreOnScreen() {
         setSettings(signedIn.copy(name = "An", savedName = "An"))
@@ -137,13 +140,33 @@ class UserSettingsScreenTest {
     // --- Sign out and Delete account ------------------------------------------------------------
 
     @Test
-    fun signOutCallsBack() {
+    fun signOutAsksBeforeItSignsOut() {
         var outs = 0
         compose.setRemnaContent { UserSettingsScreen(uiState = signedIn, onSignOut = { outs++ }) }
 
         compose.onNodeWithText("Sign out").performScrollTo().performClick()
+        assertEquals(0, outs)
+
+        compose.onNodeWithText("Sign out?").assertIsDisplayed()
+        // The dialog says that nothing is lost.
+        compose.onNode(hasText("Your saved items stay in your account.", substring = true)).assertIsDisplayed()
+
+        compose.onNode(signOutInDialog).performClick()
 
         assertEquals(1, outs)
+        compose.onNodeWithText("Sign out?").assertDoesNotExist()
+    }
+
+    @Test
+    fun cancelClosesTheSignOutDialogAndStaysSignedIn() {
+        var outs = 0
+        compose.setRemnaContent { UserSettingsScreen(uiState = signedIn, onSignOut = { outs++ }) }
+
+        compose.onNodeWithText("Sign out").performScrollTo().performClick()
+        compose.onNodeWithText("Cancel").performClick()
+
+        assertEquals(0, outs)
+        compose.onNodeWithText("Sign out?").assertDoesNotExist()
     }
 
     @Test
@@ -234,6 +257,16 @@ class UserSettingsScreenTest {
 
         compose.onNodeWithText("Cancel").assertIsDisplayed()
         compose.onNode(confirmInDialog).assertIsDisplayed()
+    }
+
+    @Test
+    fun theSignOutDialogButtonsStayOnScreenAtLargeText() {
+        setSettings(signedIn, fontScale = LARGE_FONT_SCALE)
+
+        compose.onNodeWithText("Sign out").performScrollTo().performClick()
+
+        compose.onNodeWithText("Cancel").assertIsDisplayed()
+        compose.onNode(signOutInDialog).assertIsDisplayed()
     }
 
     private fun setSettings(uiState: UserSettingsUiState, size: DpSize = Screen.Default, fontScale: Float = 1f) =

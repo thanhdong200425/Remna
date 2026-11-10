@@ -13,6 +13,8 @@ import com.dong.remna.core.domain.analysis.ScreenshotMimeType
 import com.dong.remna.core.domain.calendar.CalendarDraft
 import com.dong.remna.core.domain.vocabulary.VocabularyDraft
 import com.dong.remna.core.testing.FakeAnalysisFlowRepository
+import com.dong.remna.core.testing.FakeUsageRepository
+import com.dong.remna.core.testing.UsageFixtures
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -52,7 +54,7 @@ class PreviewViewModelTest {
 
     @Test
     fun `the staged screenshot reaches the screen`() = runTest {
-        val viewModel = PreviewViewModel(repository())
+        val viewModel = PreviewViewModel(repository(), FakeUsageRepository())
 
         viewModel.uiState.test {
             skipItems(1) // The empty first frame, before the flow has been read.
@@ -72,7 +74,7 @@ class PreviewViewModelTest {
                 ),
             ),
         )
-        val viewModel = PreviewViewModel(repository)
+        val viewModel = PreviewViewModel(repository, FakeUsageRepository())
 
         viewModel.events.test {
             viewModel.analyze()
@@ -95,7 +97,7 @@ class PreviewViewModelTest {
                 ),
             ),
         )
-        val viewModel = PreviewViewModel(repository)
+        val viewModel = PreviewViewModel(repository, FakeUsageRepository())
 
         viewModel.events.test {
             viewModel.analyze()
@@ -110,7 +112,7 @@ class PreviewViewModelTest {
         repository.analyzeResult = AppResult.Success(
             AnalyzeOutcome.ExistingItem(AnalysisKind.Vocabulary, "voc_7"),
         )
-        val viewModel = PreviewViewModel(repository)
+        val viewModel = PreviewViewModel(repository, FakeUsageRepository())
 
         viewModel.events.test {
             viewModel.analyze()
@@ -128,7 +130,7 @@ class PreviewViewModelTest {
         val repository = repository()
         val error = DomainError.Api(422, "UNSUPPORTED_SCREENSHOT", "No event or word here.")
         repository.analyzeResult = AppResult.Failure(error)
-        val viewModel = PreviewViewModel(repository)
+        val viewModel = PreviewViewModel(repository, FakeUsageRepository())
 
         viewModel.analyze()
         advanceUntilIdle()
@@ -138,11 +140,37 @@ class PreviewViewModelTest {
         assertFalse(viewModel.uiState.value.analyzing)
     }
 
+    /** The "nothing found" ending says how many scans are left, because the server gave this one back. */
+    @Test
+    fun `new scan numbers reach the screen`() = runTest {
+        val usage = FakeUsageRepository()
+        val viewModel = PreviewViewModel(repository(), usage)
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.scanUsage)
+
+        usage.refresh()
+        advanceUntilIdle()
+
+        assertEquals(UsageFixtures.free, viewModel.uiState.value.scanUsage)
+    }
+
+    @Test
+    fun `nothing found keeps the scan numbers that are already loaded`() = runTest {
+        val repository = repository()
+        repository.analyzeResult = AppResult.Failure(DomainError.Api(422, "UNSUPPORTED_SCREENSHOT", "Nothing here."))
+        val viewModel = PreviewViewModel(repository, FakeUsageRepository(UsageFixtures.free))
+
+        viewModel.analyze()
+        advanceUntilIdle()
+
+        assertEquals(UsageFixtures.free, viewModel.uiState.value.scanUsage)
+    }
+
     @Test
     fun `a reachable failure stays retryable`() = runTest {
         val repository = repository()
         repository.analyzeResult = AppResult.Failure(DomainError.Unreachable)
-        val viewModel = PreviewViewModel(repository)
+        val viewModel = PreviewViewModel(repository, FakeUsageRepository())
 
         viewModel.analyze()
         advanceUntilIdle()
@@ -161,7 +189,7 @@ class PreviewViewModelTest {
         repository.analyzeResult = AppResult.Failure(
             DomainError.Api(429, "SCAN_LIMIT_REACHED", "You used all scans of this week."),
         )
-        val viewModel = PreviewViewModel(repository)
+        val viewModel = PreviewViewModel(repository, FakeUsageRepository())
 
         viewModel.events.test {
             viewModel.analyze()
@@ -180,7 +208,7 @@ class PreviewViewModelTest {
     @Test
     fun `tapping analyze while it is already running does nothing`() = runTest {
         val repository = repository()
-        val viewModel = PreviewViewModel(repository)
+        val viewModel = PreviewViewModel(repository, FakeUsageRepository())
 
         viewModel.analyze()
         viewModel.analyze()
@@ -193,7 +221,7 @@ class PreviewViewModelTest {
     fun `retrying clears the message from the last attempt`() = runTest {
         val repository = repository()
         repository.analyzeResult = AppResult.Failure(DomainError.Unreachable)
-        val viewModel = PreviewViewModel(repository)
+        val viewModel = PreviewViewModel(repository, FakeUsageRepository())
         viewModel.analyze()
         advanceUntilIdle()
 
@@ -209,7 +237,7 @@ class PreviewViewModelTest {
     @Test
     fun `cancel throws the flow away and goes home`() = runTest {
         val repository = repository()
-        val viewModel = PreviewViewModel(repository)
+        val viewModel = PreviewViewModel(repository, FakeUsageRepository())
 
         viewModel.events.test {
             viewModel.cancel()
@@ -227,7 +255,7 @@ class PreviewViewModelTest {
     /** Preview shows the number of steps of the demo, and that depends on the sample. */
     @Test
     fun `a sample flow tells the screen which sample it is`() = runTest {
-        val viewModel = PreviewViewModel(sampleRepository(SampleKind.Word))
+        val viewModel = PreviewViewModel(sampleRepository(SampleKind.Word), FakeUsageRepository())
         advanceUntilIdle()
 
         assertEquals(SampleKind.Word, viewModel.uiState.value.sample)
@@ -235,7 +263,7 @@ class PreviewViewModelTest {
 
     @Test
     fun `a screenshot of the user is not a sample`() = runTest {
-        val viewModel = PreviewViewModel(repository())
+        val viewModel = PreviewViewModel(repository(), FakeUsageRepository())
         advanceUntilIdle()
 
         assertNull(viewModel.uiState.value.sample)
@@ -249,7 +277,7 @@ class PreviewViewModelTest {
     fun `a sample this account saved before ends the demo as saved`() = runTest {
         val repository = sampleRepository(SampleKind.Event)
         repository.analyzeResult = AppResult.Success(AnalyzeOutcome.ExistingItem(AnalysisKind.Calendar, "cal_1"))
-        val viewModel = PreviewViewModel(repository)
+        val viewModel = PreviewViewModel(repository, FakeUsageRepository())
         advanceUntilIdle()
 
         viewModel.events.test {

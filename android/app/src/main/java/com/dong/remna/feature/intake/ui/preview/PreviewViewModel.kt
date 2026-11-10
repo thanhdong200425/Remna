@@ -10,6 +10,8 @@ import com.dong.remna.core.domain.analysis.AnalyzeOutcome
 import com.dong.remna.core.domain.analysis.SampleKind
 import com.dong.remna.core.domain.analysis.isNothingToExtract
 import com.dong.remna.core.domain.analysis.isScanLimitReached
+import com.dong.remna.core.domain.usage.ScanUsage
+import com.dong.remna.core.domain.usage.UsageRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -37,6 +39,11 @@ data class PreviewUiState(
     val nothingFound: DomainError? = null,
     /** Set for an onboarding sample: the screen then shows the demo header. */
     val sample: SampleKind? = null,
+    /**
+     * The scans of this week, or null before the first load. The "nothing found" ending shows how
+     * many are left, because the server gave the scan back and the user should know that.
+     */
+    val scanUsage: ScanUsage? = null,
 )
 
 /** Where Preview can send the user next. Every one of these replaces Preview rather than stacking. */
@@ -64,7 +71,8 @@ sealed interface PreviewEvent {
 @HiltViewModel
 class PreviewViewModel
 @Inject
-constructor(private val repository: AnalysisFlowRepository) : ViewModel() {
+constructor(private val repository: AnalysisFlowRepository, usage: UsageRepository) :
+    ViewModel() {
 
     private val _uiState = MutableStateFlow(PreviewUiState())
 
@@ -80,6 +88,11 @@ constructor(private val repository: AnalysisFlowRepository) : ViewModel() {
             repository.flow.collect { flow ->
                 _uiState.update { it.copy(screenshotUri = flow.pendingScreenshot?.uri, sample = flow.sample) }
             }
+        }
+        // `analyze()` loads the usage again after every answer of the server, before it returns.
+        // So the numbers are new when the "nothing found" ending shows.
+        viewModelScope.launch {
+            usage.usage.collect { scanUsage -> _uiState.update { it.copy(scanUsage = scanUsage) } }
         }
     }
 
