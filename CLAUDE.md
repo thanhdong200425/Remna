@@ -29,6 +29,7 @@
 ## Scope exclusions
 
 - Firebase Analytics is in scope since 2026-10-31; see `android/docs/firebase-analytics.md`. CI and iOS remain excluded from the calendar screenshot slice.
+- Firebase Crashlytics is in scope since 2026-11-17; see `android/docs/firebase-crashlytics.md`.
 - The Compose migration additionally excludes dark mode and offline support.
 - Backend deployment (staging at `staging.remnas.app`) and Play release infrastructure are in scope since 2026-10-14. See `nestjs-backend/docs/staging-runbook.md` and `nestjs-backend/docs/play-billing-setup.md`.
 - Preserve these exclusions unless the user explicitly expands the scope.
