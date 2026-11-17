@@ -358,6 +358,7 @@ describe(AnalysisService.name, () => {
   it('takes one scan for a new screenshot, and keeps it when there is a result', async () => {
     agent.analyze.mockResolvedValue({
       extraction: calendarExtraction,
+      model: 'gemini-test-model',
       attemptCount: 1,
     });
     repository.createAnalysis.mockResolvedValue(analysisRecord());
@@ -394,6 +395,7 @@ describe(AnalysisService.name, () => {
     usage.reserve.mockResolvedValue({ type: 'sample', userId });
     agent.analyze.mockResolvedValue({
       extraction: calendarExtraction,
+      model: 'gemini-test-model',
       attemptCount: 1,
     });
     repository.createAnalysis.mockResolvedValue(analysisRecord());
@@ -424,6 +426,7 @@ describe(AnalysisService.name, () => {
   it('gives the scan back when another request stored the same screenshot first', async () => {
     agent.analyze.mockResolvedValue({
       extraction: calendarExtraction,
+      model: 'gemini-test-model',
       attemptCount: 1,
     });
     repository.findDuplicate
@@ -453,6 +456,7 @@ describe(AnalysisService.name, () => {
   it('stores a new analysis for the caller', async () => {
     agent.analyze.mockResolvedValue({
       extraction: calendarExtraction,
+      model: 'gemini-test-model',
       attemptCount: 1,
     });
     repository.createAnalysis.mockResolvedValue(analysisRecord());
@@ -465,17 +469,20 @@ describe(AnalysisService.name, () => {
   });
 
   // The model id is a setting now, so the row must say which model answered.
-  it('stores the model the agent uses with a new analysis', async () => {
+  it('stores the fallback model from the result and reserves only one scan', async () => {
     agent.analyze.mockResolvedValue({
       extraction: calendarExtraction,
-      attemptCount: 1,
+      model: 'claude-haiku-5-5',
+      attemptCount: 2,
     });
     repository.createAnalysis.mockResolvedValue(analysisRecord());
 
     await analyze();
+    expect(usage.reserve).toHaveBeenCalledTimes(1);
+    expect(usage.release).not.toHaveBeenCalled();
 
     expect(repository.createAnalysis).toHaveBeenCalledWith(
-      expect.objectContaining({ model: 'gemini-test-model' }),
+      expect.objectContaining({ model: 'claude-haiku-5-5' }),
     );
   });
 
@@ -541,6 +548,7 @@ describe(AnalysisService.name, () => {
     repository.deleteDraft.mockResolvedValue('shot.jpg');
     agent.analyze.mockResolvedValue({
       extraction: calendarExtraction,
+      model: 'gemini-test-model',
       attemptCount: 1,
     });
     repository.createAnalysis.mockResolvedValue(analysisRecord());
@@ -554,6 +562,7 @@ describe(AnalysisService.name, () => {
   it('stores a vocabulary analysis carrying every candidate card', async () => {
     agent.analyze.mockResolvedValue({
       extraction: vocabularyExtraction,
+      model: 'gemini-test-model',
       attemptCount: 1,
     });
     repository.createAnalysis.mockImplementation(
@@ -584,6 +593,7 @@ describe(AnalysisService.name, () => {
   it('stores a place analysis with every place the agent found', async () => {
     agent.analyze.mockResolvedValue({
       extraction: placeExtraction,
+      model: 'gemini-test-model',
       attemptCount: 1,
     });
     repository.createAnalysis.mockImplementation(
@@ -610,6 +620,7 @@ describe(AnalysisService.name, () => {
   it('stores a contact analysis, and the address on the card as another kind', async () => {
     agent.analyze.mockResolvedValue({
       extraction: { ...contactExtraction, alternativeKinds: ['place'] },
+      model: 'gemini-test-model',
       attemptCount: 1,
     });
     repository.createAnalysis.mockImplementation(
@@ -656,6 +667,7 @@ describe(AnalysisService.name, () => {
         validate = validator;
         return Promise.resolve({
           extraction: placeExtraction,
+          model: 'gemini-test-model',
           attemptCount: 1,
         });
       },
@@ -694,6 +706,7 @@ describe(AnalysisService.name, () => {
   it('keeps the screenshot of the analysis it just stored when mapping fails', async () => {
     agent.analyze.mockResolvedValue({
       extraction: calendarExtraction,
+      model: 'gemini-test-model',
       attemptCount: 1,
     });
     repository.createAnalysis.mockResolvedValue(
@@ -721,6 +734,7 @@ describe(AnalysisService.name, () => {
         validate = validator;
         return Promise.resolve({
           extraction: vocabularyExtraction,
+          model: 'gemini-test-model',
           attemptCount: 1,
         });
       },
@@ -755,6 +769,7 @@ describe(AnalysisService.name, () => {
         unsupportedMessage: null,
         title: null,
       },
+      model: 'gemini-test-model',
       attemptCount: 1,
     });
 
@@ -991,6 +1006,7 @@ describe(AnalysisService.name, () => {
         ...calendarExtraction,
         alternativeKinds: ['vocabulary', 'calendar'],
       },
+      model: 'gemini-test-model',
       attemptCount: 1,
     });
     repository.createAnalysis.mockResolvedValue(analysisRecord());
@@ -1027,6 +1043,7 @@ describe(AnalysisService.name, () => {
     storage.read.mockResolvedValue(Buffer.from('img'));
     agent.analyzeAs.mockResolvedValue({
       extraction: vocabularyExtraction,
+      model: 'gemini-test-model',
       attemptCount: 1,
     });
     repository.switchKind.mockImplementation(

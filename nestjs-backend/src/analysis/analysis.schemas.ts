@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { calendarExtractionSchema } from '../calendar/calendar.schemas';
+import {
+  calendarExtractionSchema,
+  calendarFields,
+} from '../calendar/calendar.schemas';
 import { MAX_CONTACTS, contactCardSchema } from '../contact/contact.schemas';
 import { noteExtractionShape } from '../note/note.schemas';
 import { MAX_PLACES, placeCardSchema } from '../place/place.schemas';
@@ -90,4 +93,22 @@ export type AgentExtraction = z.infer<typeof agentExtractionSchema>;
 export function detectedKindsOf(extraction: AgentExtraction): AnalysisKind[] {
   if (extraction.kind === 'unsupported') return [];
   return [...new Set([extraction.kind, ...extraction.alternativeKinds])];
+}
+
+/**
+ * Removes names that are not calendar fields from `needsReviewFields`, before
+ * validation. Claude's tool input is not limited to the enum while the model
+ * writes it, and on a switch to another kind it can name a field of that kind
+ * (seen in the eval). Only calendar drafts read this list, so such a name has
+ * no use, and without this step the whole answer fails validation.
+ */
+export function dropUnknownReviewFields(raw: unknown): unknown {
+  if (typeof raw !== 'object' || raw === null) return raw;
+  const fields = (raw as { needsReviewFields?: unknown }).needsReviewFields;
+  if (!Array.isArray(fields)) return raw;
+  const known = new Set<unknown>(calendarFields);
+  return {
+    ...raw,
+    needsReviewFields: fields.filter((field) => known.has(field)),
+  };
 }

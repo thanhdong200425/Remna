@@ -2,8 +2,13 @@ import type { ConfigService } from '@nestjs/config';
 import {
   InvalidAgentOutputError,
   LangChainAnalysisAgent,
+  SAME_PROVIDER_RETRY_DELAY_MS,
 } from './analysis-agent.service';
-import type { AgentExtraction } from './analysis.schemas';
+import { AiRefusalError } from './ai-provider';
+import {
+  type AgentExtraction,
+  dropUnknownReviewFields,
+} from './analysis.schemas';
 
 const context = {
   now: '2026-09-01T12:00:00+07:00',
@@ -15,20 +20,27 @@ const extraction = { kind: 'vocabulary' } as unknown as AgentExtraction;
 
 /**
  * Stands in for the model call so only the retry loop around it is exercised.
- * `invoke` is private, so the stub is installed as an own property.
+ * `invoke` is private, so the stub is installed as an own property. `wait` is
+ * stubbed too, so a retry on the same provider does not wait in tests.
  */
-function stubbedAgent(): {
+function stubbedAgent(settings: Record<string, unknown> = {}): {
   agent: LangChainAnalysisAgent;
   invoke: jest.Mock<Promise<AgentExtraction>, unknown[]>;
+  wait: jest.Mock<Promise<void>, [number]>;
 } {
+  const configuration: Record<string, unknown> = {
+    GOOGLE_API_KEY: 'test-key',
+    ...settings,
+  };
   const agent = new LangChainAnalysisAgent({
-    get: () => 'test-key',
+    get: (key: string) => configuration[key],
   } as unknown as ConfigService);
   const invoke = jest
     .fn<Promise<AgentExtraction>, unknown[]>()
     .mockResolvedValue(extraction);
-  Object.assign(agent, { invoke });
-  return { agent, invoke };
+  const wait = jest.fn<Promise<void>, [number]>().mockResolvedValue(undefined);
+  Object.assign(agent, { invoke, wait });
+  return { agent, invoke, wait };
 }
 
 function analyze(
@@ -42,7 +54,7 @@ describe(LangChainAnalysisAgent.name, () => {
   it('takes the model from GOOGLE_AI_MODEL, and has a default without it', () => {
     const configured = new LangChainAnalysisAgent({
       get: (key: string) =>
-        key === 'GOOGLE_AI_MODEL' ? 'gemini-3.5-pro' : 'test-key',
+        key === 'GOOGLE_AI_MODEL' ? 'gemini-3.5-pro' : undefined,
     } as unknown as ConfigService);
     const bare = new LangChainAnalysisAgent({
       get: () => undefined,
@@ -62,6 +74,7 @@ describe(LangChainAnalysisAgent.name, () => {
 
     await expect(analyze(agent, validate)).resolves.toEqual({
       extraction,
+      model: agent.model,
       attemptCount: 2,
     });
     expect(invoke).toHaveBeenCalledTimes(2);
@@ -85,6 +98,7 @@ describe(LangChainAnalysisAgent.name, () => {
 
     await expect(analyze(agent, jest.fn())).resolves.toEqual({
       extraction,
+      model: agent.model,
       attemptCount: 1,
     });
     expect(invoke).toHaveBeenCalledTimes(1);
@@ -217,7 +231,252 @@ describe(LangChainAnalysisAgent.name, () => {
         context,
         validate,
       ),
-    ).resolves.toEqual({ extraction, attemptCount: 2 });
+    ).resolves.toEqual({ extraction, attemptCount: 2, model: agent.model });
     expect(invoke).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('AI provider selection and fallback', () => {
+  beforeEach(() => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  const both = {
+    GOOGLE_API_KEY: 'google-test-key',
+    CLAUDE_API_KEY: 'claude-test-key',
+  };
+  const kinds = [
+    ['gemini', 'claude'],
+    ['claude', 'gemini'],
+  ] as const;
+
+  it.each(kinds)(
+    'uses %s as primary and leaves %s idle on success',
+    async (primary) => {
+      const { agent, invoke } = stubbedAgent({ ...both, AI_PROVIDER: primary });
+      const result = await agent.analyze(
+        Buffer.from('img'),
+        'image/png',
+        context,
+      );
+      expect(invoke).toHaveBeenCalledTimes(1);
+      expect(invoke.mock.calls[0][4]).toBe(primary);
+      expect(result.model).toBe(
+        primary === 'claude' ? 'claude-haiku-5-5' : 'gemini-3.5-flash-lite',
+      );
+    },
+  );
+
+  it.each(kinds)(
+    'falls back from %s to %s on a rate limit and records the answering model',
+    async (primary, secondary) => {
+      const { agent, invoke } = stubbedAgent({ ...both, AI_PROVIDER: primary });
+      invoke.mockRejectedValueOnce({ statusCode: 429 });
+      const result = await agent.analyze(
+        Buffer.from('img'),
+        'image/png',
+        context,
+      );
+      expect(invoke.mock.calls.map((call) => call[4])).toEqual([
+        primary,
+        secondary,
+      ]);
+      expect(result).toMatchObject({
+        attemptCount: 2,
+        model:
+          secondary === 'claude' ? 'claude-haiku-5-5' : 'gemini-3.5-flash-lite',
+      });
+    },
+  );
+
+  it.each([
+    { status: 402 },
+    { status: 408 },
+    { status: 503 },
+    { status: 529 },
+    new DOMException('timed out', 'TimeoutError'),
+    new TypeError('fetch failed'),
+    Object.assign(new Error('connection'), { name: 'APIConnectionError' }),
+    Object.assign(new Error('timeout'), { name: 'APIConnectionTimeoutError' }),
+  ])('falls back on provider unavailability: %p', async (error) => {
+    const { agent, invoke } = stubbedAgent(both);
+    invoke.mockRejectedValueOnce(error);
+    await agent.analyze(Buffer.from('img'), 'image/png', context);
+    expect(invoke.mock.calls.map((call) => call[4])).toEqual([
+      'gemini',
+      'claude',
+    ]);
+  });
+
+  it.each([400, 401, 403, 404, 413])(
+    'does not retry or fallback on HTTP %i',
+    async (status) => {
+      const { agent, invoke } = stubbedAgent(both);
+      const error = { status };
+      invoke.mockRejectedValue(error);
+      await expect(
+        agent.analyze(Buffer.from('img'), 'image/png', context),
+      ).rejects.toEqual(error);
+      expect(invoke).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('passes the review-field repair for an analysis, not for a word lookup', async () => {
+    const { agent, invoke } = stubbedAgent({ ...both, AI_PROVIDER: 'claude' });
+    await agent.analyze(Buffer.from('img'), 'image/png', context);
+    await agent.defineTerm('hello', null);
+    expect(invoke.mock.calls[0][5]).toBe(dropUnknownReviewFields);
+    expect(invoke.mock.calls[1][5]).toBeUndefined();
+  });
+
+  it('waits before a second try on the same provider, not before a switch', async () => {
+    const alone = stubbedAgent({ ...both, AI_FALLBACK_ENABLED: false });
+    alone.invoke.mockRejectedValueOnce({ status: 503 });
+    await alone.agent.analyze(Buffer.from('img'), 'image/png', context);
+    expect(alone.wait).toHaveBeenCalledTimes(1);
+    expect(alone.wait).toHaveBeenCalledWith(SAME_PROVIDER_RETRY_DELAY_MS);
+
+    const switching = stubbedAgent(both);
+    switching.invoke.mockRejectedValueOnce({ status: 503 });
+    await switching.agent.analyze(Buffer.from('img'), 'image/png', context);
+    expect(switching.wait).not.toHaveBeenCalled();
+
+    // Waiting does not change the answer of a model, so invalid output does not wait.
+    const invalid = stubbedAgent(both);
+    invalid.invoke.mockRejectedValueOnce(new InvalidAgentOutputError('bad'));
+    await invalid.agent.analyze(Buffer.from('img'), 'image/png', context);
+    expect(invalid.wait).not.toHaveBeenCalled();
+  });
+
+  it('switches to the other provider when Claude refuses', async () => {
+    const { agent, invoke } = stubbedAgent({ ...both, AI_PROVIDER: 'claude' });
+    invoke.mockRejectedValueOnce(new AiRefusalError());
+    const result = await agent.analyze(
+      Buffer.from('img'),
+      'image/png',
+      context,
+    );
+    expect(invoke.mock.calls.map((call) => call[4])).toEqual([
+      'claude',
+      'gemini',
+    ]);
+    expect(result).toMatchObject({
+      attemptCount: 2,
+      model: 'gemini-3.5-flash-lite',
+    });
+  });
+
+  it('tries a refusal again on the same provider without a fallback', async () => {
+    const { agent, invoke, wait } = stubbedAgent({
+      ...both,
+      AI_PROVIDER: 'claude',
+      AI_FALLBACK_ENABLED: false,
+    });
+    invoke.mockRejectedValueOnce(new AiRefusalError());
+    await agent.analyze(Buffer.from('img'), 'image/png', context);
+    expect(invoke.mock.calls.map((call) => call[4])).toEqual([
+      'claude',
+      'claude',
+    ]);
+    expect(wait).not.toHaveBeenCalled();
+  });
+
+  it('retries invalid output on the same provider', async () => {
+    const { agent, invoke } = stubbedAgent(both);
+    invoke.mockRejectedValueOnce(new InvalidAgentOutputError('invalid'));
+    await agent.analyze(Buffer.from('img'), 'image/png', context);
+    expect(invoke.mock.calls.map((call) => call[4])).toEqual([
+      'gemini',
+      'gemini',
+    ]);
+  });
+
+  it('does not fallback on an unsupported or unreadable extraction', async () => {
+    const { agent, invoke } = stubbedAgent(both);
+    invoke.mockResolvedValue({
+      kind: 'unsupported',
+      unsupportedReason: 'unreadable',
+    } as AgentExtraction);
+    await agent.analyze(Buffer.from('img'), 'image/png', context);
+    expect(invoke).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { AI_FALLBACK_ENABLED: false },
+    { CLAUDE_API_KEY: undefined },
+    { CLAUDE_API_KEY: 'replace-with-key' },
+  ])(
+    'retries the primary when fallback is disabled or unconfigured: %p',
+    async (settings) => {
+      const { agent, invoke } = stubbedAgent({ ...both, ...settings });
+      invoke.mockRejectedValueOnce({ status: 429 });
+      await agent.analyze(Buffer.from('img'), 'image/png', context);
+      expect(invoke.mock.calls.map((call) => call[4])).toEqual([
+        'gemini',
+        'gemini',
+      ]);
+    },
+  );
+
+  it('fails without contacting either provider when the primary key is missing', async () => {
+    const { agent, invoke } = stubbedAgent({
+      ...both,
+      AI_PROVIDER: 'claude',
+      CLAUDE_API_KEY: undefined,
+    });
+    await expect(
+      agent.analyze(Buffer.from('img'), 'image/png', context),
+    ).rejects.toThrow('not configured');
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it('stops after two total attempts when both providers fail', async () => {
+    const { agent, invoke } = stubbedAgent(both);
+    invoke.mockRejectedValue({ status: 503 });
+    await expect(
+      agent.analyze(Buffer.from('img'), 'image/png', context),
+    ).rejects.toEqual({ status: 503 });
+    expect(invoke.mock.calls.map((call) => call[4])).toEqual([
+      'gemini',
+      'claude',
+    ]);
+  });
+
+  it('also uses fallback for forced kinds and word definitions', async () => {
+    const { agent, invoke } = stubbedAgent({ ...both, AI_PROVIDER: 'claude' });
+    invoke.mockRejectedValueOnce({ status: 402 });
+    await agent.analyzeAs('note', Buffer.from('img'), 'image/png', context);
+    invoke.mockRejectedValueOnce({ status: 429 });
+    await agent.defineTerm('hello', null);
+    expect(invoke.mock.calls.map((call) => call[4])).toEqual([
+      'claude',
+      'gemini',
+      'claude',
+      'gemini',
+    ]);
+  });
+
+  it('keeps model attribution isolated between concurrent requests', async () => {
+    const { agent, invoke } = stubbedAgent(both);
+    let reject!: (error: unknown) => void;
+    invoke.mockImplementationOnce(
+      () =>
+        new Promise((_resolve, fail) => {
+          reject = fail;
+        }),
+    );
+    const fallback = agent.analyze(Buffer.from('img'), 'image/png', context);
+    const primary = await agent.analyze(
+      Buffer.from('img'),
+      'image/png',
+      context,
+    );
+    reject({ status: 429 });
+    expect((await fallback).model).toBe('claude-haiku-5-5');
+    expect(primary.model).toBe('gemini-3.5-flash-lite');
+    expect(agent.model).toBe('gemini-3.5-flash-lite');
   });
 });

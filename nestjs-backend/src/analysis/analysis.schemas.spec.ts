@@ -3,6 +3,7 @@ import {
   type AgentExtraction,
   agentExtractionSchema,
   detectedKindsOf,
+  dropUnknownReviewFields,
 } from './analysis.schemas';
 
 const calendarPayload = {
@@ -234,5 +235,25 @@ describe('detectedKindsOf', () => {
     expect(detectedKindsOf(extraction('unsupported', ['calendar']))).toEqual(
       [],
     );
+  });
+});
+
+describe('dropUnknownReviewFields', () => {
+  it('keeps calendar fields and drops names of other kinds', () => {
+    const repaired = dropUnknownReviewFields({
+      ...calendarPayload,
+      needsReviewFields: ['startTime', 'phones', 'location', 'word'],
+    });
+    expect(repaired).toMatchObject({
+      needsReviewFields: ['startTime', 'location'],
+    });
+    expect(agentExtractionSchema.safeParse(repaired).success).toBe(true);
+  });
+
+  it('leaves other values for validation to reject', () => {
+    expect(dropUnknownReviewFields(null)).toBeNull();
+    expect(dropUnknownReviewFields('text')).toBe('text');
+    const noList = { kind: 'calendar', needsReviewFields: 'title' };
+    expect(dropUnknownReviewFields(noList)).toBe(noList);
   });
 });

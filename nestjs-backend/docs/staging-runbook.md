@@ -144,8 +144,14 @@ REDIS_URL=redis://127.0.0.1:6380
 
 SCREENSHOT_STORAGE_PATH=/var/lib/remnas/screenshots
 
+AI_PROVIDER=claude
+AI_FALLBACK_ENABLED=true
+# Set the Claude key before AI_PROVIDER=claude. Without it, every analysis fails.
+CLAUDE_API_KEY=<Claude Console API key>
+CLAUDE_AI_MODEL=claude-haiku-5-5
+# The fallback. It must be a paid key: it also gets real user screenshots.
 GOOGLE_API_KEY=<paid Gemini key>
-GOOGLE_AI_MODEL=gemini-3.1-flash-lite
+GOOGLE_AI_MODEL=gemini-3.5-flash-lite
 
 JWT_ACCESS_SECRET=<secret 1>
 AUTH_HMAC_SECRET=<secret 2>

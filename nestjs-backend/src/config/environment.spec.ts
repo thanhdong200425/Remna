@@ -12,6 +12,9 @@ describe('validateEnvironment', () => {
   it('applies development defaults and coerces numbers', () => {
     expect(validateEnvironment({ ...required, PORT: '4000' })).toEqual({
       ...required,
+      AI_PROVIDER: 'gemini',
+      AI_FALLBACK_ENABLED: true,
+      CLAUDE_AI_MODEL: 'claude-haiku-5-5',
       DEV_PLAN_SWITCH: false,
       EMAIL_DAILY_CAP: 90,
       GOOGLE_PLAY_PRODUCT_ID: 'remnas_pro',
@@ -75,6 +78,32 @@ describe('validateEnvironment', () => {
     expect(() =>
       validateEnvironment({ ...required, GOOGLE_AI_MODEL: '' }),
     ).toThrow();
+  });
+
+  it('selects Claude and can disable fallback', () => {
+    expect(
+      validateEnvironment({
+        ...required,
+        AI_PROVIDER: 'claude',
+        CLAUDE_AI_MODEL: 'claude-haiku-5-5',
+        CLAUDE_API_KEY: 'test-key',
+        AI_FALLBACK_ENABLED: 'false',
+      }),
+    ).toMatchObject({
+      AI_PROVIDER: 'claude',
+      AI_FALLBACK_ENABLED: false,
+      CLAUDE_API_KEY: 'test-key',
+    });
+  });
+
+  it.each([
+    { AI_PROVIDER: 'other' },
+    { AI_PROVIDER: '' },
+    { AI_FALLBACK_ENABLED: 'yes' },
+    { CLAUDE_AI_MODEL: '' },
+    { CLAUDE_API_KEY: '' },
+  ])('rejects invalid AI configuration: %p', (settings) => {
+    expect(() => validateEnvironment({ ...required, ...settings })).toThrow();
   });
 
   it('ignores the deleted flag for unauthenticated product routes', () => {

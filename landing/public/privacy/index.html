@@ -44,7 +44,7 @@
     <nav><a href="../">Back to the Remnas home page</a></nav>
     <main>
       <h1>Privacy policy</h1>
-      <p class="updated">Last updated: 31 October 2026</p>
+      <p class="updated">Last updated: 17 November 2026</p>
 
       <p>
         Remnas turns screenshots you choose into drafts you can review and save, such as events,
@@ -88,10 +88,21 @@
 
       <h2>AI and service providers</h2>
       <p>
-        Screenshots are sent to Google's Gemini API to generate drafts. Remnas uses the paid
-        Gemini API. Under Google's paid-service terms, these inputs and responses are not used
-        to improve Google's products. Google retains inputs and responses for a limited period
-        for safety, abuse prevention and legal requirements. See the
+        Screenshots are sent to Anthropic's Claude API to generate drafts. When the Claude API
+        is not available, a screenshot is sent to Google's Gemini API instead. Remnas uses the
+        paid, commercial versions of both APIs.
+      </p>
+      <p>
+        Under Anthropic's commercial terms, Anthropic does not use these inputs and responses to
+        train its models. Anthropic retains inputs and responses for a limited period for safety,
+        abuse prevention and legal requirements. See Anthropic's
+        <a href="https://www.anthropic.com/legal/commercial-terms">commercial terms</a> and
+        <a href="https://www.anthropic.com/legal/privacy">privacy policy</a>.
+      </p>
+      <p>
+        Under Google's paid-service terms, these inputs and responses are not used to improve
+        Google's products. Google retains inputs and responses for a limited period for safety,
+        abuse prevention and legal requirements. See the
         <a href="https://ai.google.dev/gemini-api/terms">Gemini API terms</a> and
         <a href="https://ai.google.dev/gemini-api/docs/usage-policies">abuse monitoring policy</a>.
       </p>

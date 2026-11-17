@@ -130,7 +130,7 @@ export class AnalysisService {
           idempotencyKey: key.data,
           kind: handler.kind,
           detectedKinds: this.storedKinds(detectedKindsOf(extraction)),
-          model: this.agent.model,
+          model: agentResult.model,
           attemptCount: agentResult.attemptCount,
           draft,
           expiresAt,

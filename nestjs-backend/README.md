@@ -1,6 +1,6 @@
 # Remnas NestJS Backend
 
-NestJS API for Remnas. It owns the local PostgreSQL database, private screenshot storage, and LangChain/Gemini calendar analysis boundary.
+NestJS API for Remnas. It owns the local PostgreSQL database, private screenshot storage, and LangChain screenshot analysis boundary (Gemini and Claude).
 
 ## Prerequisites
 
@@ -16,6 +16,77 @@ yarn install --frozen-lockfile
 ```
 
 The example configuration is only for local development. Do not reuse its password outside a local machine.
+
+## AI provider and fallback
+
+Claude is the main provider and Gemini is the fallback. Set this in `nestjs-backend/.env`:
+
+```dotenv
+AI_PROVIDER=claude
+AI_FALLBACK_ENABLED=true
+CLAUDE_API_KEY=<Claude Console API key>
+CLAUDE_AI_MODEL=claude-haiku-5-5
+GOOGLE_API_KEY=<paid Gemini API key>
+GOOGLE_AI_MODEL=gemini-3.5-flash-lite
+```
+
+- `AI_PROVIDER` accepts `claude` or `gemini`. The code default is `gemini`, so an old `.env`
+  without this line keeps working.
+- Set `CLAUDE_API_KEY` before `AI_PROVIDER=claude`. Without the primary key, every analysis
+  fails. A missing primary key does not fall back.
+- Keep both keys server-side. The Gemini key must be paid: as the fallback, it also gets real
+  user screenshots.
+
+How Claude is called:
+
+- `@langchain/anthropic`, one forced tool call, thinking off, low effort. Gemini uses
+  `@langchain/google`.
+- Not native JSON schema output: it allows at most 16 nullable or union fields. The extraction
+  schema has 32, so the API answers 400 to it.
+- Tool input is not limited to the schema while the model writes it. `invokeClaude` validates the
+  raw tool input with Zod. Before that, `dropUnknownReviewFields` removes names that are not
+  calendar fields from `needsReviewFields`.
+- The outbound image copy is resized only above 8,000 px per edge or 10 MB after base64. The
+  stored original and the upload API do not change.
+
+Every operation (new analysis, kind switch, typed-word lookup) starts with the selected provider.
+The next attempt uses the other provider when fallback is on, its key is set, and the first
+attempt got one of these:
+
+- HTTP 402, 408, 429 or 5xx;
+- a Claude 400 that says the credit balance is too low or a spend limit is reached;
+- a network error or a timeout;
+- a Claude refusal (`stop_reason: refusal`).
+
+These do not switch: invalid credentials, permissions, model names, ordinary 400s, a missing
+primary key. Invalid output is tried again on the same provider.
+
+Time and attempts:
+
+- At most **two attempts in total**, each with a 60-second timeout. A fallback does not add an
+  attempt or take another scan.
+- A second try on the same provider after 429, 5xx, a network error or a timeout waits 1.5 s
+  first (`SAME_PROVIDER_RETRY_DELAY_MS`). A switch to the other provider does not wait.
+- No failure is remembered between operations.
+- `Analysis.model` stores the model that answered a new analysis. No migration is needed.
+- Logs hold provider, model, token counts and fixed error metadata. They never hold keys,
+  prompts, screenshots, generated text or raw provider errors.
+
+Restart the backend after changing `.env`. For the existing VPS deployment:
+
+```sh
+cd /home/ubuntu/Remna
+bash nestjs-backend/deploy/deploy.sh --force
+pm2 logs remnas-api --lines 50 --nostream
+```
+
+Measure each provider alone with the synthetic test set (paid API calls, no real screenshots).
+From the repository root:
+
+```sh
+AI_PROVIDER=claude AI_FALLBACK_ENABLED=false yarn --cwd nestjs-backend eval:kinds
+AI_PROVIDER=gemini AI_FALLBACK_ENABLED=false yarn --cwd nestjs-backend eval:kinds
+```
 
 ## Run locally
 

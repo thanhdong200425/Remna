@@ -43,6 +43,8 @@ describe.each(pages)("%s page", (slug, html) => {
   // starts with "/" opens the wrong address on one of them.
   it("uses portable site links and only reviewed external policy links", () => {
     const providerPolicies = slug === "privacy" ? [
+      "https://www.anthropic.com/legal/commercial-terms",
+      "https://www.anthropic.com/legal/privacy",
       "https://ai.google.dev/gemini-api/terms",
       "https://ai.google.dev/gemini-api/docs/usage-policies",
       "https://support.google.com/analytics/answer/11582702?hl=en",
@@ -83,11 +85,18 @@ describe.each(pages)("%s page", (slug, html) => {
 describe("reviewed privacy policy", () => {
   it("has no unresolved draft content", () => {
     expect(privacy).not.toMatch(/TO DECIDE|TODO|<mark\b|\[.*?\]/i);
-    expect(privacy).toContain("Last updated: 31 October 2026");
+    expect(privacy).toContain("Last updated: 17 November 2026");
   });
 
-  it("discloses paid AI processing and links to Google's data handling policies", () => {
-    expect(privacy).toContain("paid\n        Gemini API");
+  // Claude is the main AI provider and Gemini the fallback, so both must be named.
+  it("discloses paid AI processing by both providers and links to their data policies", () => {
+    const text = privacy.replace(/\s+/g, " ");
+    expect(text).toContain("Screenshots are sent to Anthropic's Claude API");
+    expect(text).toContain("is sent to Google's Gemini API instead");
+    expect(text).toContain("paid, commercial versions of both APIs");
+    expect(text).toContain("Anthropic does not use these inputs and responses to train its models");
+    expect(privacy).toContain('href="https://www.anthropic.com/legal/commercial-terms"');
+    expect(privacy).toContain('href="https://www.anthropic.com/legal/privacy"');
     expect(privacy).toContain('href="https://ai.google.dev/gemini-api/terms"');
     expect(privacy).toContain('href="https://ai.google.dev/gemini-api/docs/usage-policies"');
   });

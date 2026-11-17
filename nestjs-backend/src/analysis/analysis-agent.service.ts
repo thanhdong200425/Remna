@@ -4,7 +4,19 @@ import { HumanMessage } from '@langchain/core/messages';
 import { ChatGoogle } from '@langchain/google';
 import { createAgent, providerStrategy } from 'langchain';
 import type { ZodType } from 'zod';
-import { DEFAULT_GOOGLE_AI_MODEL } from '../config/environment';
+import {
+  DEFAULT_GOOGLE_AI_MODEL,
+  DEFAULT_CLAUDE_AI_MODEL,
+} from '../config/environment';
+import {
+  AiProviderHttpError,
+  type AiProvider,
+  AiRefusalError,
+  type ContentBlock,
+  InvalidAgentOutputError,
+} from './ai-provider';
+import { invokeClaude } from './claude-analysis.provider';
+export { InvalidAgentOutputError } from './ai-provider';
 import {
   type TermDefinition,
   termDefinitionSchema,
@@ -13,26 +25,23 @@ import {
   type AgentExtraction,
   type AnalysisContext,
   agentExtractionSchema,
+  dropUnknownReviewFields,
 } from './analysis.schemas';
 import type { SupportedImageMimeType } from './image-storage.service';
 import type { WireKind } from './kind-handler';
 
 const ATTEMPT_TIMEOUT_MS = 60_000;
 const MAX_ATTEMPTS = 2;
-
 /**
- * Errors whose message holds no text of a screenshot: a request the provider
- * refused, a timeout, and our own errors, which have fixed texts.
+ * The wait before a second try on the same provider after a 429, a 5xx, a
+ * network error or a timeout. A provider that is busy now is often still busy
+ * a moment later. A switch to the other provider does not wait.
  */
-const SAFE_ERROR_NAMES = new Set([
-  'RequestError',
-  'TimeoutError',
-  'AbortError',
-  'InvalidAgentOutputError',
-]);
+export const SAME_PROVIDER_RETRY_DELAY_MS = 1_500;
 
 /** The longest time one `analyze` or `analyzeAs` call can take. */
-export const MAX_AGENT_MS = MAX_ATTEMPTS * ATTEMPT_TIMEOUT_MS;
+export const MAX_AGENT_MS =
+  MAX_ATTEMPTS * ATTEMPT_TIMEOUT_MS + SAME_PROVIDER_RETRY_DELAY_MS;
 
 const EXTRACTION_PROMPT = [
   'You classify one screenshot for Remnas and extract exactly one action from it: a calendar event, a vocabulary entry, a place, a contact, a task, a reminder, or a note.',
@@ -152,20 +161,11 @@ const DEFINITION_PROMPT = [
   'Do not include analysis, reasoning, or extra prose.',
 ].join(' ');
 
-type ContentBlock =
-  | { type: 'text'; text: string }
-  | { type: 'image'; data: string; mimeType: SupportedImageMimeType };
-
-export class InvalidAgentOutputError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'InvalidAgentOutputError';
-  }
-}
-
 export type AnalysisAgentResult = {
   extraction: AgentExtraction;
   attemptCount: number;
+  /** Request-scoped model, including when the fallback provider answered. */
+  model: string;
 };
 
 /**
@@ -176,7 +176,7 @@ export type AnalysisAgentResult = {
 export type ExtractionValidator = (extraction: AgentExtraction) => void;
 
 export interface AnalysisAgent {
-  /** The id of the model that answers. Stored with every analysis. */
+  /** The configured primary model. The result carries the model that answered. */
   readonly model: string;
   analyze(
     bytes: Buffer,
@@ -204,12 +204,27 @@ export interface AnalysisAgent {
 @Injectable()
 export class LangChainAnalysisAgent implements AnalysisAgent {
   readonly model: string;
-  private readonly apiKey?: string;
+  private readonly primary: AiProvider;
+  private readonly fallbackEnabled: boolean;
+  private readonly providers: Record<
+    AiProvider,
+    { model: string; apiKey?: string }
+  >;
 
   constructor(config: ConfigService) {
-    this.apiKey = config.get<string>('GOOGLE_API_KEY');
-    this.model =
-      config.get<string>('GOOGLE_AI_MODEL') ?? DEFAULT_GOOGLE_AI_MODEL;
+    this.primary = config.get<AiProvider>('AI_PROVIDER') ?? 'gemini';
+    this.fallbackEnabled = config.get<boolean>('AI_FALLBACK_ENABLED') ?? true;
+    this.providers = {
+      gemini: {
+        apiKey: config.get<string>('GOOGLE_API_KEY'),
+        model: config.get<string>('GOOGLE_AI_MODEL') ?? DEFAULT_GOOGLE_AI_MODEL,
+      },
+      claude: {
+        apiKey: config.get<string>('CLAUDE_API_KEY'),
+        model: config.get<string>('CLAUDE_AI_MODEL') ?? DEFAULT_CLAUDE_AI_MODEL,
+      },
+    };
+    this.model = this.providers[this.primary].model;
   }
 
   analyze(
@@ -244,11 +259,11 @@ export class LangChainAnalysisAgent implements AnalysisAgent {
     context: AnalysisContext,
     validate?: ExtractionValidator,
   ): Promise<AnalysisAgentResult> {
-    this.assertConfigured();
-
     let attemptCount = 0;
-    const extraction = await this.withRetry(async (attempt) => {
+    let model = this.model;
+    const extraction = await this.withRetry(async (attempt, provider) => {
       attemptCount = attempt;
+      model = this.providers[provider].model;
       const parsed = await this.invoke(
         agentExtractionSchema,
         systemPrompt,
@@ -269,23 +284,23 @@ export class LangChainAnalysisAgent implements AnalysisAgent {
             ].join('\n'),
           },
         ],
-        'Gemini returned invalid analysis data',
+        'AI returned invalid analysis data',
+        provider,
+        dropUnknownReviewFields,
       );
 
       validate?.(parsed);
       return parsed;
     });
 
-    return { extraction, attemptCount };
+    return { extraction, attemptCount, model };
   }
 
   async defineTerm(
     term: string,
     sourceSentence: string | null,
   ): Promise<TermDefinition> {
-    this.assertConfigured();
-
-    return this.withRetry(() =>
+    return this.withRetry((_attempt, provider) =>
       this.invoke(
         termDefinitionSchema,
         DEFINITION_PROMPT,
@@ -300,33 +315,58 @@ export class LangChainAnalysisAgent implements AnalysisAgent {
             ].join('\n'),
           },
         ],
-        'Gemini returned invalid definition data',
+        'AI returned invalid definition data',
+        provider,
       ),
     );
   }
 
-  private assertConfigured(): void {
-    if (!this.apiKey || this.apiKey.startsWith('replace-with-')) {
-      throw new Error('GOOGLE_API_KEY is not configured');
-    }
+  private configured(provider: AiProvider): boolean {
+    const key = this.providers[provider].apiKey;
+    return Boolean(key && !key.startsWith('replace-with-'));
   }
 
   private async withRetry<T>(
-    attempt: (attemptNumber: number) => Promise<T>,
+    attempt: (attemptNumber: number, provider: AiProvider) => Promise<T>,
   ): Promise<T> {
-    let lastError: unknown;
-    for (let current = 1; current <= MAX_ATTEMPTS; current += 1) {
+    let provider = this.primary;
+    // Missing credentials are configuration errors, not exhausted provider quota.
+    if (!this.configured(provider))
+      throw new Error('Primary AI provider is not configured');
+    for (let current = 1; ; current++) {
       try {
-        return await attempt(current);
+        return await attempt(current, provider);
       } catch (error) {
-        lastError = error;
-        if (current === MAX_ATTEMPTS || !this.isRetryable(error)) {
+        if (current === MAX_ATTEMPTS) throw error;
+        const other: AiProvider = provider === 'gemini' ? 'claude' : 'gemini';
+        // A refusal can switch too: the other provider may answer the same
+        // screenshot. Without a fallback it is tried again like invalid output.
+        const refused = error instanceof AiRefusalError;
+        if (
+          (refused || this.isUnavailable(error)) &&
+          this.fallbackEnabled &&
+          this.configured(other)
+        ) {
+          console.warn({
+            aiFallback: true,
+            from: provider,
+            to: other,
+            reason: refused ? 'refusal' : 'unavailable',
+            status: this.statusOf(error),
+          });
+          provider = other;
+        } else if (!this.isRetryable(error)) {
           throw error;
+        } else if (this.isUnavailable(error)) {
+          await this.wait(SAME_PROVIDER_RETRY_DELAY_MS);
         }
       }
     }
+  }
 
-    throw lastError;
+  /** A method, so tests can skip the wait. */
+  protected wait(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
   private async invoke<T>(
@@ -334,10 +374,30 @@ export class LangChainAnalysisAgent implements AnalysisAgent {
     systemPrompt: string,
     contentBlocks: ContentBlock[],
     invalidOutputMessage: string,
+    provider: AiProvider,
+    /**
+     * Claude only. Gemini's JSON schema output is limited to the schema while
+     * the model writes it, so its answer never needs this.
+     */
+    prepare?: (raw: unknown) => unknown,
   ): Promise<T> {
+    const settings = this.providers[provider];
     try {
-      const model = new ChatGoogle(this.model, {
-        apiKey: this.apiKey,
+      if (provider === 'claude') {
+        return await invokeClaude({
+          apiKey: settings.apiKey!,
+          model: settings.model,
+          schema,
+          systemPrompt,
+          contentBlocks,
+          signal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
+          prepare,
+        });
+      }
+      const model = new ChatGoogle(settings.model, {
+        apiKey: settings.apiKey,
+        // The outer loop owns all attempts, across both providers.
+        maxRetries: 0,
         temperature: 0,
         // A note copies the text of the screenshot: up to about 3,000
         // characters, which is more than the fields of every other kind.
@@ -355,7 +415,7 @@ export class LangChainAnalysisAgent implements AnalysisAgent {
         { signal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS) },
       );
 
-      this.logTokens(result.messages);
+      this.logTokens(result.messages, settings.model);
 
       const parsed = schema.safeParse(result.structuredResponse);
       if (!parsed.success) {
@@ -363,15 +423,17 @@ export class LangChainAnalysisAgent implements AnalysisAgent {
       }
       return parsed.data;
     } catch (error) {
-      // Not the whole error: the message of an answer that could not be parsed
-      // can hold text the model read from the screenshot, and that is private
-      // user data. So the message is logged only for the errors in
-      // `SAFE_ERROR_NAMES`.
-      const { name, message } = error as Error;
+      // Never log provider messages: even validation/request errors can contain
+      // screenshot text, the prompt or credentials. Only fixed metadata is safe.
       console.error({
-        agentError: name,
-        status: this.readStatus(error) ?? this.readStatusCode(error),
-        message: SAFE_ERROR_NAMES.has(name) ? message : undefined,
+        aiProvider: provider,
+        agentError:
+          error instanceof AiRefusalError
+            ? 'AiRefusalError'
+            : error instanceof InvalidAgentOutputError
+              ? 'InvalidAgentOutputError'
+              : 'AiProviderError',
+        status: this.statusOf(error),
       });
       throw error;
     }
@@ -381,7 +443,7 @@ export class LangChainAnalysisAgent implements AnalysisAgent {
    * The token counts of one model call, to measure the real cost of a scan.
    * Numbers only: nothing the model read or wrote.
    */
-  private logTokens(messages: readonly unknown[]): void {
+  private logTokens(messages: readonly unknown[], model: string): void {
     const usage = (
       messages.at(-1) as
         | { usage_metadata?: { input_tokens?: number; output_tokens?: number } }
@@ -389,31 +451,53 @@ export class LangChainAnalysisAgent implements AnalysisAgent {
     )?.usage_metadata;
     if (!usage) return;
     console.log({
-      aiUsage: this.model,
+      aiProvider: 'gemini',
+      aiUsage: model,
       inputTokens: usage.input_tokens,
       outputTokens: usage.output_tokens,
     });
   }
 
   private isRetryable(error: unknown): boolean {
-    if (error instanceof InvalidAgentOutputError) {
-      return true;
-    }
-    if (error instanceof TypeError || this.isAbortError(error)) {
-      return true;
-    }
-    const status = this.readStatus(error);
-    return status === 429 || (status !== null && status >= 500);
-  }
-
-  private isAbortError(error: unknown): boolean {
     return (
-      error instanceof Error &&
-      (error.name === 'AbortError' || error.name === 'TimeoutError')
+      error instanceof InvalidAgentOutputError || this.isUnavailable(error)
     );
   }
 
-  /** `RequestError` of `@langchain/google` names its HTTP status `statusCode`. For the log only. */
+  private isUnavailable(error: unknown): boolean {
+    if (error instanceof InvalidAgentOutputError) return false;
+    if (error instanceof AiProviderHttpError && error.creditExhausted)
+      return true;
+    if (error instanceof TypeError || this.isAbortError(error)) return true;
+    const status = this.statusOf(error);
+    return (
+      status === 402 ||
+      status === 408 ||
+      status === 429 ||
+      (status !== null && status >= 500 && status < 600)
+    );
+  }
+
+  private statusOf(error: unknown): number | null {
+    return this.readStatus(error) ?? this.readStatusCode(error);
+  }
+
+  private isAbortError(error: unknown): boolean {
+    // Native DOMException and SDK errors may cross VM/realm boundaries.
+    if (!error || typeof error !== 'object' || !('name' in error)) return false;
+    return (
+      typeof error.name === 'string' &&
+      [
+        'AbortError',
+        'TimeoutError',
+        'APIConnectionError',
+        'APIConnectionTimeoutError',
+        'APIUserAbortError',
+      ].includes(error.name)
+    );
+  }
+
+  /** `RequestError` of `@langchain/google` names its HTTP status `statusCode`. Used for fallback classification and logs. */
   private readStatusCode(error: unknown): number | null {
     if (!error || typeof error !== 'object' || !('statusCode' in error)) {
       return null;

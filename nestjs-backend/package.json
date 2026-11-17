@@ -37,7 +37,8 @@
   },
   "dependencies": {
     "@google-cloud/pubsub": "^6.3.0",
-    "@langchain/core": "^1.2.9",
+    "@langchain/anthropic": "^1.6.5",
+    "@langchain/core": "^1.4.1",
     "@langchain/google": "^0.2.3",
     "@nestjs/common": "^11.0.1",
     "@nestjs/config": "^4.0.4",
