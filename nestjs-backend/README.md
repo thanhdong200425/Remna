@@ -77,8 +77,19 @@ Restart the backend after changing `.env`. For the existing VPS deployment:
 ```sh
 cd /home/ubuntu/Remna
 bash nestjs-backend/deploy/deploy.sh --force
-pm2 logs remnas-api --lines 50 --nostream
+pm2 logs remnas-api --lines 50 --nostream | grep 'AI provider'
 ```
+
+At start the backend logs one line with the providers in use, for example:
+
+```text
+[LangChainAnalysisAgent] AI provider: claude (claude-haiku-5-5), fallback: gemini (gemini-3.5-flash-lite)
+```
+
+- `fallback: off` means `AI_FALLBACK_ENABLED=false`. `off (gemini has no API key)` means the
+  fallback key is missing or still a `replace-with-` value.
+- A primary with no key logs a warning: `... has no API key, so every analysis fails`.
+- The line has names and models only, never a key.
 
 Measure each provider alone with the synthetic test set (paid API calls, no real screenshots).
 From the repository root:

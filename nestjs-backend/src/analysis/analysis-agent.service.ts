@@ -1,4 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  type OnApplicationBootstrap,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { HumanMessage } from '@langchain/core/messages';
 import { ChatGoogle } from '@langchain/google';
@@ -202,7 +206,10 @@ export interface AnalysisAgent {
 }
 
 @Injectable()
-export class LangChainAnalysisAgent implements AnalysisAgent {
+export class LangChainAnalysisAgent
+  implements AnalysisAgent, OnApplicationBootstrap
+{
+  private readonly logger = new Logger(LangChainAnalysisAgent.name);
   readonly model: string;
   private readonly primary: AiProvider;
   private readonly fallbackEnabled: boolean;
@@ -225,6 +232,31 @@ export class LangChainAnalysisAgent implements AnalysisAgent {
       },
     };
     this.model = this.providers[this.primary].model;
+  }
+
+  /** One line at start, so a deploy shows which provider answers. Never a key. */
+  onApplicationBootstrap(): void {
+    if (this.configured(this.primary)) this.logger.log(this.providerSummary());
+    else this.logger.warn(this.providerSummary());
+  }
+
+  /**
+   * For example "AI provider: claude (claude-haiku-5-5), fallback: gemini
+   * (gemini-3.5-flash-lite)". Names and models only.
+   */
+  providerSummary(): string {
+    const name = (provider: AiProvider) =>
+      `${provider} (${this.providers[provider].model})`;
+    const other: AiProvider = this.primary === 'gemini' ? 'claude' : 'gemini';
+    const primary = this.configured(this.primary)
+      ? `AI provider: ${name(this.primary)}`
+      : `AI provider: ${name(this.primary)} has no API key, so every analysis fails`;
+    const fallback = !this.fallbackEnabled
+      ? 'off'
+      : this.configured(other)
+        ? name(other)
+        : `off (${other} has no API key)`;
+    return `${primary}, fallback: ${fallback}`;
   }
 
   analyze(

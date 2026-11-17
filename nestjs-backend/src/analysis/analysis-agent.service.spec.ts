@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import {
   InvalidAgentOutputError,
@@ -478,5 +479,67 @@ describe('AI provider selection and fallback', () => {
     expect((await fallback).model).toBe('claude-haiku-5-5');
     expect(primary.model).toBe('gemini-3.5-flash-lite');
     expect(agent.model).toBe('gemini-3.5-flash-lite');
+  });
+});
+
+describe('AI provider line at start', () => {
+  const agentWith = (settings: Record<string, unknown>) =>
+    new LangChainAnalysisAgent({
+      get: (key: string) => settings[key],
+    } as unknown as ConfigService);
+  const both = {
+    GOOGLE_API_KEY: 'google-secret-key',
+    CLAUDE_API_KEY: 'claude-secret-key',
+  };
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('names the primary and the fallback with their models, never a key', () => {
+    const line = agentWith({
+      ...both,
+      AI_PROVIDER: 'claude',
+    }).providerSummary();
+    expect(line).toBe(
+      'AI provider: claude (claude-haiku-5-5), fallback: gemini (gemini-3.5-flash-lite)',
+    );
+    expect(line).not.toContain('secret');
+  });
+
+  it('says when the fallback is off or has no key', () => {
+    expect(
+      agentWith({
+        ...both,
+        AI_PROVIDER: 'claude',
+        AI_FALLBACK_ENABLED: false,
+      }).providerSummary(),
+    ).toBe('AI provider: claude (claude-haiku-5-5), fallback: off');
+    expect(
+      agentWith({
+        AI_PROVIDER: 'claude',
+        CLAUDE_API_KEY: 'claude-secret-key',
+        GOOGLE_API_KEY: 'replace-with-a-key',
+      }).providerSummary(),
+    ).toBe(
+      'AI provider: claude (claude-haiku-5-5), fallback: off (gemini has no API key)',
+    );
+  });
+
+  it('logs the line at start, and warns when the primary has no key', () => {
+    const log = jest.spyOn(Logger.prototype, 'log').mockImplementation();
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+
+    agentWith({ ...both, AI_PROVIDER: 'claude' }).onApplicationBootstrap();
+    expect(log).toHaveBeenCalledWith(
+      'AI provider: claude (claude-haiku-5-5), fallback: gemini (gemini-3.5-flash-lite)',
+    );
+
+    agentWith({
+      AI_PROVIDER: 'claude',
+      GOOGLE_API_KEY: 'google-secret-key',
+    }).onApplicationBootstrap();
+    expect(warn).toHaveBeenCalledWith(
+      'AI provider: claude (claude-haiku-5-5) has no API key, so every analysis fails, fallback: gemini (gemini-3.5-flash-lite)',
+    );
   });
 });
