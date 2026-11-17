@@ -39,7 +39,7 @@ import { renderPng } from './render';
  * check reads what the user would see.
  *
  * Run it with `yarn eval:kinds`. It is not part of `yarn verify`: one run makes
- * about 125 Gemini calls with the API key of `.env`, and takes about 13 minutes. Run it before and after a
+ * about 125 provider calls with the API key of `.env`, and takes about 13 minutes. Run it before and after a
  * change to the extraction prompt or to the model, and compare the numbers.
  * The report ends with the text of every draft, because a number does not show
  * if a definition reads well.
@@ -50,7 +50,7 @@ import { renderPng } from './render';
  * own.
  *
  * The calls run one after another, `EVAL_CALLS_PER_MINUTE` at most (default
- * 10). A Gemini key with a low rate limit answers 429 above its limit, and a
+ * 10). A provider key with a low rate limit answers 429 above its limit, and a
  * 429 would be counted as a wrong answer.
  */
 config({ quiet: true });
@@ -698,7 +698,10 @@ describe('Kind detection and drafts (real model)', () => {
 
   it('reports what the model finds in a screenshot and how good the drafts are', async () => {
     const agent = new LangChainAnalysisAgent({
-      get: (key: string) => process.env[key],
+      get: (key: string) =>
+        key === 'AI_FALLBACK_ENABLED'
+          ? process.env[key] !== 'false'
+          : process.env[key],
     } as unknown as ConfigService);
 
     const only = (process.env.EVAL_ONLY ?? '')

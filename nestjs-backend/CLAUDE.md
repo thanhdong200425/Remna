@@ -189,9 +189,8 @@ the prompt is long, and with the request only in its last lines a switch to a pl
 screenshot with readable text holds a note (`FORCED_KIND_MEANING`): without that line the agent
 read "this is an event" as "this holds no note".
 
-**The agent logs only the kind of an error**, and its message only for the names in
-`SAFE_ERROR_NAMES`. The message of an answer that could not be parsed can hold text from the
-screenshot.
+**The agent logs fixed error categories, provider and HTTP status only.** Never log
+provider error messages or raw output: they can hold screenshot text, prompts or keys.
 
 **A draft can switch to another kind.** `Analysis.kind` is the kind of `Analysis.draft`, and
 `POST /analyses/:id/kind` can change it. The agent runs at most once per kind for one screenshot:
@@ -213,12 +212,35 @@ of `yarn verify`.
 `analysis-agent.service.ts`). A note is the kind that needs them: the prompt asks for about 3,000
 characters of copied text at most.
 
-**The model is a setting.** `GOOGLE_AI_MODEL` names the Gemini model (default
-`gemini-3.5-flash-lite`), and `Analysis.model` stores the id that answered each analysis. Run
-`yarn eval:kinds` after a change of model or of the extraction prompt: it prints the model, the
-scores, and the text of every draft.
+**AI providers are settings.** Claude is the main provider in production; Gemini is the fallback.
 
-**`POST /analyses` can block ~125 s** (`MAX_ATTEMPTS=2 × ATTEMPT_TIMEOUT_MS=60_000`). Keep the
+- `AI_PROVIDER=claude|gemini` selects the primary. The code default stays `gemini`, so an old
+  `.env` without this line keeps working.
+- `CLAUDE_API_KEY` / `CLAUDE_AI_MODEL` (default `claude-haiku-5-5`) and `GOOGLE_API_KEY` /
+  `GOOGLE_AI_MODEL` (default `gemini-3.5-flash-lite`) configure each provider.
+- `AI_FALLBACK_ENABLED=true` lets the next attempt use the other configured provider on
+  credit/quota errors, 429, 5xx, network errors, timeouts and Claude refusals. Other errors do not
+  switch. Invalid output is tried again on the same provider.
+- The budget is two attempts of 60 s in total, also with a fallback. A second try on the same
+  provider after a provider error waits `SAME_PROVIDER_RETRY_DELAY_MS` (1.5 s) first. Scan and
+  lookup reservations cover the whole operation.
+- `AnalysisAgentResult.model` is the model that answered this request, and `AnalysisService`
+  stores it in `Analysis.model`. Never change model state on the singleton.
+- Claude gets the schema as one forced tool call with thinking off. Native JSON schema output
+  answers 400 above 16 nullable or union fields, and the extraction schema has 32.
+- Claude's tool input is not limited to the schema while the model writes it. `invokeClaude`
+  validates the raw tool input with Zod, after `dropUnknownReviewFields`: Claude sometimes puts
+  field names of other kinds into `needsReviewFields`, which holds calendar fields only.
+- All outputs pass the same Zod schema and kind validation before persistence. Claude resizes only
+  its outbound image copy when a provider limit needs it; the stored original does not change.
+- Only fixed metadata and token counts are logged. Gemini needs paid billing for real screenshots,
+  also as the fallback. The privacy page (`landing/public/privacy/`) names both providers.
+- Setup and the full rules: `README.md`, "AI provider and fallback". Run `yarn eval:kinds` after a
+  model or prompt change, with `AI_FALLBACK_ENABLED=false` to measure one provider alone. It uses
+  synthetic screenshots and makes paid calls.
+
+**`POST /analyses` can block ~125 s** (`MAX_AGENT_MS`: `MAX_ATTEMPTS=2 × ATTEMPT_TIMEOUT_MS=60_000`
+plus `SAME_PROVIDER_RETRY_DELAY_MS=1_500`). Keep the
 client call behind a repository seam: it is the single most likely thing to change (for example to
 submit+poll or a split upload). `POST /analyses/:id/kind` can block for the same time when it
 runs the agent.

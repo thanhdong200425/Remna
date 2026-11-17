@@ -28,6 +28,7 @@ const secret = z.string().min(32);
 
 /** The Gemini model that reads screenshots when `GOOGLE_AI_MODEL` is not set. */
 export const DEFAULT_GOOGLE_AI_MODEL = 'gemini-3.5-flash-lite';
+export const DEFAULT_CLAUDE_AI_MODEL = 'claude-haiku-5-5';
 
 export const environmentSchema = z
   .object({
@@ -37,6 +38,13 @@ export const environmentSchema = z
     PORT: z.coerce.number().int().min(1).max(65_535).default(3001),
     DATABASE_URL: postgresUrl,
     SCREENSHOT_STORAGE_PATH: z.string().min(1).default('.runtime/screenshots'),
+    AI_PROVIDER: z.enum(['gemini', 'claude']).default('gemini'),
+    AI_FALLBACK_ENABLED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
+    CLAUDE_API_KEY: z.string().min(1).optional(),
+    CLAUDE_AI_MODEL: z.string().min(1).default(DEFAULT_CLAUDE_AI_MODEL),
     GOOGLE_API_KEY: z.string().min(1).optional(),
     GOOGLE_AI_MODEL: z.string().min(1).default(DEFAULT_GOOGLE_AI_MODEL),
     REDIS_URL: redisUrl,
