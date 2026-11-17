@@ -80,6 +80,17 @@
           collection is enabled by default in the released Android app.
         </li>
         <li>
+          <strong>Crash reports:</strong> Firebase Crashlytics collects crash and ANR ("app not
+          responding") reports from the released Android app. A report contains the stack trace
+          and error message of the crash, the app version, device model, Android version, other
+          device state at the time, such as free memory, disk space and orientation, and a
+          Crashlytics installation identifier. A report can also show the last app analytics
+          events before the crash. We use these reports to find and fix crashes.
+          We do not add your Remnas account ID, email address, screenshots, extracted text or
+          saved item content to crash reports. Crash reporting is enabled by default in the
+          released Android app, and the app has no setting to turn it off.
+        </li>
+        <li>
           <strong>Support and security:</strong> feedback you send, the app and Android versions
           included with it, and technical information such as IP addresses, device identifiers
           and operational logs, to answer requests, operate the service and prevent abuse.
@@ -111,7 +122,8 @@
         <li>Amazon Web Services (AWS) to host the backend and stored data.</li>
         <li>Resend to deliver sign-in and verification emails to your email address.</li>
         <li>
-          Google for optional Google sign-in, Google Play purchases and Google Analytics for Firebase.
+          Google for optional Google sign-in, Google Play purchases, Google Analytics for Firebase
+          and Firebase Crashlytics.
         </li>
         <li>
           Have I Been Pwned to check for leaked passwords. Only a short prefix of a password
@@ -128,8 +140,8 @@
         and <a href="https://firebase.google.com/support/privacy">Firebase privacy information</a>.
       </p>
       <p>
-        Providers may process data outside your country. Remnas does not use crash-reporting
-        services or advertising. We do not sell your personal data or share it for advertising.
+        Providers may process data outside your country. Remnas does not use advertising.
+        We do not sell your personal data or share it for advertising.
       </p>
 
       <h2>How long data stays</h2>
@@ -152,6 +164,11 @@
         Analytics data is stored separately from your Remnas account and is subject to the
         retention settings of our Google Analytics property. Deleting your Remnas account does
         not automatically delete Analytics records associated with the app-instance identifier.
+      </p>
+      <p>
+        Crash reports are kept under Firebase's retention rules. Deleting your Remnas account
+        does not delete crash reports. See
+        <a href="https://firebase.google.com/support/privacy">Firebase privacy information</a>.
       </p>
       <p>Access to stored screenshots requires authentication to your account.</p>
 

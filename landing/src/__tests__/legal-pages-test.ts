@@ -123,6 +123,27 @@ describe("reviewed privacy policy", () => {
     expect(text).not.toContain("does not use analytics");
   });
 
+  // The released app sends crash and ANR reports to Firebase Crashlytics (approved 2026-11-17).
+  it("discloses Crashlytics crash reports, what they contain and how long they stay", () => {
+    const text = privacy.replace(/\s+/g, " ");
+    expect(text).toContain("Firebase Crashlytics collects crash and ANR");
+    expect(text).toContain("stack trace and error message of the crash");
+    expect(text).toContain("Crashlytics installation identifier");
+    expect(text).toContain("We use these reports to find and fix crashes");
+    expect(text).toContain(
+      "We do not add your Remnas account ID, email address, screenshots, extracted text or saved item content to crash reports",
+    );
+    expect(text).toContain("Crash reporting is enabled by default in the released Android app");
+    expect(text).toContain("Google Analytics for Firebase and Firebase Crashlytics");
+    expect(text).toContain("Remnas does not use advertising");
+    expect(text).not.toContain("does not use crash-reporting");
+
+    const retention = text.slice(text.indexOf("How long data stays"), text.indexOf("Permissions and other apps"));
+    expect(retention).toContain("Crash reports are kept under Firebase's retention rules");
+    expect(retention).toContain("Deleting your Remnas account does not delete crash reports");
+    expect(retention).toContain('href="https://firebase.google.com/support/privacy"');
+  });
+
   it("keeps retention and deletion choices accessible without the app", () => {
     const text = privacy.replace(/\s+/g, " ");
     expect(text).toContain("Unsaved drafts expire after 24 hours");
