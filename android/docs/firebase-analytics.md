@@ -2,7 +2,8 @@
 
 Approved 2026-10-31: Android Analytics, manually logged recommended events plus custom events,
 collection on by default in release, off by default in debug, no advertising collection and no
-application user ID. No consent UI was requested. Crash reporting remains out of scope.
+application user ID. No consent UI was requested. Crash reporting (Firebase Crashlytics) is in
+scope since 2026-11-17; see `firebase-crashlytics.md`.
 
 ## Firebase configuration
 

@@ -41,9 +41,10 @@ In: Calendar, Vocabulary, Place, Contact, Task, Reminder and Note flows on Andro
 guide, the Home checklist).
 Firebase Analytics is in scope since 2026-10-31. See `docs/firebase-analytics.md` for the approved
 tracking plan, build configuration and DebugView setup.
+Firebase Crashlytics is in scope since 2026-11-17. See `docs/firebase-crashlytics.md` for what is
+collected, the debug switch and how to test a crash.
 
-Out, unless the user expands it: crash reporting, CI for this app, iOS, dark mode,
-offline support.
+Out, unless the user expands it: CI for this app, iOS, dark mode, offline support.
 
 The app needs a session. A signed-out user sees Sign in and nothing else, except on a new install:
 there the three intro pages show first, one time. Every product API call sends the access token

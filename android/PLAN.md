@@ -7,8 +7,9 @@ Conventions, decisions and working agreement live in `CLAUDE.md`; this file is t
 `../landing/`; `../expo/` was deleted. Every `expo/src/...` path below still names a real file — read
 it with `git show expo-parity:<path>`.
 
-**Not in scope:** crash reporting, iOS, dark mode, offline support. Firebase Analytics is in scope
-since 2026-10-31; the approved tracking plan and setup are in `docs/firebase-analytics.md`. The release build
+**Not in scope:** iOS, dark mode, offline support. Firebase Analytics is in scope
+since 2026-10-31; the approved tracking plan and setup are in `docs/firebase-analytics.md`.
+Firebase Crashlytics is in scope since 2026-11-17; see `docs/firebase-crashlytics.md`. The release build
 for Google Play is in scope since 2026-10-14 (see "Remnas Pro"). Authentication UX is in scope as of the Auth section
 below. CI covers only the landing page's Pages deploy; nothing builds or tests this app in CI.
 

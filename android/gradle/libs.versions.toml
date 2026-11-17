@@ -2,6 +2,7 @@
 # `android/CLAUDE.md` makes that catalogue the allowlist: nothing outside it without approval.
 #
 # Firebase BoM and google-services return for Analytics (2026-10-31), without messaging.
+# Crashlytics is added on 2026-11-17, from the same BoM.
 # Dropped from Monee's copy: commonmark (no markdown), coil-svg (screenshots are
 # PNG/JPEG/WebP), and desugar_jdk_libs (see below).
 # androidx-credentials and googleid are back for email/password saving and Google sign-in.
@@ -12,6 +13,10 @@
 # 35.x Analytics uses Kotlin 2.4 metadata; keep compatibility with Kotlin 2.2.10.
 firebaseBom = "34.0.0"
 googleServices = "4.5.0"
+# Crashlytics approved 2026-11-17. The BoM pins the library (firebase-crashlytics 20.0.0, built
+# with kotlin-stdlib 2.0.21). 3.0.8 is the newest Gradle plugin (2026-08). It already builds with
+# AGP 9.3.1 and Gradle 9.5.0 in another app on this machine.
+firebaseCrashlyticsGradle = "3.0.8"
 agp = "9.3.1"
 kotlin = "2.2.10"
 # KSP is a Kotlin compiler plugin: the prefix MUST equal the Kotlin version exactly.
@@ -67,6 +72,7 @@ turbine = "1.2.1"
 [libraries]
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
 firebase-analytics = { module = "com.google.firebase:firebase-analytics" }
+firebase-crashlytics = { module = "com.google.firebase:firebase-crashlytics" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 
@@ -126,6 +132,7 @@ androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-co
 
 [plugins]
 google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }
+firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "firebaseCrashlyticsGradle" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
