@@ -235,6 +235,9 @@ characters of copied text at most.
   its outbound image copy when a provider limit needs it; the stored original does not change.
 - Only fixed metadata and token counts are logged. Gemini needs paid billing for real screenshots,
   also as the fallback. The privacy page (`landing/public/privacy/`) names both providers.
+- At start, `LangChainAnalysisAgent.onApplicationBootstrap` logs one line such as
+  `AI provider: claude (claude-haiku-5-5), fallback: gemini (gemini-3.5-flash-lite)`. A primary
+  with no key is a warning. Names and models only, never a key.
 - Setup and the full rules: `README.md`, "AI provider and fallback". Run `yarn eval:kinds` after a
   model or prompt change, with `AI_FALLBACK_ENABLED=false` to measure one provider alone. It uses
   synthetic screenshots and makes paid calls.
