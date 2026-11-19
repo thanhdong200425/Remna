@@ -18,8 +18,9 @@ import com.dong.remna.core.domain.auth.AuthErrorCodes
  *
  * [DomainError.Api] is answered with the app's own string when the code is a known one, so the
  * sentence follows the app language. The English strings are the server's messages, word for word.
- * Any other code shows the backend's own `message`, which is written for users. That includes
- * `UNSUPPORTED_SCREENSHOT`: the AI writes that message for this one screenshot.
+ * Any other code shows the backend's own `message`, which is written for users.
+ * `UNSUPPORTED_SCREENSHOT` and `UNREADABLE_SCREENSHOT` keep the reason the AI wrote, unless it is
+ * the server's English fallback.
  */
 @Composable
 fun domainErrorMessage(error: DomainError): String = when (error) {
@@ -92,7 +93,14 @@ private fun apiErrorMessage(error: DomainError.Api): String = when (error.code) 
 
     ApiErrorCodes.ANALYSIS_NOT_FOUND -> stringResource(R.string.api_error_analysis_not_found)
 
-    ApiErrorCodes.UNREADABLE_SCREENSHOT -> stringResource(R.string.api_error_unreadable_screenshot)
+    // For these two the AI writes a reason for this one screenshot, in the app language. Only the
+    // server's English fallback, sent when the AI wrote none, is replaced with the app string.
+    ApiErrorCodes.UNSUPPORTED_SCREENSHOT, ApiErrorCodes.UNREADABLE_SCREENSHOT ->
+        if (error.message == NOTHING_TO_SAVE_FALLBACK) {
+            stringResource(R.string.api_error_unreadable_screenshot)
+        } else {
+            error.message
+        }
 
     ApiErrorCodes.SCREENSHOT_TOO_LARGE -> stringResource(R.string.api_error_screenshot_too_large)
 
@@ -110,9 +118,12 @@ private fun apiErrorMessage(error: DomainError.Api): String = when (error.code) 
 
     ApiErrorCodes.ITEM_ALREADY_CONFIRMED -> stringResource(R.string.api_error_item_already_confirmed)
 
-    // UNSUPPORTED_SCREENSHOT and every unknown code: the server's own message.
+    // Every unknown code: the server's own message.
     else -> error.message
 }
+
+/** `analysis.service.ts` sends this when the AI gave no `unsupportedMessage`. */
+private const val NOTHING_TO_SAVE_FALLBACK = "Remnas found nothing to save in this screenshot."
 
 @Composable
 private fun rateLimitedMessage(retryAfterSeconds: Long?): String = when (val wait = retryWait(retryAfterSeconds)) {

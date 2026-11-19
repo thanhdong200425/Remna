@@ -56,6 +56,29 @@ class DomainErrorMessagesTest {
         assertEquals("Ảnh này chỉ có một trò chơi.", messageIn("vi", error))
     }
 
+    /** The server's English fallback, sent when the AI wrote no reason, follows the app language. */
+    @Test
+    fun theFallbackOfTheServerShowsTheAppString() {
+        val error = DomainError.Api(
+            status = 422,
+            code = ApiErrorCodes.UNREADABLE_SCREENSHOT,
+            message = "Remnas found nothing to save in this screenshot.",
+        )
+
+        assertEquals("Remnas không tìm thấy gì để lưu trong screenshot này.", messageIn("vi", error))
+    }
+
+    @Test
+    fun anUnreadableScreenshotKeepsTheReasonOfTheAi() {
+        val error = DomainError.Api(
+            status = 422,
+            code = ApiErrorCodes.UNREADABLE_SCREENSHOT,
+            message = "Ảnh quá mờ để đọc.",
+        )
+
+        assertEquals("Ảnh quá mờ để đọc.", messageIn("vi", error))
+    }
+
     @Test
     fun aWordLookupTimeoutSaysWord() {
         val error = DomainError.Api(status = 504, code = ApiErrorCodes.ANALYSIS_TIMEOUT, message = "Timed out.")
