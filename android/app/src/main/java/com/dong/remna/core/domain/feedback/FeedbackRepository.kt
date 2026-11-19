@@ -9,6 +9,9 @@ const val MAX_FEEDBACK_CHARS = 2_000
 /** JSON name of the message in the `fieldErrors` of `INVALID_FEEDBACK`. */
 const val FEEDBACK_MESSAGE_FIELD = "message"
 
+/** JSON name of the category in the `fieldErrors` of `INVALID_FEEDBACK`. */
+const val FEEDBACK_CATEGORY_FIELD = "category"
+
 /** The three types offered by Help & feedback. */
 enum class FeedbackCategory {
     Bug,

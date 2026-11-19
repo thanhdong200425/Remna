@@ -1,6 +1,7 @@
 package com.dong.remna.feature.draft.ui.reminder
 
 import app.cash.turbine.test
+import com.dong.remna.core.common.FieldMessage
 import com.dong.remna.core.domain.analysis.DraftAnalysis
 import com.dong.remna.core.domain.analysis.PersistedFlow
 import com.dong.remna.core.domain.reminder.ReminderCard
@@ -55,7 +56,7 @@ class ReviewReminderViewModelTest {
         viewModel.onCardChange(callMom.copy(time = "08:00"))
 
         assertTrue(viewModel.uiState.value.isPast)
-        assertEquals(emptyMap<ReminderField, String>(), viewModel.uiState.value.errors)
+        assertEquals(emptyMap<ReminderField, FieldMessage>(), viewModel.uiState.value.errors)
 
         viewModel.events.test {
             viewModel.onSave()
@@ -77,7 +78,7 @@ class ReviewReminderViewModelTest {
         viewModel.onSave()
         advanceUntilIdle()
 
-        assertEquals("Time is required.", viewModel.uiState.value.errors[ReminderField.Time])
+        assertEquals(FieldMessage.Key.TimeRequired, viewModel.uiState.value.errors[ReminderField.Time])
         assertTrue(viewModel.uiState.value.showInvalidNotice)
         assertEquals(emptyList<ReminderCard>(), repository.confirmedReminders)
     }

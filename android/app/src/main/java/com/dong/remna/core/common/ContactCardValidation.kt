@@ -15,11 +15,11 @@ import com.dong.remna.core.domain.contact.ContactField
  *
  * An empty row is not an error. It is dropped at Save.
  */
-fun validateContactCard(card: ContactCard): Map<ContactField, String> {
-    val errors = mutableMapOf<ContactField, String>()
+fun validateContactCard(card: ContactCard): Map<ContactField, FieldMessage> {
+    val errors = mutableMapOf<ContactField, FieldMessage>()
 
     when {
-        card.name.isNullOrBlank() -> errors[ContactField.Name] = CONTACT_NAME_REQUIRED
+        card.name.isNullOrBlank() -> errors[ContactField.Name] = FieldMessage.Key.NameRequired
         else -> tooLong(card.name, TEXT_LIMIT)?.let { errors[ContactField.Name] = it }
     }
     tooLong(card.company, TEXT_LIMIT)?.let { errors[ContactField.Company] = it }
@@ -28,21 +28,21 @@ fun validateContactCard(card: ContactCard): Map<ContactField, String> {
     card.phones.forEachIndexed { index, phone ->
         when {
             phone.isBlank() -> Unit
-            phone.length > PHONE_LIMIT -> errors[ContactField.Phone(index)] = "Keep this under $PHONE_LIMIT characters."
-            !isPhone(phone) -> errors[ContactField.Phone(index)] = NOT_A_PHONE
+            phone.length > PHONE_LIMIT -> errors[ContactField.Phone(index)] = FieldMessage.TooLong(PHONE_LIMIT)
+            !isPhone(phone) -> errors[ContactField.Phone(index)] = FieldMessage.Key.NotAPhone
         }
     }
     card.emails.forEachIndexed { index, email ->
         when {
             email.isBlank() -> Unit
-            email.length > EMAIL_LIMIT -> errors[ContactField.Email(index)] = "Keep this under $EMAIL_LIMIT characters."
-            !isEmail(email.trim()) -> errors[ContactField.Email(index)] = NOT_AN_EMAIL
+            email.length > EMAIL_LIMIT -> errors[ContactField.Email(index)] = FieldMessage.TooLong(EMAIL_LIMIT)
+            !isEmail(email.trim()) -> errors[ContactField.Email(index)] = FieldMessage.Key.NotAnEmail
         }
     }
 
     val noRowFailed = errors.keys.none { it is ContactField.Phone || it is ContactField.Email }
     if (noRowFailed && card.phones.all { it.isBlank() } && card.emails.all { it.isBlank() }) {
-        errors[ContactField.Phone(0)] = PHONE_OR_EMAIL_REQUIRED
+        errors[ContactField.Phone(0)] = FieldMessage.Key.PhoneOrEmailRequired
     }
 
     return errors
@@ -54,15 +54,10 @@ fun isPhone(value: String): Boolean = value.count { it.isDigit() } >= 3
 /** One `@` with text on both sides, and no space. */
 fun isEmail(value: String): Boolean = EMAIL.matches(value)
 
-internal const val CONTACT_NAME_REQUIRED = "Name is required."
-internal const val PHONE_OR_EMAIL_REQUIRED = "Add a phone number or an email."
-internal const val NOT_A_PHONE = "This is not a phone number."
-internal const val NOT_AN_EMAIL = "This is not an email address."
-
 private const val TEXT_LIMIT = 200
 private const val PHONE_LIMIT = 40
 private const val EMAIL_LIMIT = 254
 private val EMAIL = Regex("^[^\\s@]+@[^\\s@]+$")
 
-private fun tooLong(value: String?, limit: Int): String? =
-    if (value != null && value.length > limit) "Keep this under $limit characters." else null
+private fun tooLong(value: String?, limit: Int): FieldMessage? =
+    if (value != null && value.length > limit) FieldMessage.TooLong(limit) else null

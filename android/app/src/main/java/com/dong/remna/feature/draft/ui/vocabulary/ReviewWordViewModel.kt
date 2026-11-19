@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.common.FieldMessage
 import com.dong.remna.core.common.validateVocabularyCard
 import com.dong.remna.core.domain.analysis.AnalysisFlowRepository
 import com.dong.remna.core.domain.analysis.DraftAnalysis
@@ -29,7 +30,7 @@ private val PARTS_OF_SPEECH = listOf("noun", "verb", "adjective", "adverb")
 data class ReviewWordUiState(
     val sourceSentence: String? = null,
     val card: VocabularyCard? = null,
-    val errors: Map<VocabularyField, String> = emptyMap(),
+    val errors: Map<VocabularyField, FieldMessage> = emptyMap(),
     val partsOfSpeech: List<String> = PARTS_OF_SPEECH,
     val saving: Boolean = false,
     /** Set when the user tapped Save with errors showing, cleared on the next edit. */

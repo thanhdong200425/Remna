@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      The app's sentence for an API error code, used by core/ui/DomainErrorMessages.kt.
+      The English text is the same as the server's message for that code today, so English users
+      see no change. Two codes have a second sentence for a word lookup (the _word strings).
+    -->
+    <string name="api_error_scan_limit">You used all your scans for this week.</string>
+    <string name="api_error_sample_limit">You have reached the sample limit for this week. Try again next week.</string>
+    <string name="api_error_word_lookup_limit">You have reached the word lookup limit for this week. Try again next week.</string>
+    <string name="api_error_analysis_timeout">Screenshot analysis timed out. Try again.</string>
+    <string name="api_error_analysis_timeout_word">Looking up that word timed out. Try again.</string>
+    <string name="api_error_analysis_unavailable">Screenshot analysis is unavailable. Try again.</string>
+    <string name="api_error_analysis_unavailable_word">Word lookup is unavailable. Try again.</string>
+    <string name="api_error_analysis_not_found">Draft was not found or has expired.</string>
+    <string name="api_error_unreadable_screenshot">Remnas found nothing to save in this screenshot.</string>
+    <string name="api_error_screenshot_too_large">The screenshot must be 10 MB or smaller.</string>
+    <string name="api_error_screenshot_too_many_pixels">The screenshot must be 25 megapixels or smaller.</string>
+    <string name="api_error_invalid_screenshot">The uploaded file is not a readable PNG, JPEG, or WebP image.</string>
+    <string name="api_error_kind_not_found">Remnas found nothing of that kind in this screenshot.</string>
+    <string name="api_error_kind_switch_in_progress">Remnas is still reading this screenshot. Try again in a moment.</string>
+    <string name="api_error_term_not_definable">Remnas could not define that word. Check the spelling and try again.</string>
+    <string name="api_error_invalid_term">Enter a word to look up.</string>
+    <string name="api_error_item_already_confirmed">Delete the saved item instead.</string>
+    <string name="api_error_weak_password">Choose a different password.</string>
+    <string name="api_error_auth_unavailable">Sign-in is not available right now. Try again later.</string>
+</resources>

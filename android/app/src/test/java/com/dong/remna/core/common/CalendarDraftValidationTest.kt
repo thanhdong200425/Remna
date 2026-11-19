@@ -16,7 +16,7 @@ class CalendarDraftValidationTest {
 
     @Test
     fun `accepts a complete reviewed draft`() {
-        assertEquals(emptyMap<CalendarField, String>(), validateCalendarDraft(validDraft()))
+        assertEquals(emptyMap<CalendarField, FieldMessage>(), validateCalendarDraft(validDraft()))
     }
 
     /** Nothing is filled in on the user's behalf — a missing field is an error, not a default. */
@@ -24,9 +24,9 @@ class CalendarDraftValidationTest {
     fun `requires title, date, and time without inventing values`() {
         val errors = validateCalendarDraft(validDraft(title = null, startDate = null, startTime = null))
 
-        assertEquals(TITLE_REQUIRED, errors[CalendarField.Title])
-        assertEquals(START_DATE_REQUIRED, errors[CalendarField.StartDate])
-        assertEquals(START_TIME_REQUIRED, errors[CalendarField.StartTime])
+        assertEquals(FieldMessage.Key.TitleRequired, errors[CalendarField.Title])
+        assertEquals(FieldMessage.Key.StartDateRequired, errors[CalendarField.StartDate])
+        assertEquals(FieldMessage.Key.StartTimeRequired, errors[CalendarField.StartTime])
     }
 
     @Test
@@ -35,15 +35,15 @@ class CalendarDraftValidationTest {
             validDraft(startDate = "2026-02-30", timeZone = "Local time", reminder = 10_081),
         )
 
-        assertEquals(DATE_FORMAT, errors[CalendarField.StartDate])
-        assertEquals(TIMEZONE_INVALID, errors[CalendarField.TimeZone])
-        assertEquals(REMINDER_OUT_OF_RANGE, errors[CalendarField.ReminderMinutesBeforeStart])
+        assertEquals(FieldMessage.Key.DateFormat, errors[CalendarField.StartDate])
+        assertEquals(FieldMessage.Key.TimeZoneInvalid, errors[CalendarField.TimeZone])
+        assertEquals(FieldMessage.Key.ReminderOutOfRange, errors[CalendarField.ReminderMinutesBeforeStart])
     }
 
     @Test
     fun `rejects an end that does not follow the start`() {
         assertEquals(
-            END_BEFORE_START,
+            FieldMessage.Key.EndBeforeStart,
             validateCalendarDraft(validDraft(endTime = "09:00"))[CalendarField.EndTime],
         )
     }
@@ -51,7 +51,7 @@ class CalendarDraftValidationTest {
     @Test
     fun `rejects an end equal to the start`() {
         assertEquals(
-            END_BEFORE_START,
+            FieldMessage.Key.EndBeforeStart,
             validateCalendarDraft(validDraft(endTime = "09:30"))[CalendarField.EndTime],
         )
     }
@@ -62,7 +62,7 @@ class CalendarDraftValidationTest {
     fun `accepts a title at the limit and rejects one past it`() {
         assertNull(validateCalendarDraft(validDraft(title = "a".repeat(200)))[CalendarField.Title])
         assertEquals(
-            TITLE_TOO_LONG,
+            FieldMessage.Key.TitleTooLong,
             validateCalendarDraft(validDraft(title = "a".repeat(201)))[CalendarField.Title],
         )
     }
@@ -71,11 +71,11 @@ class CalendarDraftValidationTest {
     @Test
     fun `measures location and notes without trimming`() {
         assertEquals(
-            LOCATION_TOO_LONG,
+            FieldMessage.Key.LocationTooLong,
             validateCalendarDraft(validDraft(location = " ".repeat(501)))[CalendarField.Location],
         )
         assertEquals(
-            NOTES_TOO_LONG,
+            FieldMessage.Key.NotesTooLong,
             validateCalendarDraft(validDraft(notes = " ".repeat(5_001)))[CalendarField.Notes],
         )
     }
@@ -104,7 +104,7 @@ class CalendarDraftValidationTest {
             ),
         )
 
-        assertEquals(LOCAL_START_INVALID, errors[CalendarField.StartDate])
+        assertEquals(FieldMessage.Key.LocalStartInvalid, errors[CalendarField.StartDate])
     }
 
     @Test
@@ -119,7 +119,7 @@ class CalendarDraftValidationTest {
             ),
         )
 
-        assertEquals(LOCAL_END_INVALID, errors[CalendarField.EndDate])
+        assertEquals(FieldMessage.Key.LocalEndInvalid, errors[CalendarField.EndDate])
     }
 
     /** The repeated hour is accepted, because Luxon accepts it server-side. */
@@ -135,7 +135,7 @@ class CalendarDraftValidationTest {
             ),
         )
 
-        assertEquals(emptyMap<CalendarField, String>(), errors)
+        assertEquals(emptyMap<CalendarField, FieldMessage>(), errors)
     }
 
     /** A bad zone stops the comparison rather than producing a second, misleading error under it. */
@@ -143,7 +143,7 @@ class CalendarDraftValidationTest {
     fun `does not report an ordering problem when the zone itself is wrong`() {
         val errors = validateCalendarDraft(validDraft(timeZone = "Local time", endTime = "09:00"))
 
-        assertEquals(TIMEZONE_INVALID, errors[CalendarField.TimeZone])
+        assertEquals(FieldMessage.Key.TimeZoneInvalid, errors[CalendarField.TimeZone])
         assertNull(errors[CalendarField.EndTime])
     }
 

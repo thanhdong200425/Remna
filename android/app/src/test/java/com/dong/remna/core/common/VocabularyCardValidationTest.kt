@@ -3,7 +3,6 @@ package com.dong.remna.core.common
 import com.dong.remna.core.domain.vocabulary.VocabularyCard
 import com.dong.remna.core.domain.vocabulary.VocabularyField
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Port of `expo/src/lib/__tests__/vocabulary-card-validation-test.ts`. */
@@ -19,9 +18,9 @@ class VocabularyCardValidationTest {
             example = "Screens are ubiquitous now.",
         )
 
-        assertEquals(emptyMap<VocabularyField, String>(), validateVocabularyCard(complete))
+        assertEquals(emptyMap<VocabularyField, FieldMessage>(), validateVocabularyCard(complete))
         assertEquals(
-            emptyMap<VocabularyField, String>(),
+            emptyMap<VocabularyField, FieldMessage>(),
             validateVocabularyCard(
                 complete.copy(partOfSpeech = null, pronunciation = null, example = null),
             ),
@@ -35,8 +34,8 @@ class VocabularyCardValidationTest {
 
         assertEquals(
             mapOf(
-                VocabularyField.Term to "Term is required.",
-                VocabularyField.Definition to "Definition is required.",
+                VocabularyField.Term to FieldMessage.Key.TermRequired,
+                VocabularyField.Definition to FieldMessage.Key.DefinitionRequired,
             ),
             errors,
         )
@@ -54,15 +53,15 @@ class VocabularyCardValidationTest {
             ),
         )
 
-        mapOf(
-            VocabularyField.Term to "200",
-            VocabularyField.Definition to "1000",
-            VocabularyField.PartOfSpeech to "50",
-            VocabularyField.Pronunciation to "100",
-            VocabularyField.Example to "1000",
-        ).forEach { (field, limit) ->
-            val message = errors[field]
-            assertTrue("$field said: $message", message != null && message.contains(limit))
-        }
+        assertEquals(
+            mapOf(
+                VocabularyField.Term to FieldMessage.TooLong(200),
+                VocabularyField.Definition to FieldMessage.TooLong(1_000),
+                VocabularyField.PartOfSpeech to FieldMessage.TooLong(50),
+                VocabularyField.Pronunciation to FieldMessage.TooLong(100),
+                VocabularyField.Example to FieldMessage.TooLong(1_000),
+            ),
+            errors,
+        )
     }
 }

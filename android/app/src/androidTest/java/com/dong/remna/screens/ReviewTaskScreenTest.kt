@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.DpSize
 import com.dong.remna.core.common.CalendarLabels
+import com.dong.remna.core.common.FieldMessage
 import com.dong.remna.core.domain.reminder.ReminderCard
 import com.dong.remna.core.domain.reminder.ReminderDraft
 import com.dong.remna.core.domain.task.TaskCard
@@ -80,7 +81,7 @@ class ReviewTaskScreenTest {
     fun theFieldErrorAndTheNoticeShow() {
         setTask(
             loaded.copy(
-                errors = mapOf(TaskField.DueDate to "Add a due date for this time."),
+                errors = mapOf(TaskField.DueDate to FieldMessage.Key.DueDateForTime),
                 showInvalidNotice = true,
             ),
         )

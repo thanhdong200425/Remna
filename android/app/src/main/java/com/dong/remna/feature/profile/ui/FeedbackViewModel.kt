@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
-import com.dong.remna.core.domain.feedback.FEEDBACK_MESSAGE_FIELD
 import com.dong.remna.core.domain.feedback.FeedbackCategory
 import com.dong.remna.core.domain.feedback.FeedbackRepository
 import com.dong.remna.core.domain.feedback.MAX_FEEDBACK_CHARS
@@ -23,8 +22,11 @@ import javax.inject.Inject
 
 /** Why the message was not sent. The screen has one sentence for each. */
 sealed interface FeedbackError {
-    /** The server refused the message. [message] is its own sentence, written for users. */
-    data class Refused(val message: String) : FeedbackError
+    /**
+     * The server refused the message. The screen shows the sentence of `fieldErrors.message` or
+     * `fieldErrors.category`, or else the message for [api].
+     */
+    data class Refused(val api: DomainError.Api) : FeedbackError
 
     /** The user sent too many messages in the last 24 hours. */
     data object RateLimited : FeedbackError
@@ -93,7 +95,7 @@ private fun DomainError.toFeedbackError(): FeedbackError = when {
     isFeedbackRateLimited -> FeedbackError.RateLimited
 
     this is DomainError.Api && isInvalidFeedback ->
-        FeedbackError.Refused(fieldErrors[FEEDBACK_MESSAGE_FIELD] ?: fieldErrors["category"] ?: message)
+        FeedbackError.Refused(this)
 
     else -> FeedbackError.Failed
 }

@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.common.FieldMessage
 import com.dong.remna.core.common.validateReminderCard
 import com.dong.remna.core.domain.analysis.AnalysisFlowRepository
 import com.dong.remna.core.domain.analysis.DraftAnalysis
@@ -33,7 +34,7 @@ import kotlin.time.Instant
 data class ReviewReminderUiState(
     /** The draft as this screen has it: the chosen reminder, and the user's edits. */
     val draft: ReminderDraft? = null,
-    val errors: Map<ReminderField, String> = emptyMap(),
+    val errors: Map<ReminderField, FieldMessage> = emptyMap(),
     /** The date and time are before now. A warning, not an error: Save still works. */
     val isPast: Boolean = false,
     val saving: Boolean = false,

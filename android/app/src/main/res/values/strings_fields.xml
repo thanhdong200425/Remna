@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Messages under form fields, one per FieldMessage value in core/common/FieldMessage.kt.
+      The English text is the same as the server's fieldErrors for the same rule.
+    -->
+    <string name="field_error_title_required">Title is required.</string>
+    <string name="field_error_title_too_long">Use 200 characters or fewer.</string>
+    <string name="field_error_start_date_required">Start date is required.</string>
+    <string name="field_error_start_time_required">Start time is required.</string>
+    <string name="field_error_end_date_required">End date is required.</string>
+    <string name="field_error_end_time_required">End time is required.</string>
+    <string name="field_error_date_format">Use YYYY-MM-DD.</string>
+    <string name="field_error_time_format">Use 24-hour HH:mm.</string>
+    <string name="field_error_timezone_invalid">Enter a valid IANA timezone.</string>
+    <string name="field_error_location_too_long">Use 500 characters or fewer.</string>
+    <string name="field_error_notes_too_long">Use 5,000 characters or fewer.</string>
+    <string name="field_error_reminder_out_of_range">Enter 0 to 10,080 minutes.</string>
+    <string name="field_error_end_before_start">End must be after start.</string>
+    <string name="field_error_local_start_invalid">Enter a valid local start date and time.</string>
+    <string name="field_error_local_end_invalid">Enter a valid local end date and time.</string>
+    <string name="field_error_due_date_for_time">Add a due date for this time.</string>
+    <string name="field_error_date_required">Date is required.</string>
+    <string name="field_error_time_required">Time is required.</string>
+    <string name="field_error_term_required">Term is required.</string>
+    <string name="field_error_definition_required">Definition is required.</string>
+    <string name="field_error_text_or_link_required">Add text or a link.</string>
+    <string name="field_error_not_a_link">This is not a web link.</string>
+    <string name="field_error_name_or_address_required">Add a name or an address.</string>
+    <string name="field_error_name_required">Name is required.</string>
+    <string name="field_error_phone_or_email_required">Add a phone number or an email.</string>
+    <string name="field_error_not_a_phone">This is not a phone number.</string>
+    <string name="field_error_not_an_email">This is not an email address.</string>
+    <!-- %1$d is the limit, with no thousands separator, for example 1000. -->
+    <string name="field_error_too_long">Keep this under %1$d characters.</string>
+</resources>

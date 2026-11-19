@@ -41,6 +41,7 @@ import com.dong.remna.core.ui.DemoHeader
 import com.dong.remna.core.ui.DemoStep
 import com.dong.remna.core.ui.SampleActions
 import com.dong.remna.core.ui.domainErrorMessage
+import com.dong.remna.core.ui.text
 import com.dong.remna.feature.draft.ui.CandidateRow
 import com.dong.remna.feature.draft.ui.CandidateSheet
 import com.dong.remna.feature.draft.ui.DiscardDialog
@@ -145,19 +146,19 @@ internal fun ReviewContactScreen(
                         label = stringResource(R.string.contact_field_name),
                         value = card.name.orEmpty(),
                         onValueChange = { onCardChange(card.copy(name = it.ifEmpty { null })) },
-                        error = uiState.errors[ContactField.Name],
+                        error = uiState.errors[ContactField.Name]?.text(),
                     )
                     RemnaFormField(
                         label = stringResource(R.string.contact_field_company),
                         value = card.company.orEmpty(),
                         onValueChange = { onCardChange(card.copy(company = it.ifEmpty { null })) },
-                        error = uiState.errors[ContactField.Company],
+                        error = uiState.errors[ContactField.Company]?.text(),
                     )
                     RemnaFormField(
                         label = stringResource(R.string.contact_field_job_title),
                         value = card.jobTitle.orEmpty(),
                         onValueChange = { onCardChange(card.copy(jobTitle = it.ifEmpty { null })) },
-                        error = uiState.errors[ContactField.JobTitle],
+                        error = uiState.errors[ContactField.JobTitle]?.text(),
                     )
 
                     // One field for each value the draft has, and one empty field when it has
@@ -169,7 +170,7 @@ internal fun ReviewContactScreen(
                             label = stringResource(R.string.contact_field_phone),
                             value = phone,
                             onValueChange = { onCardChange(card.copy(phones = phones.with(index, it))) },
-                            error = uiState.errors[ContactField.Phone(index)],
+                            error = uiState.errors[ContactField.Phone(index)]?.text(),
                             keyboardType = KeyboardType.Phone,
                         )
                     }
@@ -179,7 +180,7 @@ internal fun ReviewContactScreen(
                             label = stringResource(R.string.contact_field_email),
                             value = email,
                             onValueChange = { onCardChange(card.copy(emails = emails.with(index, it))) },
-                            error = uiState.errors[ContactField.Email(index)],
+                            error = uiState.errors[ContactField.Email(index)]?.text(),
                             keyboardType = KeyboardType.Email,
                         )
                     }

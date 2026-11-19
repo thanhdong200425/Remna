@@ -144,22 +144,21 @@ class FeedbackViewModelTest {
     }
 
     @Test
-    fun `a message the server refuses shows the sentence of the server`() = runTest {
-        feedback.sendResult = AppResult.Failure(
-            DomainError.Api(
-                status = 400,
-                code = "INVALID_FEEDBACK",
-                message = "Check your message.",
-                fieldErrors = mapOf("message" to "Write 1 to 2,000 characters."),
-            ),
+    fun `a message the server refuses keeps the error of the server for the screen`() = runTest {
+        val refused = DomainError.Api(
+            status = 400,
+            code = "INVALID_FEEDBACK",
+            message = "Check your message.",
+            fieldErrors = mapOf("message" to "Write 1 to 2,000 characters."),
         )
+        feedback.sendResult = AppResult.Failure(refused)
         val viewModel = FeedbackViewModel(feedback)
         viewModel.onMessageChange("Hello")
 
         viewModel.send()
         advanceUntilIdle()
 
-        assertEquals(FeedbackError.Refused("Write 1 to 2,000 characters."), viewModel.uiState.value.error)
+        assertEquals(FeedbackError.Refused(refused), viewModel.uiState.value.error)
     }
 
     @Test

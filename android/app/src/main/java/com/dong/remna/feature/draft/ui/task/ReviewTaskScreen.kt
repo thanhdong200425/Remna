@@ -49,6 +49,7 @@ import com.dong.remna.core.ui.DemoHeader
 import com.dong.remna.core.ui.DemoStep
 import com.dong.remna.core.ui.SampleActions
 import com.dong.remna.core.ui.domainErrorMessage
+import com.dong.remna.core.ui.text
 import com.dong.remna.feature.draft.ui.CandidateRow
 import com.dong.remna.feature.draft.ui.CandidateSheet
 import com.dong.remna.feature.draft.ui.DiscardDialog
@@ -163,7 +164,7 @@ internal fun ReviewTaskScreen(
                         label = stringResource(R.string.task_field_title),
                         value = card.title.orEmpty(),
                         onValueChange = { onCardChange(card.copy(title = it.ifEmpty { null })) },
-                        error = uiState.errors[TaskField.Title],
+                        error = uiState.errors[TaskField.Title]?.text(),
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         RemnaDateTimeField(
@@ -171,7 +172,7 @@ internal fun ReviewTaskScreen(
                             mode = RemnaDateTimeMode.Date,
                             displayValue = CalendarLabels.date(card.dueDate),
                             onClick = { openPicker = TaskPicker.DueDate },
-                            error = uiState.errors[TaskField.DueDate],
+                            error = uiState.errors[TaskField.DueDate]?.text(),
                             modifier = Modifier.weight(1.4f),
                         )
                         RemnaDateTimeField(
@@ -179,7 +180,7 @@ internal fun ReviewTaskScreen(
                             mode = RemnaDateTimeMode.Time,
                             displayValue = CalendarLabels.time(card.dueTime),
                             onClick = { openPicker = TaskPicker.DueTime },
-                            error = uiState.errors[TaskField.DueTime],
+                            error = uiState.errors[TaskField.DueTime]?.text(),
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -194,7 +195,7 @@ internal fun ReviewTaskScreen(
                         label = stringResource(R.string.task_field_note),
                         value = card.note.orEmpty(),
                         onValueChange = { onCardChange(card.copy(note = it.ifEmpty { null })) },
-                        error = uiState.errors[TaskField.Note],
+                        error = uiState.errors[TaskField.Note]?.text(),
                         multiline = true,
                     )
                 }

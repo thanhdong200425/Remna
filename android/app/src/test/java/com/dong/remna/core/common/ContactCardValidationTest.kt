@@ -22,15 +22,15 @@ class ContactCardValidationTest {
 
     @Test
     fun `a contact with a name and one phone or one email is valid`() {
-        assertEquals(emptyMap<ContactField, String>(), validateContactCard(anna))
-        assertEquals(emptyMap<ContactField, String>(), validateContactCard(anna.copy(emails = emptyList())))
-        assertEquals(emptyMap<ContactField, String>(), validateContactCard(anna.copy(phones = emptyList())))
+        assertEquals(emptyMap<ContactField, FieldMessage>(), validateContactCard(anna))
+        assertEquals(emptyMap<ContactField, FieldMessage>(), validateContactCard(anna.copy(emails = emptyList())))
+        assertEquals(emptyMap<ContactField, FieldMessage>(), validateContactCard(anna.copy(phones = emptyList())))
     }
 
     @Test
     fun `a name is required`() {
         assertEquals(
-            mapOf(ContactField.Name to "Name is required."),
+            mapOf(ContactField.Name to FieldMessage.Key.NameRequired),
             validateContactCard(anna.copy(name = "  ")),
         )
     }
@@ -39,7 +39,7 @@ class ContactCardValidationTest {
     @Test
     fun `a contact with no phone and no email is told to add one`() {
         assertEquals(
-            mapOf(ContactField.Phone(0) to "Add a phone number or an email."),
+            mapOf(ContactField.Phone(0) to FieldMessage.Key.PhoneOrEmailRequired),
             validateContactCard(anna.copy(phones = listOf(" "), emails = emptyList())),
         )
     }
@@ -55,8 +55,8 @@ class ContactCardValidationTest {
 
         assertEquals(
             mapOf(
-                ContactField.Phone(1) to "This is not a phone number.",
-                ContactField.Email(0) to "This is not an email address.",
+                ContactField.Phone(1) to FieldMessage.Key.NotAPhone,
+                ContactField.Email(0) to FieldMessage.Key.NotAnEmail,
             ),
             errors,
         )
@@ -66,7 +66,7 @@ class ContactCardValidationTest {
     @Test
     fun `a wrong row and no valid value gives only the error of that row`() {
         assertEquals(
-            mapOf(ContactField.Phone(0) to "This is not a phone number."),
+            mapOf(ContactField.Phone(0) to FieldMessage.Key.NotAPhone),
             validateContactCard(anna.copy(phones = listOf("call me"), emails = emptyList())),
         )
     }
@@ -75,7 +75,7 @@ class ContactCardValidationTest {
     @Test
     fun `an empty row is not an error`() {
         assertEquals(
-            emptyMap<ContactField, String>(),
+            emptyMap<ContactField, FieldMessage>(),
             validateContactCard(anna.copy(phones = listOf("", "+84 90 555 0101"), emails = listOf(" "))),
         )
     }
@@ -94,11 +94,11 @@ class ContactCardValidationTest {
 
         assertEquals(
             mapOf(
-                ContactField.Name to "Keep this under 200 characters.",
-                ContactField.Company to "Keep this under 200 characters.",
-                ContactField.JobTitle to "Keep this under 200 characters.",
-                ContactField.Phone(0) to "Keep this under 40 characters.",
-                ContactField.Email(0) to "Keep this under 254 characters.",
+                ContactField.Name to FieldMessage.TooLong(200),
+                ContactField.Company to FieldMessage.TooLong(200),
+                ContactField.JobTitle to FieldMessage.TooLong(200),
+                ContactField.Phone(0) to FieldMessage.TooLong(40),
+                ContactField.Email(0) to FieldMessage.TooLong(254),
             ),
             errors,
         )

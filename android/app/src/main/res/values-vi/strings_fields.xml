@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="field_error_title_required">Cần có tiêu đề.</string>
+    <string name="field_error_title_too_long">Dùng tối đa 200 ký tự.</string>
+    <string name="field_error_start_date_required">Cần có ngày bắt đầu.</string>
+    <string name="field_error_start_time_required">Cần có giờ bắt đầu.</string>
+    <string name="field_error_end_date_required">Cần có ngày kết thúc.</string>
+    <string name="field_error_end_time_required">Cần có giờ kết thúc.</string>
+    <string name="field_error_date_format">Dùng định dạng YYYY-MM-DD.</string>
+    <string name="field_error_time_format">Dùng định dạng 24 giờ HH:mm.</string>
+    <string name="field_error_timezone_invalid">Nhập múi giờ IANA hợp lệ.</string>
+    <string name="field_error_location_too_long">Dùng tối đa 500 ký tự.</string>
+    <string name="field_error_notes_too_long">Dùng tối đa 5.000 ký tự.</string>
+    <string name="field_error_reminder_out_of_range">Nhập từ 0 đến 10.080 phút.</string>
+    <string name="field_error_end_before_start">Giờ kết thúc phải sau giờ bắt đầu.</string>
+    <string name="field_error_local_start_invalid">Nhập ngày và giờ bắt đầu có thật theo múi giờ này.</string>
+    <string name="field_error_local_end_invalid">Nhập ngày và giờ kết thúc có thật theo múi giờ này.</string>
+    <string name="field_error_due_date_for_time">Thêm ngày hạn cho giờ này.</string>
+    <string name="field_error_date_required">Cần có ngày.</string>
+    <string name="field_error_time_required">Cần có giờ.</string>
+    <string name="field_error_term_required">Cần có từ.</string>
+    <string name="field_error_definition_required">Cần có định nghĩa.</string>
+    <string name="field_error_text_or_link_required">Thêm nội dung hoặc một liên kết.</string>
+    <string name="field_error_not_a_link">Đây không phải là liên kết web.</string>
+    <string name="field_error_name_or_address_required">Thêm tên hoặc địa chỉ.</string>
+    <string name="field_error_name_required">Cần có tên.</string>
+    <string name="field_error_phone_or_email_required">Thêm số điện thoại hoặc email.</string>
+    <string name="field_error_not_a_phone">Đây không phải là số điện thoại.</string>
+    <string name="field_error_not_an_email">Đây không phải là địa chỉ email.</string>
+    <string name="field_error_too_long">Dùng ít hơn %1$d ký tự.</string>
+</resources>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="api_error_scan_limit">Bạn đã dùng hết lượt quét của tuần này.</string>
+    <string name="api_error_sample_limit">Bạn đã dùng hết lượt thử mẫu của tuần này. Hãy thử lại vào tuần sau.</string>
+    <string name="api_error_word_lookup_limit">Bạn đã dùng hết lượt tra từ của tuần này. Hãy thử lại vào tuần sau.</string>
+    <string name="api_error_analysis_timeout">Đọc screenshot mất quá nhiều thời gian. Hãy thử lại.</string>
+    <string name="api_error_analysis_timeout_word">Tra từ này mất quá nhiều thời gian. Hãy thử lại.</string>
+    <string name="api_error_analysis_unavailable">Hiện chưa đọc được screenshot. Hãy thử lại.</string>
+    <string name="api_error_analysis_unavailable_word">Hiện chưa tra từ được. Hãy thử lại.</string>
+    <string name="api_error_analysis_not_found">Không tìm thấy bản nháp, hoặc bản nháp đã hết hạn.</string>
+    <string name="api_error_unreadable_screenshot">Remnas không tìm thấy gì để lưu trong screenshot này.</string>
+    <string name="api_error_screenshot_too_large">Screenshot phải nhỏ hơn hoặc bằng 10 MB.</string>
+    <string name="api_error_screenshot_too_many_pixels">Screenshot phải nhỏ hơn hoặc bằng 25 megapixel.</string>
+    <string name="api_error_invalid_screenshot">File bạn tải lên không phải ảnh PNG, JPEG hoặc WebP đọc được.</string>
+    <string name="api_error_kind_not_found">Remnas không tìm thấy loại này trong screenshot.</string>
+    <string name="api_error_kind_switch_in_progress">Remnas vẫn đang đọc screenshot này. Hãy thử lại sau giây lát.</string>
+    <string name="api_error_term_not_definable">Remnas không giải nghĩa được từ này. Hãy kiểm tra chính tả rồi thử lại.</string>
+    <string name="api_error_invalid_term">Nhập một từ để tra.</string>
+    <string name="api_error_item_already_confirmed">Mục này đã được lưu. Hãy xóa mục đã lưu.</string>
+    <string name="api_error_weak_password">Hãy chọn mật khẩu khác.</string>
+    <string name="api_error_auth_unavailable">Hiện chưa đăng nhập được. Hãy thử lại sau.</string>
+</resources>
