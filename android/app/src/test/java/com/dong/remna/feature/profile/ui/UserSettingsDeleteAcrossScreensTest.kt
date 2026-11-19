@@ -3,6 +3,7 @@ package com.dong.remna.feature.profile.ui
 import androidx.lifecycle.viewModelScope
 import com.dong.remna.core.data.auth.DefaultAuthRepository
 import com.dong.remna.core.domain.auth.AuthNotice
+import com.dong.remna.core.testing.FakeAppLanguageRepository
 import com.dong.remna.core.testing.FakeAuthApi
 import com.dong.remna.core.testing.FakeAuthSessionStore
 import com.dong.remna.core.testing.FakeConnectivityChecker
@@ -54,6 +55,7 @@ class UserSettingsDeleteAcrossScreensTest {
         passwords = FakeSignUpPasswordStore(),
         passwordSaver = FakePasswordSaver(),
         connectivity = FakeConnectivityChecker(),
+        languages = FakeAppLanguageRepository(),
         ioDispatcher = StandardTestDispatcher(testScheduler),
     ).also { it.logIn("an@example.com", "secret") }
 

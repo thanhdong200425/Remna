@@ -12,10 +12,13 @@ import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.Dispatcher
 import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.common.RemnaDispatcher
+import com.dong.remna.core.common.SampleChat
 import com.dong.remna.core.common.SampleContent
 import com.dong.remna.core.domain.analysis.SampleKind
 import com.dong.remna.core.domain.analysis.ScreenshotMimeType
 import com.dong.remna.core.domain.analysis.ScreenshotSource
+import com.dong.remna.core.domain.language.AppLanguage
+import com.dong.remna.core.domain.language.AppLanguageRepository
 import com.dong.remna.core.domain.onboarding.SampleScreenshots
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -36,6 +39,10 @@ import javax.inject.Singleton
  *
  * The file is a source, like a Share Sheet `content://`: intake copies it into its own cache
  * folder, so this file can be overwritten by the next sample without touching a flow.
+ *
+ * When the app is Vietnamese, the event sample is a Vietnamese chat ([SampleChat]) and not the
+ * English poster. The file name carries the language, so a change of language never reuses the
+ * picture of the other one.
  */
 @Singleton
 class AndroidSampleScreenshots
@@ -43,18 +50,27 @@ class AndroidSampleScreenshots
 constructor(
     @param:ApplicationContext private val context: Context,
     private val clock: Clock,
+    private val languages: AppLanguageRepository,
     @param:Dispatcher(RemnaDispatcher.IO) private val ioDispatcher: CoroutineDispatcher,
 ) : SampleScreenshots {
 
     override suspend fun create(kind: SampleKind): AppResult<ScreenshotSource> = withContext(ioDispatcher) {
         try {
+            // Read once, so the picture and the file name always agree.
+            val language = languages.current()
             val bitmap = createBitmap(WIDTH, HEIGHT)
             val canvas = Canvas(bitmap)
             when (kind) {
-                SampleKind.Event -> drawEventPoster(canvas, LocalDate.now(clock))
+                SampleKind.Event -> if (language == AppLanguage.Vietnamese) {
+                    drawChat(canvas, LocalDate.now(clock))
+                } else {
+                    drawEventPoster(canvas, LocalDate.now(clock))
+                }
+
                 SampleKind.Word -> drawArticle(canvas)
             }
-            val file = File(File(context.cacheDir, SAMPLE_DIRECTORY).apply { mkdirs() }, "${kind.name.lowercase()}.png")
+            val directory = File(context.cacheDir, SAMPLE_DIRECTORY).apply { mkdirs() }
+            val file = File(directory, "${kind.name.lowercase()}-${language.tag}.png")
             file.outputStream().use { output -> bitmap.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, output) }
             bitmap.recycle()
             AppResult.Success(
@@ -105,6 +121,76 @@ constructor(
 
         val footer = paint(size = 42f, color = POSTER_ACCENT, bold = true)
         canvas.drawText(SampleContent.EVENT_FOOTER, left, 1720f, footer.fitting(SampleContent.EVENT_FOOTER, maxWidth))
+    }
+
+    /**
+     * A light chat screen in Vietnamese, like a screenshot of a chat with a friend: a plain header
+     * with the contact, four messages, and an empty input bar.
+     *
+     * It uses the colors of the app and copies no real chat app. The friend's messages are white
+     * on the left, the user's own messages are cobalt on the right.
+     */
+    private fun drawChat(canvas: Canvas, today: LocalDate) {
+        canvas.drawColor(CHAT_BACKGROUND)
+        val left = MARGIN.toFloat()
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        // The header: the plain title, then the contact with a round letter.
+        canvas.drawRect(0f, 0f, WIDTH.toFloat(), CHAT_HEADER_BOTTOM, fill.apply { color = ARTICLE_BACKGROUND })
+        val title = paint(size = 38f, color = ARTICLE_MUTED, bold = true)
+        canvas.drawText(SampleChat.TITLE, left, 150f, title)
+        canvas.drawCircle(left + 56f, 250f, 56f, fill.apply { color = POSTER_SHAPE })
+        val letter = paint(size = 56f, color = POSTER_TEXT, bold = true).apply { textAlign = Paint.Align.CENTER }
+        canvas.drawText(SampleChat.CONTACT.take(1), left + 56f, 270f, letter)
+        canvas.drawText(SampleChat.CONTACT, left + 140f, 272f, paint(size = 58f, color = ARTICLE_HEADING, bold = true))
+        canvas.drawRect(
+            0f,
+            CHAT_HEADER_BOTTOM - 2f,
+            WIDTH.toFloat(),
+            CHAT_HEADER_BOTTOM,
+            fill.apply {
+                color = CHAT_LINE
+            },
+        )
+
+        val day = paint(size = 36f, color = ARTICLE_MUTED, bold = true).apply { textAlign = Paint.Align.CENTER }
+        canvas.drawText(SampleChat.DAY_LABEL, WIDTH / 2f, CHAT_HEADER_BOTTOM + 110f, day)
+
+        var top = CHAT_HEADER_BOTTOM + 180f
+        SampleChat.messages(today).forEach { bubble ->
+            top = drawBubble(canvas, bubble, top) + BUBBLE_GAP
+        }
+
+        // The input bar, empty, at the bottom.
+        canvas.drawRect(0f, HEIGHT - 200f, WIDTH.toFloat(), HEIGHT.toFloat(), fill.apply { color = ARTICLE_BACKGROUND })
+        canvas.drawRoundRect(
+            RectF(left - 40f, HEIGHT - 160f, WIDTH - left + 40f, HEIGHT - 60f),
+            50f,
+            50f,
+            fill.apply { color = CHAT_BACKGROUND },
+        )
+        canvas.drawText(SampleChat.INPUT_HINT, left + 10f, HEIGHT - 95f, paint(size = 42f, color = ARTICLE_MUTED))
+    }
+
+    /** Draws one message from [top] and returns the bottom of its bubble. */
+    private fun drawBubble(canvas: Canvas, bubble: SampleChat.Bubble, top: Float): Float {
+        val text = paint(size = 50f, color = if (bubble.fromMe) POSTER_TEXT else ARTICLE_HEADING)
+        val lines = wrap(bubble.text, text, BUBBLE_MAX_TEXT_WIDTH)
+        val textWidth = lines.maxOf { text.measureText(it) }
+        val width = textWidth + 2 * BUBBLE_PADDING_X
+        val height = lines.size * BUBBLE_LINE_HEIGHT + 2 * BUBBLE_PADDING_Y - (BUBBLE_LINE_HEIGHT - 50f)
+        val bubbleLeft = if (bubble.fromMe) WIDTH - CHAT_SIDE - width else CHAT_SIDE
+        val rect = RectF(bubbleLeft, top, bubbleLeft + width, top + height)
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (bubble.fromMe) POSTER_SHAPE else ARTICLE_BACKGROUND
+        }
+        canvas.drawRoundRect(rect, BUBBLE_RADIUS, BUBBLE_RADIUS, fill)
+        lines.forEachIndexed { index, line ->
+            // 50 px text: the baseline is about 40 px under the top of the line.
+            val baseline = top + BUBBLE_PADDING_Y + 40f + index * BUBBLE_LINE_HEIGHT
+            canvas.drawText(line, bubbleLeft + BUBBLE_PADDING_X, baseline, text)
+        }
+        return rect.bottom
     }
 
     /** A light article page with one word highlighted, like a screenshot from a reading app. */
@@ -159,7 +245,7 @@ constructor(
         }
     }
 
-    /** Greedy word wrap. Enough for the fixed English text drawn here. */
+    /** Greedy word wrap. Enough for the fixed text drawn here: Vietnamese also puts spaces between words. */
     private fun wrap(text: String, paint: Paint, maxWidth: Float): List<String> {
         val lines = mutableListOf<String>()
         var current = ""
@@ -210,5 +296,18 @@ constructor(
         const val ARTICLE_BODY = 0xFF384152.toInt()
         const val ARTICLE_MUTED = 0xFF5A6474.toInt()
         const val ARTICLE_HIGHLIGHT = 0xFFFFF0C2.toInt()
+
+        // The chat uses RemnaColors.Background and Divider, with the cobalt of the poster and the
+        // white, heading and muted colors of the article.
+        const val CHAT_BACKGROUND = 0xFFF3F5F8.toInt()
+        const val CHAT_LINE = 0xFFEAEEF3.toInt()
+        const val CHAT_HEADER_BOTTOM = 340f
+        const val CHAT_SIDE = 64f
+        const val BUBBLE_MAX_TEXT_WIDTH = 640f
+        const val BUBBLE_PADDING_X = 40f
+        const val BUBBLE_PADDING_Y = 30f
+        const val BUBBLE_LINE_HEIGHT = 68f
+        const val BUBBLE_RADIUS = 44f
+        const val BUBBLE_GAP = 36f
     }
 }

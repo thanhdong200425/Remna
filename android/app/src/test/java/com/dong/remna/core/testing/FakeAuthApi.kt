@@ -12,6 +12,7 @@ import com.dong.remna.core.data.auth.PasswordBody
 import com.dong.remna.core.data.auth.PasswordResetBody
 import com.dong.remna.core.data.auth.RefreshBody
 import com.dong.remna.core.data.auth.SessionDto
+import com.dong.remna.core.data.auth.SignUpBody
 import com.dong.remna.core.data.auth.UpdateProfileBody
 import com.dong.remna.core.domain.auth.AuthErrorCodes
 import kotlinx.coroutines.CompletableDeferred
@@ -61,13 +62,20 @@ class FakeAuthApi : AuthApi {
     /** The refresh token of every `POST /auth/logout`. */
     val loggedOutTokens = mutableListOf<String>()
 
+    /** The body of every `POST /auth/signup`. */
+    val signUpBodies = mutableListOf<SignUpBody>()
+
+    /** The body of every `POST /auth/code`. */
+    val codeRequests = mutableListOf<CodeRequestBody>()
+
     override suspend fun checkEmail(deviceId: String, body: EmailBody): EmailCheckDto {
         deviceIds += deviceId
         return EmailCheckDto(next)
     }
 
-    override suspend fun signUp(deviceId: String, body: PasswordBody): CodeSentDto {
+    override suspend fun signUp(deviceId: String, body: SignUpBody): CodeSentDto {
         deviceIds += deviceId
+        signUpBodies += body
         return CodeSentDto(resendAfterSeconds)
     }
 
@@ -77,6 +85,7 @@ class FakeAuthApi : AuthApi {
 
     override suspend fun requestCode(deviceId: String, body: CodeRequestBody): CodeSentDto {
         deviceIds += deviceId
+        codeRequests += body
         return CodeSentDto(resendAfterSeconds)
     }
 

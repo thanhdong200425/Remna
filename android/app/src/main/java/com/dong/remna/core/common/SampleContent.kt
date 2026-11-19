@@ -10,6 +10,9 @@ import java.util.Locale
  *
  * All of it is made up. The event matches the landing page demo (`landing/src/landing-copy.ts`), so
  * the app and the marketing page show the same example.
+ *
+ * When the app is Vietnamese, the event sample is the chat in [SampleChat] instead of the poster.
+ * The word sample stays this English article: the AI writes the definition in Vietnamese.
  */
 object SampleContent {
     const val EVENT_EYEBROW = "YOU'RE INVITED"
@@ -31,7 +34,7 @@ object SampleContent {
     /** The word the article highlights, as a reader would before taking the screenshot. */
     const val ARTICLE_HIGHLIGHT = "skepticism"
 
-    /** Always English: the poster is part of the image, and Remna is English-first. */
+    /** The poster is always English. The Vietnamese event sample is [SampleChat]. */
     private val EVENT_DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.US)
 
     /**
@@ -51,4 +54,36 @@ object SampleContent {
     fun eventDateLabel(today: LocalDate): String = EVENT_DATE_FORMAT.format(eventDate(today))
 
     private const val MIN_DAYS_AHEAD = 6L
+}
+
+/**
+ * The text of the Vietnamese event sample: a chat screenshot where a friend sets a coffee date.
+ *
+ * All of it is made up: the title, the contact, the café and the street. The screen copies no real
+ * chat app. The date is the same Saturday as the English poster ([SampleContent.eventDate]).
+ */
+object SampleChat {
+    /** A plain title, not the name of a real app. */
+    const val TITLE = "Tin nhắn"
+    const val CONTACT = "Linh"
+    const val DAY_LABEL = "Hôm nay"
+    const val INPUT_HINT = "Nhập tin nhắn"
+    const val PLACE = "Quán Mây, 12 Hoa Sữa"
+
+    /** One message. [fromMe] is the user's own message, on the right. */
+    data class Bubble(val fromMe: Boolean, val text: String)
+
+    /** "Thứ Bảy, 3/10". The event is always on a Saturday. */
+    fun eventDateLabel(today: LocalDate): String = "Thứ Bảy, " + DAY_MONTH_FORMAT.format(SampleContent.eventDate(today))
+
+    /** The messages, from top to bottom. */
+    fun messages(today: LocalDate): List<Bubble> = listOf(
+        Bubble(fromMe = false, text = "${eventDateLabel(today)} bạn rảnh không? Đi cà phê với mình nha!"),
+        Bubble(fromMe = true, text = "Rảnh nè. Mấy giờ vậy?"),
+        Bubble(fromMe = false, text = "3 giờ chiều nhé, ở $PLACE."),
+        Bubble(fromMe = true, text = "Ok, hẹn gặp bạn ở đó!"),
+    )
+
+    /** Day and month with no leading zero, as Vietnamese people write them: "3/10". */
+    private val DAY_MONTH_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("d/M", Locale.ROOT)
 }
