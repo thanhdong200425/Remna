@@ -33,6 +33,15 @@ class FirebaseAnalyticsTracker @Inject constructor(@param:ApplicationContext pri
         val parameters = Bundle().apply { event.parameters.forEach { (key, value) -> putString(key, value) } }
         sdk.logEvent(event.name, parameters)
     }
+
+    override fun setAppLanguage(tag: String) {
+        firebase?.setUserProperty(APP_LANGUAGE_PROPERTY, tag)
+    }
+
+    private companion object {
+        /** A user-scoped custom dimension in GA4. See docs/firebase-analytics.md. */
+        const val APP_LANGUAGE_PROPERTY = "app_language"
+    }
 }
 
 @Module

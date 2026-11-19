@@ -4,6 +4,12 @@ package com.dong.remna.core.domain.analytics
 fun interface AnalyticsTracker {
     fun log(event: AnalyticsEvent)
 
+    /**
+     * The user property `app_language`: `"en"` or `"vi"` (an [com.dong.remna.core.domain.language.AppLanguage]
+     * tag), never anything else. It lets reports compare Vietnamese and English users.
+     */
+    fun setAppLanguage(tag: String) {}
+
     companion object {
         val None = AnalyticsTracker { }
     }

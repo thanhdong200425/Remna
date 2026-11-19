@@ -3,10 +3,10 @@ package com.dong.remna
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.tween
@@ -23,6 +23,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dong.remna.core.data.billing.CurrentActivity
 import com.dong.remna.core.designsystem.theme.RemnaTheme
 import com.dong.remna.core.domain.analysis.ScreenshotSource
+import com.dong.remna.core.domain.analytics.AnalyticsTracker
+import com.dong.remna.core.domain.language.AppLanguageRepository
 import com.dong.remna.feature.intake.sharedScreenshot
 import com.dong.remna.feature.splash.showsSplashOnStart
 import com.dong.remna.feature.splash.ui.SplashScreen
@@ -38,9 +40,14 @@ import javax.inject.Inject
  * It is `singleTop` in the manifest: the Share Sheet is the primary trigger, so a share arriving
  * while Remna is already running has to come through [onNewIntent] rather than stacking a second
  * copy of the app on top of the first.
+ *
+ * An [AppCompatActivity], not a plain ComponentActivity: AppCompat applies the language chosen in
+ * the app (AppCompatDelegate.setApplicationLocales) on Android 12 and older only for an
+ * AppCompatActivity. A language change recreates this Activity. [pendingShares] and the
+ * `savedInstanceState == null` checks below already handle a recreation.
  */
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
 
     /**
      * Shares waiting to be handled by the composition.
@@ -56,12 +63,21 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var currentActivity: CurrentActivity
 
+    @Inject
+    lateinit var appLanguage: AppLanguageRepository
+
+    @Inject
+    lateinit var analytics: AnalyticsTracker
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // The manifest starts the window with Theme.Remna.Starting, which is cobalt. That theme is
         // only for the time before the first frame, so the normal theme is set before anything
         // reads it.
         setTheme(R.style.Theme_Remna)
         super.onCreate(savedInstanceState)
+        // After super.onCreate: on Android 12 and older AppCompat reads the saved language there.
+        // Also after each language change, because that recreates this Activity.
+        reportAppLanguage()
         // Resolved per source set, not at runtime: the debug twin asks for ACCESS_LOCAL_NETWORK so
         // the LAN development backend is reachable, the release twin does nothing. See
         // src/debug/java/com/dong/remna/LocalNetworkAccess.kt.
@@ -105,6 +121,15 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    private fun reportAppLanguage() {
+        val tag = appLanguage.current().tag
+        try {
+            analytics.setAppLanguage(tag)
+        } catch (_: Exception) {
+            // Analytics must never change the result of a product action. See track().
         }
     }
 
