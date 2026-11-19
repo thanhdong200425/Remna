@@ -16,7 +16,10 @@ import com.dong.remna.core.domain.language.AppLanguage
  */
 @Composable
 @ReadOnlyComposable
-fun currentAppLanguage(): AppLanguage = AppLanguage.fromLanguageCode(LocalConfiguration.current.locales[0]?.language)
+fun currentAppLanguage(): AppLanguage {
+    val locales = LocalConfiguration.current.locales
+    return AppLanguage.firstSupported((0 until locales.size()).map { locales[it]?.language })
+}
 
 /** "English" or "Tiếng Việt": each name in its own language, whatever the app language is. */
 @Composable

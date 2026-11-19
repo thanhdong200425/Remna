@@ -25,8 +25,8 @@ class AppCompatLanguageRepository @Inject constructor(private val analytics: Ana
 
     override fun current(): AppLanguage {
         val chosen = AppCompatDelegate.getApplicationLocales()
-        val locale = if (chosen.isEmpty) LocaleListCompat.getAdjustedDefault()[0] else chosen[0]
-        return AppLanguage.fromLanguageCode(locale?.language)
+        val locales = if (chosen.isEmpty) LocaleListCompat.getAdjustedDefault() else chosen
+        return AppLanguage.firstSupported((0 until locales.size()).map { locales[it]?.language })
     }
 
     override fun set(language: AppLanguage) {

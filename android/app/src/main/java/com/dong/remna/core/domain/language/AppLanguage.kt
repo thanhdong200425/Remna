@@ -14,6 +14,16 @@ enum class AppLanguage(val tag: String) {
     companion object {
         /** Vietnamese for a `vi` language, English for every other one. */
         fun fromLanguageCode(code: String?): AppLanguage = if (code == "vi") Vietnamese else English
+
+        /**
+         * The first language in [codes] that the app has, in the order of the list. English when
+         * none of them is supported.
+         *
+         * Android picks string resources the same way: with the device list `[fr, vi]` it shows
+         * the `values-vi` strings, so the app must say Vietnamese too, not English.
+         */
+        fun firstSupported(codes: List<String?>): AppLanguage =
+            codes.firstNotNullOfOrNull { code -> entries.firstOrNull { it.tag == code } } ?: English
     }
 }
 
