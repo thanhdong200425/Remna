@@ -6,8 +6,11 @@ import com.dong.remna.core.domain.analytics.AnalyticsEvent
 import com.dong.remna.core.domain.analytics.AnalyticsTracker
 import com.dong.remna.core.domain.auth.AuthErrorCodes
 import com.dong.remna.core.domain.auth.AuthNotice
+import com.dong.remna.core.domain.auth.CodePurpose
 import com.dong.remna.core.domain.auth.SessionRestoration
 import com.dong.remna.core.domain.auth.StoredAuthSession
+import com.dong.remna.core.domain.language.AppLanguage
+import com.dong.remna.core.testing.FakeAppLanguageRepository
 import com.dong.remna.core.testing.FakeAuthApi
 import com.dong.remna.core.testing.FakeAuthSessionStore
 import com.dong.remna.core.testing.FakeConnectivityChecker
@@ -41,6 +44,7 @@ class DefaultAuthRepositoryTest {
     private val api = FakeAuthApi()
     private val sessions = FakeAuthSessionStore()
     private val passwords = FakePasswordSaver()
+    private val languages = FakeAppLanguageRepository()
     private val deviceId = "11111111-1111-4111-8111-111111111111"
 
     private fun TestScope.repository() = DefaultAuthRepository(
@@ -51,10 +55,43 @@ class DefaultAuthRepositoryTest {
         passwords = FakeSignUpPasswordStore(),
         passwordSaver = passwords,
         connectivity = FakeConnectivityChecker(),
+        languages = languages,
         ioDispatcher = StandardTestDispatcher(testScheduler),
     )
 
     private suspend fun TestScope.signedInRepository() = repository().also { it.logIn("an@example.com", "secret") }
+
+    /** The server writes the email with the code in this language. */
+    @Test
+    fun `sign up and the code request send the app language`() = runTest {
+        val repository = repository()
+
+        repository.signUp("An@Example.com", "secret")
+        languages.language = AppLanguage.Vietnamese
+        repository.requestCode("an@example.com", CodePurpose.Login)
+        repository.signUp("an@example.com", "secret")
+
+        assertEquals(
+            listOf(SignUpBody("an@example.com", "secret", "en"), SignUpBody("an@example.com", "secret", "vi")),
+            api.signUpBodies,
+        )
+        assertEquals(listOf(CodeRequestBody("an@example.com", "login", "vi")), api.codeRequests)
+    }
+
+    /** The bodies as JSON, with the key the backend reads. */
+    @Test
+    fun `the language key is in the JSON of both bodies`() {
+        val json = Json { explicitNulls = true }
+
+        assertEquals(
+            """{"email":"an@example.com","password":"secret","language":"vi"}""",
+            json.encodeToString(SignUpBody.serializer(), SignUpBody("an@example.com", "secret", "vi")),
+        )
+        assertEquals(
+            """{"email":"an@example.com","purpose":"login","language":"en"}""",
+            json.encodeToString(CodeRequestBody.serializer(), CodeRequestBody("an@example.com", "login", "en")),
+        )
+    }
 
     @Test
     fun `auth analytics distinguishes signup from login and ignores refresh and password reset`() = runTest {

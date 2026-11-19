@@ -75,7 +75,10 @@ data class SwitchKindDto(val kind: String, val context: AnalysisContextDto)
 
 /**
  * The `context` part every analyze request carries, as `analysis.schemas.ts` requires it:
- * an ISO-8601 instant, an IANA zone, and a BCP-47 locale.
+ * an ISO-8601 instant, an IANA zone, a BCP-47 locale, and the app language.
+ *
+ * [language] is `"en"` or `"vi"`, always sent. A server without the field drops it, and a server
+ * with it reads a missing key as `"en"`, so an older app still works.
  *
  * [sample] is true for an onboarding sample, which costs no scan. The server cannot know a sample
  * from its bytes, because the app draws the samples at run time. The field is in the JSON only
@@ -87,5 +90,6 @@ data class AnalysisContextDto(
     @SerialName("now") val now: String,
     @SerialName("timeZone") val timeZone: String,
     @SerialName("locale") val locale: String,
+    @SerialName("language") val language: String,
     @SerialName("sample") val sample: Boolean = false,
 )

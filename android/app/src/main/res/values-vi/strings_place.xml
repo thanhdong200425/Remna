@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The place kind. -->
+    <string name="kind_place">Địa điểm</string>
+
+    <string name="switch_kind_title_place">Đang tìm địa điểm</string>
+    <string name="switch_kind_not_found_place">Không có địa điểm trong screenshot này. Thử ảnh khác nhé?</string>
+
+    <!-- The review screen. -->
+    <string name="place_title">Xem lại địa điểm</string>
+    <string name="place_field_name">Tên</string>
+    <string name="place_field_address">Địa chỉ</string>
+    <string name="place_field_note">Ghi chú</string>
+    <string name="place_invalid">Thêm tên hoặc địa chỉ trước.</string>
+    <string name="place_choose_different">Chọn địa điểm khác</string>
+    <string name="place_choose_title">Địa điểm trong screenshot này</string>
+    <string name="place_save">Lưu địa điểm</string>
+
+    <!-- The library. -->
+    <string name="library_filter_places">Địa điểm</string>
+    <string name="library_no_places">Chưa lưu địa điểm nào.</string>
+
+    <!-- The screen of a saved place. -->
+    <string name="item_place_title">Địa điểm đã lưu</string>
+    <string name="item_place_loading">Đang tải địa điểm…</string>
+    <string name="item_place_screenshot_label">Screenshot gốc của địa điểm</string>
+    <string name="item_open_in_maps">Mở trong Bản đồ</string>
+    <string name="item_delete_place">Xóa địa điểm và screenshot</string>
+    <string name="item_delete_place_title">Xóa địa điểm?</string>
+    <string name="item_delete_place_body">Remnas sẽ xóa địa điểm đã lưu và screenshot của địa điểm đó.</string>
+</resources>

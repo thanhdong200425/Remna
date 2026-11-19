@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The row on the word review screen. -->
+    <string name="anki_option_label">Lưu cả vào Anki</string>
+    <string name="anki_deck_line">Bộ thẻ: %1$s</string>
+    <string name="anki_deck_change">Đổi</string>
+    <string name="anki_deck_sheet_title">Chọn bộ thẻ</string>
+
+    <!-- The action on the screen of a saved word. -->
+    <string name="anki_send">Gửi sang Anki</string>
+    <string name="anki_sent">Đã có trong Anki</string>
+
+    <string name="anki_not_installed_title">Chưa cài AnkiDroid</string>
+    <string name="anki_not_installed_body">Remnas gửi từ vựng sang AnkiDroid, app Anki cho Android. Hãy cài app, rồi quay lại.</string>
+    <string name="anki_get">Tải AnkiDroid</string>
+    <string name="anki_not_now">Để sau</string>
+
+    <string name="anki_api_off">AnkiDroid không nhận thẻ từ app khác. Trong cài đặt của AnkiDroid, hãy bật AnkiDroid API.</string>
+
+    <string name="anki_permission_refused">Remnas cần bạn cho phép để thêm thẻ vào AnkiDroid.</string>
+    <string name="anki_permission_blocked">Quyền truy cập AnkiDroid của Remnas đang tắt. Bật trong Cài đặt.</string>
+    <string name="anki_open_settings">Mở Cài đặt</string>
+
+    <!-- Failures. -->
+    <string name="error_anki_unavailable">AnkiDroid chưa sẵn sàng. Kiểm tra app đã được cài và Remnas được phép dùng app.</string>
+    <string name="error_anki_deck_missing">Bộ thẻ đó không còn trong AnkiDroid. Hãy chọn bộ thẻ khác.</string>
+    <string name="error_anki_write_failed">AnkiDroid không phản hồi. Mở AnkiDroid một lần, rồi thử lại.</string>
+    <string name="anki_link_not_saved">Thẻ đã có trong Anki, nhưng Remnas chưa lưu được trạng thái đó. Kiểm tra kết nối, rồi gửi lại từ này.</string>
+</resources>

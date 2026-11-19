@@ -20,11 +20,15 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -35,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -43,13 +48,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.dong.remna.R
 import com.dong.remna.core.designsystem.theme.RemnaControlHeight
 import com.dong.remna.core.designsystem.theme.RemnaRadii
 import com.dong.remna.core.designsystem.theme.RemnaTextStyles
 import com.dong.remna.core.designsystem.theme.RemnaTheme
+import com.dong.remna.core.domain.language.AppLanguage
 import com.dong.remna.core.ui.DarkSystemBars
 import com.dong.remna.core.ui.KindSticker
+import com.dong.remna.core.ui.appLanguageName
+import com.dong.remna.core.ui.currentAppLanguage
 import kotlinx.coroutines.launch
 
 /**
@@ -85,11 +94,30 @@ private enum class IntroPage(@StringRes val title: Int, @StringRes val body: Int
  * The user moves with the button or with a swipe. System Back opens the page before, and leaves
  * the app on the first page.
  *
+ * The first page also has the language button, at the top left (2026-11-19). A new user can pick
+ * English or Tiếng Việt before reading the rest. A pick recreates the Activity, and the intro
+ * opens again on its first page in the new language.
+ *
  * @param onDone Get started on the last page, or Skip on any page. The caller records that the
  *   intro was seen, and Sign in opens.
  */
 @Composable
-fun IntroScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
+fun IntroScreen(onDone: () -> Unit, modifier: Modifier = Modifier, viewModel: IntroViewModel = hiltViewModel()) {
+    IntroContent(onDone = onDone, onPickLanguage = viewModel::pickLanguage, modifier = modifier)
+}
+
+/**
+ * The intro without its ViewModel, so a test and a preview can show it.
+ *
+ * @param language the language of the button. The default reads the configuration.
+ */
+@Composable
+internal fun IntroContent(
+    onDone: () -> Unit,
+    onPickLanguage: (AppLanguage) -> Unit,
+    modifier: Modifier = Modifier,
+    language: AppLanguage = currentAppLanguage(),
+) {
     val pages = IntroPage.entries
     val pagerState = rememberPagerState { pages.size }
     val scope = rememberCoroutineScope()
@@ -135,6 +163,43 @@ fun IntroScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
                 .clickable(role = Role.Button, onClick = onDone)
                 .padding(horizontal = 14.dp, vertical = 13.dp),
         )
+
+        // Same level and style as Skip. The art starts 44 dp lower, so the button never covers it.
+        if (pagerState.currentPage == 0) {
+            LanguageButton(
+                current = language,
+                onPick = onPickLanguage,
+                modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 8.dp),
+            )
+        }
+    }
+}
+
+/** The name of the current language. A tap opens a menu with both languages. */
+@Composable
+private fun LanguageButton(current: AppLanguage, onPick: (AppLanguage) -> Unit, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Text(
+            text = appLanguageName(current),
+            style = RemnaTextStyles.TextButtonLabel,
+            color = Color.White,
+            modifier = Modifier
+                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.language_change)) { open = true }
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            AppLanguage.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(text = appLanguageName(option), style = RemnaTextStyles.FieldValue) },
+                    onClick = {
+                        open = false
+                        onPick(option)
+                    },
+                    modifier = Modifier.semantics { selected = option == current },
+                )
+            }
+        }
     }
 }
 
@@ -229,11 +294,11 @@ private const val PRESSED_ALPHA = 0.85f
 @Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun IntroScreenPreview() {
-    RemnaTheme { IntroScreen(onDone = {}) }
+    RemnaTheme { IntroContent(onDone = {}, onPickLanguage = {}) }
 }
 
 @Preview(widthDp = 320, heightDp = 568, fontScale = 1.3f)
 @Composable
 private fun IntroScreenCompactPreview() {
-    RemnaTheme { IntroScreen(onDone = {}) }
+    RemnaTheme { IntroContent(onDone = {}, onPickLanguage = {}, language = AppLanguage.Vietnamese) }
 }

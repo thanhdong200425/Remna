@@ -10,9 +10,12 @@ import kotlinx.serialization.Serializable
  * **The request bodies carry no defaults**, for the reason written out in [ReservationDraftDto]:
  * `vocabularyItemInputSchema` declares every key `.nullable()` rather than `.optional()`, so a
  * missing key is a 422 and not a default.
+ *
+ * In the selection body, [SelectTermDto.language] is the app language, `"en"` or `"vi"`. The AI
+ * writes the definition in it.
  */
 @Serializable
-data class SelectTermDto(val term: String)
+data class SelectTermDto(val term: String, val language: String)
 
 /** The reviewed card, which is the whole finalize body. `sourceSentence` is not sent: the server
  * copies it from the draft it stored. */

@@ -331,7 +331,9 @@ constructor(
             ?: return AppResult.Failure(DomainError.Unknown(IllegalStateException("No vocabulary draft.")))
 
         val response = withContext(ioDispatcher) {
-            apiCall(connectivity) { api.selectTerm(analysis.analysisId, SelectTermDto(term)) }
+            apiCall(connectivity) {
+                api.selectTerm(analysis.analysisId, SelectTermDto(term, contextFactory.language()))
+            }
         }
         val draft = when (response) {
             is AppResult.Failure -> return response

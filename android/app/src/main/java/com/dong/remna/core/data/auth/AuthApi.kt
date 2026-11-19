@@ -22,7 +22,7 @@ interface AuthApi {
     suspend fun checkEmail(@Header("X-Remna-Device-Id") deviceId: String, @Body body: EmailBody): EmailCheckDto
 
     @POST("auth/signup")
-    suspend fun signUp(@Header("X-Remna-Device-Id") deviceId: String, @Body body: PasswordBody): CodeSentDto
+    suspend fun signUp(@Header("X-Remna-Device-Id") deviceId: String, @Body body: SignUpBody): CodeSentDto
 
     @POST("auth/signup/verify")
     suspend fun verifySignUp(@Header("X-Remna-Device-Id") deviceId: String, @Body body: EmailCodeBody): SessionDto

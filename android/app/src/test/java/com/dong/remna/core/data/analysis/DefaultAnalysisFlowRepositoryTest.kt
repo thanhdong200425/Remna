@@ -26,6 +26,7 @@ import com.dong.remna.core.domain.calendar.ConfirmOutcome
 import com.dong.remna.core.domain.calendar.PruneResult
 import com.dong.remna.core.domain.contact.ContactCard
 import com.dong.remna.core.domain.contact.ContactDraft
+import com.dong.remna.core.domain.language.AppLanguage
 import com.dong.remna.core.domain.note.NoteDraft
 import com.dong.remna.core.domain.place.PlaceCard
 import com.dong.remna.core.domain.place.PlaceDraft
@@ -38,6 +39,7 @@ import com.dong.remna.core.domain.vocabulary.VocabularyCandidate
 import com.dong.remna.core.domain.vocabulary.VocabularyCard
 import com.dong.remna.core.domain.vocabulary.VocabularyDraft
 import com.dong.remna.core.testing.FakeAndroidCalendars
+import com.dong.remna.core.testing.FakeAppLanguageRepository
 import com.dong.remna.core.testing.FakeConnectivityChecker
 import com.dong.remna.core.testing.FakeRemnaApi
 import com.dong.remna.core.testing.FakeScreenshotCache
@@ -79,6 +81,7 @@ class DefaultAnalysisFlowRepositoryTest {
     private val connectivity = FakeConnectivityChecker()
     private val calendars = FakeAndroidCalendars(journal)
     private val usage = FakeUsageRepository()
+    private val languages = FakeAppLanguageRepository()
     private lateinit var cache: FakeScreenshotCache
 
     private val staged = PendingScreenshot(
@@ -285,6 +288,23 @@ class DefaultAnalysisFlowRepositoryTest {
         // The clock is pinned, so this is the exact text the backend's zod schema has to accept.
         assertTrue(api.lastContext!!.contains(""""now":"2026-09-09T03:15:30.123Z""""))
         assertTrue(api.lastContext!!.contains(""""timeZone":"Asia/Ho_Chi_Minh""""))
+    }
+
+    /** The AI writes the text it makes up in the app language. */
+    @Test
+    fun `the context and the word selection carry the app language`() = runTest {
+        languages.language = AppLanguage.Vietnamese
+        val store = store()
+        store.write(PersistedFlow(pendingScreenshot = staged))
+        val repository = repository(store)
+        api.analyzeResponse = calendarDraftResponse
+
+        repository.analyze()
+        assertTrue(api.lastContext, api.lastContext!!.contains(""""language":"vi""""))
+
+        store.write(PersistedFlow(analysis = vocabularyAnalysis))
+        repository.submitTerm("quorum")
+        assertEquals(listOf("vi"), api.selectedTermLanguages)
     }
 
     // --- scan limit -----------------------------------------------------------------------------
@@ -1029,6 +1049,7 @@ class DefaultAnalysisFlowRepositoryTest {
         assertEquals(AppResult.Success(true), repository.submitTerm("quorum"))
 
         assertEquals(listOf("quorum"), api.selectedTerms)
+        assertEquals(listOf("en"), api.selectedTermLanguages)
         val stored = store.read()
         assertEquals(
             listOf("skepticism", "quorum"),
@@ -1924,7 +1945,7 @@ class DefaultAnalysisFlowRepositoryTest {
             analytics = analytics,
             dataStore = store,
             screenshots = cache,
-            contextFactory = AnalysisContextFactory(FIXED_CLOCK),
+            contextFactory = AnalysisContextFactory(FIXED_CLOCK, languages),
             connectivity = connectivity,
             calendars = calendars,
             usage = usage,
