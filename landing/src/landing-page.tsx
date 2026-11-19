@@ -32,6 +32,11 @@ import {
 import { KindIcon } from "./kind-icon";
 import { KINDS, type Kind, nextKind } from "./kinds";
 import { landingCopy, type LandingCopy, type Locale } from "./landing-copy";
+import arrowIcon from "./icons/arrow.svg";
+import checkIcon from "./icons/check.svg";
+import clockIcon from "./icons/clock.svg";
+import pinIcon from "./icons/pin.svg";
+import playIcon from "./icons/play.svg";
 import { contactEmail } from "./site";
 import {
   isValidWaitlistEmail,
@@ -115,20 +120,26 @@ const wordPhaseDurations: readonly number[] = [1900, 1800, 3000];
 // How long the hero shows one kind before it moves to the next one.
 const heroCycleMs = 4200;
 
-function asset(name: string) {
-  // Was `process.env.EXPO_BASE_URL`. Vite always defines BASE_URL and defaults it to "/", so the
-  // page still works when it is served from a sub-path.
-  const baseUrl = import.meta.env.BASE_URL.replace(/\/?$/, "/");
-  return `${baseUrl}landing/${name}.svg`;
-}
+// The icons are imported, not loaded from public/. Each file is smaller than Vite's inline limit
+// (4 KB), so the build puts it into the bundle as a data URI. The page then needs no icon URL,
+// and it works the same at /, /vi/ and /Remna/vi/.
+const icons = {
+  arrow: arrowIcon,
+  check: checkIcon,
+  clock: clockIcon,
+  pin: pinIcon,
+  play: playIcon,
+} as const;
 
-function Icon({ name, size = 20 }: { name: string; size?: number }) {
+type IconName = keyof typeof icons;
+
+function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   return (
     <img
       alt=""
       aria-hidden="true"
       height={size}
-      src={asset(name)}
+      src={icons[name]}
       width={size}
     />
   );
@@ -168,22 +179,33 @@ function Brand() {
   );
 }
 
+// Each language has its own page: the English page at the site root and the Vietnamese page in
+// vi/. The links are relative, so they work at https://remnas.app/ and at /Remna/ on GitHub Pages.
+const languageLinks: Record<Locale, Record<Locale, string>> = {
+  en: { en: "./", vi: "vi/" },
+  vi: { en: "../", vi: "./" },
+};
+
+// The name of each language in that language, so a reader finds their own language.
+const languageNames: Record<Locale, string> = {
+  en: "English",
+  vi: "Tiếng Việt",
+};
+
 function Header({
   copy,
   locale,
-  onLocale,
   onWaitlist,
 }: {
   copy: LandingCopy;
   locale: Locale;
-  onLocale: (locale: Locale) => void;
   onWaitlist: () => void;
 }) {
   return (
     <header className="site-header">
       <div className="header-inner">
         <Brand />
-        <nav className="desktop-nav" aria-label="Primary navigation">
+        <nav className="desktop-nav" aria-label={copy.nav.primary}>
           <a href="#how" onClick={onSectionLink}>
             {copy.nav.how}
           </a>
@@ -202,19 +224,21 @@ function Header({
           >
             {copy.nav.waitlist}
           </button>
-          <div className="language-switch" role="group" aria-label="Language">
+          <nav className="language-switch" aria-label={copy.nav.language}>
             {(["en", "vi"] as const).map((language) => (
-              <button
-                aria-pressed={locale === language}
+              <a
+                aria-current={locale === language ? "page" : undefined}
+                aria-label={languageNames[language]}
                 className={locale === language ? "active" : ""}
+                href={languageLinks[locale][language]}
+                hrefLang={language}
                 key={language}
-                onClick={() => onLocale(language)}
-                type="button"
+                lang={language}
               >
                 {language}
-              </button>
+              </a>
             ))}
-          </div>
+          </nav>
         </div>
       </div>
     </header>
@@ -1753,14 +1777,12 @@ function DemoModal({
   );
 }
 
-export function LandingPage() {
-  const [locale, setLocale] = useState<Locale>("en");
+// The language comes from the page: index.html is English and vi/index.html is Vietnamese.
+// main.tsx reads it from <html lang>, so the HTML and the text always match.
+export function LandingPage({ initialLocale }: { initialLocale: Locale }) {
+  const locale = initialLocale;
   const [modal, setModal] = useState<ModalName>(null);
   const copy = landingCopy[locale];
-
-  useEffect(() => {
-    document.documentElement.lang = locale;
-  }, [locale]);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -1768,7 +1790,6 @@ export function LandingPage() {
         <Header
           copy={copy}
           locale={locale}
-          onLocale={setLocale}
           onWaitlist={() => setModal("waitlist")}
         />
         <Hero

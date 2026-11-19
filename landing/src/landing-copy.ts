@@ -7,6 +7,9 @@ export const landingCopy = {
       cases: "Use cases",
       privacy: "Privacy",
       waitlist: "Waitlist",
+      // Screen reader names of the two link groups in the header.
+      primary: "Primary navigation",
+      language: "Language",
     },
     hero: {
       eyebrow: "Your screenshots, finally useful.",
@@ -329,6 +332,8 @@ export const landingCopy = {
       cases: "Ví dụ",
       privacy: "Bảo mật",
       waitlist: "Danh sách chờ",
+      primary: "Điều hướng chính",
+      language: "Ngôn ngữ",
     },
     hero: {
       eyebrow: "Screenshot của bạn, giờ đã thực sự hữu ích.",

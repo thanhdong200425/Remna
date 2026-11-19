@@ -1,18 +1,29 @@
 import privacy from "../../public/privacy/index.html?raw";
 import sitemap from "../../public/sitemap.xml?raw";
 import terms from "../../public/terms/index.html?raw";
+import viPrivacy from "../../public/vi/privacy/index.html?raw";
+import viTerms from "../../public/vi/terms/index.html?raw";
 import { contactEmail, siteUrl } from "../site";
 
 // The privacy policy and the terms of use are plain HTML files in public/. They cannot import
 // site.ts, so they repeat the public URL and the contact email. These tests fail when one of the
-// copies is different.
+// copies is different. The pages in public/vi/ are Vietnamese translations of the English pages.
+
+// The path to the delete button, in the language of the page. The Vietnamese names are the menu
+// names of the app in Vietnamese.
+const englishDeletionPath = /Profile → User settings → Delete\s+account/;
+const vietnameseDeletionPath = /Hồ sơ → Cài đặt người dùng → Xóa\s+tài\s+khoản/;
 
 const pages = [
-  ["privacy", privacy],
-  ["terms", terms],
+  ["privacy", privacy, englishDeletionPath],
+  ["terms", terms, englishDeletionPath],
+  ["vi/privacy", viPrivacy, vietnameseDeletionPath],
+  ["vi/terms", viTerms, vietnameseDeletionPath],
 ] as const;
 
-describe.each(pages)("%s page", (slug, html) => {
+describe.each(pages)("%s page", (slug, html, deletionPath) => {
+  const isPrivacy = slug.endsWith("privacy");
+
   it("is a full HTML page with a title", () => {
     expect(html.toLowerCase().startsWith("<!doctype html>")).toBe(true);
     expect(html).toContain('<meta charset="UTF-8" />');
@@ -36,13 +47,14 @@ describe.each(pages)("%s page", (slug, html) => {
   });
 
   it("says how to delete the account", () => {
-    expect(html).toMatch(/Profile → User settings → Delete\s+account/);
+    expect(html).toMatch(deletionPath);
   });
 
   // The page is served at https://remnas.app/ and at a GitHub Pages sub-path, so a link that
-  // starts with "/" opens the wrong address on one of them.
+  // starts with "/" opens the wrong address on one of them. "../" also covers the "../../" links
+  // of the Vietnamese pages.
   it("uses portable site links and only reviewed external policy links", () => {
-    const providerPolicies = slug === "privacy" ? [
+    const providerPolicies = isPrivacy ? [
       "https://www.anthropic.com/legal/commercial-terms",
       "https://www.anthropic.com/legal/privacy",
       "https://ai.google.dev/gemini-api/terms",
@@ -59,7 +71,7 @@ describe.each(pages)("%s page", (slug, html) => {
       expect(
         link.startsWith("../") ||
           link.startsWith("mailto:") ||
-          (slug === "privacy" && link === "#account-deletion") ||
+          (isPrivacy && link === "#account-deletion") ||
           link === `${siteUrl}${slug}/` ||
           providerPolicies.includes(link),
       ).toBe(true);
@@ -176,5 +188,104 @@ describe("reviewed terms of use", () => {
     expect(text).toContain("do not limit any refund rights");
     expect(text).toContain("mandatory consumer rights");
     expect(text).toContain("If you believe a restriction was made in error");
+  });
+});
+
+// The Vietnamese pages are translations. They must say that the English page applies, link to
+// it, and keep the dates, links and commitments of the English page.
+const translations = [
+  ["vi/privacy", viPrivacy, privacy, "../../privacy/"],
+  ["vi/terms", viTerms, terms, "../../terms/"],
+] as const;
+
+describe.each(translations)("%s translation", (_slug, html, english, englishLink) => {
+  const text = html.replace(/\s+/g, " ");
+
+  it("is a Vietnamese page that search engines do not index", () => {
+    expect(html).toContain('<html lang="vi">');
+    expect(html).toContain('<meta name="robots" content="noindex" />');
+  });
+
+  it("says first that the English page applies, and links to it", () => {
+    const notice = "Đây là bản dịch. Nếu có khác biệt, bản tiếng Anh được áp dụng.";
+    const title = html.indexOf("</h1>");
+
+    expect(text).toContain(notice);
+    expect(title).toBeGreaterThan(0);
+    // The notice is the first text after the title, before the date and the policy text.
+    expect(html.indexOf("Đây là bản dịch.")).toBeGreaterThan(title);
+    expect(html.indexOf("Đây là bản dịch.")).toBeLessThan(html.indexOf('class="updated"'));
+    expect(html).toContain(`href="${englishLink}"`);
+  });
+
+  it("has the date of the English page", () => {
+    const date = english.match(/Last updated: (\d+) (\w+) (\d{4})/);
+    const months = ["January", "February", "March", "April", "May", "June", "July", "August",
+      "September", "October", "November", "December"];
+
+    expect(date).not.toBeNull();
+    const [, day, month, year] = date!;
+    expect(text).toContain(
+      `Cập nhật lần cuối: ${day} tháng ${months.indexOf(month) + 1} năm ${year}`,
+    );
+  });
+
+  it("links home to the Vietnamese page and favicon two folders up", () => {
+    expect(html).toContain('<a href="../">');
+    expect(html).toContain('href="../../favicon.svg"');
+  });
+
+  // A translation must not add or remove a commitment. The external links point to the same
+  // policies, so each link of the English page must also be on the Vietnamese page.
+  it("keeps every external and email link of the English page", () => {
+    const external = (page: string) =>
+      [...page.matchAll(/href="((?:https:|mailto:)[^"]*)"/g)]
+        .map((match) => match[1])
+        .filter((link) => !link.startsWith(siteUrl));
+
+    expect(new Set(external(html))).toEqual(new Set(external(english)));
+    expect(external(html).length).toBe(external(english).length);
+  });
+
+  it("has no unresolved draft content", () => {
+    expect(html).not.toMatch(/TO DECIDE|TODO|<mark\b|\[.*?\]/i);
+  });
+});
+
+describe("reviewed Vietnamese privacy policy", () => {
+  const text = viPrivacy.replace(/\s+/g, " ");
+
+  it("keeps the direct link to account deletion before the data section", () => {
+    expect(viPrivacy).toContain('href="#account-deletion"');
+    expect(viPrivacy).toContain('<h2 id="account-deletion">Xóa tài khoản và dữ liệu</h2>');
+    expect(viPrivacy.indexOf('href="#account-deletion"')).toBeLessThan(
+      viPrivacy.indexOf("Dữ liệu chúng tôi thu thập và lý do"),
+    );
+    const deletion = viPrivacy.slice(viPrivacy.indexOf('<h2 id="account-deletion">'));
+    expect(deletion).toContain(`mailto:${contactEmail}`);
+    expect(deletion.replace(/\s+/g, " ")).toContain("từ địa chỉ email bạn đã đăng ký");
+  });
+
+  it("names both AI providers, Analytics and Crashlytics", () => {
+    expect(text).toContain("Claude API của Anthropic");
+    expect(text).toContain("Gemini API của Google");
+    expect(text).toContain("Google Analytics for Firebase");
+    expect(text).toContain("Firebase Crashlytics");
+    expect(text).toContain("Xóa tài khoản Remnas không xóa báo cáo sự cố");
+    expect(text).toContain("Bản nháp chưa lưu hết hạn sau 24 giờ");
+    expect(text).toContain("Xóa tài khoản Remnas không hủy gói đăng ký Google Play");
+  });
+});
+
+describe("reviewed Vietnamese terms of use", () => {
+  const text = viTerms.replace(/\s+/g, " ");
+
+  it("states the same age, scan limits and week start as the English terms", () => {
+    expect(viTerms).not.toMatch(/\$\d|7 ngày miễn phí/);
+    expect(text).toContain("từ đủ 18 tuổi trở lên");
+    expect(text).toContain("Gói Miễn phí có 3 lượt quét mỗi tuần");
+    expect(text).toContain("Remnas Pro có 30 lượt quét mỗi tuần");
+    expect(text).toContain("00:00 UTC thứ Hai");
+    expect(text).toContain("không hủy gói đăng ký Google Play của bạn");
   });
 });

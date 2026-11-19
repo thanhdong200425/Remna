@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- The Vietnamese copy of ../index.html. src/main.tsx reads lang="vi" and shows the
+         Vietnamese text. Keep the two files the same apart from the language. -->
+    <title>Remnas — Biến screenshot thành hành động</title>
+    <meta
+      name="description"
+      content="Chia sẻ screenshot với Remnas. Remnas tìm sự kiện, từ vựng, địa điểm, liên hệ, việc cần làm, nhắc nhở hoặc ghi chú trong đó và gửi sang ứng dụng bạn vẫn dùng."
+    />
+    <!-- The same value as --page in src/landing-page.css. -->
+    <meta name="theme-color" content="#f3f5f8" />
+
+    <!--
+      The public address of the page. Search engines and link previews need full URLs, so these
+      are written here and not built from the base path. Keep them the same as src/site.ts.
+    -->
+    <link rel="canonical" href="https://remnas.app/vi/" />
+    <!-- The same page in each language. ../index.html has the same three lines. -->
+    <link rel="alternate" hreflang="en" href="https://remnas.app/" />
+    <link rel="alternate" hreflang="vi" href="https://remnas.app/vi/" />
+    <link rel="alternate" hreflang="x-default" href="https://remnas.app/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Remnas" />
+    <meta property="og:locale" content="vi_VN" />
+    <meta property="og:url" content="https://remnas.app/vi/" />
+    <meta property="og:title" content="Remnas — Biến screenshot thành hành động" />
+    <meta
+      property="og:description"
+      content="Chia sẻ screenshot với Remnas. Remnas tìm sự kiện, từ vựng, địa điểm, liên hệ, việc cần làm, nhắc nhở hoặc ghi chú trong đó và gửi sang ứng dụng bạn vẫn dùng."
+    />
+    <meta property="og:image" content="https://remnas.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Logo Remnas và Peek, linh vật của Remnas, trên nền xanh dương." />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- Vite rewrites these three URLs with the base path. For this page they become "../…".
+         The PNG files are made by scripts/make-brand-images.mjs. -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

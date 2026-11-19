@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
+import type { Locale } from "./landing-copy";
 import { LandingPage } from "./landing-page";
 
 /**
@@ -11,8 +12,12 @@ import { LandingPage } from "./landing-page";
 const container = document.getElementById("root");
 if (!container) throw new Error("index.html is missing its #root element.");
 
+// index.html has lang="en" and vi/index.html has lang="vi". Both pages load this file, so the
+// language of the text comes from the HTML page.
+const initialLocale: Locale = document.documentElement.lang === "vi" ? "vi" : "en";
+
 createRoot(container).render(
   <StrictMode>
-    <LandingPage />
+    <LandingPage initialLocale={initialLocale} />
   </StrictMode>,
 );
