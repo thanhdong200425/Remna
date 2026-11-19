@@ -47,8 +47,11 @@ import com.dong.remna.core.designsystem.theme.RemnaSpacing
 import com.dong.remna.core.designsystem.theme.RemnaTextStyles
 import com.dong.remna.core.designsystem.theme.RemnaTheme
 import com.dong.remna.core.domain.handoff.HandOff
+import com.dong.remna.core.domain.language.AppLanguage
 import com.dong.remna.core.domain.usage.Plan
 import com.dong.remna.core.domain.usage.ScanUsage
+import com.dong.remna.core.ui.appLanguageName
+import com.dong.remna.core.ui.currentAppLanguage
 import com.dong.remna.core.ui.handoff.open
 import com.dong.remna.core.ui.handoff.openCustomTab
 import com.dong.remna.core.ui.scanResetLabel
@@ -62,11 +65,26 @@ import kotlin.time.Instant
  * - The subscription page goes to Google Play with `HandOff.OpenLink`. Only Google Play can end a
  *   subscription.
  * - The subscription page opens on Remnas Pro: `sku` is the product id, `package` the app id.
+ * - The legal pages have a Vietnamese translation under `/vi/` (2026-11-19). See [privacyUrl].
  */
 internal const val PRIVACY_URL = "https://remnas.app/privacy/"
 internal const val TERMS_URL = "https://remnas.app/terms/"
+internal const val PRIVACY_URL_VI = "https://remnas.app/vi/privacy/"
+internal const val TERMS_URL_VI = "https://remnas.app/vi/terms/"
 internal const val PLAY_SUBSCRIPTIONS_URL =
     "https://play.google.com/store/account/subscriptions?sku=remnas_pro&package=com.dong.remnas"
+
+/** The privacy policy in the language of the app. The English page is the one that counts. */
+internal fun privacyUrl(language: AppLanguage): String = when (language) {
+    AppLanguage.English -> PRIVACY_URL
+    AppLanguage.Vietnamese -> PRIVACY_URL_VI
+}
+
+/** The terms in the language of the app. */
+internal fun termsUrl(language: AppLanguage): String = when (language) {
+    AppLanguage.English -> TERMS_URL
+    AppLanguage.Vietnamese -> TERMS_URL_VI
+}
 
 /**
  * @param onOpenSettings the User settings row.
@@ -83,6 +101,7 @@ fun ProfileRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val language = currentAppLanguage()
     var linkFailed by remember { mutableStateOf(false) }
     val openLink: (String) -> Unit = { url -> linkFailed = !context.open(HandOff.OpenLink(url)) }
     val openPage: (String) -> Unit = { url -> linkFailed = !context.openCustomTab(url) }
@@ -103,8 +122,10 @@ fun ProfileRoute(
         onOpenFeedback = onOpenFeedback,
         onLeaveReview = { linkFailed = !context.open(HandOff.PlayStoreReview) },
         onOpenPaywall = onOpenPaywall,
-        onOpenPrivacy = { openPage(PRIVACY_URL) },
-        onOpenTerms = { openPage(TERMS_URL) },
+        onOpenPrivacy = { openPage(privacyUrl(language)) },
+        onOpenTerms = { openPage(termsUrl(language)) },
+        language = language,
+        onPickLanguage = viewModel::pickLanguage,
         linkFailed = linkFailed,
         modifier = modifier,
     )
@@ -120,6 +141,8 @@ fun ProfileRoute(
  *
  * Sign out and Delete account are on the User settings screen.
  *
+ * @param language the value of the Language row. The default reads the configuration.
+ * @param onPickLanguage a language picked in the sheet of the Language row.
  * @param linkFailed no app on the phone could open the last link. The sentence shows under the
  *   rows.
  */
@@ -134,9 +157,12 @@ internal fun ProfileScreen(
     onOpenPaywall: () -> Unit = {},
     onOpenPrivacy: () -> Unit = {},
     onOpenTerms: () -> Unit = {},
+    language: AppLanguage = currentAppLanguage(),
+    onPickLanguage: (AppLanguage) -> Unit = {},
     linkFailed: Boolean = false,
 ) {
     val usage = uiState.usage
+    var showLanguageSheet by remember { mutableStateOf(false) }
 
     Box(modifier = modifier.fillMaxSize().background(RemnaColors.Background)) {
         Column(
@@ -163,6 +189,11 @@ internal fun ProfileScreen(
 
             RemnaCard(padding = 0.dp, gap = 0.dp, modifier = Modifier.fillMaxWidth()) {
                 RemnaNavRow(label = stringResource(R.string.profile_row_settings), onClick = onOpenSettings)
+                RemnaNavRow(
+                    label = stringResource(R.string.profile_row_language),
+                    onClick = { showLanguageSheet = true },
+                    value = appLanguageName(language),
+                )
                 RemnaNavRow(
                     label = stringResource(R.string.profile_row_subscription),
                     onClick = onOpenSubscription,
@@ -196,6 +227,10 @@ internal fun ProfileScreen(
                 )
             }
         }
+    }
+
+    if (showLanguageSheet) {
+        LanguageSheet(current = language, onPick = onPickLanguage, onDismiss = { showLanguageSheet = false })
     }
 }
 

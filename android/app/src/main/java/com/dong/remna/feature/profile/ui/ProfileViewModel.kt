@@ -3,6 +3,8 @@ package com.dong.remna.feature.profile.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dong.remna.core.domain.auth.AuthRepository
+import com.dong.remna.core.domain.language.AppLanguage
+import com.dong.remna.core.domain.language.AppLanguageRepository
 import com.dong.remna.core.domain.usage.ScanUsage
 import com.dong.remna.core.domain.usage.UsageRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -30,7 +32,11 @@ data class ProfileUiState(val email: String = "", val displayName: String? = nul
 }
 
 /**
- * The Profile tab: the account, the scan usage, and the rows that open other screens.
+ * The Profile tab: the account, the scan usage, the app language, and the rows that open other
+ * screens.
+ *
+ * The language is not in [ProfileUiState]. The screen reads it from the configuration, because a
+ * change recreates the Activity and this ViewModel lives on with an old value.
  *
  * Sign out and Delete account are on the User settings screen since 2026-10-14. See
  * [UserSettingsViewModel].
@@ -38,7 +44,11 @@ data class ProfileUiState(val email: String = "", val displayName: String? = nul
 @HiltViewModel
 class ProfileViewModel
 @Inject
-constructor(auth: AuthRepository, private val usage: UsageRepository) : ViewModel() {
+constructor(
+    auth: AuthRepository,
+    private val usage: UsageRepository,
+    private val languages: AppLanguageRepository,
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
         ProfileUiState(
@@ -70,5 +80,10 @@ constructor(auth: AuthRepository, private val usage: UsageRepository) : ViewMode
      */
     fun refresh() {
         viewModelScope.launch { usage.refresh() }
+    }
+
+    /** The language picked in the sheet. The same language as now does nothing. */
+    fun pickLanguage(language: AppLanguage) {
+        if (language != languages.current()) languages.set(language)
     }
 }

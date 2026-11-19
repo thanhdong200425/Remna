@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="language_change">đổi ngôn ngữ</string>
+    <string name="profile_row_language">Ngôn ngữ</string>
+    <string name="language_sheet_title">Ngôn ngữ của app</string>
+</resources>
