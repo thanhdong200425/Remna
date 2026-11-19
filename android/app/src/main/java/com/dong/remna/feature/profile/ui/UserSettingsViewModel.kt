@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.domain.auth.AuthErrorCodes
-import com.dong.remna.core.domain.auth.AuthFields
 import com.dong.remna.core.domain.auth.AuthRepository
 import com.dong.remna.core.domain.auth.MAX_DISPLAY_NAME_CHARS
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -25,8 +24,11 @@ sealed interface NameError {
     /** Longer than [MAX_DISPLAY_NAME_CHARS]. Checked on the phone, so no request is sent. */
     data object TooLong : NameError
 
-    /** The server refused the name. [message] is its own sentence, written for users. */
-    data class Refused(val message: String) : NameError
+    /**
+     * The server refused the name. The screen shows the sentence of `fieldErrors.displayName`, or
+     * else the message for [api].
+     */
+    data class Refused(val api: DomainError.Api) : NameError
 
     /** No answer, or a server error. The user can tap Save again. */
     data object Failed : NameError
@@ -156,7 +158,7 @@ constructor(private val auth: AuthRepository) : ViewModel() {
 private fun DomainError.toNameError(): NameError {
     val api = this as? DomainError.Api
     return if (api != null && api.code == AuthErrorCodes.INVALID_DISPLAY_NAME) {
-        NameError.Refused(api.fieldErrors[AuthFields.DISPLAY_NAME] ?: api.message)
+        NameError.Refused(api)
     } else {
         NameError.Failed
     }

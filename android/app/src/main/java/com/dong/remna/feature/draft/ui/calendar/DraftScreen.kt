@@ -73,6 +73,7 @@ import com.dong.remna.core.ui.DemoStep
 import com.dong.remna.core.ui.SampleActions
 import com.dong.remna.core.ui.calendar.rememberCalendarPermissionRequest
 import com.dong.remna.core.ui.domainErrorMessage
+import com.dong.remna.core.ui.text
 import com.dong.remna.feature.draft.ui.DiscardDialog
 import com.dong.remna.feature.draft.ui.switchkind.KindSwitcher
 import kotlinx.datetime.LocalDateTime
@@ -257,7 +258,7 @@ internal fun DraftScreen(
                     // Kept as "" rather than nulled: the validator's "Title is required." is the
                     // message for a blank title, and nulling it here would say the same thing twice.
                     onValueChange = { onDraftChange(draft.copy(title = it)) },
-                    error = uiState.errors[CalendarField.Title],
+                    error = uiState.errors[CalendarField.Title]?.text(),
                     needsReview = CalendarField.Title in uiState.needsReviewFields,
                     enabled = editable,
                 )
@@ -269,7 +270,7 @@ internal fun DraftScreen(
                             mode = RemnaDateTimeMode.Date,
                             displayValue = CalendarLabels.date(draft.startDate),
                             onClick = { openPicker = DraftPicker.StartDate },
-                            error = uiState.errors[CalendarField.StartDate],
+                            error = uiState.errors[CalendarField.StartDate]?.text(),
                             needsReview = CalendarField.StartDate in uiState.needsReviewFields,
                             enabled = editable,
                             modifier = Modifier.weight(1.4f),
@@ -279,7 +280,7 @@ internal fun DraftScreen(
                             mode = RemnaDateTimeMode.Time,
                             displayValue = CalendarLabels.time(draft.startTime),
                             onClick = { openPicker = DraftPicker.StartTime },
-                            error = uiState.errors[CalendarField.StartTime],
+                            error = uiState.errors[CalendarField.StartTime]?.text(),
                             needsReview = CalendarField.StartTime in uiState.needsReviewFields,
                             enabled = editable,
                             modifier = Modifier.weight(1f),
@@ -292,7 +293,7 @@ internal fun DraftScreen(
                     label = stringResource(R.string.draft_field_location),
                     value = draft.location.orEmpty(),
                     onValueChange = { onDraftChange(draft.copy(location = it.ifEmpty { null })) },
-                    error = uiState.errors[CalendarField.Location],
+                    error = uiState.errors[CalendarField.Location]?.text(),
                     needsReview = CalendarField.Location in uiState.needsReviewFields,
                     enabled = editable,
                 )
@@ -309,7 +310,7 @@ internal fun DraftScreen(
                                 mode = RemnaDateTimeMode.Date,
                                 displayValue = CalendarLabels.date(draft.endDate),
                                 onClick = { openPicker = DraftPicker.EndDate },
-                                error = uiState.errors[CalendarField.EndDate],
+                                error = uiState.errors[CalendarField.EndDate]?.text(),
                                 needsReview = CalendarField.EndDate in uiState.needsReviewFields,
                                 enabled = editable,
                                 modifier = Modifier.weight(1.4f),
@@ -319,7 +320,7 @@ internal fun DraftScreen(
                                 mode = RemnaDateTimeMode.Time,
                                 displayValue = CalendarLabels.time(draft.endTime),
                                 onClick = { openPicker = DraftPicker.EndTime },
-                                error = uiState.errors[CalendarField.EndTime],
+                                error = uiState.errors[CalendarField.EndTime]?.text(),
                                 needsReview = CalendarField.EndTime in uiState.needsReviewFields,
                                 enabled = editable,
                                 modifier = Modifier.weight(1f),
@@ -331,7 +332,7 @@ internal fun DraftScreen(
                             mode = RemnaDateTimeMode.TimeZone,
                             displayValue = draft.timeZone,
                             onClick = onTimeZoneSheetOpen,
-                            error = uiState.errors[CalendarField.TimeZone],
+                            error = uiState.errors[CalendarField.TimeZone]?.text(),
                             needsReview = CalendarField.TimeZone in uiState.needsReviewFields,
                             enabled = editable,
                         )
@@ -339,7 +340,7 @@ internal fun DraftScreen(
                             label = stringResource(R.string.draft_field_notes),
                             value = draft.notes.orEmpty(),
                             onValueChange = { onDraftChange(draft.copy(notes = it.ifEmpty { null })) },
-                            error = uiState.errors[CalendarField.Notes],
+                            error = uiState.errors[CalendarField.Notes]?.text(),
                             needsReview = CalendarField.Notes in uiState.needsReviewFields,
                             multiline = true,
                             enabled = editable,

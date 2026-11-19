@@ -40,6 +40,7 @@ import com.dong.remna.core.ui.DemoHeader
 import com.dong.remna.core.ui.DemoStep
 import com.dong.remna.core.ui.SampleActions
 import com.dong.remna.core.ui.domainErrorMessage
+import com.dong.remna.core.ui.text
 import com.dong.remna.feature.draft.ui.CandidateRow
 import com.dong.remna.feature.draft.ui.CandidateSheet
 import com.dong.remna.feature.draft.ui.DiscardDialog
@@ -145,20 +146,20 @@ internal fun ReviewPlaceScreen(
                         label = stringResource(R.string.place_field_name),
                         value = card.name.orEmpty(),
                         onValueChange = { onCardChange(card.copy(name = it.ifEmpty { null })) },
-                        error = uiState.errors[PlaceField.Name],
+                        error = uiState.errors[PlaceField.Name]?.text(),
                     )
                     RemnaFormField(
                         label = stringResource(R.string.place_field_address),
                         value = card.address.orEmpty(),
                         onValueChange = { onCardChange(card.copy(address = it.ifEmpty { null })) },
-                        error = uiState.errors[PlaceField.Address],
+                        error = uiState.errors[PlaceField.Address]?.text(),
                         multiline = true,
                     )
                     RemnaFormField(
                         label = stringResource(R.string.place_field_note),
                         value = card.note.orEmpty(),
                         onValueChange = { onCardChange(card.copy(note = it.ifEmpty { null })) },
-                        error = uiState.errors[PlaceField.Note],
+                        error = uiState.errors[PlaceField.Note]?.text(),
                         multiline = true,
                     )
                 }

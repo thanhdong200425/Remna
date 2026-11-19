@@ -18,14 +18,14 @@ class TaskCardValidationTest {
 
     @Test
     fun `a task needs a title`() {
-        assertEquals(mapOf(TaskField.Title to "Title is required."), validateTaskCard(TaskCard(title = " ")))
+        assertEquals(mapOf(TaskField.Title to FieldMessage.Key.TitleRequired), validateTaskCard(TaskCard(title = " ")))
     }
 
     /** A time with no day is no moment at all. The error is on the date, the field to fill in. */
     @Test
     fun `a due time needs a due date`() {
         assertEquals(
-            mapOf(TaskField.DueDate to "Add a due date for this time."),
+            mapOf(TaskField.DueDate to FieldMessage.Key.DueDateForTime),
             validateTaskCard(TaskCard(title = "Pay", dueTime = "17:00")),
         )
     }
@@ -41,9 +41,9 @@ class TaskCardValidationTest {
     fun `a reminder needs a title, a date and a time`() {
         assertEquals(
             mapOf(
-                ReminderField.Title to "Title is required.",
-                ReminderField.Date to "Date is required.",
-                ReminderField.Time to "Time is required.",
+                ReminderField.Title to FieldMessage.Key.TitleRequired,
+                ReminderField.Date to FieldMessage.Key.DateRequired,
+                ReminderField.Time to FieldMessage.Key.TimeRequired,
             ),
             validateReminderCard(ReminderCard()),
         )

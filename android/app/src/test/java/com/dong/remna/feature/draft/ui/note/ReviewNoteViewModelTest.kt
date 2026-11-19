@@ -3,6 +3,7 @@ package com.dong.remna.feature.draft.ui.note
 import app.cash.turbine.test
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.common.FieldMessage
 import com.dong.remna.core.domain.analysis.DraftAnalysis
 import com.dong.remna.core.domain.analysis.PersistedFlow
 import com.dong.remna.core.domain.analysis.SampleKind
@@ -43,7 +44,7 @@ class ReviewNoteViewModelTest {
 
         val state = viewModel.uiState.value
         assertEquals(oats, state.draft)
-        assertEquals(emptyMap<NoteField, String>(), state.errors)
+        assertEquals(emptyMap<NoteField, FieldMessage>(), state.errors)
         assertFalse(state.isSample)
     }
 
@@ -93,7 +94,7 @@ class ReviewNoteViewModelTest {
 
         viewModel.onDraftChange(oats.copy(text = null, links = listOf("")))
 
-        assertEquals(mapOf(NoteField.Text to "Add text or a link."), viewModel.uiState.value.errors)
+        assertEquals(mapOf(NoteField.Text to FieldMessage.Key.TextOrLinkRequired), viewModel.uiState.value.errors)
     }
 
     @Test
@@ -103,7 +104,7 @@ class ReviewNoteViewModelTest {
 
         viewModel.onDraftChange(oats.copy(links = listOf("https://example.com/overnight-oats", "javascript:alert(1)")))
 
-        assertEquals(mapOf(NoteField.Link(1) to "This is not a web link."), viewModel.uiState.value.errors)
+        assertEquals(mapOf(NoteField.Link(1) to FieldMessage.Key.NotALink), viewModel.uiState.value.errors)
     }
 
     // --- saving ---------------------------------------------------------------------------------

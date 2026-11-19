@@ -12,11 +12,11 @@ import com.dong.remna.core.domain.task.TaskField
  * A task needs a title, and a due time needs a due date. The lengths are those of
  * `task.schemas.ts`.
  */
-fun validateTaskCard(card: TaskCard): Map<TaskField, String> {
-    val errors = mutableMapOf<TaskField, String>()
+fun validateTaskCard(card: TaskCard): Map<TaskField, FieldMessage> {
+    val errors = mutableMapOf<TaskField, FieldMessage>()
 
-    if (card.title.isNullOrBlank()) errors[TaskField.Title] = TITLE_REQUIRED
-    if (card.dueTime != null && card.dueDate == null) errors[TaskField.DueDate] = DUE_DATE_FOR_TIME
+    if (card.title.isNullOrBlank()) errors[TaskField.Title] = FieldMessage.Key.TitleRequired
+    if (card.dueTime != null && card.dueDate == null) errors[TaskField.DueDate] = FieldMessage.Key.DueDateForTime
     card.title.tooLong(TITLE_LIMIT)?.let { errors[TaskField.Title] = it }
     card.note.tooLong(NOTE_LIMIT)?.let { errors[TaskField.Note] = it }
 
@@ -28,23 +28,20 @@ fun validateTaskCard(card: TaskCard): Map<TaskField, String> {
  * needs a title, a date and a time. A time that has passed is not an error: the screen warns, and
  * the user decides.
  */
-fun validateReminderCard(card: ReminderCard): Map<ReminderField, String> {
-    val errors = mutableMapOf<ReminderField, String>()
+fun validateReminderCard(card: ReminderCard): Map<ReminderField, FieldMessage> {
+    val errors = mutableMapOf<ReminderField, FieldMessage>()
 
-    if (card.title.isNullOrBlank()) errors[ReminderField.Title] = TITLE_REQUIRED
-    if (card.date == null) errors[ReminderField.Date] = DATE_REQUIRED
-    if (card.time == null) errors[ReminderField.Time] = TIME_REQUIRED
+    if (card.title.isNullOrBlank()) errors[ReminderField.Title] = FieldMessage.Key.TitleRequired
+    if (card.date == null) errors[ReminderField.Date] = FieldMessage.Key.DateRequired
+    if (card.time == null) errors[ReminderField.Time] = FieldMessage.Key.TimeRequired
     card.title.tooLong(TITLE_LIMIT)?.let { errors[ReminderField.Title] = it }
     card.note.tooLong(NOTE_LIMIT)?.let { errors[ReminderField.Note] = it }
 
     return errors
 }
 
-private fun String?.tooLong(limit: Int): String? =
-    if (this != null && length > limit) "Keep this under $limit characters." else null
+private fun String?.tooLong(limit: Int): FieldMessage? =
+    if (this != null && length > limit) FieldMessage.TooLong(limit) else null
 
-internal const val DUE_DATE_FOR_TIME = "Add a due date for this time."
-internal const val DATE_REQUIRED = "Date is required."
-internal const val TIME_REQUIRED = "Time is required."
 private const val TITLE_LIMIT = 200
 private const val NOTE_LIMIT = 1_000

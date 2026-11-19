@@ -15,8 +15,8 @@ import com.dong.remna.core.domain.note.isLink
  *
  * An empty link row is not an error. The server drops it at Save. A title is not required.
  */
-fun validateNoteDraft(draft: NoteDraft): Map<NoteField, String> {
-    val errors = mutableMapOf<NoteField, String>()
+fun validateNoteDraft(draft: NoteDraft): Map<NoteField, FieldMessage> {
+    val errors = mutableMapOf<NoteField, FieldMessage>()
 
     tooLong(draft.title, NOTE_TITLE_LIMIT)?.let { errors[NoteField.Title] = it }
     tooLong(draft.text, NOTE_TEXT_LIMIT)?.let { errors[NoteField.Text] = it }
@@ -24,27 +24,21 @@ fun validateNoteDraft(draft: NoteDraft): Map<NoteField, String> {
     draft.links.forEachIndexed { index, link ->
         when {
             link.isBlank() -> Unit
-
-            link.length > NOTE_LINK_LIMIT -> errors[NoteField.Link(index)] =
-                "Keep this under $NOTE_LINK_LIMIT characters."
-
-            !isLink(link.trim()) -> errors[NoteField.Link(index)] = NOT_A_LINK
+            link.length > NOTE_LINK_LIMIT -> errors[NoteField.Link(index)] = FieldMessage.TooLong(NOTE_LINK_LIMIT)
+            !isLink(link.trim()) -> errors[NoteField.Link(index)] = FieldMessage.Key.NotALink
         }
     }
 
     val noRowFailed = errors.keys.none { it is NoteField.Link }
     if (noRowFailed && draft.text.isNullOrBlank() && draft.links.all { it.isBlank() }) {
-        errors[NoteField.Text] = TEXT_OR_LINK_REQUIRED
+        errors[NoteField.Text] = FieldMessage.Key.TextOrLinkRequired
     }
 
     return errors
 }
 
-internal const val TEXT_OR_LINK_REQUIRED = "Add text or a link."
-internal const val NOT_A_LINK = "This is not a web link."
-
 internal const val NOTE_TITLE_LIMIT = 200
 internal const val NOTE_TEXT_LIMIT = 4_000
 
-private fun tooLong(value: String?, limit: Int): String? =
-    if (value != null && value.length > limit) "Keep this under $limit characters." else null
+private fun tooLong(value: String?, limit: Int): FieldMessage? =
+    if (value != null && value.length > limit) FieldMessage.TooLong(limit) else null

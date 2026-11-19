@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dong.remna.R
+import com.dong.remna.core.common.FieldMessage
 import com.dong.remna.core.designsystem.components.RemnaActionRow
 import com.dong.remna.core.designsystem.components.RemnaButton
 import com.dong.remna.core.designsystem.components.RemnaButtonVariant
@@ -48,6 +49,7 @@ import com.dong.remna.core.ui.SampleActions
 import com.dong.remna.core.ui.anki.AnkiOption
 import com.dong.remna.core.ui.anki.AnkiViewModel
 import com.dong.remna.core.ui.domainErrorMessage
+import com.dong.remna.core.ui.text
 import com.dong.remna.feature.draft.ui.DiscardDialog
 
 /** Port of `expo/src/components/vocabulary-draft-card.tsx`. */
@@ -148,7 +150,7 @@ internal fun ReviewWordScreen(
                         label = stringResource(R.string.word_field_term),
                         value = card.term,
                         onValueChange = { onCardChange(card.copy(term = it)) },
-                        error = uiState.errors[VocabularyField.Term],
+                        error = uiState.errors[VocabularyField.Term]?.text(),
                     )
                     RemnaFormField(
                         label = stringResource(R.string.word_field_pronunciation),
@@ -157,7 +159,7 @@ internal fun ReviewWordScreen(
                         // rather than an empty string.
                         onValueChange = { onCardChange(card.copy(pronunciation = it.ifEmpty { null })) },
                         placeholder = stringResource(R.string.word_pronunciation_hint),
-                        error = uiState.errors[VocabularyField.Pronunciation],
+                        error = uiState.errors[VocabularyField.Pronunciation]?.text(),
                     )
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -181,14 +183,14 @@ internal fun ReviewWordScreen(
                         label = stringResource(R.string.word_field_definition),
                         value = card.definition,
                         onValueChange = { onCardChange(card.copy(definition = it)) },
-                        error = uiState.errors[VocabularyField.Definition],
+                        error = uiState.errors[VocabularyField.Definition]?.text(),
                         multiline = true,
                     )
                     RemnaFormField(
                         label = stringResource(R.string.word_field_example),
                         value = card.example.orEmpty(),
                         onValueChange = { onCardChange(card.copy(example = it.ifEmpty { null })) },
-                        error = uiState.errors[VocabularyField.Example],
+                        error = uiState.errors[VocabularyField.Example]?.text(),
                         multiline = true,
                     )
                 }
@@ -311,7 +313,7 @@ private fun ReviewWordScreenInvalidPreview() {
         ReviewWordScreen(
             uiState = ReviewWordUiState(
                 card = previewCard.copy(term = ""),
-                errors = mapOf(VocabularyField.Term to "Term is required."),
+                errors = mapOf(VocabularyField.Term to FieldMessage.Key.TermRequired),
                 showInvalidNotice = true,
             ),
         )

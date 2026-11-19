@@ -3,6 +3,7 @@ package com.dong.remna.feature.draft.ui.task
 import app.cash.turbine.test
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.common.FieldMessage
 import com.dong.remna.core.domain.analysis.DraftAnalysis
 import com.dong.remna.core.domain.analysis.PersistedFlow
 import com.dong.remna.core.domain.task.TaskCard
@@ -39,7 +40,7 @@ class ReviewTaskViewModelTest {
 
         assertEquals(report, viewModel.uiState.value.card)
         assertTrue(viewModel.uiState.value.canChooseAnother)
-        assertEquals(emptyMap<TaskField, String>(), viewModel.uiState.value.errors)
+        assertEquals(emptyMap<TaskField, FieldMessage>(), viewModel.uiState.value.errors)
     }
 
     @Test

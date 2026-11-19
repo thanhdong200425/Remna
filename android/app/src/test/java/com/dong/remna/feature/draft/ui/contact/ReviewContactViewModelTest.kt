@@ -3,6 +3,7 @@ package com.dong.remna.feature.draft.ui.contact
 import app.cash.turbine.test
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.common.FieldMessage
 import com.dong.remna.core.domain.analysis.DraftAnalysis
 import com.dong.remna.core.domain.analysis.PersistedFlow
 import com.dong.remna.core.domain.analysis.SampleKind
@@ -44,7 +45,7 @@ class ReviewContactViewModelTest {
 
         val state = viewModel.uiState.value
         assertEquals(anna, state.card)
-        assertEquals(emptyMap<ContactField, String>(), state.errors)
+        assertEquals(emptyMap<ContactField, FieldMessage>(), state.errors)
         assertTrue(state.canChooseAnother)
     }
 
@@ -94,7 +95,7 @@ class ReviewContactViewModelTest {
         viewModel.onCardChange(anna.copy(phones = listOf("+84 90 555 0101", "call me")))
 
         assertEquals(
-            mapOf(ContactField.Phone(1) to "This is not a phone number."),
+            mapOf(ContactField.Phone(1) to FieldMessage.Key.NotAPhone),
             viewModel.uiState.value.errors,
         )
     }
@@ -108,7 +109,7 @@ class ReviewContactViewModelTest {
         val edited = anna.copy(phones = listOf("", "+84 90 555 0101"))
 
         viewModel.onCardChange(edited)
-        assertEquals(emptyMap<ContactField, String>(), viewModel.uiState.value.errors)
+        assertEquals(emptyMap<ContactField, FieldMessage>(), viewModel.uiState.value.errors)
 
         viewModel.events.test {
             viewModel.onSave()
@@ -170,7 +171,7 @@ class ReviewContactViewModelTest {
 
         assertTrue(viewModel.uiState.value.showInvalidNotice)
         assertEquals(
-            mapOf(ContactField.Phone(0) to "Add a phone number or an email."),
+            mapOf(ContactField.Phone(0) to FieldMessage.Key.PhoneOrEmailRequired),
             viewModel.uiState.value.errors,
         )
         assertTrue(repository.confirmedContacts.isEmpty())
@@ -178,7 +179,7 @@ class ReviewContactViewModelTest {
         // The next edit takes the notice away.
         viewModel.onCardChange(noWay.copy(emails = listOf("anna@example.com")))
         assertFalse(viewModel.uiState.value.showInvalidNotice)
-        assertEquals(emptyMap<ContactField, String>(), viewModel.uiState.value.errors)
+        assertEquals(emptyMap<ContactField, FieldMessage>(), viewModel.uiState.value.errors)
     }
 
     @Test

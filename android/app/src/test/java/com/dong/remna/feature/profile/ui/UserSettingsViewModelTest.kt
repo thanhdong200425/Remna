@@ -113,13 +113,14 @@ class UserSettingsViewModelTest {
     }
 
     @Test
-    fun `a name the server refuses shows the sentence of the server under the field`() = runTest {
-        auth.updateDisplayNameFailure = DomainError.Api(
+    fun `a name the server refuses keeps the error of the server for the field`() = runTest {
+        val refused = DomainError.Api(
             status = 400,
             code = "INVALID_DISPLAY_NAME",
             message = "Check your name.",
             fieldErrors = mapOf("displayName" to "Use 1 to 50 characters."),
         )
+        auth.updateDisplayNameFailure = refused
         val viewModel = UserSettingsViewModel(auth)
         viewModel.onNameChange("An")
 
@@ -127,7 +128,7 @@ class UserSettingsViewModelTest {
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
-        assertEquals(NameError.Refused("Use 1 to 50 characters."), state.nameError)
+        assertEquals(NameError.Refused(refused), state.nameError)
         assertFalse(state.savingName)
         // The text stays in the field, and the saved name did not change.
         assertEquals("An", state.name)

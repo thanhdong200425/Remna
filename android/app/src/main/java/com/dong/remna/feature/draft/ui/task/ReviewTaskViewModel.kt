@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.common.FieldMessage
 import com.dong.remna.core.common.validateTaskCard
 import com.dong.remna.core.domain.analysis.AnalysisFlowRepository
 import com.dong.remna.core.domain.analysis.DraftAnalysis
@@ -23,7 +24,7 @@ import javax.inject.Inject
 data class ReviewTaskUiState(
     /** The draft as this screen has it: the chosen task, and the user's edits. */
     val draft: TaskDraft? = null,
-    val errors: Map<TaskField, String> = emptyMap(),
+    val errors: Map<TaskField, FieldMessage> = emptyMap(),
     val saving: Boolean = false,
     /** Set when the user tapped Save with errors showing, cleared on the next edit. */
     val showInvalidNotice: Boolean = false,

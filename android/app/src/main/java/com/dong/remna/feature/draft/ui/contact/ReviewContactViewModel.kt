@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.common.FieldMessage
 import com.dong.remna.core.common.validateContactCard
 import com.dong.remna.core.domain.analysis.AnalysisFlowRepository
 import com.dong.remna.core.domain.analysis.DraftAnalysis
@@ -23,7 +24,7 @@ import javax.inject.Inject
 data class ReviewContactUiState(
     /** The draft as this screen has it: the chosen contact, and the user's edits. */
     val draft: ContactDraft? = null,
-    val errors: Map<ContactField, String> = emptyMap(),
+    val errors: Map<ContactField, FieldMessage> = emptyMap(),
     val saving: Boolean = false,
     /** Set when the user tapped Save with errors showing, cleared on the next edit. */
     val showInvalidNotice: Boolean = false,

@@ -58,7 +58,7 @@ import com.dong.remna.core.domain.vocabulary.VocabularyCandidate
 import com.dong.remna.core.domain.vocabulary.VocabularyCard
 import com.dong.remna.core.ui.DemoHeader
 import com.dong.remna.core.ui.DemoStep
-import com.dong.remna.core.ui.domainErrorMessage
+import com.dong.remna.core.ui.wordLookupErrorMessage
 import com.dong.remna.feature.draft.ui.DiscardDialog
 import com.dong.remna.feature.draft.ui.switchkind.KindSwitcher
 
@@ -221,7 +221,8 @@ internal fun ChooseWordScreen(
             }
 
             uiState.error?.let { error ->
-                Text(text = domainErrorMessage(error), style = RemnaTextStyles.Body, color = RemnaColors.Error)
+                // The only error here is a failed lookup of a typed word.
+                Text(text = wordLookupErrorMessage(error), style = RemnaTextStyles.Body, color = RemnaColors.Error)
             }
         }
 

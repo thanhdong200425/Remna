@@ -3,6 +3,7 @@ package com.dong.remna.feature.draft.ui.vocabulary
 import app.cash.turbine.test
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.common.FieldMessage
 import com.dong.remna.core.domain.analysis.DraftAnalysis
 import com.dong.remna.core.domain.analysis.PersistedFlow
 import com.dong.remna.core.domain.analysis.SampleKind
@@ -46,7 +47,7 @@ class ReviewWordViewModelTest {
         val state = viewModel.uiState.value
         assertEquals(card, state.card)
         assertEquals(SENTENCE, state.sourceSentence)
-        assertEquals(emptyMap<VocabularyField, String>(), state.errors)
+        assertEquals(emptyMap<VocabularyField, FieldMessage>(), state.errors)
     }
 
     @Test
@@ -131,7 +132,7 @@ class ReviewWordViewModelTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value.showInvalidNotice)
-        assertEquals("Term is required.", viewModel.uiState.value.errors[VocabularyField.Term])
+        assertEquals(FieldMessage.Key.TermRequired, viewModel.uiState.value.errors[VocabularyField.Term])
         assertTrue(repository.confirmedCards.isEmpty())
     }
 

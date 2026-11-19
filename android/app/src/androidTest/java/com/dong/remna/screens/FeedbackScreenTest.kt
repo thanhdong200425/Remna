@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.domain.feedback.FeedbackCategory
 import com.dong.remna.feature.profile.ui.FeedbackError
 import com.dong.remna.feature.profile.ui.FeedbackScreen
@@ -137,7 +138,14 @@ class FeedbackScreenTest {
             FeedbackScreen(
                 uiState = FeedbackUiState(
                     message = "Hello",
-                    error = FeedbackError.Refused("Write 1 to 2,000 characters."),
+                    error = FeedbackError.Refused(
+                        DomainError.Api(
+                            status = 400,
+                            code = "INVALID_FEEDBACK",
+                            message = "The message is not valid.",
+                            fieldErrors = mapOf("message" to "Write 1 to 2,000 characters."),
+                        ),
+                    ),
                 ),
             )
         }

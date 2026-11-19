@@ -38,6 +38,7 @@ import com.dong.remna.core.ui.DemoHeader
 import com.dong.remna.core.ui.DemoStep
 import com.dong.remna.core.ui.SampleActions
 import com.dong.remna.core.ui.domainErrorMessage
+import com.dong.remna.core.ui.text
 import com.dong.remna.feature.draft.ui.DiscardDialog
 import com.dong.remna.feature.draft.ui.switchkind.KindSwitcher
 
@@ -134,13 +135,13 @@ internal fun ReviewNoteScreen(
                         label = stringResource(R.string.note_field_title),
                         value = draft.title.orEmpty(),
                         onValueChange = { onDraftChange(draft.copy(title = it.ifEmpty { null })) },
-                        error = uiState.errors[NoteField.Title],
+                        error = uiState.errors[NoteField.Title]?.text(),
                     )
                     RemnaFormField(
                         label = stringResource(R.string.note_field_text),
                         value = draft.text.orEmpty(),
                         onValueChange = { onDraftChange(draft.copy(text = it.ifEmpty { null })) },
-                        error = uiState.errors[NoteField.Text],
+                        error = uiState.errors[NoteField.Text]?.text(),
                         multiline = true,
                     )
 
@@ -153,7 +154,7 @@ internal fun ReviewNoteScreen(
                             label = stringResource(R.string.note_field_link),
                             value = link,
                             onValueChange = { onDraftChange(draft.copy(links = links.with(index, it))) },
-                            error = uiState.errors[NoteField.Link(index)],
+                            error = uiState.errors[NoteField.Link(index)]?.text(),
                             keyboardType = KeyboardType.Uri,
                         )
                     }

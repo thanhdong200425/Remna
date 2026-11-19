@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.DpSize
+import com.dong.remna.core.common.FieldMessage
 import com.dong.remna.core.domain.vocabulary.VocabularyCard
 import com.dong.remna.core.domain.vocabulary.VocabularyField
 import com.dong.remna.feature.draft.ui.vocabulary.ReviewWordScreen
@@ -99,7 +100,7 @@ class ReviewWordScreenTest {
             ReviewWordScreen(
                 uiState = loaded.copy(
                     card = card.copy(term = ""),
-                    errors = mapOf(VocabularyField.Term to "Term is required."),
+                    errors = mapOf(VocabularyField.Term to FieldMessage.Key.TermRequired),
                     showInvalidNotice = true,
                 ),
                 onSave = { saves++ },

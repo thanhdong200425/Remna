@@ -10,19 +10,19 @@ class PlaceCardValidationTest {
 
     @Test
     fun `a place with only a name is valid`() {
-        assertEquals(emptyMap<PlaceField, String>(), validatePlaceCard(PlaceCard(name = "Cafe Lumen")))
+        assertEquals(emptyMap<PlaceField, FieldMessage>(), validatePlaceCard(PlaceCard(name = "Cafe Lumen")))
     }
 
     /** "Meet me at 12 Hang Bac" in a chat. */
     @Test
     fun `a place with only an address is valid`() {
-        assertEquals(emptyMap<PlaceField, String>(), validatePlaceCard(PlaceCard(address = "12 Hang Bac")))
+        assertEquals(emptyMap<PlaceField, FieldMessage>(), validatePlaceCard(PlaceCard(address = "12 Hang Bac")))
     }
 
     @Test
     fun `a place with no name and no address is told to add one`() {
         assertEquals(
-            mapOf(PlaceField.Name to "Add a name or an address."),
+            mapOf(PlaceField.Name to FieldMessage.Key.NameOrAddressRequired),
             validatePlaceCard(PlaceCard(note = "Egg coffee")),
         )
     }
@@ -31,7 +31,7 @@ class PlaceCardValidationTest {
     @Test
     fun `a blank name and a blank address do not count`() {
         assertEquals(
-            mapOf(PlaceField.Name to "Add a name or an address."),
+            mapOf(PlaceField.Name to FieldMessage.Key.NameOrAddressRequired),
             validatePlaceCard(PlaceCard(name = "  ", address = "")),
         )
     }
@@ -44,9 +44,9 @@ class PlaceCardValidationTest {
 
         assertEquals(
             mapOf(
-                PlaceField.Name to "Keep this under 200 characters.",
-                PlaceField.Address to "Keep this under 500 characters.",
-                PlaceField.Note to "Keep this under 1000 characters.",
+                PlaceField.Name to FieldMessage.TooLong(200),
+                PlaceField.Address to FieldMessage.TooLong(500),
+                PlaceField.Note to FieldMessage.TooLong(1000),
             ),
             errors,
         )
@@ -56,6 +56,6 @@ class PlaceCardValidationTest {
     fun `a value at the limit is valid`() {
         val card = PlaceCard(name = "x".repeat(200), address = "x".repeat(500), note = "x".repeat(1_000))
 
-        assertEquals(emptyMap<PlaceField, String>(), validatePlaceCard(card))
+        assertEquals(emptyMap<PlaceField, FieldMessage>(), validatePlaceCard(card))
     }
 }

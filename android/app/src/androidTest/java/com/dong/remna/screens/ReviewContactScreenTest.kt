@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.DpSize
+import com.dong.remna.core.common.FieldMessage
 import com.dong.remna.core.domain.contact.ContactCard
 import com.dong.remna.core.domain.contact.ContactDraft
 import com.dong.remna.core.domain.contact.ContactField
@@ -122,7 +123,7 @@ class ReviewContactScreenTest {
             ReviewContactScreen(
                 uiState = loaded.copy(
                     draft = loaded.draft?.withCard(anna.copy(phones = listOf("+84 90 555 0101", "call me"))),
-                    errors = mapOf(ContactField.Phone(1) to "This is not a phone number."),
+                    errors = mapOf(ContactField.Phone(1) to FieldMessage.Key.NotAPhone),
                     showInvalidNotice = true,
                 ),
                 onSave = { saves++ },
