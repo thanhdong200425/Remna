@@ -2,6 +2,7 @@ import { toJSONSchema } from 'zod';
 import {
   type AgentExtraction,
   agentExtractionSchema,
+  analysisContextSchema,
   detectedKindsOf,
   dropUnknownReviewFields,
 } from './analysis.schemas';
@@ -255,5 +256,33 @@ describe('dropUnknownReviewFields', () => {
     expect(dropUnknownReviewFields('text')).toBe('text');
     const noList = { kind: 'calendar', needsReviewFields: 'title' };
     expect(dropUnknownReviewFields(noList)).toBe(noList);
+  });
+});
+
+describe('analysisContextSchema', () => {
+  const context = {
+    now: '2026-09-01T12:00:00+07:00',
+    timeZone: 'Asia/Ho_Chi_Minh',
+    locale: 'en-VN',
+  };
+
+  // An older app sends no language. It must work as before.
+  it('uses English when the language is missing', () => {
+    expect(analysisContextSchema.parse(context)).toEqual({
+      ...context,
+      language: 'en',
+    });
+  });
+
+  it('keeps Vietnamese and the locale', () => {
+    expect(
+      analysisContextSchema.parse({ ...context, language: 'vi' }),
+    ).toMatchObject({ language: 'vi', locale: 'en-VN' });
+  });
+
+  it.each(['fr', 'VI', '', null])('rejects the language %p', (language) => {
+    expect(
+      analysisContextSchema.safeParse({ ...context, language }).success,
+    ).toBe(false);
   });
 });

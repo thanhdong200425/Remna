@@ -131,6 +131,12 @@ android {
         compose = true
         buildConfig = true
     }
+    // Writes res/xml/_generated_res_locale_config.xml from the values-* folders (en, vi) and links
+    // it in the manifest. Android 13+ then lists the two languages in the system app settings.
+    // The default locale comes from src/main/res/resources.properties.
+    androidResources {
+        generateLocaleConfig = true
+    }
 }
 
 androidComponents {
@@ -472,6 +478,8 @@ dependencies {
     // Custom Tabs: the Privacy policy and Terms pages open over the app. Only
     // CustomTabLauncher.kt imports it.
     implementation(libs.androidx.browser)
+    // Per-app language. Only AppCompatDelegate and AppCompatActivity are used.
+    implementation(libs.androidx.appcompat)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

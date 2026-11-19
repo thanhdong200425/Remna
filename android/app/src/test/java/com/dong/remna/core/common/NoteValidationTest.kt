@@ -10,13 +10,13 @@ class NoteValidationTest {
 
     @Test
     fun `a note with only a text is valid, also with no title`() {
-        assertEquals(emptyMap<NoteField, String>(), validateNoteDraft(NoteDraft(text = "Wi-Fi: lumen2026")))
+        assertEquals(emptyMap<NoteField, FieldMessage>(), validateNoteDraft(NoteDraft(text = "Wi-Fi: lumen2026")))
     }
 
     @Test
     fun `a note with only a link is valid`() {
         assertEquals(
-            emptyMap<NoteField, String>(),
+            emptyMap<NoteField, FieldMessage>(),
             validateNoteDraft(NoteDraft(title = "Oats", links = listOf("example.com/overnight-oats"))),
         )
     }
@@ -24,7 +24,7 @@ class NoteValidationTest {
     @Test
     fun `a note with no text and no link is told to add one`() {
         assertEquals(
-            mapOf(NoteField.Text to "Add text or a link."),
+            mapOf(NoteField.Text to FieldMessage.Key.TextOrLinkRequired),
             validateNoteDraft(NoteDraft(title = "Oats")),
         )
     }
@@ -33,7 +33,7 @@ class NoteValidationTest {
     @Test
     fun `a blank text and an empty link row do not count`() {
         assertEquals(
-            mapOf(NoteField.Text to "Add text or a link."),
+            mapOf(NoteField.Text to FieldMessage.Key.TextOrLinkRequired),
             validateNoteDraft(NoteDraft(text = "  ", links = listOf("", " "))),
         )
     }
@@ -42,7 +42,7 @@ class NoteValidationTest {
     @Test
     fun `an empty link row is no error when the note has a text`() {
         assertEquals(
-            emptyMap<NoteField, String>(),
+            emptyMap<NoteField, FieldMessage>(),
             validateNoteDraft(NoteDraft(text = "½ cup oats", links = listOf(""))),
         )
     }
@@ -50,7 +50,7 @@ class NoteValidationTest {
     @Test
     fun `a row that is not a web link is named by its place`() {
         assertEquals(
-            mapOf(NoteField.Link(1) to "This is not a web link."),
+            mapOf(NoteField.Link(1) to FieldMessage.Key.NotALink),
             validateNoteDraft(NoteDraft(text = "a", links = listOf("example.com/a", "javascript:alert(1)"))),
         )
     }
@@ -59,7 +59,7 @@ class NoteValidationTest {
     @Test
     fun `a wrong row is the only error of a note with no text`() {
         assertEquals(
-            mapOf(NoteField.Link(0) to "This is not a web link."),
+            mapOf(NoteField.Link(0) to FieldMessage.Key.NotALink),
             validateNoteDraft(NoteDraft(links = listOf("see the page"))),
         )
     }
@@ -67,7 +67,7 @@ class NoteValidationTest {
     @Test
     fun `a link with spaces around it is checked without them`() {
         assertEquals(
-            emptyMap<NoteField, String>(),
+            emptyMap<NoteField, FieldMessage>(),
             validateNoteDraft(NoteDraft(links = listOf(" example.com/a "))),
         )
     }
@@ -84,9 +84,9 @@ class NoteValidationTest {
 
         assertEquals(
             mapOf(
-                NoteField.Title to "Keep this under 200 characters.",
-                NoteField.Text to "Keep this under 4000 characters.",
-                NoteField.Link(0) to "Keep this under 2000 characters.",
+                NoteField.Title to FieldMessage.TooLong(200),
+                NoteField.Text to FieldMessage.TooLong(4000),
+                NoteField.Link(0) to FieldMessage.TooLong(2000),
             ),
             errors,
         )
@@ -95,7 +95,7 @@ class NoteValidationTest {
     @Test
     fun `a value at the limit is accepted`() {
         assertEquals(
-            emptyMap<NoteField, String>(),
+            emptyMap<NoteField, FieldMessage>(),
             validateNoteDraft(NoteDraft(title = "t".repeat(200), text = "a".repeat(4_000))),
         )
     }

@@ -3,6 +3,7 @@ import { config } from 'dotenv';
 import { LangChainAnalysisAgent } from '../../src/analysis/analysis-agent.service';
 import {
   type AgentExtraction,
+  type AnalysisContext,
   type AnalysisKind,
   detectedKindsOf,
 } from '../../src/analysis/analysis.schemas';
@@ -45,7 +46,8 @@ import { renderPng } from './render';
  * if a definition reads well.
  *
  * `EVAL_ONLY` runs only the cases whose name contains one of its values, for
- * example `EVAL_ONLY="english club,flashcard"`. The model does not answer the
+ * example `EVAL_ONLY="english club,flashcard"`. `EVAL_ONLY="vi:"` runs the
+ * cases of an app in Vietnamese. The model does not answer the
  * same way every time, so a case that failed once is worth a few runs of its
  * own.
  *
@@ -55,12 +57,21 @@ import { renderPng } from './render';
  */
 config({ quiet: true });
 
-/** Monday. Every date in `kind-cases.ts` is written for this moment. */
+/**
+ * Monday. Every date in `kind-cases.ts` is written for this moment. A case can
+ * set another language; see `contextOf`.
+ */
 const context = {
   now: '2026-10-12T09:00:00+07:00',
   timeZone: 'Asia/Ho_Chi_Minh',
   locale: 'en-VN',
+  language: 'en' as const,
 };
+
+/** The context of one case: the shared one, with the language of the case. */
+function contextOf(item: KindCase): AnalysisContext {
+  return { ...context, language: item.language ?? 'en' };
+}
 
 const CALLS_PER_MINUTE = Number(process.env.EVAL_CALLS_PER_MINUTE ?? 10);
 const CALL_GAP_MS = 60_000 / CALLS_PER_MINUTE;
@@ -109,7 +120,12 @@ function show(kinds: readonly string[]): string {
   return kinds.length === 0 ? '-' : [...kinds].sort().join('+');
 }
 
-function containsOne(text: string | null, accepted: string[]): boolean {
+/** A list: the text contains one of the parts. A pattern: the text matches it. */
+function containsOne(
+  text: string | null,
+  accepted: string[] | RegExp,
+): boolean {
+  if (accepted instanceof RegExp) return accepted.test(text ?? '');
   const lower = (text ?? '').toLocaleLowerCase();
   return accepted.some((part) => lower.includes(part.toLocaleLowerCase()));
 }
@@ -494,6 +510,7 @@ async function measure(
   item: KindCase,
 ): Promise<Measured> {
   const bytes = await renderPng(item.screen);
+  const caseContext = contextOf(item);
   const kind: KindRow = {
     name: item.name,
     expected: item.first
@@ -538,7 +555,7 @@ async function measure(
   let first: AgentExtraction | null = null;
   try {
     await nextCallSlot();
-    first = (await agent.analyze(bytes, 'image/png', context)).extraction;
+    first = (await agent.analyze(bytes, 'image/png', caseContext)).extraction;
     const detected: AnalysisKind[] = detectedKindsOf(first);
     kind.chose = first.kind;
     kind.detected = show(detected);
@@ -574,8 +591,9 @@ async function measure(
     let forced: AgentExtraction | null = null;
     try {
       await nextCallSlot();
-      forced = (await agent.analyzeAs(forcedKind, bytes, 'image/png', context))
-        .extraction;
+      forced = (
+        await agent.analyzeAs(forcedKind, bytes, 'image/png', caseContext)
+      ).extraction;
     } catch {
       // Counted as a wrong answer below.
     }

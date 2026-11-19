@@ -49,8 +49,11 @@ import com.dong.remna.core.designsystem.theme.RemnaColors
 import com.dong.remna.core.designsystem.theme.RemnaSpacing
 import com.dong.remna.core.designsystem.theme.RemnaTextStyles
 import com.dong.remna.core.designsystem.theme.RemnaTheme
+import com.dong.remna.core.domain.feedback.FEEDBACK_CATEGORY_FIELD
+import com.dong.remna.core.domain.feedback.FEEDBACK_MESSAGE_FIELD
 import com.dong.remna.core.domain.feedback.FeedbackCategory
 import com.dong.remna.core.domain.feedback.MAX_FEEDBACK_CHARS
+import com.dong.remna.core.ui.fieldOrErrorMessage
 
 /**
  * @param onBack the back arrow of the header.
@@ -123,12 +126,17 @@ internal fun FeedbackScreen(
                 label = stringResource(R.string.feedback_label),
                 value = uiState.message,
                 onValueChange = onMessageChange,
-                // Not `domainErrorMessage`: its network sentences end with "tap Retry", and the
-                // button of this screen says Send.
+                // Not `domainErrorMessage` for every failure: its network sentences end with
+                // "tap Retry", and the button of this screen says Send. A refused message uses it
+                // only when the server sent no field sentence.
                 error = when (val error = uiState.error) {
-                    is FeedbackError.Refused -> error.message
+                    is FeedbackError.Refused ->
+                        error.api.fieldOrErrorMessage(FEEDBACK_MESSAGE_FIELD, FEEDBACK_CATEGORY_FIELD)
+
                     FeedbackError.RateLimited -> stringResource(R.string.feedback_rate_limited)
+
                     FeedbackError.Failed -> stringResource(R.string.feedback_failed)
+
                     null -> null
                 },
                 multiline = true,

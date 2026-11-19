@@ -8,6 +8,7 @@ import {
   type AnalysisRecord,
   AnalysisRepository,
 } from '../analysis/analysis.repository';
+import type { AppLanguage } from '../common/language';
 import { VocabularyDraftService } from './vocabulary-draft.service';
 import { WordLookupUsageService } from '../usage/word-lookup-usage.service';
 import {
@@ -42,9 +43,10 @@ export class VocabularySelectionService {
   }
 
   async selectTerm(analysis: AnalysisRecord, input: unknown): Promise<unknown> {
-    const raw = (input as { term?: unknown } | null | undefined)?.term;
+    const raw = input as { term?: unknown; language?: unknown } | null;
     const body = selectTermSchema.safeParse({
-      term: typeof raw === 'string' ? raw.trim() : raw,
+      term: typeof raw?.term === 'string' ? raw.term.trim() : raw?.term,
+      language: raw?.language,
     });
     if (!body.success) {
       throw new AnalysisApiException(
@@ -55,7 +57,7 @@ export class VocabularySelectionService {
     }
 
     const draft = vocabularyDraftSchema.parse(analysis.draft);
-    const term = body.data.term;
+    const { term, language } = body.data;
 
     // Retyping a word that is already on the list must not cost a model call.
     const existing = draft.candidates.find(
@@ -70,16 +72,18 @@ export class VocabularySelectionService {
     }
 
     // The deployed API has one process. Coalesce before reserving either budget.
-    // Account + draft version keep separate users and contexts apart.
+    // Account + draft version keep separate users and contexts apart. The
+    // language is in the key too: it changes the definition.
     const key = JSON.stringify([
       analysis.userId,
       analysis.id,
       analysis.updatedAt.toISOString(),
       term.toLocaleLowerCase(),
+      language,
     ]);
     const pending = this.pending.get(key);
     if (pending) return pending;
-    const work = this.defineAndPersist(analysis, draft, term);
+    const work = this.defineAndPersist(analysis, draft, term, language);
     this.pending.set(key, work);
     try {
       return await work;
@@ -92,11 +96,16 @@ export class VocabularySelectionService {
     analysis: AnalysisRecord,
     draft: VocabularyDraft,
     term: string,
+    language: AppLanguage,
   ): Promise<unknown> {
     const ticket = await this.usage.reserve(analysis.userId);
     let noDefinition = false;
     try {
-      const definition = await this.define(term, draft.sourceSentence);
+      const definition = await this.define(
+        term,
+        draft.sourceSentence,
+        language,
+      );
       const candidate = this.draftService.fromDefinition(definition);
       if (!candidate) {
         noDefinition = true;
@@ -118,9 +127,13 @@ export class VocabularySelectionService {
     }
   }
 
-  private async define(term: string, sourceSentence: string | null) {
+  private async define(
+    term: string,
+    sourceSentence: string | null,
+    language: AppLanguage,
+  ) {
     try {
-      return await this.agent.defineTerm(term, sourceSentence);
+      return await this.agent.defineTerm(term, sourceSentence, language);
     } catch (error) {
       if (error instanceof Error && error.name === 'TimeoutError') {
         throw new AnalysisApiException(

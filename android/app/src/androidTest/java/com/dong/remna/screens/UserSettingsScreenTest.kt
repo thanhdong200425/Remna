@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.DpSize
+import com.dong.remna.core.common.DomainError
 import com.dong.remna.feature.profile.ui.NameError
 import com.dong.remna.feature.profile.ui.UserSettingsScreen
 import com.dong.remna.feature.profile.ui.UserSettingsUiState
@@ -121,7 +122,7 @@ class UserSettingsScreenTest {
 
     @Test
     fun aRefusedNameShowsTheSentenceOfTheServer() {
-        setSettings(signedIn.copy(name = "An", nameError = NameError.Refused("Use 1 to 50 characters.")))
+        setSettings(signedIn.copy(name = "An", nameError = NameError.Refused(refusedName())))
 
         compose.onNodeWithText("Use 1 to 50 characters.").assertIsDisplayed()
     }
@@ -268,6 +269,13 @@ class UserSettingsScreenTest {
         compose.onNodeWithText("Cancel").assertIsDisplayed()
         compose.onNode(signOutInDialog).assertIsDisplayed()
     }
+
+    private fun refusedName() = DomainError.Api(
+        status = 400,
+        code = "INVALID_DISPLAY_NAME",
+        message = "The name is not valid.",
+        fieldErrors = mapOf("displayName" to "Use 1 to 50 characters."),
+    )
 
     private fun setSettings(uiState: UserSettingsUiState, size: DpSize = Screen.Default, fontScale: Float = 1f) =
         compose.setRemnaContent(size = size, fontScale = fontScale) {

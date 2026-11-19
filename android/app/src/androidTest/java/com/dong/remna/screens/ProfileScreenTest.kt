@@ -19,6 +19,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.DpSize
 import com.dong.remna.core.designsystem.components.RemnaFloatingNavBar
 import com.dong.remna.core.designsystem.components.RemnaNavTab
+import com.dong.remna.core.domain.language.AppLanguage
 import com.dong.remna.core.domain.usage.Plan
 import com.dong.remna.core.domain.usage.ScanUsage
 import com.dong.remna.core.ui.scanResetLabel
@@ -61,6 +62,7 @@ class ProfileScreenTest {
         compose.onNodeWithText("New scans on ${scanResetLabel(resetsAt)}").assertIsDisplayed()
         listOf(
             "User settings",
+            "Language",
             "Subscription",
             "Help & feedback",
             "Leave a review",
@@ -146,6 +148,32 @@ class ProfileScreenTest {
         assertEquals(listOf("paywall", "settings", "subscription", "feedback", "review", "privacy", "terms"), taps)
     }
 
+    /** The row shows the language of the configuration, and opens a sheet with both languages. */
+    @Test
+    fun theLanguageRowShowsTheLanguageAndOpensTheSheet() {
+        val picked = mutableListOf<AppLanguage>()
+        compose.setRemnaContent { ProfileScreen(uiState = signedIn, onPickLanguage = { picked += it }) }
+
+        compose.onNode(hasText("Language") and hasText("English")).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Language").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("App language").assertIsDisplayed()
+        compose.onNodeWithText("Tiếng Việt").assertIsDisplayed().performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf(AppLanguage.Vietnamese), picked)
+        compose.onNodeWithText("App language").assertDoesNotExist()
+    }
+
+    /** The texts of this change in Vietnamese. The language name stays in its own language. */
+    @Test
+    fun aVietnamesePhoneShowsNgonNguAndTiengViet() {
+        compose.setRemnaContent(locale = "vi") { ProfileScreen(uiState = signedIn) }
+
+        compose.onNode(hasText("Ngôn ngữ") and hasText("Tiếng Việt")).performScrollTo().assertIsDisplayed()
+    }
+
     @Test
     fun aLinkThatNoAppCanOpenSaysSo() {
         compose.setRemnaContent { ProfileScreen(uiState = signedIn, linkFailed = true) }
@@ -197,6 +225,7 @@ class ProfileScreenTest {
         compose.onNodeWithText("Free", useUnmergedTree = true).performScrollTo().assertIsDisplayed().assertTextNotCut()
         listOf(
             "User settings",
+            "Language",
             "Subscription",
             "Help & feedback",
             "Leave a review",

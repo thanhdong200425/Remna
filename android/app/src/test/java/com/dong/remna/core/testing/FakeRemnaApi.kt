@@ -129,11 +129,15 @@ class FakeRemnaApi(private val journal: TestJournal? = null) : RemnaApi {
     var finalizeVocabularyFailure: Throwable? = null
 
     val selectedTerms = mutableListOf<String>()
+
+    /** The `language` of every word selection. */
+    val selectedTermLanguages = mutableListOf<String>()
     val finalizedCards = mutableListOf<VocabularyCardDto>()
 
     override suspend fun selectTerm(analysisId: String, body: SelectTermDto): SelectionResponseDto {
         journal?.record("selectTerm")
         selectedTerms += body.term
+        selectedTermLanguages += body.language
         selectTermFailure?.let { throw it }
         return selectTermResponse
     }

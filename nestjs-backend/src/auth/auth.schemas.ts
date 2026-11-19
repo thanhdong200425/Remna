@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { appLanguageSchema } from '../common/language';
 import { authErrors } from './auth-api.exception';
 
 export const DEVICE_ID_HEADER = 'x-remna-device-id';
@@ -33,12 +34,15 @@ const deviceIdSchema = z.uuid({ error: 'Send a UUID device id.' });
 
 export const emailCheckSchema = z.object({ email: emailSchema });
 
-export const signUpSchema = z.object({
+export const logInSchema = z.object({
   email: emailSchema,
   password: passwordSchema,
 });
 
-export const logInSchema = signUpSchema;
+/** `language` is the language of the code email. Missing means English. */
+export const signUpSchema = logInSchema.extend({
+  language: appLanguageSchema,
+});
 
 export const emailCodeSchema = z.object({
   email: emailSchema,
@@ -50,6 +54,8 @@ export const codeRequestSchema = z.object({
   purpose: z.enum(['login', 'password_reset'], {
     error: 'Use "login" or "password_reset".',
   }),
+  /** The language of the code email. Missing means English. */
+  language: appLanguageSchema,
 });
 
 export const passwordResetSchema = z.object({

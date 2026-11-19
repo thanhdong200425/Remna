@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.common.FieldMessage
 import com.dong.remna.core.common.shiftedEnd
 import com.dong.remna.core.common.span
 import com.dong.remna.core.common.toClockTime
@@ -45,7 +46,7 @@ data class CalendarDraftUiState(
     val draft: CalendarDraft? = null,
     val screenshotUri: String? = null,
     /** Locally computed, recalculated on every edit. Keyed by the same fields the backend uses. */
-    val errors: Map<CalendarField, String> = emptyMap(),
+    val errors: Map<CalendarField, FieldMessage> = emptyMap(),
     val calendars: List<WritableCalendar> = emptyList(),
     val selectedCalendarId: String? = null,
     /** Names the calendar Remna fell back to when the remembered one is no longer on the phone. */

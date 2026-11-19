@@ -132,10 +132,50 @@ describe(VocabularySelectionService.name, () => {
       },
     });
 
+    // No language in the body: an older app gets an English definition.
     expect(agent.defineTerm).toHaveBeenCalledWith(
       'considerable',
       'The proposal was met with considerable skepticism.',
+      'en',
     );
+  });
+
+  it('asks for the definition in the language of the request', async () => {
+    agent.defineTerm.mockResolvedValue({
+      found: true,
+      term: 'considerable',
+      surfaceForm: 'considerable',
+      definition: 'Lớn đáng kể về kích thước hoặc số lượng.',
+      partOfSpeech: 'tính từ',
+      pronunciation: null,
+      example: null,
+    });
+
+    await service.selectTerm(analysisRecord([detected('skepticism')]), {
+      term: 'considerable',
+      language: 'vi',
+    });
+
+    expect(agent.defineTerm).toHaveBeenCalledWith(
+      'considerable',
+      'The proposal was met with considerable skepticism.',
+      'vi',
+    );
+  });
+
+  it('rejects an unknown language before calling the model', async () => {
+    await expect(
+      service.selectTerm(analysisRecord([detected('skepticism')]), {
+        term: 'considerable',
+        language: 'fr',
+      }),
+    ).rejects.toMatchObject({
+      status: HttpStatus.BAD_REQUEST,
+      response: { code: 'INVALID_TERM' },
+    });
+
+    expect(agent.defineTerm).not.toHaveBeenCalled();
+    expect(usage.reserve).not.toHaveBeenCalled();
   });
 
   it('reports a word it cannot define without touching the draft', async () => {

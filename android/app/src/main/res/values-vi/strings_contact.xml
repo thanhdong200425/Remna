@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The contact kind. -->
+    <string name="kind_contact">Liên hệ</string>
+
+    <string name="switch_kind_title_contact">Đang tìm liên hệ</string>
+    <string name="switch_kind_not_found_contact">Không có liên hệ trong screenshot này. Thử ảnh khác nhé?</string>
+
+    <!-- The review screen. -->
+    <string name="contact_title">Xem lại liên hệ</string>
+    <string name="contact_field_name">Tên</string>
+    <string name="contact_field_company">Công ty</string>
+    <string name="contact_field_job_title">Chức danh</string>
+    <string name="contact_field_phone">Số điện thoại</string>
+    <string name="contact_field_email">Email</string>
+    <string name="contact_invalid">Thêm tên, và số điện thoại hoặc email.</string>
+    <string name="contact_choose_different">Chọn liên hệ khác</string>
+    <string name="contact_choose_title">Liên hệ trong screenshot này</string>
+    <string name="contact_save">Lưu liên hệ</string>
+
+    <!-- The library. -->
+    <string name="library_filter_contacts">Liên hệ</string>
+    <string name="library_no_contacts">Chưa lưu liên hệ nào.</string>
+
+    <!-- The screen of a saved contact. -->
+    <string name="item_contact_title">Liên hệ đã lưu</string>
+    <string name="item_contact_loading">Đang tải liên hệ…</string>
+    <string name="item_contact_screenshot_label">Screenshot gốc của liên hệ</string>
+    <string name="item_add_to_contacts">Thêm vào Danh bạ</string>
+    <string name="item_delete_contact">Xóa liên hệ và screenshot</string>
+    <string name="item_delete_contact_title">Xóa liên hệ?</string>
+    <string name="item_delete_contact_body">Remnas sẽ xóa liên hệ đã lưu và screenshot của liên hệ đó. Liên hệ trong app Danh bạ vẫn còn.</string>
+</resources>

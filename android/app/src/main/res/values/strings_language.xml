@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      The app language, since 2026-11-19 (see PLAN.md, "Vietnamese"). The user picks it on the
+      first intro page or in Profile. These texts are in their own file, so work on other screens
+      does not edit the same lines.
+    -->
+
+    <!-- Each language name is always written in its own language, so a user can find it. -->
+    <string name="language_name_english" translatable="false">English</string>
+    <string name="language_name_vietnamese" translatable="false">Tiếng Việt</string>
+
+    <!-- TalkBack reads it after the language name of the intro button: "double tap to change language". -->
+    <string name="language_change">change language</string>
+
+    <!-- The Profile row and the title of its sheet. -->
+    <string name="profile_row_language">Language</string>
+    <string name="language_sheet_title">App language</string>
+</resources>

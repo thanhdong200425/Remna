@@ -4,8 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
+import androidx.compose.ui.test.Locales
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.then
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.dong.remna.core.designsystem.theme.RemnaTheme
@@ -36,14 +38,22 @@ const val LARGE_FONT_SCALE = 1.3f
  *
  * Every screen test goes through this, so a test that passes says the screen works at that size —
  * not merely that it composed.
+ *
+ * The locale is English unless a test asks for another one. Most tests check English texts, and
+ * the device can be in Vietnamese since the app has a Vietnamese version (2026-11-19).
+ *
+ * @param locale a BCP-47 tag, for example "vi" for a test of the Vietnamese texts.
  */
 fun ComposeContentTestRule.setRemnaContent(
     size: DpSize = Screen.Default,
     fontScale: Float = 1f,
+    locale: String = "en",
     content: @Composable () -> Unit,
 ) = setContent {
     DeviceConfigurationOverride(
-        DeviceConfigurationOverride.ForcedSize(size) then DeviceConfigurationOverride.FontScale(fontScale),
+        DeviceConfigurationOverride.ForcedSize(size) then
+            DeviceConfigurationOverride.FontScale(fontScale) then
+            DeviceConfigurationOverride.Locales(LocaleList(locale)),
     ) {
         RemnaTheme { content() }
     }

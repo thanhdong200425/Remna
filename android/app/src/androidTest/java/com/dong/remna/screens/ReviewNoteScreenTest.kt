@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.DpSize
+import com.dong.remna.core.common.FieldMessage
 import com.dong.remna.core.domain.note.NoteDraft
 import com.dong.remna.core.domain.note.NoteField
 import com.dong.remna.feature.draft.ui.note.ReviewNoteScreen
@@ -114,7 +115,7 @@ class ReviewNoteScreenTest {
             ReviewNoteScreen(
                 uiState = ReviewNoteUiState(
                     draft = oats.copy(links = listOf("https://example.com/overnight-oats", "javascript:alert(1)")),
-                    errors = mapOf(NoteField.Link(1) to "This is not a web link."),
+                    errors = mapOf(NoteField.Link(1) to FieldMessage.Key.NotALink),
                     showInvalidNotice = true,
                 ),
                 onSave = { saves++ },

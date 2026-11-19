@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The note kind. -->
+    <string name="kind_note">Ghi chú</string>
+
+    <string name="switch_kind_title_note">Đang tìm ghi chú</string>
+    <string name="switch_kind_not_found_note">Không có nội dung đáng lưu trong screenshot này. Thử ảnh khác nhé?</string>
+
+    <!-- The review screen. -->
+    <string name="note_title">Xem lại ghi chú</string>
+    <string name="note_field_title">Tiêu đề</string>
+    <string name="note_field_text">Nội dung</string>
+    <string name="note_field_link">Link</string>
+    <string name="note_invalid">Thêm nội dung hoặc link, và kiểm tra từng link.</string>
+    <string name="note_save">Lưu ghi chú</string>
+
+    <!-- The library. -->
+    <string name="library_filter_notes">Ghi chú</string>
+    <string name="library_no_notes">Chưa lưu ghi chú nào.</string>
+
+    <!-- The screen of a saved note. -->
+    <string name="item_note_title">Ghi chú đã lưu</string>
+    <string name="item_note_loading">Đang tải ghi chú…</string>
+    <string name="item_note_screenshot_label">Screenshot gốc của ghi chú</string>
+    <string name="item_send_to_notes_app">Gửi sang app ghi chú</string>
+    <!-- What TalkBack says a tap on a link row does. -->
+    <string name="item_open_link">mở link</string>
+    <string name="item_delete_note">Xóa ghi chú và screenshot</string>
+    <string name="item_delete_note_title">Xóa ghi chú?</string>
+    <string name="item_delete_note_body">Remnas sẽ xóa ghi chú đã lưu và screenshot của ghi chú đó.</string>
+</resources>

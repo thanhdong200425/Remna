@@ -1,13 +1,17 @@
 package com.dong.remna.core.domain.analysis
 
 import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.domain.ApiErrorCodes
 
 /**
  * The backend's two "there is nothing here for Remna" codes, from
  * `nestjs-backend/src/analysis/analysis.service.ts`: `UNSUPPORTED_SCREENSHOT` when the image was
  * read but held no event and no word, `UNREADABLE_SCREENSHOT` when it could not be read at all.
  */
-private val NOTHING_TO_EXTRACT_CODES = setOf("UNSUPPORTED_SCREENSHOT", "UNREADABLE_SCREENSHOT")
+private val NOTHING_TO_EXTRACT_CODES = setOf(
+    ApiErrorCodes.UNSUPPORTED_SCREENSHOT,
+    ApiErrorCodes.UNREADABLE_SCREENSHOT,
+)
 
 /**
  * True when the analysis finished and found nothing usable.
@@ -27,7 +31,7 @@ val DomainError.isNothingToExtract: Boolean
  * asking and cleans up instead.
  */
 val DomainError.isAnalysisGone: Boolean
-    get() = this is DomainError.Api && code == ANALYSIS_NOT_FOUND
+    get() = this is DomainError.Api && code == ApiErrorCodes.ANALYSIS_NOT_FOUND
 
 /**
  * The backend saying the screenshot holds nothing of the kind the user switched to.
@@ -36,7 +40,7 @@ val DomainError.isAnalysisGone: Boolean
  * still valid, and the server remembers the answer, so asking again can only say the same.
  */
 val DomainError.isKindNotFound: Boolean
-    get() = this is DomainError.Api && code == KIND_NOT_FOUND
+    get() = this is DomainError.Api && code == ApiErrorCodes.KIND_NOT_FOUND
 
 /**
  * The backend saying the user has no scan left this week.
@@ -46,8 +50,4 @@ val DomainError.isKindNotFound: Boolean
  * The app shows the limit sheet and no Retry button.
  */
 val DomainError.isScanLimitReached: Boolean
-    get() = this is DomainError.Api && code == SCAN_LIMIT_REACHED
-
-private const val ANALYSIS_NOT_FOUND = "ANALYSIS_NOT_FOUND"
-private const val KIND_NOT_FOUND = "KIND_NOT_FOUND"
-private const val SCAN_LIMIT_REACHED = "SCAN_LIMIT_REACHED"
+    get() = this is DomainError.Api && code == ApiErrorCodes.SCAN_LIMIT_REACHED

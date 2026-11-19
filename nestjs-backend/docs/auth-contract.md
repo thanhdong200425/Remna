@@ -49,22 +49,24 @@ Continue with Google → Credential Manager ID token → POST /auth/google
   only a rate-limit key.
 - Emails are trimmed and lowercased. Dots and `+tags` are kept.
 - Errors use the product envelope `{ code, message, fieldErrors? }`.
+- `language` is `"en"` or `"vi"`: the language of the code email. Without it the email is in
+  English. Another value answers `400 INVALID_AUTH_REQUEST`. No column stores it.
 
-| Endpoint                    | Body                                            | Success                                            |
-| --------------------------- | ----------------------------------------------- | -------------------------------------------------- |
-| `POST /auth/email/check`    | `email`                                         | `200 { next: "password" \| "google" \| "signup" }` |
-| `POST /auth/signup`         | `email`, `password`                             | `202 { resendAfterSeconds: 60 }`                   |
-| `POST /auth/signup/verify`  | `email`, `code`                                 | `201` session                                      |
-| `POST /auth/login`          | `email`, `password`                             | `200` session                                      |
-| `POST /auth/code`           | `email`, `purpose: "login" \| "password_reset"` | `202 { resendAfterSeconds: 60 }`                   |
-| `POST /auth/code/login`     | `email`, `code`                                 | `200` session                                      |
-| `POST /auth/password/reset` | `email`, `code`, `newPassword`                  | `200` session; every older session is revoked      |
-| `POST /auth/google`         | `idToken`                                       | `200` session + `isNewUser`                        |
-| `POST /auth/refresh`        | `refreshToken`                                  | `200` session                                      |
-| `POST /auth/logout`         | `refreshToken`                                  | `204`, also for an unknown token (idempotent)      |
-| `GET /me`                   | Bearer access token                             | `200` user                                         |
-| `PATCH /me`                 | Bearer access token; `displayName`              | `200` user                                         |
-| `DELETE /me`                | Bearer access token                             | `204`                                              |
+| Endpoint                    | Body                                                         | Success                                            |
+| --------------------------- | ------------------------------------------------------------ | -------------------------------------------------- |
+| `POST /auth/email/check`    | `email`                                                      | `200 { next: "password" \| "google" \| "signup" }` |
+| `POST /auth/signup`         | `email`, `password`, `language?`                             | `202 { resendAfterSeconds: 60 }`                   |
+| `POST /auth/signup/verify`  | `email`, `code`                                              | `201` session                                      |
+| `POST /auth/login`          | `email`, `password`                                          | `200` session                                      |
+| `POST /auth/code`           | `email`, `purpose: "login" \| "password_reset"`, `language?` | `202 { resendAfterSeconds: 60 }`                   |
+| `POST /auth/code/login`     | `email`, `code`                                              | `200` session                                      |
+| `POST /auth/password/reset` | `email`, `code`, `newPassword`                               | `200` session; every older session is revoked      |
+| `POST /auth/google`         | `idToken`                                                    | `200` session + `isNewUser`                        |
+| `POST /auth/refresh`        | `refreshToken`                                               | `200` session                                      |
+| `POST /auth/logout`         | `refreshToken`                                               | `204`, also for an unknown token (idempotent)      |
+| `GET /me`                   | Bearer access token                                          | `200` user                                         |
+| `PATCH /me`                 | Bearer access token; `displayName`                           | `200` user                                         |
+| `DELETE /me`                | Bearer access token                                          | `204`                                              |
 
 Session body:
 

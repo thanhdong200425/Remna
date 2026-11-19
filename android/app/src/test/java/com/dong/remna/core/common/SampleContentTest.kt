@@ -38,4 +38,21 @@ class SampleContentTest {
     fun `the label is English and carries the year`() {
         assertEquals("Saturday, October 3, 2026", SampleContent.eventDateLabel(LocalDate.of(2026, 9, 23)))
     }
+
+    /** The Vietnamese chat names the same Saturday as the English poster. */
+    @Test
+    fun `the Vietnamese chat date is the Saturday of next week, written the Vietnamese way`() {
+        assertEquals("Thứ Bảy, 3/10", SampleChat.eventDateLabel(LocalDate.of(2026, 9, 23)))
+        assertEquals("Thứ Bảy, 28/11", SampleChat.eventDateLabel(LocalDate.of(2026, 11, 19)))
+    }
+
+    /** The AI needs the day, the time and the place in the messages to build the event. */
+    @Test
+    fun `the chat holds the date, the time and the place`() {
+        val text = SampleChat.messages(LocalDate.of(2026, 9, 23)).joinToString("\n") { it.text }
+
+        assertTrue(text, text.contains("Thứ Bảy, 3/10"))
+        assertTrue(text, text.contains("3 giờ chiều"))
+        assertTrue(text, text.contains(SampleChat.PLACE))
+    }
 }

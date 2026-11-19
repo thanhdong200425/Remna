@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { AnalysisRepository } from '../analysis/analysis.repository';
 import { ImageStorageService } from '../analysis/image-storage.service';
+import type { AppLanguage } from '../common/language';
 import { AuthApiException, authErrors } from './auth-api.exception';
 import { AuthCodeService } from './auth-code.service';
 import { AuthHasher } from './auth-hasher';
@@ -70,7 +71,11 @@ export class AuthService {
    * so a user who fixes a weak password is not told to wait 60 seconds.
    */
   async signUp(
-    input: { email: string; password: string } & Client,
+    input: {
+      email: string;
+      password: string;
+      language?: AppLanguage;
+    } & Client,
   ): Promise<CodeSentResult> {
     const { email } = input;
     await this.limits.assertDailyEmailAvailable();
@@ -90,7 +95,7 @@ export class AuthService {
       email,
       await this.passwords.hash(password),
     );
-    await this.sendCode('signup', email);
+    await this.sendCode('signup', email, input.language);
     return { resendAfterSeconds: RESEND_AFTER_SECONDS };
   }
 
@@ -149,6 +154,7 @@ export class AuthService {
     input: {
       email: string;
       purpose: Extract<CodePurpose, 'login' | 'password_reset'>;
+      language?: AppLanguage;
     } & Client,
   ): Promise<CodeSentResult> {
     const { email } = input;
@@ -157,7 +163,7 @@ export class AuthService {
     await this.consumeEmailSendLimits(email);
 
     if (await this.repository.findUserByEmail(email)) {
-      await this.sendCode(input.purpose, email);
+      await this.sendCode(input.purpose, email, input.language);
     }
     return { resendAfterSeconds: RESEND_AFTER_SECONDS };
   }
@@ -351,11 +357,16 @@ export class AuthService {
     ]);
   }
 
-  private async sendCode(purpose: CodePurpose, email: string): Promise<void> {
+  /** The language comes with each request. No column stores it. */
+  private async sendCode(
+    purpose: CodePurpose,
+    email: string,
+    language: AppLanguage = 'en',
+  ): Promise<void> {
     await this.limits.consumeDailyEmail();
     const code = await this.codes.issueCode(purpose, email);
     try {
-      await this.emails.sendCode({ to: email, purpose, code });
+      await this.emails.sendCode({ to: email, purpose, code, language });
     } catch {
       this.logger.warn(`Sending a ${purpose} code failed`);
       throw authErrors.authUnavailable();

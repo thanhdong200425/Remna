@@ -38,6 +38,8 @@ import com.dong.remna.core.designsystem.theme.RemnaControlHeight
 import com.dong.remna.core.designsystem.theme.RemnaSpacing
 import com.dong.remna.core.designsystem.theme.RemnaTextStyles
 import com.dong.remna.core.designsystem.theme.RemnaTheme
+import com.dong.remna.core.domain.auth.AuthFields
+import com.dong.remna.core.ui.fieldOrErrorMessage
 
 /**
  * @param onBack the back arrow of the header.
@@ -198,7 +200,7 @@ private fun NameCard(uiState: UserSettingsUiState, onNameChange: (String) -> Uni
             placeholder = stringResource(R.string.settings_name_placeholder),
             error = when (val error = uiState.nameError) {
                 NameError.TooLong -> stringResource(R.string.settings_name_too_long)
-                is NameError.Refused -> error.message
+                is NameError.Refused -> error.api.fieldOrErrorMessage(AuthFields.DISPLAY_NAME)
                 NameError.Failed -> stringResource(R.string.settings_name_failed)
                 null -> null
             },

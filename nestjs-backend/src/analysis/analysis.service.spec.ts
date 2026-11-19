@@ -58,6 +58,7 @@ const analysisContext = {
   now: '2026-09-01T12:00:00+07:00',
   timeZone: 'Asia/Ho_Chi_Minh',
   locale: 'en-VN',
+  language: 'en' as const,
 };
 
 const userId = '7f1c2c1e-2f0b-4c59-9a55-0f6f5f3f6a01';
@@ -1083,17 +1084,20 @@ describe(AnalysisService.name, () => {
     expect(repository.findAnalysis).not.toHaveBeenCalled();
   });
 
-  it('rejects a switch with no usable context', async () => {
-    await expect(
-      service.switchKind(userId, 'analysis-1', {
-        kind: 'vocabulary',
-        context: { ...analysisContext, timeZone: 'Mars/Olympus' },
-      }),
-    ).rejects.toMatchObject({
-      status: HttpStatus.BAD_REQUEST,
-      response: { code: 'INVALID_ANALYSIS_CONTEXT' },
-    });
-  });
+  it.each([{ timeZone: 'Mars/Olympus' }, { language: 'fr' }])(
+    'rejects a switch with no usable context: %p',
+    async (change) => {
+      await expect(
+        service.switchKind(userId, 'analysis-1', {
+          kind: 'vocabulary',
+          context: { ...analysisContext, ...change },
+        }),
+      ).rejects.toMatchObject({
+        status: HttpStatus.BAD_REQUEST,
+        response: { code: 'INVALID_ANALYSIS_CONTEXT' },
+      });
+    },
+  );
 
   it('refuses a switch on a confirmed analysis', async () => {
     repository.findAnalysis.mockResolvedValue(

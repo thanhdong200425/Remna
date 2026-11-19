@@ -5,14 +5,23 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class EmailBody(val email: String)
 
+/** The body of `POST /auth/login`. Sign up has its own body, with the language. */
 @Serializable
 data class PasswordBody(val email: String, val password: String)
+
+/**
+ * The body of `POST /auth/signup`. [language] is the app language, `"en"` or `"vi"`: the email with
+ * the code is written in it.
+ */
+@Serializable
+data class SignUpBody(val email: String, val password: String, val language: String)
 
 @Serializable
 data class EmailCodeBody(val email: String, val code: String)
 
+/** The body of `POST /auth/code`. [language] is the language of the email, `"en"` or `"vi"`. */
 @Serializable
-data class CodeRequestBody(val email: String, val purpose: String)
+data class CodeRequestBody(val email: String, val purpose: String, val language: String)
 
 @Serializable
 data class PasswordResetBody(val email: String, val code: String, val newPassword: String)

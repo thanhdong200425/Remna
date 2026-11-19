@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { appLanguageSchema } from '../common/language';
 
 export const MAX_DETECTED_CANDIDATES = 4;
 export const MAX_STORED_CANDIDATES = 8;
@@ -47,6 +48,8 @@ export const vocabularyItemInputSchema = z.object({
 
 export const selectTermSchema = z.object({
   term: z.string().min(1).max(200),
+  /** The language of the definition. Missing means English. */
+  language: appLanguageSchema,
 });
 
 /** Output of the second, text-only agent call behind the typed-word fallback. */

@@ -175,7 +175,9 @@ body.story-immersed .site-header {
   padding: 3px;
 }
 
-.language-switch button {
+/* Links, not buttons: each language has its own page. These rules keep the look of the old
+   buttons, so line-height and text-decoration are reset. */
+.language-switch a {
   background: transparent;
   border: 0;
   border-radius: 999px;
@@ -183,11 +185,13 @@ body.story-immersed .site-header {
   cursor: pointer;
   font-family: "DM Mono", monospace;
   font-size: 11px;
+  line-height: normal;
   padding: 7px 9px;
+  text-decoration: none;
   text-transform: uppercase;
 }
 
-.language-switch button.active {
+.language-switch a.active {
   background: var(--paper);
   box-shadow: 0 2px 8px rgba(var(--ink-rgb), 0.1);
   color: var(--cobalt);

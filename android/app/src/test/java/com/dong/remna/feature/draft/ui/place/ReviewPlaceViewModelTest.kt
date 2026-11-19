@@ -3,6 +3,7 @@ package com.dong.remna.feature.draft.ui.place
 import app.cash.turbine.test
 import com.dong.remna.core.common.AppResult
 import com.dong.remna.core.common.DomainError
+import com.dong.remna.core.common.FieldMessage
 import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.analysis.DraftAnalysis
 import com.dong.remna.core.domain.analysis.PersistedFlow
@@ -45,7 +46,7 @@ class ReviewPlaceViewModelTest {
 
         val state = viewModel.uiState.value
         assertEquals(lumen, state.card)
-        assertEquals(emptyMap<PlaceField, String>(), state.errors)
+        assertEquals(emptyMap<PlaceField, FieldMessage>(), state.errors)
         assertTrue(state.canChooseAnother)
         assertFalse(state.isSample)
     }
@@ -116,7 +117,7 @@ class ReviewPlaceViewModelTest {
         viewModel.onCardChange(PlaceCard(name = null))
 
         assertEquals(
-            mapOf(PlaceField.Name to "Add a name or an address."),
+            mapOf(PlaceField.Name to FieldMessage.Key.NameOrAddressRequired),
             viewModel.uiState.value.errors,
         )
     }

@@ -24,21 +24,22 @@ class AnalysisContextDtoTest {
         now = "2026-10-14T03:15:30.123Z",
         timeZone = "Asia/Ho_Chi_Minh",
         locale = "en-US",
+        language = "vi",
     )
 
     @Test
     fun `a sample has the key with the value true`() {
         assertEquals(
-            """{"now":"2026-10-14T03:15:30.123Z","timeZone":"Asia/Ho_Chi_Minh","locale":"en-US","sample":true}""",
+            """{"now":"2026-10-14T03:15:30.123Z","timeZone":"Asia/Ho_Chi_Minh","locale":"en-US","language":"vi","sample":true}""",
             json.encodeToString(AnalysisContextDto.serializer(), context.copy(sample = true)),
         )
     }
 
-    /** The same three keys as before the field existed, so a normal request did not change. */
+    /** The same keys as before the sample field existed, plus the app language. */
     @Test
     fun `a real screenshot has no sample key`() {
         assertEquals(
-            """{"now":"2026-10-14T03:15:30.123Z","timeZone":"Asia/Ho_Chi_Minh","locale":"en-US"}""",
+            """{"now":"2026-10-14T03:15:30.123Z","timeZone":"Asia/Ho_Chi_Minh","locale":"en-US","language":"vi"}""",
             json.encodeToString(AnalysisContextDto.serializer(), context),
         )
     }

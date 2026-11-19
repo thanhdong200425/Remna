@@ -153,6 +153,52 @@ describe('Auth API (e2e)', () => {
     );
   });
 
+  it.each([
+    [
+      'signup',
+      'signUp',
+      { email: 'an@example.com', password: 'long password' },
+    ],
+    ['code', 'requestCode', { email: 'an@example.com', purpose: 'login' }],
+  ] as const)(
+    'POST /api/auth/%s passes the email language, English by default',
+    async (path, method, body) => {
+      auth[method].mockResolvedValue({ resendAfterSeconds: 60 });
+
+      await post(path, body).expect(202);
+      await post(path, { ...body, language: 'vi' }).expect(202);
+
+      expect(auth[method]).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ language: 'en' }),
+      );
+      expect(auth[method]).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ language: 'vi' }),
+      );
+    },
+  );
+
+  it.each([
+    ['signup', { email: 'an@example.com', password: 'long password' }],
+    ['code', { email: 'an@example.com', purpose: 'login' }],
+  ] as const)(
+    'POST /api/auth/%s rejects an unknown language',
+    async (path, body) => {
+      const response = await post(path, { ...body, language: 'fr' }).expect(
+        400,
+      );
+
+      expect(response.body).toEqual({
+        code: 'INVALID_AUTH_REQUEST',
+        message: 'The request is invalid.',
+        fieldErrors: { language: 'Use "en" or "vi".' },
+      });
+      expect(auth.signUp).not.toHaveBeenCalled();
+      expect(auth.requestCode).not.toHaveBeenCalled();
+    },
+  );
+
   it('answers INVALID_AUTH_REQUEST with every invalid field', async () => {
     const response = await request(httpServer)
       .post('/api/auth/signup/verify')

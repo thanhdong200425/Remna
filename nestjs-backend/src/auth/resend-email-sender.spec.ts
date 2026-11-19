@@ -19,6 +19,7 @@ describe(ResendEmailSender.name, () => {
       to: 'an@example.com',
       purpose: 'login',
       code: '123456',
+      language: 'en',
     });
 
     const [url, init] = send.mock.calls[0] as [string, RequestInit];
@@ -37,6 +38,27 @@ describe(ResendEmailSender.name, () => {
     expect(body.html).toEqual(expect.stringContaining('>123456</p>'));
   });
 
+  it('sends the email in the language of the request', async () => {
+    const send = jest.fn().mockResolvedValue({ ok: true, status: 200 });
+    const sender = new ResendEmailSender(
+      config as unknown as ConfigService,
+      send,
+    );
+
+    await sender.sendCode({
+      to: 'an@example.com',
+      purpose: 'login',
+      code: '123456',
+      language: 'vi',
+    });
+
+    const [, init] = send.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(init.body as string) as Record<string, unknown>;
+    expect(body.subject).toBe('Mã Remnas của bạn: 123456');
+    expect(body.text).toContain('Nhập mã này trong app Remnas để đăng nhập.');
+    expect(body.html).toEqual(expect.stringContaining('<html lang="vi">'));
+  });
+
   it('throws when Resend refuses the email', async () => {
     const send = jest.fn().mockResolvedValue({ ok: false, status: 422 });
     const sender = new ResendEmailSender(
@@ -49,6 +71,7 @@ describe(ResendEmailSender.name, () => {
         to: 'an@example.com',
         purpose: 'signup',
         code: '123456',
+        language: 'en',
       }),
     ).rejects.toThrow('Resend answered 422');
   });

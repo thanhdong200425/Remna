@@ -75,6 +75,19 @@
           onNewIntent rather than stacking a second MainActivity on top of the first (M1). The
           launch mode is set now so the activity is never restructured around it later.
         -->
+        <!--
+          AppCompat saves the language chosen in the app (English / Vietnamese) and restores it at
+          start on Android 12 and older. Android 13+ stores it in the system instead. The service
+          is never started: it only carries the autoStoreLocales flag.
+        -->
+        <service
+            android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
+            android:enabled="false"
+            android:exported="false">
+            <meta-data
+                android:name="autoStoreLocales"
+                android:value="true" />
+        </service>
         <activity
             android:name=".MainActivity"
             android:exported="true"

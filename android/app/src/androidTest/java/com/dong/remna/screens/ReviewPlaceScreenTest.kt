@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.DpSize
+import com.dong.remna.core.common.FieldMessage
 import com.dong.remna.core.domain.place.PlaceCard
 import com.dong.remna.core.domain.place.PlaceDraft
 import com.dong.remna.core.domain.place.PlaceField
@@ -113,7 +114,7 @@ class ReviewPlaceScreenTest {
             ReviewPlaceScreen(
                 uiState = ReviewPlaceUiState(
                     draft = PlaceDraft(candidates = listOf(PlaceCard(note = "Egg coffee"))),
-                    errors = mapOf(PlaceField.Name to "Add a name or an address."),
+                    errors = mapOf(PlaceField.Name to FieldMessage.Key.NameOrAddressRequired),
                     showInvalidNotice = true,
                 ),
                 onSave = { saves++ },

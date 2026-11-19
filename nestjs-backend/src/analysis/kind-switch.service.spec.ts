@@ -25,6 +25,7 @@ const context = {
   now: '2026-09-01T12:00:00+07:00',
   timeZone: 'Asia/Ho_Chi_Minh',
   locale: 'en-VN',
+  language: 'en' as const,
 };
 
 const userId = '7f1c2c1e-2f0b-4c59-9a55-0f6f5f3f6a01';

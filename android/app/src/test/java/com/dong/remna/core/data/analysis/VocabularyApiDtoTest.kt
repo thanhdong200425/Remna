@@ -53,9 +53,9 @@ class VocabularyApiDtoTest {
     }
 
     @Test
-    fun `the selection body is just the term`() {
-        val body = json.encodeToString(SelectTermDto.serializer(), SelectTermDto("quorum"))
+    fun `the selection body is the term and the app language`() {
+        val body = json.encodeToString(SelectTermDto.serializer(), SelectTermDto("quorum", "vi"))
 
-        assertEquals("""{"term":"quorum"}""", body)
+        assertEquals("""{"term":"quorum","language":"vi"}""", body)
     }
 }

@@ -33,13 +33,23 @@ const email = { type: 'string', example: 'an@example.com' };
 const password = { type: 'string', example: 'correct horse battery' };
 const code = { type: 'string', example: '123456' };
 const refreshToken = { type: 'string', example: '5dG8qQ0wX2...' };
+const language = {
+  type: 'string',
+  enum: ['en', 'vi'],
+  default: 'en',
+  description: 'The language of the code email.',
+};
 
-function body(properties: Record<string, object>) {
+/** `optional` holds the properties that a request can leave out. */
+function body(
+  properties: Record<string, object>,
+  optional: Record<string, object> = {},
+) {
   return {
     schema: {
       type: 'object',
       required: Object.keys(properties),
-      properties,
+      properties: { ...properties, ...optional },
     },
   };
 }
@@ -70,7 +80,7 @@ export class AuthController {
 
   @Post('signup')
   @HttpCode(HttpStatus.ACCEPTED)
-  @ApiBody(body({ email, password }))
+  @ApiBody(body({ email, password }, { language }))
   signUp(
     @Body() raw: unknown,
     @Headers(DEVICE_ID_HEADER) deviceId: string | undefined,
@@ -107,10 +117,13 @@ export class AuthController {
   @Post('code')
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiBody(
-    body({
-      email,
-      purpose: { type: 'string', enum: ['login', 'password_reset'] },
-    }),
+    body(
+      {
+        email,
+        purpose: { type: 'string', enum: ['login', 'password_reset'] },
+      },
+      { language },
+    ),
   )
   requestCode(
     @Body() raw: unknown,

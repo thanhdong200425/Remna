@@ -26,6 +26,7 @@ import com.dong.remna.core.domain.auth.SessionRestoration
 import com.dong.remna.core.domain.auth.SignUpPasswordStore
 import com.dong.remna.core.domain.auth.StoredAuthSession
 import com.dong.remna.core.domain.auth.normalizeEmail
+import com.dong.remna.core.domain.language.AppLanguageRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -56,6 +57,9 @@ import javax.inject.Singleton
  *
  * The access token is the [accessToken] field. It is not written by [AuthSessionStore].
  *
+ * Sign up and the code request send the app language, so the server writes the email with the
+ * code in that language.
+ *
  * Product routes do not call this class. They get the token through [AccessTokenProvider], which
  * the OkHttp client reads.
  */
@@ -69,6 +73,7 @@ constructor(
     private val passwords: SignUpPasswordStore,
     private val passwordSaver: PasswordSaver,
     private val connectivity: ConnectivityChecker,
+    private val languages: AppLanguageRepository,
     private val analytics: AnalyticsTracker = AnalyticsTracker.None,
     @param:Dispatcher(RemnaDispatcher.IO) private val ioDispatcher: CoroutineDispatcher,
 ) : AuthRepository,
@@ -141,7 +146,10 @@ constructor(
     }
 
     override suspend fun signUp(email: String, password: String): AppResult<CodeSent> = authCall {
-        api.signUp(deviceIds.getOrCreate(), PasswordBody(normalizeEmail(email), password)).toDomain()
+        api.signUp(
+            deviceIds.getOrCreate(),
+            SignUpBody(normalizeEmail(email), password, languages.current().tag),
+        ).toDomain()
     }
 
     override suspend fun verifySignUp(email: String, code: String, password: String): AppResult<AuthUser> =
@@ -163,7 +171,7 @@ constructor(
     override suspend fun requestCode(email: String, purpose: CodePurpose): AppResult<CodeSent> = authCall {
         api.requestCode(
             deviceIds.getOrCreate(),
-            CodeRequestBody(normalizeEmail(email), purpose.toWire()),
+            CodeRequestBody(normalizeEmail(email), purpose.toWire(), languages.current().tag),
         ).toDomain()
     }
 

@@ -2,8 +2,9 @@
 <resources>
 
     <!-- Compose owns every pixel; this exists only so the window has a background and no
-         ActionBar before the first frame. -->
-    <style name="Theme.Remna" parent="android:Theme.Material.Light.NoActionBar" />
+         ActionBar before the first frame. An AppCompat parent, because MainActivity is an
+         AppCompatActivity (for the per-app language) and AppCompat refuses any other theme. -->
+    <style name="Theme.Remna" parent="Theme.AppCompat.Light.NoActionBar" />
 
     <!--
       What the window shows before the first Compose frame. The manifest gives it to MainActivity,

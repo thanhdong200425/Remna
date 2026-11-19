@@ -1,0 +1,440 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="session_restore_error_title">Không mở được phiên đã lưu</string>
+    <string name="session_restore_error_body">Dữ liệu đã lưu của bạn vẫn còn. Thử lại để tiếp tục.</string>
+    <string name="session_restore_retry">Thử lại</string>
+
+    <!-- Splash -->
+    <string name="splash_tagline">Biến screenshot thành hành động</string>
+
+    <!-- Home -->
+    <string name="home_search_label">Tìm mục đã lưu</string>
+    <string name="home_hero_title">Biến một screenshot thành hành động.</string>
+    <string name="home_choose_screenshot">Chọn screenshot</string>
+    <string name="home_resume_draft">Tiếp tục bản nháp</string>
+    <string name="home_up_next">Sắp tới</string>
+    <string name="home_recently_saved">Mới lưu</string>
+    <string name="home_today">Hôm nay</string>
+    <string name="home_tomorrow">Ngày mai</string>
+    <string name="home_day_and_time">%1$s · %2$s</string>
+    <string name="home_tile_with_count">%1$s, %2$d</string>
+
+    <!-- Shared controls -->
+    <string name="nav_home">Trang chủ</string>
+    <string name="nav_library">Thư viện</string>
+    <string name="nav_profile">Hồ sơ</string>
+    <string name="nav_scan">Chọn một screenshot</string>
+    <string name="header_back">Quay lại</string>
+    <string name="header_close">Đóng</string>
+    <string name="share_target_label">Lưu vào Remnas</string>
+
+    <!-- FormField / DateTimeField -->
+    <string name="field_needs_review">AI chưa chắc chắn, bạn kiểm tra lại nhé.</string>
+    <string name="field_show_password">Hiện mật khẩu</string>
+    <string name="field_hide_password">Ẩn mật khẩu</string>
+    <string name="field_pick_date">Chọn ngày</string>
+    <string name="field_pick_time">Chọn giờ</string>
+    <string name="field_date_picker_hint">Mở bảng chọn ngày</string>
+    <string name="field_time_picker_hint">Mở bảng chọn giờ</string>
+    <string name="field_pick_timezone">Chọn múi giờ</string>
+    <string name="field_timezone_picker_hint">Mở bảng chọn múi giờ</string>
+
+    <!-- TypeBadge / ListRow -->
+    <string name="kind_calendar">Sự kiện</string>
+    <string name="kind_vocabulary">Từ vựng</string>
+
+    <!-- Failure messages -->
+    <string name="error_offline">Bạn đang offline. Bật Wi-Fi hoặc dữ liệu di động, rồi nhấn Thử lại.</string>
+    <string name="error_unreachable">Remnas có internet nhưng không kết nối được máy chủ. Kiểm tra backend đang chạy cùng Wi-Fi với điện thoại này, rồi nhấn Thử lại.</string>
+    <string name="error_unsupported_type">Remnas đọc được screenshot PNG, JPEG và WebP. Hãy chọn một trong các định dạng đó.</string>
+    <string name="error_copy_failed">Remnas không sao chép được screenshot đó. Hãy chọn lại.</string>
+    <string name="error_unknown">Đã có lỗi xảy ra. Nhấn Thử lại.</string>
+    <string name="error_calendar_permission">Remnas cần quyền truy cập lịch để thêm sự kiện này. Hãy cho phép, rồi nhấn Tạo sự kiện.</string>
+    <string name="error_no_writable_calendar">Điện thoại này chưa có lịch nào để Remnas thêm sự kiện. Thêm một tài khoản trong Cài đặt → Mật khẩu và tài khoản, rồi nhấn Thử lại.</string>
+    <string name="error_calendar_write_failed">Android không thêm được sự kiện vào lịch của bạn. Nhấn Tạo sự kiện lần nữa, hoặc chọn lịch khác.</string>
+
+    <!-- Preview -->
+    <string name="preview_title_review">Xem lại trước khi tải lên</string>
+    <string name="preview_title_analyzing">Đang phân tích</string>
+    <string name="preview_intro">Ảnh này vẫn ở trên máy bạn cho đến khi bạn xác nhận. Remnas chỉ tải lên screenshot này.</string>
+    <string name="preview_intro_analyzing">Remnas đang đọc screenshot này. Bạn sẽ xem lại mọi thứ trước khi lưu.</string>
+    <string name="preview_privacy">Không có gì rời khỏi điện thoại cho đến khi bạn nhấn Phân tích.</string>
+    <string name="preview_image_label">Xem trước screenshot</string>
+    <string name="preview_cancel">Hủy</string>
+    <string name="preview_analyze">Phân tích</string>
+    <string name="preview_retry">Thử lại</string>
+    <string name="preview_unsupported_title">Không có gì để lưu trong ảnh này</string>
+    <string name="preview_back_home">Về trang chủ</string>
+    <string name="preview_try_another">Thử ảnh khác</string>
+    <string name="preview_no_scan_used">Không tính lượt quét.</string>
+    <string name="preview_no_scan_used_left">Không tính lượt quét. Còn %1$d/%2$d lượt quét tuần này.</string>
+
+    <!-- Replace-screenshot confirmation -->
+    <string name="replace_title">Làm lại với screenshot này?</string>
+    <string name="replace_body">Remnas sẽ bỏ bản nháp tạo từ screenshot trước. Chưa có gì được lưu, nên bạn chỉ mất bản nháp.</string>
+    <string name="replace_body_with_event">Remnas đã thêm một sự kiện vào lịch của bạn từ screenshot trước. Làm lại sẽ xóa sự kiện đó và bỏ bản nháp.</string>
+    <string name="replace_confirm">Làm lại</string>
+    <string name="replace_keep">Giữ bản nháp</string>
+
+    <!-- Calendar draft -->
+    <string name="draft_title">Xem lại sự kiện</string>
+    <string name="draft_show_screenshot">Xem screenshot</string>
+    <string name="draft_hide_screenshot">Ẩn screenshot</string>
+    <string name="draft_screenshot_label">Screenshot gốc của bản nháp này</string>
+
+    <string name="draft_field_title">Tiêu đề</string>
+    <string name="draft_field_date">Ngày</string>
+    <string name="draft_field_start_time">Bắt đầu</string>
+    <string name="draft_field_location">Địa điểm</string>
+    <string name="draft_field_end_date">Ngày kết thúc</string>
+    <string name="draft_field_end_time">Kết thúc</string>
+    <string name="draft_field_timezone">Múi giờ</string>
+    <string name="draft_field_notes">Ghi chú</string>
+    <string name="draft_summary_ends">Kết thúc %1$s</string>
+    <!-- Quoted, or aapt strips the spaces. -->
+    <string name="draft_summary_separator">" · "</string>
+
+    <string name="draft_reminder">Nhắc trước</string>
+    <string name="draft_reminder_none">Không</string>
+    <string name="draft_reminder_minutes">%1$d phút</string>
+    <string name="draft_reminder_hour">1 giờ</string>
+
+    <string name="draft_more_show">Giờ kết thúc, múi giờ và ghi chú</string>
+    <string name="draft_more_hide">Ẩn các trường thêm</string>
+
+    <string name="draft_add_to_calendar">Thêm vào lịch</string>
+    <string name="draft_calendar_fallback">Lịch bạn dùng lần trước không còn trên điện thoại này. Remnas sẽ dùng %1$s.</string>
+
+    <string name="draft_pending_notice">Sự kiện đã có trên Android. Thử lại chỉ để lưu nốt trong Remnas.</string>
+    <string name="draft_discard">Bỏ</string>
+    <string name="draft_create">Tạo sự kiện</string>
+    <string name="draft_retry">Thử lưu lại</string>
+    <string name="draft_invalid">Hãy điền đủ các trường bắt buộc của sự kiện trước.</string>
+
+    <!-- Warning banners -->
+    <string name="warning_multiple_events">Có nhiều sự kiện. Remnas đã chọn sự kiện bên dưới.</string>
+    <string name="warning_past_start">Sự kiện này bắt đầu trong quá khứ. Hãy kiểm tra ngày và giờ.</string>
+    <string name="warning_all_day_needs_time">Screenshot là sự kiện cả ngày. Thêm giờ bắt đầu để tiếp tục.</string>
+    <string name="warning_recurrence_reduced">Chỉ tạo lần đầu tiên; chưa hỗ trợ lặp lại.</string>
+
+    <!-- Calendar permission -->
+    <string name="calendar_permission_title">Remnas cần quyền truy cập lịch</string>
+    <string name="calendar_permission_body">Remnas đưa sự kiện này thẳng vào lịch Android của bạn, nên cần quyền đọc và sửa sự kiện trong lịch. Remnas không đọc gì khác.</string>
+    <string name="calendar_permission_blocked">Quyền truy cập lịch của Remnas đang tắt. Bật trong Cài đặt, rồi quay lại và nhấn Thử lại.</string>
+    <string name="calendar_permission_allow">Cho phép truy cập lịch</string>
+    <string name="calendar_permission_retry">Thử lại</string>
+    <string name="calendar_permission_settings">Mở Cài đặt</string>
+
+    <!-- Discarding a draft -->
+    <string name="discard_title">Bỏ bản nháp này?</string>
+    <string name="discard_body">Remnas sẽ bỏ bản nháp này. Chưa có gì được lưu, nên bạn chỉ mất bản nháp.</string>
+    <string name="discard_body_with_event">Remnas đã thêm sự kiện này vào lịch của bạn. Bỏ bản nháp sẽ xóa sự kiện đó.</string>
+    <string name="discard_confirm">Bỏ</string>
+    <string name="discard_keep">Giữ bản nháp</string>
+
+    <!-- Switching a draft to another kind -->
+    <string name="switch_kind_more">Thêm</string>
+    <string name="switch_kind_more_title">Loại khác</string>
+    <string name="switch_kind_ask_title">Chuyển sang %1$s?</string>
+    <string name="switch_kind_ask_body">Các thay đổi của bạn trong bản nháp này sẽ mất.</string>
+    <string name="switch_kind_ask_confirm">Chuyển</string>
+    <string name="switch_kind_ask_keep">Sửa tiếp</string>
+    <string name="switch_kind_title_calendar">Đang tìm sự kiện</string>
+    <string name="switch_kind_title_vocabulary">Đang tìm từ vựng</string>
+    <string name="switch_kind_retry">Thử lại</string>
+    <string name="switch_kind_not_found_calendar">Không có sự kiện trong screenshot này. Thử ảnh khác nhé?</string>
+    <string name="switch_kind_not_found_vocabulary">Không có từ nào để học trong screenshot này. Thử ảnh khác nhé?</string>
+    <string name="switch_kind_expired">Bản nháp này đã hết hạn. Chia sẻ lại screenshot để làm tiếp.</string>
+
+    <!-- Word choice -->
+    <string name="choose_word_title">Chọn từ của bạn</string>
+    <plurals name="choose_word_lead">
+        <item quantity="other">Nhấn vào từ bạn muốn. Remnas tìm thấy %1$d từ trong câu này.</item>
+    </plurals>
+    <string name="choose_word_selected">ĐÃ CHỌN</string>
+    <string name="choose_word_no_word">Không thấy từ bạn cần?</string>
+    <string name="choose_word_type_hint">Nhập từ khác</string>
+    <string name="choose_word_look_up">Tra từ</string>
+    <string name="choose_word_term_required">Nhập từ bạn muốn lưu.</string>
+    <string name="choose_word_not_selected">Remnas không chọn được từ đó. Hãy chọn một từ ở trên.</string>
+    <string name="choose_word_continue">Tiếp tục</string>
+
+    <!-- Word review card -->
+    <string name="word_title">Xem lại từ vựng</string>
+    <string name="word_field_term">Từ</string>
+    <string name="word_field_pronunciation">Phát âm</string>
+    <string name="word_field_part_of_speech">Từ loại</string>
+    <string name="word_field_definition">Nghĩa</string>
+    <string name="word_field_example">Ví dụ</string>
+    <string name="word_pronunciation_hint">Không tìm thấy</string>
+    <string name="word_invalid">Hãy điền đủ các trường bắt buộc của từ vựng trước.</string>
+    <string name="word_choose_different">Chọn từ khác</string>
+    <string name="word_save">Lưu từ</string>
+
+    <!-- Timezone picker -->
+    <string name="timezone_title">Múi giờ</string>
+    <string name="timezone_search">Tìm múi giờ</string>
+    <string name="timezone_section_device">Điện thoại này</string>
+    <string name="timezone_section_all">Tất cả múi giờ</string>
+    <string name="timezone_no_match">Không có múi giờ nào khớp.</string>
+
+    <!-- Date and time picker dialogs -->
+    <string name="dialog_ok">OK</string>
+    <string name="dialog_cancel">Hủy</string>
+
+    <!-- Toasts -->
+    <string name="snackbar_event_saved">Đã lưu sự kiện vào %1$s</string>
+    <string name="snackbar_already_saved">Screenshot đó đã được lưu rồi.</string>
+    <string name="snackbar_pending_event_saved">Sự kiện vừa rồi đã lưu xong.</string>
+    <string name="error_draft_expired_with_event">Một bản nháp đã hết hạn trước khi Remnas kịp lưu. Sự kiện đã thêm vào lịch cũng đã được xóa.</string>
+    <string name="toast_draft_expired_with_event">Một bản nháp đã hết hạn trước khi lưu. Remnas đã xóa sự kiện đã thêm vào lịch.</string>
+    <string name="toast_draft_expired_event_left">Một bản nháp đã hết hạn trước khi lưu. Hãy xóa sự kiện Remnas đã thêm vào lịch của bạn.</string>
+    <string name="error_draft_expired_event_left">Một bản nháp đã hết hạn trước khi Remnas kịp lưu. Remnas không xóa được sự kiện đã thêm vào lịch, nên bạn hãy tự xóa nhé.</string>
+
+    <!-- Library -->
+    <string name="library_title">Thư viện</string>
+    <string name="library_search">Tìm mục đã lưu</string>
+    <string name="library_filter_all">Tất cả</string>
+    <string name="library_filter_events">Sự kiện</string>
+    <string name="library_filter_words">Từ vựng</string>
+    <string name="library_group_this_week">Tuần này</string>
+    <string name="library_group_earlier">Trước đó</string>
+    <string name="library_empty_title">Chưa lưu gì</string>
+    <string name="library_empty_body">Chia sẻ một screenshot sang Remnas, hoặc chọn ở đây. Mục đã lưu sẽ hiện trong danh sách này.</string>
+    <string name="library_no_match_search">Không có mục nào khớp.</string>
+    <string name="library_no_events">Chưa lưu sự kiện nào.</string>
+    <string name="library_no_words">Chưa lưu từ vựng nào.</string>
+
+    <!-- Saved item detail screens -->
+    <string name="item_event_title">Sự kiện đã lưu</string>
+    <string name="item_word_title">Từ vựng đã lưu</string>
+    <string name="item_event_loading">Đang tải sự kiện…</string>
+    <string name="item_word_loading">Đang tải từ vựng…</string>
+    <string name="item_retry">Thử lại</string>
+
+    <string name="item_screenshot_show">Xem screenshot gốc</string>
+    <string name="item_screenshot_hide">Ẩn screenshot</string>
+    <string name="item_event_screenshot_label">Screenshot gốc của sự kiện</string>
+    <string name="item_word_screenshot_label">Screenshot gốc của từ vựng</string>
+
+    <string name="item_ends">Kết thúc %1$s</string>
+    <string name="item_no_reminder">Không nhắc</string>
+    <string name="item_reminder_minutes">Nhắc trước %1$d phút</string>
+    <string name="item_open_in_calendar">Mở trong Lịch Android</string>
+    <string name="error_no_app_for_hand_off">Không có app nào trên điện thoại mở được mục này.</string>
+
+    <string name="item_definition">Nghĩa</string>
+    <string name="item_example">Ví dụ</string>
+    <string name="item_source_sentence">Từ câu này</string>
+    <string name="item_saved_on">Đã lưu %1$s</string>
+
+    <string name="item_delete_event">Xóa sự kiện và screenshot</string>
+    <string name="item_delete_word">Xóa từ vựng và screenshot</string>
+    <string name="item_delete_event_title">Xóa sự kiện?</string>
+    <string name="item_delete_event_body">Remnas sẽ xóa sự kiện Android đã liên kết, mục đã lưu và screenshot.</string>
+    <string name="item_delete_word_title">Xóa từ vựng?</string>
+    <string name="item_delete_word_body">Remnas sẽ xóa từ đã lưu và screenshot của từ đó.</string>
+    <string name="item_delete_confirm">Xóa</string>
+
+    <string name="item_event_delete_failed">Remnas không xóa được sự kiện khỏi lịch, nên mục đã lưu vẫn được giữ. Kiểm tra quyền truy cập lịch đang bật, rồi nhấn Xóa lần nữa.</string>
+
+    <!-- Intake failures -->
+    <string name="intake_error_title">Không mở được screenshot đó</string>
+    <string name="intake_error_dismiss">OK</string>
+
+    <!-- Profile and User settings -->
+    <string name="profile_title">Hồ sơ</string>
+    <string name="profile_sign_out">Đăng xuất</string>
+    <string name="profile_sign_out_title">Đăng xuất?</string>
+    <string name="profile_sign_out_body">Bạn có thể đăng nhập lại bất cứ lúc nào. Các mục đã lưu vẫn ở trong tài khoản của bạn.</string>
+    <string name="profile_delete_account">Xóa tài khoản</string>
+    <string name="profile_deleting_account">Đang xóa tài khoản…</string>
+    <string name="profile_delete_account_title">Xóa tài khoản của bạn?</string>
+    <string name="profile_delete_account_body">Remnas sẽ xóa vĩnh viễn tài khoản, các mục đã lưu và screenshot của bạn. Bạn không thể hoàn tác.\n\nCác sự kiện đã thêm vào lịch vẫn ở đó.</string>
+    <string name="profile_delete_account_confirm">Xóa tài khoản</string>
+    <string name="profile_delete_account_failed">Đã có lỗi xảy ra. Kiểm tra kết nối, rồi nhấn Xóa tài khoản lần nữa.</string>
+
+    <!-- Auth -->
+    <string name="auth_welcome_title">Đăng nhập hoặc đăng ký</string>
+    <string name="auth_welcome_body">Dùng tài khoản Google hoặc email. Chưa có tài khoản? Remnas sẽ tạo cho bạn.</string>
+    <string name="auth_continue_google">Tiếp tục với Google</string>
+    <string name="auth_or">hoặc</string>
+    <string name="auth_email_label">Email</string>
+    <string name="auth_continue">Tiếp tục</string>
+    <string name="auth_email_required">Nhập địa chỉ email của bạn.</string>
+    <string name="auth_password_title">Nhập mật khẩu</string>
+    <string name="auth_password_label">Mật khẩu</string>
+    <string name="auth_sign_in_action">Đăng nhập</string>
+    <string name="auth_email_code">Gửi mã qua email</string>
+    <string name="auth_forgot">Quên mật khẩu?</string>
+    <string name="auth_change">Đổi</string>
+    <string name="auth_create_title">Tạo mật khẩu</string>
+    <string name="auth_password_hint">Dùng ít nhất 8 ký tự.</string>
+    <string name="auth_create_account">Tạo tài khoản</string>
+    <string name="auth_verify_title">Xác minh email</string>
+    <string name="auth_check_title">Kiểm tra email</string>
+    <string name="auth_reset_title">Đặt lại mật khẩu</string>
+    <string name="auth_code_body">Nhập mã 6 số đã gửi đến %1$s.</string>
+    <string name="auth_code_label">Mã xác minh</string>
+    <string name="auth_resend_countdown">Gửi lại mã sau %1$s</string>
+    <string name="auth_resend">Gửi lại mã</string>
+    <string name="auth_different_email">Dùng email khác</string>
+    <string name="auth_google_title">Email này dùng Google</string>
+    <string name="auth_google_body">Đăng nhập bằng tài khoản Google của email này.</string>
+    <string name="auth_new_password_title">Chọn mật khẩu mới</string>
+    <string name="auth_new_password_label">Mật khẩu mới</string>
+    <string name="auth_save_sign_in">Lưu và đăng nhập</string>
+    <string name="auth_error_invalid_credentials">Email và mật khẩu không khớp.</string>
+    <string name="auth_error_invalid_code">Mã không đúng hoặc đã hết hạn.</string>
+    <string name="auth_error_google">Đăng nhập Google không thành công. Thử lại nhé.</string>
+    <string name="auth_google_not_configured">Đăng nhập Google chưa được thiết lập.</string>
+    <string name="auth_account_created">Đã tạo tài khoản.</string>
+    <string name="auth_signed_out">Đã đăng xuất.</string>
+    <string name="auth_account_deleted">Tài khoản của bạn đã được xóa.</string>
+    <plurals name="auth_error_rate_limited_minutes">
+        <item quantity="other">Bạn thử quá nhiều lần. Thử lại sau %d phút.</item>
+    </plurals>
+    <plurals name="auth_error_rate_limited_seconds">
+        <item quantity="other">Bạn thử quá nhiều lần. Thử lại sau %d giây.</item>
+    </plurals>
+
+    <!-- Onboarding -->
+    <string name="onboarding_skip">Bỏ qua</string>
+
+    <!-- The three intro pages before Sign in. -->
+    <string name="intro_title_1">Screenshot của bạn, cuối cùng cũng có ích.</string>
+    <string name="intro_body_1">Chia sẻ screenshot cho Remnas. Remnas đọc ảnh và tạo thứ bạn cần.</string>
+    <string name="intro_title_2">Remnas tìm ra điều quan trọng.</string>
+    <string name="intro_body_2">Một sự kiện, một từ vựng, một địa điểm, một liên hệ, một việc cần làm, một lời nhắc hay một ghi chú. Remnas chọn một loại, và bạn có thể đổi.</string>
+    <string name="intro_title_3">Rồi gửi sang app của bạn.</string>
+    <string name="intro_body_3">Bạn kiểm tra từng trường trước. Sau đó Remnas gửi kết quả sang app bạn vẫn dùng.</string>
+    <string name="intro_next">Tiếp</string>
+    <string name="intro_start">Bắt đầu</string>
+    <string name="intro_kind_event">Sự kiện</string>
+    <string name="intro_kind_word">Từ vựng</string>
+    <string name="intro_kind_place">Địa điểm</string>
+    <string name="intro_kind_contact">Liên hệ</string>
+    <string name="intro_kind_task">Việc cần làm</string>
+    <string name="intro_kind_reminder">Lời nhắc</string>
+    <string name="intro_kind_note">Ghi chú</string>
+    <string name="intro_to_calendar">Lịch</string>
+    <string name="intro_to_maps">Bản đồ</string>
+    <string name="intro_to_contacts">Danh bạ</string>
+    <string name="intro_to_todo">App việc cần làm</string>
+    <string name="intro_to_reminder">App nhắc việc</string>
+    <string name="intro_to_notes">App ghi chú</string>
+
+    <!-- The sample picker -->
+    <string name="samples_title">Thử với ảnh mẫu</string>
+    <string name="samples_body">Nhấn vào một ảnh. Remnas phân tích bằng AI thật.</string>
+    <string name="sample_event_title">Một poster sự kiện</string>
+    <string name="sample_event_subtitle">Thành sự kiện trong lịch</string>
+    <string name="sample_word_title">Một câu có từ mới</string>
+    <string name="sample_word_subtitle">Thành thẻ từ vựng</string>
+    <string name="sample_failed">Remnas không chuẩn bị được ảnh mẫu. Nhấn lại nhé.</string>
+
+    <!-- The demo header -->
+    <string name="demo_step">Demo · bước %1$d/%2$d</string>
+    <string name="demo_preview_help">Screenshot mẫu này là ảnh giả. Nhấn Phân tích để xem Remnas tìm được gì.</string>
+    <string name="demo_event_help">Lưu vào thư viện, hoặc bỏ đi. Khi lưu, sự kiện cũng được thêm vào lịch của bạn.</string>
+    <string name="demo_word_help">Lưu vào thư viện, hoặc bỏ đi.</string>
+    <string name="sample_save">Lưu vào thư viện</string>
+
+    <!-- The share guide -->
+    <string name="share_guide_title">Chia sẻ từ app bất kỳ</string>
+    <string name="share_guide_body">Lần sau, hãy bắt đầu từ screenshot. Bạn không cần mở Remnas trước.</string>
+    <string name="share_guide_saved">Đã lưu vào thư viện.</string>
+    <string name="share_guide_discarded">Đã bỏ ảnh mẫu. Không có gì được lưu.</string>
+    <string name="share_guide_step_1">Chụp screenshot như bình thường.</string>
+    <string name="share_guide_step_2">Nhấn Chia sẻ trên ảnh xem trước, hoặc trong app Ảnh.</string>
+    <string name="share_guide_step_3">Chọn Lưu vào Remnas trong danh sách app.</string>
+    <string name="share_guide_done">Đã hiểu</string>
+    <string name="share_guide_mock_label">Menu chia sẻ có Lưu vào Remnas</string>
+
+    <!-- The checklist card on Home -->
+    <string name="checklist_title">Bắt đầu</string>
+    <string name="checklist_progress">%1$d/%2$d</string>
+    <string name="checklist_hide">Ẩn</string>
+    <string name="checklist_done">Xong</string>
+    <string name="checklist_try_sample">Thử ảnh mẫu</string>
+    <string name="checklist_try_sample_body">Xem một screenshot trở thành hành động thế nào.</string>
+    <string name="checklist_share">Chia sẻ một screenshot sang Remnas</string>
+    <string name="checklist_share_body">Từ app Ảnh hoặc app bất kỳ, nhấn Chia sẻ, rồi chọn Lưu vào Remnas.</string>
+    <string name="checklist_save">Lưu mục đầu tiên</string>
+    <string name="checklist_save_body">Dùng một screenshot của chính bạn.</string>
+
+    <!-- Remnas Pro: the Profile tab -->
+    <string name="profile_pro_body">30 lượt quét mỗi tuần.</string>
+    <string name="profile_pro_button">Xem các gói</string>
+    <string name="profile_usage_left">Còn %1$d/%2$d lượt quét tuần này</string>
+    <string name="profile_usage_reset">Lượt quét mới vào %1$s</string>
+    <string name="profile_row_settings">Cài đặt người dùng</string>
+    <string name="profile_row_subscription">Gói đăng ký</string>
+    <string name="profile_plan_free">Miễn phí</string>
+    <string name="profile_row_feedback">Trợ giúp và góp ý</string>
+    <string name="profile_row_review">Viết đánh giá</string>
+    <string name="profile_row_privacy">Chính sách quyền riêng tư</string>
+    <string name="profile_row_terms">Điều khoản</string>
+
+    <!-- User settings -->
+    <string name="settings_name_label">Tên</string>
+    <string name="settings_name_placeholder">Thêm tên của bạn</string>
+    <string name="settings_name_save">Lưu</string>
+    <string name="settings_name_too_long">Tối đa 50 ký tự.</string>
+    <string name="settings_name_failed">Đã có lỗi xảy ra. Kiểm tra kết nối, rồi nhấn Lưu lần nữa.</string>
+    <string name="settings_name_saved">Đã lưu tên của bạn.</string>
+    <string name="settings_email_label">Email</string>
+    <string name="settings_sign_in_label">Đăng nhập bằng</string>
+    <string name="settings_sign_in_email">Email</string>
+    <string name="settings_sign_in_both">Google và email</string>
+
+    <!-- Help and feedback -->
+    <string name="feedback_body">Báo lỗi hoặc gửi ý tưởng cho chúng mình.</string>
+    <string name="feedback_label">Tin nhắn của bạn</string>
+    <string name="feedback_type">Loại góp ý</string>
+    <string name="feedback_type_bug">Báo lỗi</string>
+    <string name="feedback_type_enhancement">Đề xuất tính năng</string>
+    <string name="feedback_type_other">Khác</string>
+    <string name="feedback_count">%1$d / %2$d</string>
+    <string name="feedback_send">Gửi</string>
+    <string name="feedback_failed">Đã có lỗi xảy ra. Kiểm tra kết nối, rồi nhấn Gửi lần nữa.</string>
+    <string name="feedback_rate_limited">Hôm nay bạn đã gửi quá nhiều tin nhắn. Thử lại vào ngày mai nhé.</string>
+    <string name="feedback_sent">Cảm ơn bạn. Tin nhắn đã được gửi.</string>
+
+    <!-- The paywall -->
+    <string name="paywall_title">Quét nhiều hơn mỗi tuần.</string>
+    <string name="paywall_benefit_1">30 lượt quét mỗi tuần</string>
+    <string name="paywall_benefit_2">Gấp 10 lần gói miễn phí</string>
+    <string name="paywall_benefit_3">Hủy bất cứ lúc nào trên Google Play</string>
+    <string name="paywall_plan_yearly">Theo năm</string>
+    <string name="paywall_plan_monthly">Theo tháng</string>
+    <string name="paywall_yearly_badge" formatted="false">Tiết kiệm 50%</string>
+    <string name="paywall_price_per_month">%1$s mỗi tháng</string>
+    <string name="paywall_price_per_year">%1$s mỗi năm</string>
+    <string name="paywall_monthly_card_note">mỗi tháng</string>
+    <plurals name="paywall_yearly_note">
+        <item quantity="other">Miễn phí %1$d ngày, sau đó %2$s mỗi năm</item>
+    </plurals>
+    <plurals name="paywall_try_free">
+        <item quantity="other">Dùng thử miễn phí %1$d ngày</item>
+    </plurals>
+    <string name="paywall_subscribe">Đăng ký</string>
+    <string name="paywall_restore">Khôi phục giao dịch</string>
+    <string name="paywall_restore_none">Remnas không tìm thấy giao dịch nào của tài khoản này.</string>
+    <string name="paywall_failed">Đã có lỗi xảy ra. Kiểm tra kết nối, rồi thử lại.</string>
+    <string name="paywall_unavailable">Remnas Pro chưa có sẵn.</string>
+    <string name="paywall_purchased">Bạn đã có Remnas Pro.</string>
+    <string name="paywall_pending">Google Play vẫn đang kiểm tra thanh toán của bạn. Remnas Pro sẽ bắt đầu khi xong.</string>
+    <string name="paywall_other_account">Giao dịch này thuộc về một tài khoản Remnas khác.</string>
+    <string name="paywall_cancelled">Bạn đã đóng Google Play. Chưa có gì được mua.</string>
+
+    <!-- The limit sheet -->
+    <string name="scan_limit_title">Bạn đã dùng hết %1$d lượt quét tuần này.</string>
+    <string name="scan_limit_title_unknown">Bạn đã dùng hết lượt quét tuần này.</string>
+    <string name="scan_limit_body">Lượt quét mới vào %1$s. Screenshot của bạn chưa được lưu.</string>
+    <string name="scan_limit_body_unknown">Screenshot của bạn chưa được lưu.</string>
+    <string name="scan_limit_body_switch">Lượt quét mới vào %1$s. Bản nháp của bạn không thay đổi.</string>
+    <string name="scan_limit_body_switch_unknown">Bản nháp của bạn không thay đổi.</string>
+    <string name="scan_limit_see_pro">Xem Remnas Pro</string>
+    <string name="scan_limit_not_now">Để sau</string>
+</resources>

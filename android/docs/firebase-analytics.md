@@ -107,7 +107,9 @@ there is deliberately no public arbitrary event/parameter API.
 Never pass screenshots, file names, URIs, OCR, item text, search text, names, email, auth codes,
 tokens, purchase tokens, backend error messages or exception messages. Navigation keys can contain
 these, so screen mapping is explicit and never uses `toString()`. Unknown server error codes map to
-`api_error`. The app does not call setUserId or set user properties. Firebase still uses its own
+`api_error`. The app does not call setUserId. It sets one user property, `app_language`: `en` or
+`vi`, the language of the app (since 2026-11-19). The app sets it at start and when the user picks a
+language on the first intro page or in Profile. It is not private data. Firebase still uses its own
 app-instance identifiers and automatic usage/device metadata.
 
 The manifest removes AD_ID, disables Advertising ID collection and ad personalization signals,
@@ -117,6 +119,7 @@ remains enabled in release.
 
 For aggregated reporting of custom parameters, configure the desired event-scoped custom dimensions
 in your linked GA4 property (for example source, kind, outcome, error_code, milestone, plan, is_pro).
+To split reports by language, also add `app_language` as a user-scoped custom dimension.
 No retention, audience, advertising integration, or console configuration is changed by this code.
 
 References: [Android setup](https://firebase.google.com/docs/android/setup),

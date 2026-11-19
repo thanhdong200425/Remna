@@ -49,6 +49,7 @@ import com.dong.remna.core.ui.DemoHeader
 import com.dong.remna.core.ui.DemoStep
 import com.dong.remna.core.ui.SampleActions
 import com.dong.remna.core.ui.domainErrorMessage
+import com.dong.remna.core.ui.text
 import com.dong.remna.feature.draft.ui.CandidateRow
 import com.dong.remna.feature.draft.ui.CandidateSheet
 import com.dong.remna.feature.draft.ui.DiscardDialog
@@ -163,7 +164,7 @@ internal fun ReviewReminderScreen(
                         label = stringResource(R.string.reminder_field_title),
                         value = card.title.orEmpty(),
                         onValueChange = { onCardChange(card.copy(title = it.ifEmpty { null })) },
-                        error = uiState.errors[ReminderField.Title],
+                        error = uiState.errors[ReminderField.Title]?.text(),
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -172,7 +173,7 @@ internal fun ReviewReminderScreen(
                                 mode = RemnaDateTimeMode.Date,
                                 displayValue = CalendarLabels.date(card.date),
                                 onClick = { openPicker = ReminderPicker.Date },
-                                error = uiState.errors[ReminderField.Date],
+                                error = uiState.errors[ReminderField.Date]?.text(),
                                 needsReview = uiState.isPast,
                                 modifier = Modifier.weight(1.4f),
                             )
@@ -181,7 +182,7 @@ internal fun ReviewReminderScreen(
                                 mode = RemnaDateTimeMode.Time,
                                 displayValue = CalendarLabels.time(card.time),
                                 onClick = { openPicker = ReminderPicker.Time },
-                                error = uiState.errors[ReminderField.Time],
+                                error = uiState.errors[ReminderField.Time]?.text(),
                                 needsReview = uiState.isPast,
                                 modifier = Modifier.weight(1f),
                             )
@@ -198,7 +199,7 @@ internal fun ReviewReminderScreen(
                         label = stringResource(R.string.reminder_field_note),
                         value = card.note.orEmpty(),
                         onValueChange = { onCardChange(card.copy(note = it.ifEmpty { null })) },
-                        error = uiState.errors[ReminderField.Note],
+                        error = uiState.errors[ReminderField.Note]?.text(),
                         multiline = true,
                     )
                 }

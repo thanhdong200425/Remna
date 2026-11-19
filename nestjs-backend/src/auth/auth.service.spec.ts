@@ -167,12 +167,29 @@ describe(AuthService.name, () => {
       );
       expect(codes.issueCode).toHaveBeenCalledWith('signup', email);
       expect(limits.consumeDailyEmail).toHaveBeenCalled();
+      // No language in the request: an older app gets English.
       expect(emails.sendCode).toHaveBeenCalledWith({
         to: email,
         purpose: 'signup',
         code: '123456',
+        language: 'en',
       });
       expect(repository.createPasswordUser).not.toHaveBeenCalled();
+    });
+
+    it('sends the code in the language of the request', async () => {
+      repository.findUserByEmail.mockResolvedValue(null);
+
+      await service.signUp({
+        email,
+        password: 'long password',
+        language: 'vi',
+        ...client,
+      });
+
+      expect(emails.sendCode).toHaveBeenCalledWith(
+        expect.objectContaining({ purpose: 'signup', language: 'vi' }),
+      );
     });
 
     it('does not count the per-email send limits for a weak password', async () => {
@@ -353,7 +370,30 @@ describe(AuthService.name, () => {
       });
 
       expect(codes.issueCode).toHaveBeenCalledWith('password_reset', email);
-      expect(emails.sendCode).toHaveBeenCalled();
+      expect(emails.sendCode).toHaveBeenCalledWith({
+        to: email,
+        purpose: 'password_reset',
+        code: '123456',
+        language: 'en',
+      });
+    });
+
+    it('sends the code in the language of the request', async () => {
+      repository.findUserByEmail.mockResolvedValue(user());
+
+      await service.requestCode({
+        email,
+        purpose: 'login',
+        language: 'vi',
+        ...client,
+      });
+
+      expect(emails.sendCode).toHaveBeenCalledWith({
+        to: email,
+        purpose: 'login',
+        code: '123456',
+        language: 'vi',
+      });
     });
   });
 

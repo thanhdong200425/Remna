@@ -903,6 +903,7 @@ describe('Analysis persistence (integration)', () => {
         now: '2026-09-01T12:00:00+07:00',
         timeZone: 'Asia/Ho_Chi_Minh',
         locale: 'en-VN',
+        language: 'en' as const,
       };
       const extraction = {
         kind: 'calendar',
