@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The task and reminder kinds. -->
+    <string name="kind_task">Việc cần làm</string>
+    <string name="kind_reminder">Lời nhắc</string>
+
+    <string name="switch_kind_title_task">Đang tìm việc cần làm</string>
+    <string name="switch_kind_not_found_task">Không có việc cần làm trong screenshot này. Thử ảnh khác nhé?</string>
+    <string name="switch_kind_title_reminder">Đang tìm lời nhắc</string>
+    <string name="switch_kind_not_found_reminder">Không có lời nhắc trong screenshot này. Thử ảnh khác nhé?</string>
+
+    <!-- The review screen of a task. -->
+    <string name="task_title">Xem lại việc cần làm</string>
+    <string name="task_field_title">Tiêu đề</string>
+    <string name="task_field_due_date">Hạn chót</string>
+    <string name="task_field_due_time">Giờ hạn chót</string>
+    <string name="task_field_note">Ghi chú</string>
+    <string name="task_clear_due">Bỏ hạn chót</string>
+    <string name="task_invalid">Thêm tiêu đề trước.</string>
+    <string name="task_choose_different">Chọn việc khác</string>
+    <string name="task_choose_title">Việc cần làm trong screenshot này</string>
+    <string name="task_save">Lưu việc cần làm</string>
+
+    <!-- The review screen of a reminder. -->
+    <string name="reminder_title">Xem lại lời nhắc</string>
+    <string name="reminder_field_title">Tiêu đề</string>
+    <string name="reminder_field_date">Ngày</string>
+    <string name="reminder_field_time">Giờ</string>
+    <string name="reminder_field_note">Ghi chú</string>
+    <string name="reminder_past">Thời gian này đã qua.</string>
+    <string name="reminder_invalid">Thêm tiêu đề, ngày và giờ trước.</string>
+    <string name="reminder_choose_different">Chọn lời nhắc khác</string>
+    <string name="reminder_choose_title">Lời nhắc trong screenshot này</string>
+    <string name="reminder_save">Lưu lời nhắc</string>
+
+    <!-- The library. -->
+    <string name="library_filter_tasks">Việc cần làm</string>
+    <string name="library_no_tasks">Chưa lưu việc cần làm nào.</string>
+    <string name="library_filter_reminders">Lời nhắc</string>
+    <string name="library_no_reminders">Chưa lưu lời nhắc nào.</string>
+
+    <!-- The screens of a saved task and a saved reminder. -->
+    <string name="item_task_title">Việc cần làm đã lưu</string>
+    <string name="item_task_loading">Đang tải việc cần làm…</string>
+    <string name="item_task_screenshot_label">Screenshot gốc của việc cần làm</string>
+    <string name="item_task_no_due">Không có hạn chót</string>
+    <string name="item_send_to_todo_app">Gửi sang app việc cần làm</string>
+    <string name="item_delete_task">Xóa việc cần làm và screenshot</string>
+    <string name="item_delete_task_title">Xóa việc cần làm?</string>
+    <string name="item_delete_task_body">Remnas sẽ xóa việc cần làm đã lưu và screenshot của nó. Nếu bạn đã thêm vào lịch, sự kiện đó cũng bị xóa.</string>
+
+    <string name="item_reminder_title">Lời nhắc đã lưu</string>
+    <string name="item_reminder_loading">Đang tải lời nhắc…</string>
+    <string name="item_reminder_screenshot_label">Screenshot gốc của lời nhắc</string>
+    <string name="item_send_to_reminder_app">Gửi sang app nhắc việc</string>
+    <string name="item_delete_reminder">Xóa lời nhắc và screenshot</string>
+    <string name="item_delete_reminder_title">Xóa lời nhắc?</string>
+    <string name="item_delete_reminder_body">Remnas sẽ xóa lời nhắc đã lưu và screenshot của nó. Nếu bạn đã thêm vào lịch, sự kiện đó cũng bị xóa.</string>
+
+    <string name="item_add_to_calendar">Thêm vào lịch</string>
+    <string name="item_open_event_in_calendar">Mở trong lịch</string>
+    <string name="item_in_calendar">Đã có trong lịch, kèm thông báo đúng giờ.</string>
+    <string name="item_in_calendar_all_day">Đã có trong lịch, dạng sự kiện cả ngày.</string>
+    <string name="item_calendar_permission">Remnas cần quyền truy cập lịch để thêm mục này. Hãy cho phép, rồi nhấn Thêm vào lịch lần nữa.</string>
+    <string name="item_calendar_permission_blocked">Quyền truy cập lịch của Remnas đang tắt. Bật trong Cài đặt, rồi nhấn Thêm vào lịch lần nữa.</string>
+    <string name="item_calendar_write_failed">Android không thêm được mục này vào lịch của bạn. Nhấn Thêm vào lịch lần nữa.</string>
+
+    <!-- The text the share buttons send. -->
+    <string name="share_task_due">Hạn chót: %1$s</string>
+    <string name="share_reminder_at">Lúc: %1$s</string>
+</resources>

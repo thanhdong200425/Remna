@@ -2,7 +2,7 @@
     <string name="session_restore_error_title">Couldn\'t open your saved session</string>
     <string name="session_restore_error_body">Your saved data has been kept. Try again to continue.</string>
     <string name="session_restore_retry">Try again</string>
-    <string name="app_name">Remnas</string>
+    <string name="app_name" translatable="false">Remnas</string>
 
     <!--
       Every string below is copied verbatim from expo/src/components/home-screen.tsx and the
@@ -15,11 +15,11 @@
       user on 2026-10-07. The wordmark is a picture, so it needs its own spoken name: app_name
       cannot be used, because the debug build changes it to "Remnas Debug".
     -->
-    <string name="splash_wordmark">Remnas</string>
+    <string name="splash_wordmark" translatable="false">Remnas</string>
     <string name="splash_tagline">Turn screenshots into actions</string>
 
     <!-- Home -->
-    <string name="home_title">Remnas</string>
+    <string name="home_title" translatable="false">Remnas</string>
     <string name="home_search_label">Search saved items</string>
     <!--
       Not the Expo copy any more since 2026-10-13. The card has one sentence, and the kinds are
@@ -439,7 +439,7 @@
     <string name="intro_kind_reminder">Reminder</string>
     <string name="intro_kind_note">Note</string>
     <string name="intro_to_calendar">Calendar</string>
-    <string name="intro_to_anki">Anki</string>
+    <string name="intro_to_anki" translatable="false">Anki</string>
     <string name="intro_to_maps">Maps</string>
     <string name="intro_to_contacts">Contacts</string>
     <string name="intro_to_todo">To-do app</string>
@@ -472,9 +472,9 @@
     <string name="share_guide_step_3">Choose Save to Remnas in the list of apps.</string>
     <string name="share_guide_done">Got it</string>
     <!-- The three other apps in the drawn share menu. The same three as the landing page. -->
-    <string name="share_guide_app_messages">Messages</string>
-    <string name="share_guide_app_mail">Mail</string>
-    <string name="share_guide_app_notes">Notes</string>
+    <string name="share_guide_app_messages" translatable="false">Messages</string>
+    <string name="share_guide_app_mail" translatable="false">Mail</string>
+    <string name="share_guide_app_notes" translatable="false">Notes</string>
     <string name="share_guide_mock_label">Share menu with Save to Remnas</string>
 
     <!-- The checklist card on Home. -->
@@ -504,7 +504,7 @@
     -->
 
     <!-- The Profile tab. -->
-    <string name="profile_pro_title">Remnas Pro</string>
+    <string name="profile_pro_title" translatable="false">Remnas Pro</string>
     <string name="profile_pro_body">30 scans every week.</string>
     <string name="profile_pro_button">See plans</string>
     <!-- "2 of 3 scans left this week": the scans that are left, then the limit. -->
@@ -514,7 +514,7 @@
     <string name="profile_row_settings">User settings</string>
     <string name="profile_row_subscription">Subscription</string>
     <string name="profile_plan_free">Free</string>
-    <string name="profile_plan_pro">Pro</string>
+    <string name="profile_plan_pro" translatable="false">Pro</string>
     <string name="profile_row_feedback">Help &amp; feedback</string>
     <string name="profile_row_review">Leave a review</string>
     <string name="profile_row_privacy">Privacy policy</string>
@@ -530,7 +530,7 @@
     <string name="settings_name_saved">Your name was saved.</string>
     <string name="settings_email_label">Email</string>
     <string name="settings_sign_in_label">Sign-in</string>
-    <string name="settings_sign_in_google">Google</string>
+    <string name="settings_sign_in_google" translatable="false">Google</string>
     <string name="settings_sign_in_email">Email</string>
     <string name="settings_sign_in_both">Google and email</string>
 
