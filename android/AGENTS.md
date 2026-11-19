@@ -46,6 +46,11 @@ collected, the debug switch and how to test a crash.
 
 Out, unless the user expands it: CI for this app, iOS, dark mode, offline support.
 
+Vietnamese is in scope since 2026-11-19 (see "Vietnamese" in `PLAN.md`). Every new user-visible
+string goes in `res/values/` **and** `res/values-vi/`; lint `MissingTranslation` fails the build if
+one is missing. Brand and app names are `translatable="false"`. Compose UI tests force the `en`
+locale in `setRemnaContent`, so their English text assertions pass on any device.
+
 The app needs a session. A signed-out user sees Sign in and nothing else, except on a new install:
 there the three intro pages show first, one time. Every product API call sends the access token
 (`BearerInterceptor` and `TokenAuthenticator` in `core/data/network`). Do not add the token to a

@@ -724,6 +724,29 @@ Known limits of step 2:
 - R8 is off, so the app file is larger.
 - Google sign-in in a Play build needs the SHA-1 of the Play signing key in Google Cloud.
 
+## Vietnamese
+
+Added 2026-11-19. Target: young people in Vietnam. Same app (`com.dong.remnas`), same prices
+(Google converts $4.99 / $29.99). The decisions came from an interview with the user.
+
+| Question | Decision |
+|---|---|
+| Where the language is stored | `AppCompatDelegate.setApplicationLocales` with `autoStoreLocales` (`core/data/language/AppCompatLanguageRepository.kt`). Android 13+ also shows it in the system app settings. |
+| Default | Follow the device: a `vi` device gets Vietnamese, every other device gets English. |
+| Where the user changes it | A small button at the top left of the first intro page, and the "Language" row on Profile. Two options: English, Tiếng Việt. |
+| What the backend gets | A `language` field (`en` / `vi`) in the analysis context, the term selection, `POST /auth/code` and `POST /auth/signup`. `locale` is unchanged. Old apps send nothing and get `en`. |
+| AI output | Text the AI writes itself (task and reminder titles, an invented note title, definitions, part of speech, the "nothing found" message) is in the app language. Text copied from the screenshot (names, addresses, event titles, note text, example sentences) stays as it is. |
+| Server error messages | The app maps the common error codes to its own strings (`core/ui/DomainErrorMessages.kt`). Rare codes still show the English server message. |
+| Field errors | Validators return `FieldMessage` keys; the UI turns them into strings. Server field errors are shown as they arrive. |
+| Onboarding samples | Vietnamese app: the event sample is a made-up Vietnamese chat (no real app name or logo). The word sample stays the English article; the definition comes back in Vietnamese. |
+| Anki note type | Field names stay English: the note type lives in AnkiDroid, and a second one per language would split the user's cards. |
+| Analytics | User property `app_language` (`en` / `vi`), set at each Activity start and on change. |
+| Landing | `remnas.app/vi/` is a second Vite page; `/vi/privacy/` and `/vi/terms/` are translations, and the English pages are the official ones. |
+
+Known limits:
+- The same screenshot (same sha256) sent again after a language change returns the stored result in the old language.
+- On Android 12 and older, check that dates follow the app language: `CalendarLabels.kt` uses `Locale.getDefault()`.
+
 ## Risks and open questions
 
 **Answered on 2026-09-13/14, kept here because the reasoning is the specification:**
