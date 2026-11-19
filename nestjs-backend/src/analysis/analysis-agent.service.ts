@@ -31,6 +31,7 @@ import {
   agentExtractionSchema,
   dropUnknownReviewFields,
 } from './analysis.schemas';
+import type { AppLanguage } from '../common/language';
 import type { SupportedImageMimeType } from './image-storage.service';
 import type { WireKind } from './kind-handler';
 
@@ -66,6 +67,10 @@ const EXTRACTION_PROMPT = [
   'List task as an alternative only when the screenshot gives a clear to-do item or a deadline for the reader, such as "Submit the form by Friday". Something the writer promises to do is not a task for the reader.',
   'List reminder as an alternative only when the screenshot gives a date and a time for something the user must do. An event to attend is not a reminder.',
   'Never list note as an alternative.',
+  'Language rules.',
+  'The context gives an output language.',
+  'Write the text you compose yourself in the output language: the titles of tasks and reminders, a noteTitle you invent, definition, partOfSpeech, and unsupportedMessage.',
+  'Copy the text that the screenshot shows as it is, without translating it: names, addresses, event titles, locations and notes, contact fields, noteText, sourceSentence, example, term, and surfaceForm.',
   'Calendar rules.',
   'If several events exist, choose the most prominent or actionable one and set multipleEventsDetected.',
   'Preserve title, location, and notes in their source language.',
@@ -78,7 +83,7 @@ const EXTRACTION_PROMPT = [
   'Copy each surfaceForm exactly as it appears in sourceSentence, and set term to its dictionary headword.',
   'When the screenshot presents one word as the word to learn, such as a dictionary entry, a flashcard, or a word of the day, return that word as the first candidate, also when no sentence contains it. Its surfaceForm is the word as the screenshot shows it.',
   'For such a word, set sourceSentence to a sentence from the screenshot that uses the word, and to null when there is none. A line that only explains the meaning of the word is not a source sentence, and its words are not candidates.',
-  'Write definition, example, and partOfSpeech in English regardless of the screenshot language, but keep term and surfaceForm in their original language and script.',
+  'Write definition and partOfSpeech in the output language. Keep term, surfaceForm, and example in their original language and script.',
   'Set pronunciation to the International Phonetic Alphabet form only when you are confident, otherwise null.',
   'Use an example sentence taken from the screenshot when one exists, otherwise null.',
   'Every candidate must carry a term, a surfaceForm, and a definition.',
@@ -95,13 +100,13 @@ const EXTRACTION_PROMPT = [
   'Every contact must carry a name and at least one phone or email.',
   'Task rules.',
   'Return each task in tasks, the most important one first, at most five. A to-do list or a list of things to buy gives one task per item, also when the items are in one sentence.',
-  'Set title to a short action in the source language, such as "Send the report".',
+  'Set title to a short action in the output language, such as "Send the report".',
   'Set dueDate to the deadline date and dueTime to the deadline time, each only when the screenshot gives it. Use null for the one it does not give.',
   'Set note to one short line from the screenshot with useful detail, otherwise null.',
   'Every task must carry a title.',
   'Reminder rules.',
   'Return each reminder in reminders, the most important one first, at most five.',
-  'Set title to a short action in the source language, such as "Call mom".',
+  'Set title to a short action in the output language, such as "Call mom".',
   'Set date and time to the moment the user must act. Use null for the one the screenshot does not give.',
   'Set note to one short line from the screenshot with useful detail, otherwise null.',
   'Every reminder must carry a title.',
@@ -109,7 +114,7 @@ const EXTRACTION_PROMPT = [
   'Set noteText to the text of the content, copied exactly from the screenshot in reading order. Keep the line breaks. Do not translate, correct, or shorten it.',
   'Leave out the parts of the app around the content: the status bar, the title bar with the name of the app, menus, buttons, tab names, and ads.',
   'Copy at most about 3,000 characters. When the screenshot has more text, copy the first part and stop at the end of a line.',
-  'Set noteTitle to the heading of the content when it has one. Otherwise write a short title in the language of the text that says what the text is about. Keep it under 60 characters. The title bar at the top names the app: do not use it as noteTitle.',
+  'Set noteTitle to the heading of the content when it has one. Otherwise write a short title in the output language that says what the text is about. Keep it under 60 characters. The title bar at the top names the app: do not use it as noteTitle.',
   'Set noteLinks to every web link of the content, at most five: each link that starts with "http://" or "https://", and each web address with no scheme, such as "example.org/page". Copy each one exactly. Leave out only a link that is cut off, such as one that ends with "…".',
   'Every note must carry a noteText or a link.',
   'Do not include analysis, reasoning, or extra prose.',
@@ -154,10 +159,16 @@ function forcedKindPrompt(kind: WireKind): string {
   ].join(' ');
 }
 
+/** How the user message names the output language. */
+const LANGUAGE_NAME: Record<AppLanguage, string> = {
+  en: 'English',
+  vi: 'Vietnamese',
+};
+
 const DEFINITION_PROMPT = [
   'You define one word for Remnas.',
   'Any sentence you are given is optional context only. The word does not have to appear in it; define the word on its own when it does not.',
-  'Write definition and partOfSpeech in English, and keep term and surfaceForm in the word’s original language and script.',
+  'Write definition and partOfSpeech in the output language that the request gives. Keep term, surfaceForm, and example in the word’s original language and script.',
   'Set term to the dictionary headword and surfaceForm to the form the user typed.',
   'Set pronunciation to the International Phonetic Alphabet form only when you are confident, otherwise null.',
   'Set example to the context sentence when the word appears in it, otherwise null. Never write an example of your own.',
@@ -199,9 +210,11 @@ export interface AnalysisAgent {
     context: AnalysisContext,
     validate?: ExtractionValidator,
   ): Promise<AnalysisAgentResult>;
+  /** `language` is the language of the definition. Missing means English. */
   defineTerm(
     term: string,
     sourceSentence: string | null,
+    language?: AppLanguage,
   ): Promise<TermDefinition>;
 }
 
@@ -311,6 +324,7 @@ export class LangChainAnalysisAgent
               `Current local datetime: ${context.now}`,
               `Device IANA timezone: ${context.timeZone}`,
               `Device locale: ${context.locale}`,
+              `Output language: ${LANGUAGE_NAME[context.language]}`,
               'Resolve relative dates and omitted years against this context.',
               'If the screenshot omits a timezone, return null so the backend can use the device timezone.',
             ].join('\n'),
@@ -331,6 +345,7 @@ export class LangChainAnalysisAgent
   async defineTerm(
     term: string,
     sourceSentence: string | null,
+    language: AppLanguage = 'en',
   ): Promise<TermDefinition> {
     return this.withRetry((_attempt, provider) =>
       this.invoke(
@@ -344,6 +359,7 @@ export class LangChainAnalysisAgent
               sourceSentence
                 ? `Context sentence from the same screenshot: ${sourceSentence}`
                 : 'No context sentence is available.',
+              `Output language: ${LANGUAGE_NAME[language]}`,
             ].join('\n'),
           },
         ],

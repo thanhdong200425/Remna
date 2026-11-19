@@ -1,10 +1,18 @@
 import type { AnalysisKind } from '../../src/analysis/analysis.schemas';
+import type { AppLanguage } from '../../src/common/language';
 import type { Block, Screen } from './render';
 
 /**
  * 80 numbered sentences for the long text case, about 4,400 characters. Each
  * one is different, so the test can tell which part of the text the note kept.
  */
+/**
+ * Matches a Vietnamese letter with a diacritic. English text has none, so a
+ * definition or a title that matches was written in Vietnamese.
+ */
+export const VIETNAMESE_LETTER =
+  /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
+
 const LONG_TEXT_LINES = Array.from(
   { length: 80 },
   (_, index) =>
@@ -38,13 +46,15 @@ export type EventExpectation = {
  *
  * `stem` is the start of the word to learn, so a headword and its form in the
  * sentence both match ("corroborat" for corroborate and corroborated).
- * `meaning` is a list of accepted texts: the definition must contain one.
+ * `meaning` is a list of accepted texts: the definition must contain one. It
+ * can also be a pattern the definition must match, such as
+ * `VIETNAMESE_LETTER` for a definition in Vietnamese.
  * `sentence` is a part of the sentence the draft must show. It is `null` when
  * the word stands alone on the screen, for example on a flashcard: the draft
  * must then show no sentence, and not the line that explains the word.
  */
 export type WordExpectation = {
-  words: { stem: string; meaning: string[] }[];
+  words: { stem: string; meaning: string[] | RegExp }[];
   sentence: string | null;
 };
 
@@ -79,12 +89,12 @@ export type ContactExpectation = {
 /**
  * What the task draft of a screenshot must show, for its first task.
  *
- * `title` is a list of accepted texts. `dueDate` and `dueTime` are exact, and
+ * `title` is a list of accepted texts, or a pattern the title must match. `dueDate` and `dueTime` are exact, and
  * `null` means the screenshot gives none, so the draft must show none.
  * `count` is the number of tasks the draft must offer.
  */
 export type TaskExpectation = {
-  title: string[];
+  title: string[] | RegExp;
   dueDate?: string | null;
   dueTime?: string | null;
   count?: number;
@@ -152,11 +162,16 @@ export type NoteExpectation = {
  * It is for a note: the agent does not list it, but a user who picks "Note"
  * from the other kinds gets one for every screenshot with text.
  *
+ * `language` is the language of the app, `en` when it is not set. The agent
+ * writes its own text in it, such as a definition or a task title, and copies
+ * the text of the screenshot as it is.
+ *
  * All text is invented. No real screenshot is used. Phone numbers are not
  * real, and email addresses use example.com or example.org.
  */
 export type KindCase = {
   name: string;
+  language?: AppLanguage;
   screen: Screen;
   kinds: AnalysisKind[];
   first?: AnalysisKind;
@@ -1514,6 +1529,74 @@ export const kindCases: KindCase[] = [
         {
           type: 'bubble',
           text: 'Link: https://meet.example.com/design-review',
+        },
+      ],
+    },
+  },
+
+  // The app is in Vietnamese. The agent writes its own text in Vietnamese and
+  // copies the text of the screenshot as it is.
+  {
+    // An English word: the definition is in Vietnamese, the word and the
+    // sentence stay in English.
+    name: 'vi: word definition',
+    language: 'vi',
+    kinds: ['vocabulary'],
+    word: {
+      words: [{ stem: 'skeptic', meaning: VIETNAMESE_LETTER }],
+      sentence: 'met with widespread skepticism',
+    },
+    screen: {
+      app: 'Reader',
+      blocks: [
+        { type: 'heading', text: 'A new plan for the city' },
+        {
+          type: 'text',
+          text: 'The mayor shared the plan on Monday. It was met with widespread skepticism from local shop owners.',
+        },
+      ],
+    },
+  },
+  {
+    // An English request: the task title is a short action in Vietnamese.
+    name: 'vi: task title',
+    language: 'vi',
+    kinds: ['task'],
+    task: { title: VIETNAMESE_LETTER, dueDate: '2026-10-16', dueTime: null },
+    screen: {
+      app: 'Messages',
+      blocks: [
+        {
+          type: 'bubble',
+          text: 'Hi Mai, please send me the budget report by Friday.',
+        },
+        { type: 'bubble', text: 'OK, I will.', mine: true },
+      ],
+    },
+  },
+  {
+    // The name keeps its diacritics, and the English company stays English.
+    name: 'vi: contact name',
+    language: 'vi',
+    kinds: ['contact'],
+    contact: {
+      name: ['Nguyễn Minh Anh'],
+      phones: ['84905550188'],
+      emails: ['minhanh@example.com'],
+      company: ['Lotus Studio'],
+    },
+    screen: {
+      app: 'Camera',
+      blocks: [
+        {
+          type: 'card',
+          lines: [
+            'Nguyễn Minh Anh',
+            'Product Designer',
+            'Lotus Studio',
+            '+84 90 555 0188',
+            'minhanh@example.com',
+          ],
         },
       ],
     },

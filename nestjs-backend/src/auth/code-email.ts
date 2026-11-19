@@ -1,3 +1,4 @@
+import type { AppLanguage } from '../common/language';
 import type { CodePurpose } from './auth.schemas';
 
 export const SITE_URL = 'https://remnas.app';
@@ -25,24 +26,61 @@ export const EMAIL_COLORS = {
   tonal: '#E3E8F0',
 };
 
-const PURPOSE_TEXT: Record<CodePurpose, { title: string; line: string }> = {
-  signup: {
-    title: 'Confirm your email',
-    line: 'Enter this code in the Remnas app to create your account.',
-  },
-  login: {
-    title: 'Your sign-in code',
-    line: 'Enter this code in the Remnas app to sign in.',
-  },
-  password_reset: {
-    title: 'Reset your password',
-    line: 'Enter this code in the Remnas app to set a new password.',
-  },
+type EmailText = {
+  purpose: Record<CodePurpose, { title: string; line: string }>;
+  subject: (code: string) => string;
+  validity: (minutes: number) => string;
+  ignore: string;
+  /** The hero title of the landing page in the same language. */
+  tagline: string;
 };
 
-const TAGLINE = 'Remnas · Turn screenshots into actions, not clutter.';
-const IGNORE_LINE =
-  'If you did not ask for this code, you can ignore this email.';
+/** The text of the email in each app language. */
+const TEXT: Record<AppLanguage, EmailText> = {
+  en: {
+    purpose: {
+      signup: {
+        title: 'Confirm your email',
+        line: 'Enter this code in the Remnas app to create your account.',
+      },
+      login: {
+        title: 'Your sign-in code',
+        line: 'Enter this code in the Remnas app to sign in.',
+      },
+      password_reset: {
+        title: 'Reset your password',
+        line: 'Enter this code in the Remnas app to set a new password.',
+      },
+    },
+    subject: (code) => `Your Remnas code: ${code}`,
+    validity: (minutes) =>
+      `Works for ${minutes} minutes. Do not share it with anyone.`,
+    ignore: 'If you did not ask for this code, you can ignore this email.',
+    tagline: 'Remnas · Turn screenshots into actions, not clutter.',
+  },
+  vi: {
+    purpose: {
+      signup: {
+        title: 'Xác nhận email của bạn',
+        line: 'Nhập mã này trong app Remnas để tạo tài khoản.',
+      },
+      login: {
+        title: 'Mã đăng nhập của bạn',
+        line: 'Nhập mã này trong app Remnas để đăng nhập.',
+      },
+      password_reset: {
+        title: 'Đặt lại mật khẩu',
+        line: 'Nhập mã này trong app Remnas để đặt mật khẩu mới.',
+      },
+    },
+    subject: (code) => `Mã Remnas của bạn: ${code}`,
+    validity: (minutes) =>
+      `Mã dùng được trong ${minutes} phút. Đừng chia sẻ mã này với ai.`,
+    ignore: 'Nếu bạn không yêu cầu mã này, hãy bỏ qua email này.',
+    tagline:
+      'Remnas · Biến screenshot thành hành động, không còn nằm quên trong thư viện.',
+  },
+};
 
 // Gmail does not load web fonts, so the email uses the font of the phone.
 const FONT =
@@ -77,18 +115,22 @@ export function codeEmailContent(
   purpose: CodePurpose,
   code: string,
   minutes: number,
+  language: AppLanguage,
 ): CodeEmailContent {
-  const { title, line } = PURPOSE_TEXT[purpose];
-  const validity = `Works for ${minutes} minutes. Do not share it with anyone.`;
-  const subject = `Your Remnas code: ${code}`;
+  const words = TEXT[language];
+  const { title, line } = words.purpose[purpose];
+  const validity = words.validity(minutes);
+  const subject = words.subject(code);
+  const ignoreLine = words.ignore;
+  const tagline = words.tagline;
 
   const text = [
     title,
     line,
     code,
     validity,
-    IGNORE_LINE,
-    `${TAGLINE}\n${SITE_URL}`,
+    ignoreLine,
+    `${tagline}\n${SITE_URL}`,
   ].join('\n\n');
 
   // The code is 6 digits from `AuthCodeService`. It is the one value from
@@ -96,13 +138,13 @@ export function codeEmailContent(
   const safeCode = escapeHtml(code);
   const c = EMAIL_COLORS;
   const html = `<!doctype html>
-<html lang="en">
+<html lang="${language}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light only">
 <meta name="supported-color-schemes" content="light only">
-<title>Your Remnas code: ${safeCode}</title>
+<title>${escapeHtml(words.subject(code))}</title>
 </head>
 <body style="margin:0; padding:0; background-color:${c.page};">
 <div style="display:none; max-height:0; overflow:hidden; mso-hide:all;">${line}${PREVIEW_FILLER}</div>
@@ -119,10 +161,10 @@ export function codeEmailContent(
 <tr><td align="center" style="background-color:#FFFFFF; border-radius:0 0 16px 16px; padding:8px 24px 26px; font-family:${FONT};">
 <p style="margin:0; padding-left:10px; font-family:${FONT}; font-size:40px; line-height:48px; font-weight:700; letter-spacing:10px; color:${c.ink};">${safeCode}</p>
 <p style="margin:8px 0 0; font-family:${FONT}; font-size:14px; line-height:21px; text-wrap:balance; color:${c.muted};">${validity}</p>
-<p style="margin:20px 0 0; padding-top:16px; border-top:1px solid ${c.tonal}; font-family:${FONT}; font-size:14px; line-height:21px; text-wrap:balance; color:${c.muted};">${IGNORE_LINE}</p>
+<p style="margin:20px 0 0; padding-top:16px; border-top:1px solid ${c.tonal}; font-family:${FONT}; font-size:14px; line-height:21px; text-wrap:balance; color:${c.muted};">${ignoreLine}</p>
 </td></tr>
 <tr><td align="center" style="padding:20px 12px 0; font-family:${FONT}; font-size:13px; line-height:20px; text-wrap:balance; color:${c.muted};">
-${TAGLINE}<br>
+${tagline}<br>
 <a href="${SITE_URL}" style="color:${c.cobalt}; font-weight:600; text-decoration:none;">remnas.app</a>
 </td></tr>
 </table>

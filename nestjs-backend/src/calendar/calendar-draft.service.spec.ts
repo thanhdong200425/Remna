@@ -41,6 +41,7 @@ describe(CalendarDraftService.name, () => {
     now: '2026-09-01T12:00:00+07:00',
     timeZone: 'Asia/Ho_Chi_Minh',
     locale: 'en-VN',
+    language: 'en' as const,
   };
 
   it('uses the device timezone and defaults a missing end to one hour', () => {

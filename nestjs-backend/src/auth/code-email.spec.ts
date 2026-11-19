@@ -29,7 +29,7 @@ describe(codeEmailContent.name, () => {
   ] as const)(
     'writes the %s title and line in both parts',
     (purpose, title, line) => {
-      const email = codeEmailContent(purpose, '048213', 10);
+      const email = codeEmailContent(purpose, '048213', 10, 'en');
 
       expect(email.subject).toBe('Your Remnas code: 048213');
       for (const part of [email.text, email.html]) {
@@ -46,8 +46,67 @@ describe(codeEmailContent.name, () => {
     },
   );
 
+  it('marks the English HTML part as English', () => {
+    const { html, subject } = codeEmailContent('login', '123456', 10, 'en');
+
+    expect(html).toContain('<html lang="en">');
+    expect(html).toContain('<title>Your Remnas code: 123456</title>');
+    expect(subject).toBe('Your Remnas code: 123456');
+  });
+
+  it.each([
+    [
+      'signup',
+      'Xác nhận email của bạn',
+      'Nhập mã này trong app Remnas để tạo tài khoản.',
+    ],
+    [
+      'login',
+      'Mã đăng nhập của bạn',
+      'Nhập mã này trong app Remnas để đăng nhập.',
+    ],
+    [
+      'password_reset',
+      'Đặt lại mật khẩu',
+      'Nhập mã này trong app Remnas để đặt mật khẩu mới.',
+    ],
+  ] as const)(
+    'writes the Vietnamese %s title and line in both parts',
+    (purpose, title, line) => {
+      const email = codeEmailContent(purpose, '048213', 10, 'vi');
+
+      expect(email.subject).toBe('Mã Remnas của bạn: 048213');
+      expect(email.html).toContain('<html lang="vi">');
+      expect(email.html).toContain('<title>Mã Remnas của bạn: 048213</title>');
+      for (const part of [email.text, email.html]) {
+        expect(part).toContain(title);
+        expect(part).toContain(line);
+        expect(part).toContain('048213');
+        expect(part).toContain(
+          'Mã dùng được trong 10 phút. Đừng chia sẻ mã này với ai.',
+        );
+        expect(part).toContain(
+          'Nếu bạn không yêu cầu mã này, hãy bỏ qua email này.',
+        );
+        expect(part).not.toContain('Works for');
+      }
+      expect(email.text).toMatch(
+        /^Remnas · Biến screenshot thành hành động.*\nhttps:\/\/remnas\.app$/m,
+      );
+    },
+  );
+
+  it('uses the Vietnamese hero title of the landing page as the tagline', () => {
+    const copy = readFileSync(join(landingDir, 'src/landing-copy.ts'), 'utf8');
+    const { text } = codeEmailContent('login', '123456', 10, 'vi');
+    const tagline = text.split('\n\n').at(-1)?.split('\n')[0] ?? '';
+
+    expect(tagline.startsWith('Remnas · ')).toBe(true);
+    expect(copy).toContain(tagline.slice('Remnas · '.length));
+  });
+
   it('ends the text part with the tagline and the site', () => {
-    const { text } = codeEmailContent('login', '123456', 10);
+    const { text } = codeEmailContent('login', '123456', 10, 'en');
 
     expect(text).toMatch(
       /Remnas · Turn screenshots into actions, not clutter\.\nhttps:\/\/remnas\.app$/,
@@ -55,14 +114,14 @@ describe(codeEmailContent.name, () => {
   });
 
   it('escapes the code in the HTML part', () => {
-    const { html } = codeEmailContent('login', '<b>&', 10);
+    const { html } = codeEmailContent('login', '<b>&', 10, 'en');
 
     expect(html).toContain('&lt;b&gt;&amp;');
     expect(html).not.toContain('<b>&');
   });
 
   it('links images that the landing page serves', () => {
-    const { html } = codeEmailContent('login', '123456', 10);
+    const { html } = codeEmailContent('login', '123456', 10, 'en');
 
     for (const url of Object.values(EMAIL_IMAGES)) {
       expect(html).toContain(`src="${url}"`);

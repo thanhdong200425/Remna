@@ -1,7 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
+import type { AppLanguage } from '../common/language';
 import type { CodePurpose } from './auth.schemas';
 
-export type CodeEmail = { to: string; purpose: CodePurpose; code: string };
+export type CodeEmail = {
+  to: string;
+  purpose: CodePurpose;
+  code: string;
+  /** The language of the email text. */
+  language: AppLanguage;
+};
 
 /** Provider-neutral. `EMAIL_TRANSPORT` picks the class in `AuthModule`. */
 export abstract class EmailSender {
@@ -16,8 +23,10 @@ export abstract class EmailSender {
 export class ConsoleEmailSender extends EmailSender {
   private readonly logger = new Logger('ConsoleEmailSender');
 
-  sendCode({ to, purpose, code }: CodeEmail): Promise<void> {
-    this.logger.log(`[dev email] ${purpose} code for ${to}: ${code}`);
+  sendCode({ to, purpose, code, language }: CodeEmail): Promise<void> {
+    this.logger.log(
+      `[dev email] ${purpose} code (${language}) for ${to}: ${code}`,
+    );
     return Promise.resolve();
   }
 }

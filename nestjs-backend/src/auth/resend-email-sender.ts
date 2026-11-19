@@ -26,9 +26,14 @@ export class ResendEmailSender extends EmailSender {
     this.from = config.getOrThrow<string>('EMAIL_FROM');
   }
 
-  async sendCode({ to, purpose, code }: CodeEmail): Promise<void> {
+  async sendCode({ to, purpose, code, language }: CodeEmail): Promise<void> {
     const minutes = Math.round(CODE_TTL_SECONDS / 60);
-    const { subject, text, html } = codeEmailContent(purpose, code, minutes);
+    const { subject, text, html } = codeEmailContent(
+      purpose,
+      code,
+      minutes,
+      language,
+    );
 
     const response = await this.send(RESEND_URL, {
       method: 'POST',

@@ -6,6 +6,7 @@ const context = {
   now: '2026-10-12T09:00:00+07:00',
   timeZone: 'Asia/Ho_Chi_Minh',
   locale: 'en-VN',
+  language: 'en' as const,
 };
 
 const reminder = {

@@ -15,6 +15,7 @@ const context = {
   now: '2026-09-01T12:00:00+07:00',
   timeZone: 'Asia/Ho_Chi_Minh',
   locale: 'en-VN',
+  language: 'en' as const,
 };
 
 const extraction = { kind: 'vocabulary' } as unknown as AgentExtraction;
@@ -123,6 +124,84 @@ describe(LangChainAnalysisAgent.name, () => {
     expect(forced).toContain('The user asked for a vocabulary entry.');
     expect(forced).toContain(open);
     expect(open).not.toContain('The user asked for');
+  });
+
+  // `invoke(schema, systemPrompt, content, ...)`: the user message is the
+  // text block of the third argument.
+  function userText(call: unknown[]): string {
+    const blocks = call[2] as { type: string; text?: string }[];
+    return blocks.find((block) => block.type === 'text')?.text ?? '';
+  }
+
+  it('tells the model the output language, English by default', async () => {
+    const { agent, invoke } = stubbedAgent();
+
+    await agent.analyze(Buffer.from('img'), 'image/png', context);
+    await agent.analyze(Buffer.from('img'), 'image/png', {
+      ...context,
+      language: 'vi',
+    });
+    await agent.analyzeAs('task', Buffer.from('img'), 'image/png', {
+      ...context,
+      language: 'vi',
+    });
+
+    expect(userText(invoke.mock.calls[0])).toContain(
+      'Output language: English',
+    );
+    expect(userText(invoke.mock.calls[1])).toContain(
+      'Output language: Vietnamese',
+    );
+    expect(userText(invoke.mock.calls[2])).toContain(
+      'Output language: Vietnamese',
+    );
+    // The locale stays: dates still need it.
+    expect(userText(invoke.mock.calls[1])).toContain('Device locale: en-VN');
+  });
+
+  it('writes its own text in the output language and copies the screenshot text', async () => {
+    const { agent, invoke } = stubbedAgent();
+
+    await agent.analyze(Buffer.from('img'), 'image/png', context);
+    await agent.defineTerm('hello', null);
+
+    const prompts = invoke.mock.calls.map((call) => String(call[1]));
+    for (const prompt of prompts) {
+      expect(prompt).not.toContain('in English regardless');
+      expect(prompt).not.toContain(
+        'Write definition and partOfSpeech in English',
+      );
+      expect(prompt).toContain(
+        'Write definition and partOfSpeech in the output language',
+      );
+    }
+    const extraction = prompts[0];
+    expect(extraction).toContain('Language rules.');
+    expect(extraction).not.toContain('short action in the source language');
+    expect(extraction).toContain(
+      'Set title to a short action in the output language, such as "Send the report".',
+    );
+    expect(extraction).toContain(
+      'Otherwise write a short title in the output language',
+    );
+    // An event keeps the words of the screenshot.
+    expect(extraction).toContain(
+      'Preserve title, location, and notes in their source language.',
+    );
+  });
+
+  it('tells the model the language of a word definition', async () => {
+    const { agent, invoke } = stubbedAgent();
+
+    await agent.defineTerm('hello', 'Hello there.');
+    await agent.defineTerm('hello', null, 'vi');
+
+    expect(userText(invoke.mock.calls[0])).toContain(
+      'Output language: English',
+    );
+    expect(userText(invoke.mock.calls[1])).toContain(
+      'Output language: Vietnamese',
+    );
   });
 
   it('names a place and a contact in the prompt of a forced extraction', async () => {

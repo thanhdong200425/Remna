@@ -34,8 +34,35 @@ describe(parseAuthRequest.name, () => {
     ).toEqual({
       email: 'an.nguyen+remna@example.com',
       password: 'x',
+      language: 'en',
       deviceId,
     });
+  });
+
+  it('keeps the email language of a sign-up and a code request', () => {
+    expect(
+      parseAuthRequest(
+        signUpSchema,
+        { email: 'an@example.com', password: 'x', language: 'vi' },
+        deviceId,
+      ),
+    ).toMatchObject({ language: 'vi' });
+    expect(
+      parseAuthRequest(
+        codeRequestSchema,
+        { email: 'an@example.com', purpose: 'login' },
+        deviceId,
+      ),
+    ).toMatchObject({ language: 'en' });
+    expect(
+      fieldErrorsOf(() =>
+        parseAuthRequest(
+          codeRequestSchema,
+          { email: 'an@example.com', purpose: 'login', language: 'fr' },
+          deviceId,
+        ),
+      ),
+    ).toEqual({ language: 'Use "en" or "vi".' });
   });
 
   it('lists every invalid field and the device header in one answer', () => {
