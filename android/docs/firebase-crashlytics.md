@@ -96,11 +96,14 @@ After the test:
 
 ## R8 mapping upload
 
-- Release has `isMinifyEnabled = false` today. There is no mapping file. Stack traces show the real
-  class and method names.
-- So the plugin creates no `uploadCrashlyticsMappingFileRelease` task. A build uploads nothing.
-- The plugin default stays on. When R8 is turned on later, a release build uploads the mapping file
-  to Firebase. That needs the network and the release `google-services.json`.
+- Release has R8 since versionCode 10 (`isMinifyEnabled = true`). Versions up to 9 had no R8 and
+  no mapping file.
+- `bundleRelease` runs `uploadCrashlyticsMappingFileRelease`: it uploads the mapping file to
+  Firebase, so Crashlytics shows the real class and method names. That needs the network and the
+  release `google-services.json`.
+- A local test build that will never be uploaded skips it:
+  `./gradlew --no-daemon assembleRelease -x uploadCrashlyticsMappingFileRelease`.
+- `app/proguard-rules.pro` keeps file names, line numbers and exception class names for the reports.
 - Every build also gets the plugin resource `com.google.firebase.crashlytics.mapping_file_id`.
   Without R8 it is all zeros.
 - The plugin also tries to add Git commit information for App Quality Insights. Today it writes

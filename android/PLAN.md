@@ -672,7 +672,7 @@ Built on 2026-10-14. The server part is in `../nestjs-backend` (`src/billing`).
 | Where the code is | `PlayBilling`, `BillingGateway`, `GooglePlayBillingGateway`, `CurrentActivity` in `src/main` | Unit tests run `PlayBilling` with a fake gateway. Only `GooglePlayBillingGateway.kt` imports Google |
 | Who checks a purchase | The server, with every token. It also acknowledges it | The app never makes a user Pro by itself |
 | Link to the user | `obfuscatedAccountId` = `AuthUser.id` | The server refuses a token of another account |
-| R8 | Off | Fewer risks for the first test builds |
+| R8 | On since versionCode 10 (2026-11-20) | Play warned that the DEX code of 8.0 was not optimized (obfuscation 1%, fix by Feb 2027). Off before: fewer risks for the first test builds |
 
 What changed:
 
@@ -721,7 +721,7 @@ Known limits of step 2:
   payments and the real offer data were never tested with the real library.
 - A purchase that finishes after the user left the paywall reaches the server only at the next
   session sync or Restore purchase.
-- R8 is off, so the app file is larger.
+- R8 is on since versionCode 10: `isMinifyEnabled` and `isShrinkResources`, rules in `app/proguard-rules.pro`. Each `bundleRelease` uploads its mapping file to Crashlytics. For a local test build, add `-x uploadCrashlyticsMappingFileRelease`.
 - Google sign-in in a Play build needs the SHA-1 of the Play signing key in Google Cloud.
 
 ## Vietnamese

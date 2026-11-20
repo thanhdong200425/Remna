@@ -108,9 +108,18 @@ android {
             manifestPlaceholders["analyticsCollectionEnabled"] = true
             buildConfigField("boolean", "ANALYTICS_ENABLED", "true")
             manifestPlaceholders["crashlyticsCollectionEnabled"] = true
-            // No R8 for now: fewer risks for the first test builds. Turn it on later with its
-            // own check of the release app.
-            isMinifyEnabled = false
+            // R8 shrinks, optimizes and renames the code (since versionCode 10). Play warned that
+            // the DEX code of 8.0 was not optimized enough. The libraries bring their own keep
+            // rules; app/proguard-rules.pro adds only what Crashlytics needs. The Crashlytics
+            // plugin uploads the mapping file of each release build, so crash reports show the
+            // real class names. See android/PLAN.md, "Remnas Pro" (the R8 row), and
+            // docs/firebase-crashlytics.md, "R8 mapping upload".
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             // Null without keystore.properties: then the build is unsigned.
             signingConfig = signingConfigs.findByName("release")
             // ApiBaseUrl.VALUE comes from `release.apiBaseUrl` in local.properties. See
