@@ -13,6 +13,7 @@ import kotlinx.datetime.toJavaZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.time.temporal.TemporalAccessor
 import java.util.Locale
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
@@ -35,10 +36,11 @@ import kotlin.time.toJavaInstant
  */
 object CalendarLabels {
 
-    /** "Tue, Sep 8", or null when the stored value is not a real date. */
+    /** "Tue, Sep 8" ("Th 3, 8 thg 9" in Vietnamese), or null when the stored value is not a real date. */
     fun date(value: String?, locale: Locale = Locale.getDefault()): String? {
         val parsed = parseIsoDate(value) ?: return null
-        return DATE_PATTERN.withLocale(locale).format(parsed.toJavaLocalDate())
+        val pattern = if (locale.isVietnamese()) DATE_PATTERN_VI else DATE_PATTERN
+        return pattern.withLocale(locale).format(parsed.toJavaLocalDate())
     }
 
     /**
@@ -60,11 +62,19 @@ object CalendarLabels {
      * as the time that meeting starts there, not as the time it would be here.
      */
     fun instantMedium(instant: Instant, zone: TimeZone, locale: Locale = Locale.getDefault()): String =
-        MEDIUM_DATE_TIME.withLocale(locale).format(instant.atZone(zone))
+        if (locale.isVietnamese()) {
+            dateThenTime(MEDIUM_DATE, instant.atZone(zone), locale)
+        } else {
+            MEDIUM_DATE_TIME.withLocale(locale).format(instant.atZone(zone))
+        }
 
     /** "Tuesday, September 8, 2026 at 9:00 AM" — the same moment on the detail screen. */
     fun instantFull(instant: Instant, zone: TimeZone, locale: Locale = Locale.getDefault()): String =
-        FULL_DATE_TIME.withLocale(locale).format(instant.atZone(zone))
+        if (locale.isVietnamese()) {
+            dateThenTime(FULL_DATE, instant.atZone(zone), locale)
+        } else {
+            FULL_DATE_TIME.withLocale(locale).format(instant.atZone(zone))
+        }
 
     /** "September 8, 2026" — the "Saved …" line on a vocabulary item, in the phone's own zone. */
     fun dateLong(instant: Instant, zone: TimeZone, locale: Locale = Locale.getDefault()): String =
@@ -78,8 +88,14 @@ object CalendarLabels {
         MEDIUM_DATE.withLocale(locale).format(date.toJavaLocalDate())
 
     /** "Sep 8, 2026, 9:00 AM" — the wall-clock moment of a task or a reminder, in its own zone. */
-    fun localDateTime(date: LocalDate, time: LocalTime, locale: Locale = Locale.getDefault()): String =
-        MEDIUM_DATE_TIME.withLocale(locale).format(LocalDateTime(date, time).toJavaLocalDateTime())
+    fun localDateTime(date: LocalDate, time: LocalTime, locale: Locale = Locale.getDefault()): String {
+        val moment = LocalDateTime(date, time).toJavaLocalDateTime()
+        return if (locale.isVietnamese()) {
+            dateThenTime(MEDIUM_DATE, moment, locale)
+        } else {
+            MEDIUM_DATE_TIME.withLocale(locale).format(moment)
+        }
+    }
 
     /** "9:00 AM" or "09:00" — the time alone, for a row whose day Home already names ("Today"). */
     fun localTime(time: LocalTime, locale: Locale = Locale.getDefault()): String =
@@ -98,12 +114,27 @@ object CalendarLabels {
 
     private fun Instant.atZone(zone: TimeZone): ZonedDateTime = toJavaInstant().atZone(zone.toJavaZoneId())
 
+    private fun Locale.isVietnamese(): Boolean = language == "vi"
+
+    /**
+     * "27 thg 11, 2026 lúc 17:00": the date first, then the time.
+     *
+     * The localized date-time styles of Java put the time first in Vietnamese ("17:00 27 thg 11,
+     * 2026"). That reads badly next to "Hôm nay · 18:00" on Home, so Vietnamese joins the localized
+     * date and the localized time itself. "lúc" ("at") is the word the full style of Java uses too.
+     */
+    private fun dateThenTime(dateStyle: DateTimeFormatter, moment: TemporalAccessor, locale: Locale): String =
+        "${dateStyle.withLocale(locale).format(moment)} lúc ${TIME_PATTERN.withLocale(locale).format(moment)}"
+
     /**
      * A fixed skeleton rather than `ofLocalizedDate(MEDIUM)`, because Expo asks for weekday + short
      * month + numeric day and no localized style includes exactly that set. `ofPattern` still
      * translates the names through the locale, so "Tue, Sep 8" becomes the right words elsewhere.
      */
     private val DATE_PATTERN: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, MMM d")
+
+    /** Vietnamese puts the day before the month: "Th 7, 28 thg 11", not "Th 7, thg 11 28". */
+    private val DATE_PATTERN_VI: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, d MMM")
     private val TIME_PATTERN: DateTimeFormatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
     private val WEEKDAY_PATTERN: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE")
 
@@ -115,4 +146,5 @@ object CalendarLabels {
         DateTimeFormatter.ofLocalizedDateTime(FormatStyle.FULL, FormatStyle.SHORT)
     private val LONG_DATE: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)
     private val MEDIUM_DATE: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+    private val FULL_DATE: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)
 }

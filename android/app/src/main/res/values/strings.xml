@@ -138,6 +138,9 @@
     <string name="draft_reminder_none">None</string>
     <string name="draft_reminder_minutes">%1$d min</string>
     <string name="draft_reminder_hour">1 hr</string>
+    <string name="duration_unit_minutes">min</string>
+    <string name="duration_unit_hours">hr</string>
+    <string name="duration_unit_days">d</string>
 
     <string name="draft_more_show">End time, timezone and notes</string>
     <string name="draft_more_hide">Hide extra fields</string>

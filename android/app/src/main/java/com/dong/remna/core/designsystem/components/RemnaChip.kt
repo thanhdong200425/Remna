@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dong.remna.core.designsystem.theme.RemnaColors
 import com.dong.remna.core.designsystem.theme.RemnaControlHeight
@@ -52,6 +53,7 @@ fun RemnaChip(
     modifier: Modifier = Modifier,
     tone: RemnaChipTone = RemnaChipTone.Primary,
     enabled: Boolean = true,
+    horizontalPadding: Dp = 18.dp,
 ) {
     val fill = if (tone == RemnaChipTone.Word) RemnaColors.SuccessSoft else RemnaColors.PrimarySoft
     val ink = if (tone == RemnaChipTone.Word) RemnaColors.Success else RemnaColors.OnPrimarySoft
@@ -74,7 +76,7 @@ fun RemnaChip(
                 onClick = onClick,
             )
             .semantics { this.selected = selected }
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = horizontalPadding),
     ) {
         Text(
             text = label,

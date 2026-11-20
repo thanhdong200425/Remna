@@ -112,6 +112,15 @@ class CalendarDateTimeTest {
         assertEquals("1 d 1 hr", formatDuration(25.hours))
     }
 
+    @Test
+    fun `formatDuration writes the unit words it is given`() {
+        val vietnamese = DurationUnits(minutes = "phút", hours = "giờ", days = "ngày")
+
+        assertEquals("45 phút", formatDuration(45.minutes, vietnamese))
+        assertEquals("2 giờ 30 phút", formatDuration(150.minutes, vietnamese))
+        assertEquals("1 ngày 1 giờ", formatDuration(25.hours, vietnamese))
+    }
+
     /** The days branch drops leftover minutes. Expo does, and the Jest suite pins it. */
     @Test
     fun `formatDuration drops leftover minutes past a day`() {
