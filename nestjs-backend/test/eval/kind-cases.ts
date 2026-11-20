@@ -1546,13 +1546,17 @@ export const kindCases: KindCase[] = [
       words: [{ stem: 'skeptic', meaning: VIETNAMESE_LETTER }],
       sentence: 'met with widespread skepticism',
     },
+    // A word card, so the kind is clear and the case measures the language of
+    // the definition. An article with this word gave a note, also in English.
     screen: {
-      app: 'Reader',
+      app: 'Learn English',
       blocks: [
-        { type: 'heading', text: 'A new plan for the city' },
+        { type: 'text', text: 'Word of the day', muted: true },
+        { type: 'heading', text: 'skepticism' },
+        { type: 'text', text: 'noun', muted: true },
         {
           type: 'text',
-          text: 'The mayor shared the plan on Monday. It was met with widespread skepticism from local shop owners.',
+          text: 'The plan was met with widespread skepticism.',
         },
       ],
     },
