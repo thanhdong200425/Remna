@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.dong.remna.R
 import com.dong.remna.core.common.CalendarLabels
+import com.dong.remna.core.common.DurationUnits
 import com.dong.remna.core.common.formatDuration
 import com.dong.remna.core.common.span
 import com.dong.remna.core.common.toClockTime
@@ -491,7 +492,12 @@ private fun DraftPickerDialog(
 @Composable
 private fun SummaryLine(draft: CalendarDraft) {
     val endsAt = CalendarLabels.time(draft.endTime)?.let { stringResource(R.string.draft_summary_ends, it) }
-    val summary = listOfNotNull(endsAt, formatDuration(span(draft)), draft.timeZone)
+    val units = DurationUnits(
+        minutes = stringResource(R.string.duration_unit_minutes),
+        hours = stringResource(R.string.duration_unit_hours),
+        days = stringResource(R.string.duration_unit_days),
+    )
+    val summary = listOfNotNull(endsAt, formatDuration(span(draft), units), draft.timeZone)
         .joinToString(stringResource(R.string.draft_summary_separator))
 
     if (summary.isEmpty()) return
@@ -528,6 +534,8 @@ private fun ReminderChips(draft: CalendarDraft, onDraftChange: (CalendarDraft) -
                     onClick = { onDraftChange(draft.copy(reminderMinutesBeforeStart = minutes)) },
                     modifier = Modifier.weight(1f),
                     enabled = enabled,
+                    // Four chips share one row. With the default padding "10 phút" does not fit.
+                    horizontalPadding = 6.dp,
                 )
             }
         }

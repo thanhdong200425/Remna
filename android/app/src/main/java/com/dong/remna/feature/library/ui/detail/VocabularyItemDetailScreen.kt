@@ -37,6 +37,7 @@ import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.ui.anki.AnkiViewModel
 import com.dong.remna.core.ui.anki.SendToAnki
+import com.dong.remna.core.ui.partOfSpeechLabel
 import com.dong.remna.feature.library.ui.SavedItemPreviews
 import kotlinx.datetime.TimeZone
 import kotlin.time.ExperimentalTime
@@ -106,7 +107,8 @@ internal fun VocabularyItemDetailScreen(
             RemnaTypeBadge(kind = AnalysisKind.Vocabulary)
             Text(text = word.term, style = RemnaTextStyles.TermTitle, color = RemnaColors.Heading)
 
-            val subtitle = listOfNotNull(word.pronunciation, word.partOfSpeech).joinToString(" · ")
+            val subtitle = listOfNotNull(word.pronunciation, word.partOfSpeech?.let { partOfSpeechLabel(it) })
+                .joinToString(" · ")
             if (subtitle.isNotEmpty()) {
                 Text(text = subtitle, style = RemnaTextStyles.Body, color = RemnaColors.Muted)
             }

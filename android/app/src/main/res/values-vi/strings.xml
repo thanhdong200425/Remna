@@ -98,6 +98,9 @@
     <string name="draft_reminder_none">Không</string>
     <string name="draft_reminder_minutes">%1$d phút</string>
     <string name="draft_reminder_hour">1 giờ</string>
+    <string name="duration_unit_minutes">phút</string>
+    <string name="duration_unit_hours">giờ</string>
+    <string name="duration_unit_days">ngày</string>
 
     <string name="draft_more_show">Giờ kết thúc, múi giờ và ghi chú</string>
     <string name="draft_more_hide">Ẩn các trường thêm</string>
@@ -164,6 +167,10 @@
     <string name="word_field_term">Từ</string>
     <string name="word_field_pronunciation">Phát âm</string>
     <string name="word_field_part_of_speech">Từ loại</string>
+    <string name="part_of_speech_noun">danh từ</string>
+    <string name="part_of_speech_verb">động từ</string>
+    <string name="part_of_speech_adjective">tính từ</string>
+    <string name="part_of_speech_adverb">trạng từ</string>
     <string name="word_field_definition">Nghĩa</string>
     <string name="word_field_example">Ví dụ</string>
     <string name="word_pronunciation_hint">Không tìm thấy</string>

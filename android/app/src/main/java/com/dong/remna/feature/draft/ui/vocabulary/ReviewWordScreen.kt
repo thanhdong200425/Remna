@@ -49,6 +49,7 @@ import com.dong.remna.core.ui.SampleActions
 import com.dong.remna.core.ui.anki.AnkiOption
 import com.dong.remna.core.ui.anki.AnkiViewModel
 import com.dong.remna.core.ui.domainErrorMessage
+import com.dong.remna.core.ui.partOfSpeechLabel
 import com.dong.remna.core.ui.text
 import com.dong.remna.feature.draft.ui.DiscardDialog
 
@@ -170,7 +171,7 @@ internal fun ReviewWordScreen(
                         ) {
                             uiState.partsOfSpeech.forEach { part ->
                                 RemnaChip(
-                                    label = part,
+                                    label = partOfSpeechLabel(part),
                                     selected = card.partOfSpeech == part,
                                     onClick = { onPartOfSpeechToggle(part) },
                                     tone = RemnaChipTone.Word,

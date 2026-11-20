@@ -735,7 +735,9 @@ Added 2026-11-19. Target: young people in Vietnam. Same app (`com.dong.remnas`),
 | Default | Follow the device: a `vi` device gets Vietnamese, every other device gets English. |
 | Where the user changes it | A small button at the top left of the first intro page, and the "Language" row on Profile. Two options: English, Tiếng Việt. |
 | What the backend gets | A `language` field (`en` / `vi`) in the analysis context, the term selection, `POST /auth/code` and `POST /auth/signup`. `locale` is unchanged. Old apps send nothing and get `en`. |
-| AI output | Text the AI writes itself (task and reminder titles, an invented note title, definitions, part of speech, the "nothing found" message) is in the app language. Text copied from the screenshot (names, addresses, event titles, note text, example sentences) stays as it is. |
+| AI output | Text the AI writes itself (task and reminder titles, an invented note title, definitions, the "nothing found" message) is in the app language. Text copied from the screenshot (names, addresses, event titles, note text, example sentences) stays as it is. |
+| Part of speech | The value stays English (`noun`, `verb`, `adjective`, `adverb`) in every language: the word review has fixed chips with these values. The app shows a translated label (`core/ui/PartOfSpeechLabels.kt`). Changed on 2026-11-19, after the store screens showed no chip selected for "danh từ". |
+| Dates and durations | Vietnamese writes the day before the month ("Th 7, 28 thg 11") and the date before the time ("27 thg 11, 2026 lúc 17:00"), in `CalendarLabels.kt`. Duration units come from `duration_unit_*` strings ("2 giờ 30 phút"). |
 | Server error messages | The app maps the common error codes to its own strings (`core/ui/DomainErrorMessages.kt`). Rare codes still show the English server message. |
 | Field errors | Validators return `FieldMessage` keys; the UI turns them into strings. Server field errors are shown as they arrive. |
 | Onboarding samples | Vietnamese app: the event sample is a made-up Vietnamese chat (no real app name or logo). The word sample stays the English article; the definition comes back in Vietnamese. |

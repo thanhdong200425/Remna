@@ -7,7 +7,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import kotlin.time.ExperimentalTime
 
-/** What a saved note reads as in a list row. A note can have no title, no text or no link. */
+/**
+ * What a saved item reads as in a list row. A note can have no title, no text or no link. A word
+ * shows its part of speech in the app language.
+ */
 class SavedItemDisplayTest {
 
     @Test
@@ -57,5 +60,15 @@ class SavedItemDisplayTest {
 
         assertEquals("Wi-Fi: lumen2026", savedItemTitle(note))
         assertEquals("", savedItemSubtitle(note))
+    }
+
+    @Test
+    fun `a word shows its part of speech through the label of the app language`() {
+        val word = SavedItemFixtures.word("w1", definition = "Có mặt ở khắp nơi.", partOfSpeech = "adjective")
+        val vietnamese = mapOf("adjective" to "tính từ")
+
+        assertEquals("tính từ · Có mặt ở khắp nơi.", savedItemSubtitle(word) { vietnamese[it] ?: it })
+        // Without labels the stored English word shows.
+        assertEquals("adjective · Có mặt ở khắp nơi.", savedItemSubtitle(word))
     }
 }

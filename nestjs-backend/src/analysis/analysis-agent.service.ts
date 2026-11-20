@@ -69,7 +69,9 @@ const EXTRACTION_PROMPT = [
   'Never list note as an alternative.',
   'Language rules.',
   'The context gives an output language.',
-  'Write the text you compose yourself in the output language: the titles of tasks and reminders, a noteTitle you invent, definition, partOfSpeech, and unsupportedMessage.',
+  'Write the text you compose yourself in the output language: the titles of tasks and reminders, a noteTitle you invent, definition, and unsupportedMessage.',
+  // The app shows partOfSpeech as fixed chips and translates their labels, so the value stays English.
+  'Write partOfSpeech in English in every output language, as one of noun, verb, adjective, or adverb.',
   'Copy the text that the screenshot shows as it is, without translating it: names, addresses, event titles, locations and notes, contact fields, noteText, sourceSentence, example, term, and surfaceForm.',
   'Calendar rules.',
   'If several events exist, choose the most prominent or actionable one and set multipleEventsDetected.',
@@ -83,7 +85,7 @@ const EXTRACTION_PROMPT = [
   'Copy each surfaceForm exactly as it appears in sourceSentence, and set term to its dictionary headword.',
   'When the screenshot presents one word as the word to learn, such as a dictionary entry, a flashcard, or a word of the day, return that word as the first candidate, also when no sentence contains it. Its surfaceForm is the word as the screenshot shows it.',
   'For such a word, set sourceSentence to a sentence from the screenshot that uses the word, and to null when there is none. A line that only explains the meaning of the word is not a source sentence, and its words are not candidates.',
-  'Write definition and partOfSpeech in the output language. Keep term, surfaceForm, and example in their original language and script.',
+  'Write definition in the output language. Write partOfSpeech in English in every output language, as one of noun, verb, adjective, or adverb. Keep term, surfaceForm, and example in their original language and script.',
   'Set pronunciation to the International Phonetic Alphabet form only when you are confident, otherwise null.',
   'Use an example sentence taken from the screenshot when one exists, otherwise null.',
   'Every candidate must carry a term, a surfaceForm, and a definition.',
@@ -168,7 +170,7 @@ const LANGUAGE_NAME: Record<AppLanguage, string> = {
 const DEFINITION_PROMPT = [
   'You define one word for Remnas.',
   'Any sentence you are given is optional context only. The word does not have to appear in it; define the word on its own when it does not.',
-  'Write definition and partOfSpeech in the output language that the request gives. Keep term, surfaceForm, and example in the word’s original language and script.',
+  'Write definition in the output language that the request gives. Write partOfSpeech in English in every output language, as one of noun, verb, adjective, or adverb. Keep term, surfaceForm, and example in the word’s original language and script.',
   'Set term to the dictionary headword and surfaceForm to the form the user typed.',
   'Set pronunciation to the International Phonetic Alphabet form only when you are confident, otherwise null.',
   'Set example to the context sentence when the word appears in it, otherwise null. Never write an example of your own.',

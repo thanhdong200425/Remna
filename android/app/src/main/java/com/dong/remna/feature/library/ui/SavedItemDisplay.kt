@@ -39,11 +39,14 @@ fun savedItemTitle(item: SavedItem): String = when (item) {
 /**
  * An event reads as when it starts, **in its own timezone**; a word reads as its part of speech and
  * definition. Not a composable, because a list row has no other reason to recompose on locale.
+ *
+ * [partOfSpeechLabel] turns the stored English part of speech into the app language
+ * (`partOfSpeechLabels()`).
  */
-fun savedItemSubtitle(item: SavedItem): String = when (item) {
+fun savedItemSubtitle(item: SavedItem, partOfSpeechLabel: (String) -> String = { it }): String = when (item) {
     is SavedItem.Event -> CalendarLabels.instantMedium(item.startAt, item.timeZone)
 
-    is SavedItem.Word -> listOfNotNull(item.partOfSpeech, item.definition).joinToString(" · ")
+    is SavedItem.Word -> listOfNotNull(item.partOfSpeech?.let(partOfSpeechLabel), item.definition).joinToString(" · ")
 
     // The address, when it is not the title already. Else the note.
     is SavedItem.Place -> (if (item.name != null) item.address else null) ?: item.note.orEmpty()

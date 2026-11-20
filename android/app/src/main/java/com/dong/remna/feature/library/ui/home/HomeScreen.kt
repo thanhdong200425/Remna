@@ -50,6 +50,7 @@ import com.dong.remna.core.domain.analysis.ResumePoint
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.domain.onboarding.ChecklistStep
 import com.dong.remna.core.ui.domainErrorMessage
+import com.dong.remna.core.ui.partOfSpeechLabels
 import com.dong.remna.feature.library.ui.SavedItemPreviews
 import com.dong.remna.feature.library.ui.savedItemSubtitle
 import com.dong.remna.feature.library.ui.savedItemTitle
@@ -182,7 +183,7 @@ internal fun HomeScreen(
                             RemnaListRow(
                                 kind = item.kind,
                                 title = savedItemTitle(item),
-                                subtitle = savedItemSubtitle(item),
+                                subtitle = savedItemSubtitle(item, partOfSpeechLabels()),
                                 onClick = { onItemClick(item) },
                             )
                         }
@@ -264,7 +265,7 @@ private fun upNextSubtitle(upcoming: UpcomingItem): String {
     val day = when (upcoming.day) {
         UpcomingDay.Today -> stringResource(R.string.home_today)
         UpcomingDay.Tomorrow -> stringResource(R.string.home_tomorrow)
-        UpcomingDay.Later -> return savedItemSubtitle(upcoming.item)
+        UpcomingDay.Later -> return savedItemSubtitle(upcoming.item, partOfSpeechLabels())
     }
     // A task with only a due date has no time to show.
     val time = upcoming.time ?: return day

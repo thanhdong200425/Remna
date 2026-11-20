@@ -171,8 +171,10 @@ describe(LangChainAnalysisAgent.name, () => {
       expect(prompt).not.toContain(
         'Write definition and partOfSpeech in English',
       );
+      expect(prompt).toContain('Write definition in the output language');
+      // The app translates the labels of its fixed part-of-speech chips.
       expect(prompt).toContain(
-        'Write definition and partOfSpeech in the output language',
+        'Write partOfSpeech in English in every output language, as one of noun, verb, adjective, or adverb.',
       );
     }
     const extraction = prompts[0];

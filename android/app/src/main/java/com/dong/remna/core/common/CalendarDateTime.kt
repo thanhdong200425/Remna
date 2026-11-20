@@ -149,30 +149,35 @@ fun pickerDateTime(date: String?, time: String?, now: LocalDateTime): LocalDateT
 }
 
 /**
- * The compact length shown under the start row: `45 min`, `1 hr 30 min`, `2 d`, `1 d 1 hr`.
+ * The unit words of [formatDuration]. The defaults are the English ones; the UI passes the words of
+ * the app language from `strings.xml` (`duration_unit_*`).
+ */
+data class DurationUnits(val minutes: String = "min", val hours: String = "hr", val days: String = "d")
+
+/**
+ * The compact length shown under the start row: `45 min`, `1 hr 30 min`, `2 d`, `1 d 1 hr`
+ * (`2 giờ 30 phút` in Vietnamese).
  *
  * Null for anything non-positive, because an end that is missing or precedes its start has no length
  * worth printing — the validator is what says so.
  *
- * The unit abbreviations are inline rather than in `strings.xml`, matching Expo. They are format
- * abbreviations inside a value, not prose, and Remna is English-first (`AGENTS.md`); the words
- * around them — "Ends" and the rest of the summary line — are string resources as usual. The days
- * branch drops leftover minutes on purpose; the Jest suite asserts it.
+ * The function stays free of Android, so the unit words come in as [units]. The days branch drops
+ * leftover minutes on purpose; the Jest suite asserts it.
  */
-fun formatDuration(held: Duration?): String? {
+fun formatDuration(held: Duration?, units: DurationUnits = DurationUnits()): String? {
     if (held == null || held <= Duration.ZERO) return null
     val minutes = held.inWholeMinutes
-    if (minutes < MINUTES_PER_HOUR) return "$minutes min"
+    if (minutes < MINUTES_PER_HOUR) return "$minutes ${units.minutes}"
 
     val hours = minutes / MINUTES_PER_HOUR
     val restMinutes = minutes % MINUTES_PER_HOUR
     if (hours < HOURS_PER_DAY) {
-        return if (restMinutes == 0L) "$hours hr" else "$hours hr $restMinutes min"
+        return if (restMinutes == 0L) "$hours ${units.hours}" else "$hours ${units.hours} $restMinutes ${units.minutes}"
     }
 
     val days = hours / HOURS_PER_DAY
     val restHours = hours % HOURS_PER_DAY
-    return if (restHours == 0L) "$days d" else "$days d $restHours hr"
+    return if (restHours == 0L) "$days ${units.days}" else "$days ${units.days} $restHours ${units.hours}"
 }
 
 /** Convenience for the reminder chips and anywhere else counting in whole minutes. */
