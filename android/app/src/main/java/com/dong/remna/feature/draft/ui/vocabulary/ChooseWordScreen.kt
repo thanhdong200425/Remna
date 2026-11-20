@@ -58,6 +58,7 @@ import com.dong.remna.core.domain.vocabulary.VocabularyCandidate
 import com.dong.remna.core.domain.vocabulary.VocabularyCard
 import com.dong.remna.core.ui.DemoHeader
 import com.dong.remna.core.ui.DemoStep
+import com.dong.remna.core.ui.partOfSpeechLabel
 import com.dong.remna.core.ui.wordLookupErrorMessage
 import com.dong.remna.feature.draft.ui.DiscardDialog
 import com.dong.remna.feature.draft.ui.switchkind.KindSwitcher
@@ -275,7 +276,7 @@ private fun SelectedCard(selected: VocabularyCandidate) {
                 )
             }
             selected.card.partOfSpeech?.let { part ->
-                Text(text = part, style = RemnaTextStyles.FieldNote, color = RemnaColors.Muted)
+                Text(text = partOfSpeechLabel(part), style = RemnaTextStyles.FieldNote, color = RemnaColors.Muted)
             }
         }
         Text(

@@ -228,6 +228,10 @@
     <string name="word_field_term">Term</string>
     <string name="word_field_pronunciation">Pronunciation</string>
     <string name="word_field_part_of_speech">Part of speech</string>
+    <string name="part_of_speech_noun">noun</string>
+    <string name="part_of_speech_verb">verb</string>
+    <string name="part_of_speech_adjective">adjective</string>
+    <string name="part_of_speech_adverb">adverb</string>
     <string name="word_field_definition">Definition</string>
     <string name="word_field_example">Example</string>
     <string name="word_pronunciation_hint">Not detected</string>

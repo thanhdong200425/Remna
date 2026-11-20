@@ -61,6 +61,7 @@ import com.dong.remna.core.designsystem.theme.RemnaTextStyles
 import com.dong.remna.core.designsystem.theme.RemnaTheme
 import com.dong.remna.core.domain.library.SavedItem
 import com.dong.remna.core.ui.domainErrorMessage
+import com.dong.remna.core.ui.partOfSpeechLabels
 import com.dong.remna.feature.library.ui.SavedItemPreviews
 import com.dong.remna.feature.library.ui.labelRes
 import com.dong.remna.feature.library.ui.libraryGroupLabel
@@ -208,7 +209,7 @@ internal fun LibraryScreen(
                             RemnaListRow(
                                 kind = item.kind,
                                 title = savedItemTitle(item),
-                                subtitle = savedItemSubtitle(item),
+                                subtitle = savedItemSubtitle(item, partOfSpeechLabels()),
                                 onClick = { onItemClick(item) },
                             )
                         }
