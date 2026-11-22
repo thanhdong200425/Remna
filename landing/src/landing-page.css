@@ -57,8 +57,7 @@ body.modal-open {
   overflow: hidden;
 }
 
-button,
-input {
+button {
   font: inherit;
 }
 
@@ -68,8 +67,7 @@ a {
 }
 
 button:focus-visible,
-a:focus-visible,
-input:focus-visible {
+a:focus-visible {
   outline: 3px solid rgba(var(--cobalt-rgb), 0.55);
   outline-offset: 3px;
 }
@@ -208,6 +206,8 @@ body.story-immersed .site-header {
   justify-content: center;
   min-height: 52px;
   padding: 0 24px;
+  /* The Google Play buttons are links. */
+  text-decoration: none;
   transition:
     box-shadow 300ms ease,
     transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -394,22 +394,19 @@ h2,
   }
 }
 
-.hero-waitlist {
+.hero-play {
   color: var(--muted);
   font-size: 13px;
   margin: 18px 0 0 3px;
 }
 
-.hero-waitlist button {
+.hero-play a {
   align-items: center;
-  background: none;
-  border: 0;
   color: var(--cobalt);
-  cursor: pointer;
   display: inline-flex;
   font-weight: 700;
   gap: 5px;
-  padding: 0;
+  text-decoration: none;
 }
 
 .hero-visual {
@@ -1737,71 +1734,6 @@ h2 {
   text-transform: uppercase;
 }
 
-.waitlist-modal {
-  margin: auto;
-  max-width: 520px;
-  padding: 18px 0;
-}
-
-.waitlist-modal h3,
-.modal-success h3 {
-  font-family: "Manrope", sans-serif;
-  font-size: 38px;
-  letter-spacing: -0.045em;
-  margin: 0 0 13px;
-}
-
-.waitlist-modal > p {
-  color: var(--muted);
-  line-height: 1.65;
-  margin: 0;
-}
-
-.waitlist-modal form {
-  margin-top: 28px;
-}
-
-.waitlist-modal input {
-  background: var(--page);
-  border: 1px solid var(--line);
-  border-radius: 13px;
-  color: var(--ink);
-  height: 56px;
-  padding: 0 17px;
-  width: 100%;
-}
-
-.waitlist-modal form .button {
-  margin-top: 12px;
-  width: 100%;
-}
-
-.form-error {
-  color: #a64230;
-  font-size: 12px;
-  margin: 8px 2px -2px;
-}
-
-.modal-success {
-  padding: 55px 0 45px;
-  text-align: center;
-}
-
-.modal-success > span {
-  align-items: center;
-  background: var(--cobalt-soft);
-  border-radius: 50%;
-  display: flex;
-  height: 66px;
-  justify-content: center;
-  margin: 0 auto 22px;
-  width: 66px;
-}
-
-.modal-success p {
-  color: var(--muted);
-}
-
 /* The demo box. Its rules:
    - a label is in the text font, in normal letters, at 13px or more. Only the text inside a drawn
      phone screenshot is smaller;
@@ -2551,7 +2483,7 @@ h2 {
     height: 32px;
     width: 32px;
   }
-  .header-waitlist {
+  .header-play {
     display: none;
   }
   .section-pad {
@@ -2723,10 +2655,6 @@ h2 {
     border-radius: 16px;
     max-height: calc(100vh - 20px);
     padding: 34px 20px 24px;
-  }
-  .waitlist-modal h3,
-  .modal-success h3 {
-    font-size: 33px;
   }
   .demo-modal h2 {
     font-size: 27px;

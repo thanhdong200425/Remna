@@ -6,7 +6,7 @@ export const landingCopy = {
       how: "How it works",
       cases: "Use cases",
       privacy: "Privacy",
-      waitlist: "Waitlist",
+      play: "Get it on Google Play",
       // Screen reader names of the two link groups in the header.
       primary: "Primary navigation",
       language: "Language",
@@ -17,8 +17,8 @@ export const landingCopy = {
       body: "Share any screenshot with Remnas. AI finds the event, word, place, contact, task, reminder or note inside, and sends it to an app you already use.",
       kinds: "What Remnas finds in a screenshot",
       watch: "Watch how it works",
-      early: "Want early access?",
-      join: "Join the waitlist",
+      available: "Available now on Android.",
+      play: "Get it on Google Play",
     },
     // One entry per kind in kinds.ts. `app` is where the result goes. `action` is the button of
     // the draft. The labels and the apps are the ones of the Android intro.
@@ -254,32 +254,20 @@ export const landingCopy = {
         ],
         [
           "Which languages does it understand?",
-          "The MVP is English-first. Additional language support has not been finalized.",
+          "The app is in English and Vietnamese. It starts in the language of your phone, and you can change it under Profile → Language. Text the AI writes, such as task titles and word definitions, follows the app language. Names, addresses and other text from the screenshot stay as they are.",
         ],
         [
           "When can I use it?",
-          "Remnas is in active development. Launch timing has not been finalized.",
+          "Now. Remnas is on Google Play for Android phones. It is not available on iPhone.",
         ],
       ],
     },
     final: {
-      eyebrow: "Early access",
+      eyebrow: "Available on Android",
       title: "Stop losing your screenshots.",
-      body: "Join the waitlist and be first to turn forgotten screenshots into things you actually use.",
+      body: "Get Remnas on Google Play and turn forgotten screenshots into things you actually use.",
       footer:
         "Screenshots should become useful actions, not forgotten clutter.",
-    },
-    waitlist: {
-      eyebrow: "Early access",
-      title: "Join the waitlist",
-      body: "Be first to turn your screenshots into actions. No spam — one launch email.",
-      placeholder: "you@email.com",
-      submit: "Request early access",
-      sending: "Sending…",
-      invalid: "Please enter a valid email address.",
-      failed: "We could not save your email. Please try again.",
-      success: "You're on the list.",
-      successBody: "We'll email you when Remnas opens up.",
     },
     modal: {
       close: "Close",
@@ -331,7 +319,7 @@ export const landingCopy = {
       how: "Cách hoạt động",
       cases: "Ví dụ",
       privacy: "Bảo mật",
-      waitlist: "Danh sách chờ",
+      play: "Tải trên Google Play",
       primary: "Điều hướng chính",
       language: "Ngôn ngữ",
     },
@@ -342,8 +330,8 @@ export const landingCopy = {
       body: "Chia sẻ bất kỳ screenshot nào với Remnas. AI tìm ra sự kiện, từ vựng, địa điểm, liên hệ, việc cần làm, nhắc nhở hoặc ghi chú trong đó, rồi gửi sang ứng dụng bạn vẫn dùng.",
       kinds: "Những thứ Remnas tìm thấy trong screenshot",
       watch: "Xem cách hoạt động",
-      early: "Muốn trải nghiệm sớm?",
-      join: "Tham gia danh sách chờ",
+      available: "Đã có trên Android.",
+      play: "Tải trên Google Play",
     },
     kinds: {
       event: { label: "Sự kiện", app: "Lịch", action: "Thêm vào Lịch" },
@@ -573,32 +561,20 @@ export const landingCopy = {
         ],
         [
           "App hiểu những ngôn ngữ nào?",
-          "MVP ưu tiên tiếng Anh. Hỗ trợ thêm ngôn ngữ chưa được chốt.",
+          "App có tiếng Anh và tiếng Việt. Lúc đầu app dùng ngôn ngữ của điện thoại, và bạn có thể đổi trong Hồ sơ → Ngôn ngữ. Phần AI tự viết, như tiêu đề việc cần làm và nghĩa của từ, theo ngôn ngữ của app. Tên, địa chỉ và các chữ khác lấy từ screenshot được giữ nguyên.",
         ],
         [
           "Khi nào tôi dùng được?",
-          "Remnas đang được phát triển. Thời điểm ra mắt chưa được chốt.",
+          "Ngay bây giờ. Remnas đã có trên Google Play cho điện thoại Android. App chưa có trên iPhone.",
         ],
       ],
     },
     final: {
-      eyebrow: "Trải nghiệm sớm",
+      eyebrow: "Đã có trên Android",
       title: "Đừng để lạc mất screenshot của bạn nữa.",
-      body: "Tham gia danh sách chờ để là người đầu tiên biến những screenshot bị lãng quên thành thứ bạn thực sự dùng.",
+      body: "Tải Remnas trên Google Play và biến những screenshot bị lãng quên thành thứ bạn thực sự dùng.",
       footer:
         "Screenshot nên trở thành hành động hữu ích, không phải mớ lộn xộn bị lãng quên.",
-    },
-    waitlist: {
-      eyebrow: "Early access",
-      title: "Tham gia danh sách chờ",
-      body: "Là người đầu tiên biến screenshot thành hành động. Không spam — chỉ một email khi ra mắt.",
-      placeholder: "ban@email.com",
-      submit: "Đăng ký trải nghiệm sớm",
-      sending: "Đang gửi…",
-      invalid: "Vui lòng nhập địa chỉ email hợp lệ.",
-      failed: "Chưa lưu được email của bạn. Vui lòng thử lại.",
-      success: "Bạn đã có trong danh sách.",
-      successBody: "Chúng tôi sẽ gửi email khi Remnas mở cửa.",
     },
     modal: {
       close: "Đóng",

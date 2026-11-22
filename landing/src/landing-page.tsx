@@ -9,11 +9,9 @@ import {
   useTransform,
 } from "motion/react";
 import {
-  FormEvent,
   type MouseEvent,
   ReactNode,
   useEffect,
-  useId,
   useRef,
   useState,
 } from "react";
@@ -37,17 +35,14 @@ import checkIcon from "./icons/check.svg";
 import clockIcon from "./icons/clock.svg";
 import pinIcon from "./icons/pin.svg";
 import playIcon from "./icons/play.svg";
+import { playStoreUrl, type PlayPlacement } from "./play-link";
 import { contactEmail } from "./site";
-import {
-  isValidWaitlistEmail,
-  submitWaitlistEmail,
-  waitlistVariantFrom,
-} from "./waitlist";
 
 import "./landing-page.css";
 
-type ModalName = "demo" | "waitlist" | null;
+type ModalName = "demo" | null;
 type DemoPlaybacks = Record<Kind, DemoPlayback>;
+type PlayUrl = (placement: PlayPlacement) => string;
 
 const iconNames = ["arrow", "clock", "check"] as const;
 
@@ -195,11 +190,11 @@ const languageNames: Record<Locale, string> = {
 function Header({
   copy,
   locale,
-  onWaitlist,
+  playUrl,
 }: {
   copy: LandingCopy;
   locale: Locale;
-  onWaitlist: () => void;
+  playUrl: PlayUrl;
 }) {
   return (
     <header className="site-header">
@@ -217,13 +212,12 @@ function Header({
           </a>
         </nav>
         <div className="header-actions">
-          <button
-            className="button button-small button-dark header-waitlist"
-            type="button"
-            onClick={onWaitlist}
+          <a
+            className="button button-small button-dark header-play"
+            href={playUrl("header")}
           >
-            {copy.nav.waitlist}
-          </button>
+            {copy.nav.play}
+          </a>
           <nav className="language-switch" aria-label={copy.nav.language}>
             {(["en", "vi"] as const).map((language) => (
               <a
@@ -978,11 +972,11 @@ function KindSlider({
 function Hero({
   copy,
   onDemo,
-  onWaitlist,
+  playUrl,
 }: {
   copy: LandingCopy;
   onDemo: () => void;
-  onWaitlist: () => void;
+  playUrl: PlayUrl;
 }) {
   const reduceMotion = useReducedMotion() === true;
   const [kind, setKind] = useState<Kind>(KINDS[0]);
@@ -1035,12 +1029,12 @@ function Hero({
             </span>
             {copy.hero.watch}
           </button>
-          <p className="hero-waitlist">
-            {copy.hero.early}{" "}
-            <button type="button" onClick={onWaitlist}>
-              {copy.hero.join}
+          <p className="hero-play">
+            {copy.hero.available}{" "}
+            <a href={playUrl("hero")}>
+              {copy.hero.play}
               <Icon name="arrow" size={13} />
-            </button>
+            </a>
           </p>
         </motion.div>
         <motion.div
@@ -1480,10 +1474,10 @@ function PrivacySection({ copy }: { copy: LandingCopy }) {
 
 function FinalCta({
   copy,
-  onWaitlist,
+  playUrl,
 }: {
   copy: LandingCopy;
-  onWaitlist: () => void;
+  playUrl: PlayUrl;
 }) {
   return (
     <Reveal className="final-section">
@@ -1496,14 +1490,10 @@ function FinalCta({
           <h2>{copy.final.title}</h2>
           <p>{copy.final.body}</p>
         </div>
-        <button
-          className="button button-paper"
-          type="button"
-          onClick={onWaitlist}
-        >
-          {copy.hero.join}
+        <a className="button button-paper" href={playUrl("final")}>
+          {copy.hero.play}
           <Icon name="arrow" size={15} />
-        </button>
+        </a>
       </div>
     </Reveal>
   );
@@ -1558,92 +1548,6 @@ function ModalShell({
         {children}
       </motion.div>
     </motion.div>
-  );
-}
-
-function WaitlistModal({
-  copy,
-  onClose,
-}: {
-  copy: LandingCopy;
-  onClose: () => void;
-}) {
-  const inputId = useId();
-  const [email, setEmail] = useState("");
-  const [error, setError] = useState("");
-  const [done, setDone] = useState(false);
-  const [sending, setSending] = useState(false);
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (sending) {
-      return;
-    }
-    if (!isValidWaitlistEmail(email)) {
-      setError(copy.waitlist.invalid);
-      return;
-    }
-    setError("");
-    setSending(true);
-    const result = await submitWaitlistEmail(
-      email,
-      waitlistVariantFrom(window.location.search),
-    );
-    setSending(false);
-    // Show success only after the sheet confirms the row. A failed save keeps the form open so
-    // the visitor can try again.
-    if (result === "saved") {
-      setDone(true);
-    } else {
-      setError(copy.waitlist.failed);
-    }
-  }
-
-  return (
-    <ModalShell closeLabel={copy.modal.close} onClose={onClose}>
-      {done ? (
-        <div className="modal-success">
-          <span>
-            <Icon name="check" size={28} />
-          </span>
-          <h3>{copy.waitlist.success}</h3>
-          <p>{copy.waitlist.successBody}</p>
-        </div>
-      ) : (
-        <div className="waitlist-modal">
-          <p className="modal-eyebrow">{copy.waitlist.eyebrow}</p>
-          <h3>{copy.waitlist.title}</h3>
-          <p>{copy.waitlist.body}</p>
-          <form noValidate onSubmit={submit}>
-            <label className="sr-only" htmlFor={inputId}>
-              Email
-            </label>
-            <input
-              autoFocus
-              id={inputId}
-              inputMode="email"
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder={copy.waitlist.placeholder}
-              type="email"
-              value={email}
-            />
-            {error && (
-              <p className="form-error" role="alert">
-                {error}
-              </p>
-            )}
-            <button
-              className="button button-primary"
-              disabled={sending}
-              type="submit"
-            >
-              {sending ? copy.waitlist.sending : copy.waitlist.submit}
-              <Icon name="arrow" size={15} />
-            </button>
-          </form>
-        </div>
-      )}
-    </ModalShell>
   );
 }
 
@@ -1783,25 +1687,25 @@ export function LandingPage({ initialLocale }: { initialLocale: Locale }) {
   const locale = initialLocale;
   const [modal, setModal] = useState<ModalName>(null);
   const copy = landingCopy[locale];
+  // Read once: the page URL can carry UTM from a video link, and the Play links pass it on.
+  const [pageSearch] = useState(() => window.location.search);
+  const playUrl: PlayUrl = (placement) =>
+    playStoreUrl(placement, locale, pageSearch);
 
   return (
     <MotionConfig reducedMotion="user">
       <div className="landing-page">
-        <Header
-          copy={copy}
-          locale={locale}
-          onWaitlist={() => setModal("waitlist")}
-        />
+        <Header copy={copy} locale={locale} playUrl={playUrl} />
         <Hero
           copy={copy}
           onDemo={() => setModal("demo")}
-          onWaitlist={() => setModal("waitlist")}
+          playUrl={playUrl}
         />
         <ProblemSection copy={copy} />
         <StorySection copy={copy} />
         <UseCasesSection copy={copy} />
         <PrivacySection copy={copy} />
-        <FinalCta copy={copy} onWaitlist={() => setModal("waitlist")} />
+        <FinalCta copy={copy} playUrl={playUrl} />
         <footer className="site-footer section-shell">
           <Brand />
           <p>{copy.final.footer}</p>
@@ -1811,13 +1715,6 @@ export function LandingPage({ initialLocale }: { initialLocale: Locale }) {
           </div>
         </footer>
         <AnimatePresence>
-          {modal === "waitlist" && (
-            <WaitlistModal
-              copy={copy}
-              key="waitlist"
-              onClose={() => setModal(null)}
-            />
-          )}
           {modal === "demo" && (
             <DemoModal copy={copy} key="demo" onClose={() => setModal(null)} />
           )}
