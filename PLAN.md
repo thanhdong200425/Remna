@@ -207,7 +207,7 @@ Step 5 (built on 2026-10-13) adds one kind, a note. It is the last kind of this 
 The landing page (`landing/`) names all seven kinds since 2026-10-12:
 
 - It shows the seven kinds the same way, like the Android intro. Its FAQ says that all seven work in the current build (since 2026-10-13).
-- The order is the hero, the problem, a pinned scroll story, the use cases, privacy and the FAQ, then the waitlist. The story follows one reminder screenshot in five steps: shared from the Share menu, read, found as a reminder, filled into a draft, and sent to an app. It replaced the "How it works" section on 2026-10-12, and the "How it works" link opens it.
+- The order is the hero, the problem, a pinned scroll story, the use cases, privacy and the FAQ, then a Google Play button. The header, the hero and the last section link to Google Play with UTM in the `referrer` parameter (`landing/src/play-link.ts`). The waitlist form was removed on 2026-11-22. The story follows one reminder screenshot in five steps: shared from the Share menu, read, found as a reminder, filled into a draft, and sent to an app. It replaced the "How it works" section on 2026-10-12, and the "How it works" link opens it.
 - The "Use cases" section has one row per kind: an example screenshot, what Remnas makes, and the app from the "Goes to" column below.
 - The demo has one tab per kind. The reminder tab uses the fields of the app: a title, a date and a time. So does the note tab: a title, the text and a link. The place, contact and task tabs still use the fields written for the page.
 
