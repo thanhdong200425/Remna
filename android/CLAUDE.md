@@ -52,6 +52,7 @@ one is missing. Brand and app names are `translatable="false"`. Compose UI tests
 locale in `setRemnaContent`, so their English text assertions pass on any device.
 
 The app needs a session. A signed-out user sees Sign in and nothing else, except on a new install:
-there the three intro pages show first, one time. Every product API call sends the access token
+there the three intro pages and then a sample demo (an example result, no AI call) show first, one
+time. Every product API call sends the access token
 (`BearerInterceptor` and `TokenAuthenticator` in `core/data/network`). Do not add the token to a
 call by hand.

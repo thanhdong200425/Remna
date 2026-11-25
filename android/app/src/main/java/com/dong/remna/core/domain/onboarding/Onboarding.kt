@@ -18,10 +18,17 @@ enum class OnboardingMilestone {
      */
     IntroSeen,
 
-    /** The sample picker of the first run was closed: a sample was chosen, or the user skipped. */
+    /**
+     * The first-run sample step was closed: the demo before Sign in (since 2026-11-25) was left
+     * with "Try it with your screenshot" or Skip, or the sample picker after Sign in on an older
+     * install had a sample chosen or skipped.
+     */
     SamplePickerDone,
 
-    /** A sample flow ended with Save or Discard. Skip in the demo header does not count. */
+    /**
+     * A sample flow ended with Save or Discard, or the demo before Sign in showed its result.
+     * Skip does not count.
+     */
     SampleTried,
 
     /** The "share from any app" guide was closed. */

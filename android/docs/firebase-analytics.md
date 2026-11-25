@@ -57,7 +57,18 @@ adb shell setprop debug.firebase.analytics.app .none.
 
 Remove `debug.analyticsEnabled=true` (or set false), rebuild and reinstall to disable debug collection.
 DebugView's adb flag alone does not override the app's collection setting. Release collection is
-always on; no runtime collection toggle is exposed by this implementation.
+on for real devices; no user-facing collection toggle is exposed by this implementation.
+
+### Firebase Test Lab (added 2026-11-25)
+
+- The manifest sets `firebase_analytics_collection_enabled` to `false`. The SDK logs nothing,
+  not even `first_open`, until the app decides.
+- `RemnaApplication.onCreate()` turns collection on when `BuildConfig.ANALYTICS_ENABLED` is true
+  and the device is not on Firebase Test Lab (`Settings.System` value `firebase.test.lab` is
+  `"true"`). See `core/data/analytics/TestLab.kt`.
+- Why: the Play pre-launch report runs every upload on Test Lab. Its robots counted as new users
+  that stopped at Sign in, so the onboarding funnel looked worse than it is.
+- Data before the first build with this change still contains robot installs.
 
 ## Tracking plan
 
@@ -88,6 +99,11 @@ item returned by analyze or calendar reservation does not log item_saved. Sample
 analysis/save events; source=sample is emitted at intake. Kind switching is not initial analysis.
 IntroSeen and SamplePickerDone are existing product flags and can also mean bypassed/skipped;
 these events reflect the flags, not proof that every intro/demo page was viewed.
+
+Since 2026-11-25 a new install sees a sample demo between the intro and Sign in (screen
+`sample_demo`). The demo marks `sample_tried` when its example result shows, and
+`sample_picker_done` when the user leaves it (Try it with your screenshot, or Skip). The demo
+result is written by hand, so it logs no `screenshot_selected`, `analysis_completed` or `item_saved`.
 
 Screen events wait until the host lifecycle is RESUMED, so permission dialogs cannot cause
 Firebase to discard the first screen_view as a background event. They deduplicate the current screen type across recomposition/rotation; navigating between

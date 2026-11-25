@@ -82,7 +82,6 @@ android {
     buildTypes {
         debug {
             val analyticsEnabled = rawLocalProperty("debug.analyticsEnabled").toBooleanStrictOrNull() ?: false
-            manifestPlaceholders["analyticsCollectionEnabled"] = analyticsEnabled
             buildConfigField("boolean", "ANALYTICS_ENABLED", analyticsEnabled.toString())
             // Crash reports from a debug build are off, unless local.properties sets
             // debug.crashlyticsEnabled=true. See docs/firebase-crashlytics.md.
@@ -105,7 +104,6 @@ android {
             // resValue() cannot be used for it because app_name is already declared in src/main/res.
         }
         release {
-            manifestPlaceholders["analyticsCollectionEnabled"] = true
             buildConfigField("boolean", "ANALYTICS_ENABLED", "true")
             manifestPlaceholders["crashlyticsCollectionEnabled"] = true
             // R8 shrinks, optimizes and renames the code (since versionCode 10). Play warned that

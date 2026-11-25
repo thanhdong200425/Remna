@@ -70,6 +70,12 @@ object SampleChat {
     const val INPUT_HINT = "Nhập tin nhắn"
     const val PLACE = "Quán Mây, 12 Hoa Sữa"
 
+    /** The event the signed-out demo shows for this chat. The chat itself has no title. */
+    const val EVENT_TITLE = "Cà phê với Linh"
+
+    /** "3 giờ chiều" in the chat, written as a clock time. */
+    const val EVENT_TIME = "15:00"
+
     /** One message. [fromMe] is the user's own message, on the right. */
     data class Bubble(val fromMe: Boolean, val text: String)
 

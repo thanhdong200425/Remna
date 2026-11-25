@@ -340,6 +340,22 @@
     <string name="sample_word_subtitle">Thành thẻ từ vựng</string>
     <string name="sample_failed">Remnas không chuẩn bị được ảnh mẫu. Nhấn lại nhé.</string>
 
+    <!-- Demo trước khi đăng nhập (2026-11-25). Kết quả viết sẵn, AI không đọc. -->
+    <string name="sample_demo_body">Nhấn vào một ảnh để xem Remnas tìm được gì.</string>
+    <string name="sample_demo_reading">Đang đọc screenshot…</string>
+    <string name="sample_demo_result_title">Remnas tìm được thế này</string>
+    <string name="sample_demo_example">Ví dụ</string>
+    <string name="sample_demo_kind_event">Sự kiện trong lịch</string>
+    <string name="sample_demo_kind_word">Thẻ từ vựng</string>
+    <string name="sample_demo_when">Thời gian</string>
+    <string name="sample_demo_where">Địa điểm</string>
+    <string name="sample_demo_meaning">Nghĩa</string>
+    <string name="sample_demo_sentence">Trong screenshot</string>
+    <string name="sample_demo_word_meaning">Sự hoài nghi: không tin ngay rằng điều gì đó là đúng hay tốt.</string>
+    <string name="sample_demo_note">Đây là ví dụ. Đăng nhập để Remnas dùng AI đọc screenshot của bạn.</string>
+    <string name="sample_demo_try_own">Thử với screenshot của bạn</string>
+    <string name="sample_demo_image_label">Screenshot mẫu</string>
+
     <!-- The demo header -->
     <string name="demo_step">Demo · bước %1$d/%2$d</string>
     <string name="demo_preview_help">Screenshot mẫu này là ảnh giả. Nhấn Phân tích để xem Remnas tìm được gì.</string>

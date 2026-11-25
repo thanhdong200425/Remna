@@ -33,4 +33,5 @@ enum class AnalyticsScreen(val value: String) {
     Feedback("feedback"),
     Paywall("paywall"),
     Intro("intro"),
+    SampleDemo("sample_demo"),
 }

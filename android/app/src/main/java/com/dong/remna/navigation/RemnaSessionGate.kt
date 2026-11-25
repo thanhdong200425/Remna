@@ -31,9 +31,11 @@ import com.dong.remna.core.designsystem.components.RemnaCard
 import com.dong.remna.core.designsystem.theme.RemnaColors
 import com.dong.remna.core.designsystem.theme.RemnaTextStyles
 import com.dong.remna.core.domain.analysis.ScreenshotSource
+import com.dong.remna.core.domain.analytics.AnalyticsScreen
 import com.dong.remna.core.domain.onboarding.OnboardingMilestone
 import com.dong.remna.core.domain.onboarding.OnboardingProgress
 import com.dong.remna.feature.onboarding.ui.OnboardingViewModel
+import com.dong.remna.feature.onboarding.ui.demo.SampleDemoRoute
 import com.dong.remna.feature.onboarding.ui.intro.IntroScreen
 
 /**
@@ -42,11 +44,11 @@ import com.dong.remna.feature.onboarding.ui.intro.IntroScreen
  * Every product route needs an access token, so a signed-out user sees the Sign in screen and
  * nothing else. Home opens when a session exists.
  *
- * A new install shows the three intro pages before Sign in (onboarding, 2026-10-11). The intro
- * shows once per install. It is skipped in two cases:
+ * A new install shows the three intro pages before Sign in (onboarding, 2026-10-11), then a sample
+ * demo (2026-11-25). Both show once per install. They are skipped in two cases:
  *
  * - The app was opened from the Share Sheet. That user already found the main way into Remnas.
- * - A session existed on this phone before. Sign out must not show the intro again.
+ * - A session existed on this phone before. Sign out must not show the intro or the demo again.
  *
  * A screenshot shared while signed out is not lost. [RemnaNavDisplay] is the only reader of
  * [sharedScreenshot], and it is not composed yet. The Activity keeps the share until sign-in.
@@ -79,11 +81,14 @@ fun RemnaSessionGate(
             // reader while session restoration is loading or has failed.
             val onboardingViewModel: OnboardingViewModel = hiltViewModel()
             val progress by onboardingViewModel.progress.collectAsStateWithLifecycle()
-            if (showsIntro(progress, sharedScreenshot != null) == true) {
-                TrackScreen(com.dong.remna.core.domain.analytics.AnalyticsScreen.Intro)
+            val step = signedOutStep(progress, hasSharedScreenshot = sharedScreenshot != null)
+            when (step) {
+                SignedOutStep.Intro -> TrackScreen(AnalyticsScreen.Intro)
+                SignedOutStep.Demo -> TrackScreen(AnalyticsScreen.SampleDemo)
+                SignedOutStep.SignIn, null -> Unit
             }
             SignedOutContent(
-                showIntro = showsIntro(progress, hasSharedScreenshot = sharedScreenshot != null),
+                step = step,
                 onIntroDone = { onboardingViewModel.mark(OnboardingMilestone.IntroSeen) },
             )
         },
@@ -100,35 +105,40 @@ fun RemnaSessionGate(
     )
 }
 
+/** The screens a signed-out user goes through on a new install, in order. */
+internal enum class SignedOutStep { Intro, Demo, SignIn }
+
 /**
- * What a signed-out user sees: the intro on a new install, and Sign in after it.
+ * What a signed-out user sees: the intro, then the sample demo, then Sign in (2026-11-25).
  *
- * @param showIntro null while the onboarding progress is not read yet. Nothing is drawn then, so
+ * @param step null while the onboarding progress is not read yet. Nothing is drawn then, so
  *   Sign in does not show for a moment before the intro.
  */
 @Composable
-internal fun SignedOutContent(showIntro: Boolean?, onIntroDone: () -> Unit) {
-    when (showIntro) {
+internal fun SignedOutContent(step: SignedOutStep?, onIntroDone: () -> Unit) {
+    when (step) {
         null -> Unit
-
-        true -> {
-            IntroScreen(onDone = onIntroDone, modifier = Modifier.fillMaxSize())
-        }
-
-        false -> AuthNavDisplay(modifier = Modifier.fillMaxSize())
+        SignedOutStep.Intro -> IntroScreen(onDone = onIntroDone, modifier = Modifier.fillMaxSize())
+        SignedOutStep.Demo -> SampleDemoRoute(modifier = Modifier.fillMaxSize())
+        SignedOutStep.SignIn -> AuthNavDisplay(modifier = Modifier.fillMaxSize())
     }
 }
 
 /**
- * Whether a signed-out user sees the intro. Null means "not known yet".
+ * Which screen a signed-out user sees. Null means "not known yet".
  *
- * A shared screenshot answers the question without the progress, so a start from the Share Sheet
- * never waits for the read from disk.
+ * - A shared screenshot answers without the progress, so a start from the Share Sheet never waits
+ *   for the read from disk. That user goes straight to Sign in: they already have a screenshot.
+ * - The demo shows until [OnboardingMilestone.SamplePickerDone] is set. Leaving the demo sets it.
+ *   A phone that saw the sample picker after a sign-in before this change has it too, so a user
+ *   who signs out never sees the demo.
  */
-internal fun showsIntro(progress: OnboardingProgress?, hasSharedScreenshot: Boolean): Boolean? = when {
-    hasSharedScreenshot -> false
+internal fun signedOutStep(progress: OnboardingProgress?, hasSharedScreenshot: Boolean): SignedOutStep? = when {
+    hasSharedScreenshot -> SignedOutStep.SignIn
     progress == null -> null
-    else -> !progress.introSeen
+    !progress.introSeen -> SignedOutStep.Intro
+    !progress.samplePickerDone -> SignedOutStep.Demo
+    else -> SignedOutStep.SignIn
 }
 
 /**

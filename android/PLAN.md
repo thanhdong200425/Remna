@@ -434,7 +434,31 @@ direction B: explain first, then let the user try a sample.
 | What does Skip do in the demo? | Discards the sample and opens Home. The share guide has no Skip | The user kept this draft |
 | Where is the progress saved? | On the device, once per install | No backend change. Sign out does not reset it |
 
-The flow:
+### Demo before Sign in (2026-11-25)
+
+The GA4 funnel showed the biggest drop at Sign in (9 → 4 on 2026-11-22). The owner chose to show
+value before Sign in (`marketing/3-week-test-plan.md`, 2026-11-24).
+
+| Question | Decision | Why |
+|---|---|---|
+| Where is the first demo now? | Intro, then the demo, then Sign in | A user sees a result before the sign-in wall |
+| How does it get its result? | Written by hand (`SampleDemoResult`), labelled "Example" | A signed-out user has no access token for the AI. The label says the AI did not read it |
+| Is the demo result saved? | No. It only shows | Saving needs the backend and a token. My choice, the owner can change it |
+| How long does "reading" take? | 1.5 s | A result at once looks like a still image |
+| What ends the demo? | "Try it with your screenshot" or Skip. Both mark `SamplePickerDone`, and the gate opens Sign in | One milestone decides the step, so the gate needs no new state |
+| What marks the checklist row? | The example result marks `SampleTried`. Skip does not | The user saw a full sample |
+| Back on the result | Goes to the two samples | |
+
+- `signedOutStep()` in `RemnaSessionGate.kt` picks the step: Intro → Demo → SignIn.
+- A start from the Share Sheet goes straight to Sign in.
+- After Sign in, the sample picker of the first run does not show: `SamplePickerDone` is set.
+  The Home checklist still opens the real-AI sample flow below.
+- A phone that finished the old flow has `SamplePickerDone`, so it never sees the demo.
+- The Vietnamese event result comes from `SampleChat` (`EVENT_TITLE`, `EVENT_TIME`). The word
+  meaning is the string `sample_demo_word_meaning`.
+
+The flow before 2026-11-25 (the first-sign-in part now runs only on an older install, and the
+real-AI sample flow still runs from the Home checklist):
 
 ```
 New install:  Intro 1 → Intro 2 → Intro 3 ──Get started or Skip──> Sign in

@@ -462,6 +462,22 @@
     <string name="sample_word_subtitle">Becomes a vocabulary card</string>
     <string name="sample_failed">Remnas could not prepare the sample. Tap it again.</string>
 
+    <!-- The demo before Sign in (2026-11-25). The result is written by hand, not read by the AI. -->
+    <string name="sample_demo_body">Tap one to see what Remnas finds in it.</string>
+    <string name="sample_demo_reading">Reading the screenshot…</string>
+    <string name="sample_demo_result_title">Here is what Remnas found</string>
+    <string name="sample_demo_example">Example</string>
+    <string name="sample_demo_kind_event">Calendar event</string>
+    <string name="sample_demo_kind_word">Vocabulary card</string>
+    <string name="sample_demo_when">When</string>
+    <string name="sample_demo_where">Where</string>
+    <string name="sample_demo_meaning">Meaning</string>
+    <string name="sample_demo_sentence">In the screenshot</string>
+    <string name="sample_demo_word_meaning">Doubt that something is true or good.</string>
+    <string name="sample_demo_note">This is an example. Sign in, and Remnas reads your own screenshots with AI.</string>
+    <string name="sample_demo_try_own">Try it with your screenshot</string>
+    <string name="sample_demo_image_label">Sample screenshot</string>
+
     <!-- The demo header, on every screen of a sample flow. -->
     <string name="demo_step">Demo · step %1$d of %2$d</string>
     <string name="demo_preview_help">This sample screenshot is made up. Tap Analyze to see what Remnas finds.</string>

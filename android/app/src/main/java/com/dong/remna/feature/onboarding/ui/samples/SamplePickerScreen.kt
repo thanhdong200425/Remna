@@ -115,6 +115,10 @@ fun SamplePickerRoute(
     )
 }
 
+/**
+ * @param body the sentence under the title. The demo before Sign in has its own: it does not use
+ *   the real AI.
+ */
 @Composable
 internal fun SamplePickerScreen(
     uiState: SamplePickerUiState,
@@ -123,6 +127,7 @@ internal fun SamplePickerScreen(
     onSkip: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    body: String = stringResource(R.string.samples_body),
 ) {
     Column(modifier = modifier.fillMaxSize().background(RemnaColors.Background)) {
         if (fromChecklist) {
@@ -162,7 +167,7 @@ internal fun SamplePickerScreen(
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
-                    text = stringResource(R.string.samples_body),
+                    text = body,
                     style = RemnaTextStyles.ItemBody,
                     color = RemnaColors.Muted,
                 )
