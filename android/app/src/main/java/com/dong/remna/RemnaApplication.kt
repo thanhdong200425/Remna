@@ -5,7 +5,11 @@ import android.content.Context
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import com.dong.remna.core.data.analytics.analyticsCollectionAllowed
+import com.dong.remna.core.data.analytics.isFirebaseTestLab
 import com.dong.remna.core.domain.auth.AuthRepository
+import com.google.firebase.FirebaseApp
+import com.google.firebase.analytics.FirebaseAnalytics
 import dagger.hilt.android.HiltAndroidApp
 import okhttp3.OkHttpClient
 import javax.inject.Inject
@@ -33,7 +37,21 @@ class RemnaApplication :
 
     override fun onCreate() {
         super.onCreate()
+        startAnalytics()
         authRepository.restoreSession()
+    }
+
+    /**
+     * The manifest turns Analytics off, so the SDK logs nothing (not even `first_open`) before
+     * this runs. It stays off on Firebase Test Lab: the Play pre-launch robots are not users.
+     *
+     * A debug build without `google-services.json` has no Firebase app. Then there is nothing to
+     * turn on.
+     */
+    private fun startAnalytics() {
+        if (FirebaseApp.getApps(this).isEmpty()) return
+        val enabled = analyticsCollectionAllowed(BuildConfig.ANALYTICS_ENABLED, isFirebaseTestLab(this))
+        FirebaseAnalytics.getInstance(this).setAnalyticsCollectionEnabled(enabled)
     }
 
     override fun newImageLoader(context: Context): ImageLoader = ImageLoader.Builder(context)
