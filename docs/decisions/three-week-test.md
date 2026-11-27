@@ -1,0 +1,48 @@
+# 3-week go/no-go test (2026-11-25 to 2026-12-15)
+
+- Decided: 2026-11-24, updated 2026-11-25 and 2026-11-27
+- Plan file in the main checkout (untracked on 2026-11-27): `marketing/3-week-test-plan.md` (written 2026-11-24). Other drafts: `marketing/launch-plan.md`, `marketing/launch-platforms-2026-11-27.md`.
+
+## Decision (2026-11-24)
+
+- Goal: earn money from the app. Numbers were weak, so the user chose one last 3-week test before stopping Remnas.
+- Activation fix: a signed-out sample demo with a hand-written result (no backend call). Sign in only for the user's own screenshot.
+  - Built with the Test Lab exclusion on 2026-11-25, PR #24 (`feature/signed-out-demo`). The user checked a device video. Merged 2026-11-25.
+  - vc10 AAB (R8 on for the first time) was built the same day in `~/Desktop/Remnas vc10`.
+  - The user uploaded it to production and sent it for Google review on 2026-11-25. The R8 release APK was tested on an emulator first: scan, save, demo, Google sign-in, no crash.
+  - Next upload is vc11.
+  - GA4 custom dimensions already existed (2026-11-22).
+- Channels chosen: ASO + Store Listing Experiment, Product Hunt + Show HN, user interviews. Not Reddit or Quora.
+- Entertainment videos (What if, A/B series) stopped: about 2,000 views gave 0 traced installs (see `marketing-videos.md`).
+- Kill criteria (the user's choice): at least 20% of new users save a real item (`saved_own_item`) AND at least 1 trial or Pro purchase.
+  - Added by the assistant: at least 40 new real users.
+  - Miss any criterion and the project stops for good.
+- Decision day: 2026-12-15. Move it later if the new build is live after 2026-12-03.
+
+## 2026-11-25 updates
+
+- Paid ads: advice was a Google App Campaign only after the demo is live, max about $100, tier-1 countries, to buy test users (see `analytics-findings.md`).
+- The user postponed the ASO / Store listing experiment and the rest of the open channel work until after 2026-12-15.
+  - Until then only vc10 is live as the change under test.
+  - New users come mostly from Play Explore (India, Bangladesh, Pakistan, Ethiopia).
+
+## 2026-11-27 update (the user reversed part of the 2026-11-25 postponement)
+
+- Funnel read (28 days to 11-25): 8.18K impressions, about 51 listing visitors (0.62%), 11 installs, 5 first opens, 2 retained at 7 days.
+  - Listing conversion (about 13% to 22%) is not the main leak. Traffic is low and wrong (Explore, India / Bangladesh / Pakistan / Ethiopia).
+  - At this rate the test reaches only about 4 to 7 first opens by 12-15. The 40-user criterion will fail without new channels.
+- The public listing says "Updated Nov 25" with the demo in "What's new", so vc10 looks live. Test start = 11-25.
+- The user chose now:
+  - Free outreach with a UTM Play link (`utm_source=outreach`).
+  - Edit the title, the short description and the screenshot order (03-event first).
+  - Fix Data safety. The public page says "No data collected", which does not match the app.
+- Not chosen: Google Ads. Store Listing Experiment: not worth it at about 50 visitors per month.
+- Todoist plan (Side projects, section Remnas): R1 (27/11, Data safety + listing), R2 (28/11, outreach prep + first 10 people), R3 (29/11, next 10 + 2 groups), a weekly check on Mondays from 30/11 to 14/12, R4 decision day 15/12.
+- Drafts written by subagents: `marketing/data-safety-draft-2026-11-27.md`, `marketing/play-listing-draft-2026-11-27.md` (untracked).
+
+## Notes
+
+- Why: the user wants a clear stop/go answer, not more open-ended work.
+- Do not suggest new features or new video work before 2026-12-15.
+- On or after 2026-12-15, ask for the numbers and apply the criteria.
+- Related: `analytics-findings.md`, `onboarding.md`.
