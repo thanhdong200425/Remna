@@ -1,3 +1,5 @@
+Archived 2026-11-28: group and 1:1 outreach was dropped. See docs/decisions/three-week-test.md.
+
 # Outreach kit (2026-11)
 
 - Use: send the Play link to friends by direct message. Later, post it in 2 Vietnamese Facebook/Zalo groups.
