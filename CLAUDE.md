@@ -33,3 +33,11 @@
 - The Compose migration additionally excludes dark mode and offline support.
 - Backend deployment (staging at `staging.remnas.app`) and Play release infrastructure are in scope since 2026-10-14. See `nestjs-backend/docs/staging-runbook.md` and `nestjs-backend/docs/play-billing-setup.md`.
 - Preserve these exclusions unless the user explicitly expands the scope.
+
+## Finish rules
+
+- Target branch: main
+- Finish by: push the branch, open a PR on GitHub, and merge it with `gh pr merge --merge` when the user says to merge
+- Push: yes, after the user asks to finish
+- After merge: pull main on this Mac, remove the worktree and delete the branch
+- CI: the "Workers Builds: remna" check fails on every PR since #23. The landing deploy is the "Cloudflare Pages" check (project `remnas`)
