@@ -97,7 +97,7 @@ describe.each(pages)("%s page", (slug, html, deletionPath) => {
 describe("reviewed privacy policy", () => {
   it("has no unresolved draft content", () => {
     expect(privacy).not.toMatch(/TO DECIDE|TODO|<mark\b|\[.*?\]/i);
-    expect(privacy).toContain("Last updated: 17 November 2026");
+    expect(privacy).toContain("Last updated: 28 November 2026");
   });
 
   // Claude is the main AI provider and Gemini the fallback, so both must be named.
@@ -151,7 +151,7 @@ describe("reviewed privacy policy", () => {
     expect(text).not.toContain("does not use crash-reporting");
 
     const retention = text.slice(text.indexOf("How long data stays"), text.indexOf("Permissions and other apps"));
-    expect(retention).toContain("Crash reports are kept under Firebase's retention rules");
+    expect(retention).toContain("Firebase Crashlytics keeps crash reports for 90 days");
     expect(retention).toContain("Deleting your Remnas account does not delete crash reports");
     expect(retention).toContain('href="https://firebase.google.com/support/privacy"');
   });
@@ -163,6 +163,22 @@ describe("reviewed privacy policy", () => {
     expect(text).toContain("from your registered email address");
     expect(text).toContain("verify account ownership before deleting");
     expect(text).toContain("does not cancel a Google Play subscription");
+  });
+
+  // Google Play asks for the retention period of data that stays after deletion. The numbers come
+  // from the GA4 property settings (checked 2026-11-28), the Firebase privacy page (90 days for
+  // Crashlytics) and the owner's choice (30 days for an email request).
+  it("states the retention periods of Analytics, crash reports and email deletion requests", () => {
+    const text = privacy.replace(/\s+/g, " ");
+    const retention = text.slice(text.indexOf("How long data stays"), text.indexOf("Permissions and other apps"));
+    expect(retention).toContain("keeps event data for 2 months and user data for 14 months");
+    expect(retention).toContain("The 14-month period starts again when new activity comes from the same app instance");
+    expect(retention).not.toContain("retention settings of our Google Analytics property");
+
+    const deletion = text.slice(text.indexOf('<h2 id="account-deletion">'));
+    expect(deletion).toContain("We complete an email request within 30 days");
+    expect(deletion).toContain("14 months after the last activity");
+    expect(deletion).toContain("Crash reports stay for 90 days");
   });
 });
 
@@ -272,6 +288,9 @@ describe("reviewed Vietnamese privacy policy", () => {
     expect(text).toContain("Google Analytics for Firebase");
     expect(text).toContain("Firebase Crashlytics");
     expect(text).toContain("Xóa tài khoản Remnas không xóa báo cáo sự cố");
+    expect(text).toContain("Firebase Crashlytics lưu báo cáo sự cố trong 90 ngày");
+    expect(text).toContain("lưu dữ liệu sự kiện trong 2 tháng và dữ liệu người dùng trong 14 tháng");
+    expect(text).toContain("Chúng tôi hoàn tất yêu cầu qua email trong vòng 30 ngày");
     expect(text).toContain("Bản nháp chưa lưu hết hạn sau 24 giờ");
     expect(text).toContain("Xóa tài khoản Remnas không hủy gói đăng ký Google Play");
   });

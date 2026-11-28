@@ -1435,7 +1435,11 @@ function PrivacySection({ copy }: { copy: LandingCopy }) {
               </article>
             ))}
           </div>
-          <p className="privacy-disclaimer">{copy.privacy.disclaimer}</p>
+          {/* Relative, like the language links: "privacy/" is /privacy/ on the English page and
+              /vi/privacy/ on the Vietnamese page, also under /Remna/ on GitHub Pages. */}
+          <p className="privacy-policy-link">
+            <a href="privacy/">{copy.privacy.policyLink}</a>
+          </p>
         </div>
         <div className="faq-panel">
           <h3>{copy.privacy.faqTitle}</h3>

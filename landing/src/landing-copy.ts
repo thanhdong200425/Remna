@@ -216,24 +216,25 @@ export const landingCopy = {
     },
     privacy: {
       eyebrow: "Privacy",
-      title: "Privacy details are being finalized.",
-      body: "Before launch, Remnas will publish clear details about how screenshots and analysis results are handled.",
+      title: "You decide what Remnas sees.",
+      body: "Remnas uploads a screenshot only after you preview and confirm it. The privacy policy lists what is stored, how long it stays and how to delete it.",
+      // The three points repeat rules of the privacy policy (public/privacy/index.html). Change
+      // them only together with the policy.
       points: [
         [
-          "Treated as private data",
-          "Screenshots and analysis results are treated as private user data.",
+          "You choose each upload",
+          "Remnas gets only the screenshots you share or pick. You confirm each one before it is uploaded.",
         ],
         [
-          "Access will be protected",
-          "If storage is implemented, data will use signed access rather than public links.",
+          "Unsaved drafts expire",
+          "A draft you do not save is deleted with its screenshot after 24 hours.",
         ],
         [
-          "Lifecycle before launch",
-          "Retention and deletion rules will be defined before screenshot storage ships.",
+          "Delete when you want",
+          "Delete a saved item, or delete your account in Profile → User settings.",
         ],
       ],
-      disclaimer:
-        "These are current product principles, not a final privacy policy.",
+      policyLink: "Read the privacy policy",
       faqTitle: "A few questions",
       faq: [
         [
@@ -250,7 +251,7 @@ export const landingCopy = {
         ],
         [
           "Does it read my whole photo library?",
-          "The MVP is designed around screenshots you deliberately share through the Android Share Sheet or select in the app. Final permission wording will be confirmed when screenshot ingestion is implemented.",
+          "No. Remnas gets only the screenshots you share through the Android Share Sheet or pick in the app. It does not ask for access to your photo library.",
         ],
         [
           "Which languages does it understand?",
@@ -523,24 +524,23 @@ export const landingCopy = {
     },
     privacy: {
       eyebrow: "Bảo mật",
-      title: "Chi tiết quyền riêng tư đang được hoàn thiện.",
-      body: "Trước khi ra mắt, Remnas sẽ công bố rõ cách screenshot và kết quả phân tích được xử lý.",
+      title: "Bạn quyết định Remnas thấy gì.",
+      body: "Remnas chỉ tải screenshot lên sau khi bạn xem trước và xác nhận. Chính sách quyền riêng tư nêu rõ dữ liệu nào được lưu, lưu trong bao lâu và cách xóa.",
       points: [
         [
-          "Được xem là dữ liệu riêng tư",
-          "Screenshot và kết quả phân tích được xem là dữ liệu riêng tư của người dùng.",
+          "Bạn chọn từng lần tải lên",
+          "Remnas chỉ nhận những screenshot bạn chia sẻ hoặc chọn. Bạn xác nhận từng tấm trước khi tải lên.",
         ],
         [
-          "Quyền truy cập sẽ được bảo vệ",
-          "Nếu lưu trữ được triển khai, dữ liệu sẽ dùng quyền truy cập có chữ ký thay vì liên kết công khai.",
+          "Bản nháp chưa lưu sẽ hết hạn",
+          "Bản nháp bạn không lưu sẽ bị xóa cùng screenshot sau 24 giờ.",
         ],
         [
-          "Vòng đời dữ liệu trước khi ra mắt",
-          "Quy tắc lưu giữ và xoá sẽ được xác định trước khi tính năng lưu trữ screenshot được phát hành.",
+          "Xóa khi bạn muốn",
+          "Xóa một mục đã lưu, hoặc xóa tài khoản trong Hồ sơ → Cài đặt người dùng.",
         ],
       ],
-      disclaimer:
-        "Đây là nguyên tắc sản phẩm hiện tại, chưa phải chính sách quyền riêng tư cuối cùng.",
+      policyLink: "Đọc chính sách quyền riêng tư",
       faqTitle: "Một vài câu hỏi",
       faq: [
         [
@@ -557,7 +557,7 @@ export const landingCopy = {
         ],
         [
           "App có đọc toàn bộ thư viện ảnh của tôi không?",
-          "MVP được thiết kế quanh những screenshot bạn chủ động chia sẻ qua Android Share Sheet hoặc chọn trong app. Nội dung quyền truy cập cuối cùng sẽ được xác nhận khi tính năng nhận screenshot được triển khai.",
+          "Không. Remnas chỉ nhận những screenshot bạn chia sẻ qua Android Share Sheet hoặc chọn trong app. App không xin quyền truy cập thư viện ảnh của bạn.",
         ],
         [
           "App hiểu những ngôn ngữ nào?",

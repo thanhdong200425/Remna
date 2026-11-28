@@ -1521,12 +1521,14 @@ h2 {
   width: 38px;
 }
 
-.privacy-disclaimer {
-  color: var(--muted);
-  font-family: "DM Mono", monospace;
-  font-size: 9px;
-  line-height: 1.5;
-  opacity: 0.7;
+.privacy-policy-link {
+  font-size: 15px;
+  font-weight: 600;
+  margin-top: 8px;
+}
+
+.privacy-policy-link a {
+  color: var(--cobalt);
 }
 
 .faq-panel {
