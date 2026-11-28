@@ -91,6 +91,26 @@ describe("landing page product boundaries", () => {
     expect(privacyCopy).not.toContain("nothing else in your camera roll");
   });
 
+  // The privacy policy is live at /privacy/ since 2026-11-17. The home page must not still say
+  // that privacy details or permission wording are not final.
+  it.each(["en", "vi"] as const)("has no pre-policy privacy text in %s", (locale) => {
+    const text = JSON.stringify(landingCopy[locale].privacy);
+
+    for (const old of [
+      "being finalized",
+      "not a final privacy policy",
+      "If storage is implemented",
+      "Final permission wording",
+      "đang được hoàn thiện",
+      "chưa phải chính sách quyền riêng tư cuối cùng",
+      "Nếu lưu trữ được triển khai",
+      "Nội dung quyền truy cập cuối cùng",
+    ]) {
+      expect(text).not.toContain(old);
+    }
+    expect(landingCopy[locale].privacy.policyLink).not.toBe("");
+  });
+
   it("keeps vocabulary scanning separate from the user's word choice", () => {
     expect(landingCopy.en.modal.sourceHint).toContain("no word selected");
     expect(landingCopy.en.modal.wordsFound).toContain("none selected");
