@@ -1,6 +1,6 @@
 # 3-week go/no-go test (2026-11-25 to 2026-12-15)
 
-- Decided: 2026-11-24, updated 2026-11-25 and 2026-11-27
+- Decided: 2026-11-24, updated 2026-11-25, 2026-11-27 and 2026-11-28
 - Plan file in the main checkout (untracked on 2026-11-27): `marketing/3-week-test-plan.md` (written 2026-11-24). Other drafts: `marketing/launch-plan.md`, `marketing/launch-platforms-2026-11-27.md`.
 
 ## Decision (2026-11-24)
@@ -13,9 +13,10 @@
   - Next upload is vc11.
   - GA4 custom dimensions already existed (2026-11-22).
 - Channels chosen: ASO + Store Listing Experiment, Product Hunt + Show HN, user interviews. Not Reddit or Quora.
+  - User interviews were dropped on 2026-11-28 (see the 2026-11-28 update).
 - Entertainment videos (What if, A/B series) stopped: about 2,000 views gave 0 traced installs (see `marketing-videos.md`).
 - Kill criteria (the user's choice): at least 20% of new users save a real item (`saved_own_item`) AND at least 1 trial or Pro purchase.
-  - Added by the assistant: at least 40 new real users.
+  - Added by the assistant: at least 40 new real users. Changed to at least 20 on 2026-11-28 (see the 2026-11-28 update).
   - Miss any criterion and the project stops for good.
 - Decision day: 2026-12-15. Move it later if the new build is live after 2026-12-03.
 
@@ -30,15 +31,35 @@
 
 - Funnel read (28 days to 11-25): 8.18K impressions, about 51 listing visitors (0.62%), 11 installs, 5 first opens, 2 retained at 7 days.
   - Listing conversion (about 13% to 22%) is not the main leak. Traffic is low and wrong (Explore, India / Bangladesh / Pakistan / Ethiopia).
-  - At this rate the test reaches only about 4 to 7 first opens by 12-15. The 40-user criterion will fail without new channels.
+  - At this rate the test reaches only about 4 to 7 first opens by 12-15. The 40-user criterion will fail without new channels. (Changed to 20 users on 2026-11-28.)
 - The public listing says "Updated Nov 25" with the demo in "What's new", so vc10 looks live. Test start = 11-25.
 - The user chose now:
-  - Free outreach with a UTM Play link (`utm_source=outreach`).
+  - Free outreach with a UTM Play link (`utm_source=outreach`). Replaced on 2026-11-28: no group or 1:1 outreach.
   - Edit the title, the short description and the screenshot order (03-event first).
   - Fix Data safety. The public page says "No data collected", which does not match the app.
 - Not chosen: Google Ads. Store Listing Experiment: not worth it at about 50 visitors per month.
-- Todoist plan (Side projects, section Remnas): R1 (27/11, Data safety + listing), R2 (28/11, outreach prep + first 10 people), R3 (29/11, next 10 + 2 groups), a weekly check on Mondays from 30/11 to 14/12, R4 decision day 15/12.
+- Todoist plan (Side projects, section Remnas, replaced on 2026-11-28 for R2 and R3): R1 (27/11, Data safety + listing), R2 (28/11, outreach prep + first 10 people), R3 (29/11, next 10 + 2 groups), a weekly check on Mondays from 30/11 to 14/12, R4 decision day 15/12.
 - Drafts written by subagents: `marketing/data-safety-draft-2026-11-27.md`, `marketing/play-listing-draft-2026-11-27.md` (untracked).
+
+## 2026-11-28 update (the user dropped group and 1:1 outreach)
+
+- Dropped:
+  - Posts in Facebook and Zalo groups.
+  - 1:1 messages: DMs to friends, follow-up DMs, and user interviews by message.
+  - Tinhte (it needed a message to a moderator).
+  - The `utm_source=outreach` plan and the outreach kit. The kit is archived in `marketing/_archive/outreach-kit-2026-11.md`.
+- Channels kept:
+  - Short video (TikTok, YouTube Shorts).
+  - Product Hunt (3/12) and Show HN (9/12).
+  - Indie Hackers "Show IH".
+  - Launch directories: SaaSHub, AlternativeTo, TinyLaunch, Microlaunch, StartupBase, Fazier, Launching Next, BetaPage, Uneed, Peerlist.
+- Still excluded: Reddit and Quora (decided 2026-11-24).
+- Decision-day target (2026-12-15) changed from at least 40 users to at least 20 users.
+  - Other criteria stay: at least 20% `saved_own_item`, and at least 1 trial or Pro purchase.
+- Why:
+  - The user does not want to do group or 1:1 outreach now.
+  - With fewer channels, 40 users is not realistic. The 2026-11-27 funnel read gives about 4 to 7 users at the current rate.
+- Todoist (2026-11-28): R2 is now "Review PR privacy + xem Crashlytics". R4 and the weekly check use the 20-user target. R3 (outreach) and the R2 contact-list leaf must be deleted by hand.
 
 ## Notes
 

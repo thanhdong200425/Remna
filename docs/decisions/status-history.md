@@ -3,6 +3,10 @@
 - Decided: not a decision file. Dated status and progress notes moved from memory on 2026-11-27, newest first.
 - For the current plan and kill criteria see `three-week-test.md`.
 
+## 2026-11-28
+
+- 3-week test: the user dropped Facebook/Zalo group posts and all 1:1 messages. Tinhte was dropped too. Short video, Product Hunt, Show HN, Indie Hackers and launch directories stay. The decision-day target changed from at least 40 users to at least 20 users. Details in `three-week-test.md`.
+
 ## 2026-11-27
 
 - 3-week test: the user reversed part of the 2026-11-25 postponement. Free outreach, listing edits and a Data safety fix were chosen. No Google Ads. Details in `three-week-test.md`.
