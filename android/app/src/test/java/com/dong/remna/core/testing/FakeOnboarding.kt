@@ -18,8 +18,12 @@ class FakeOnboardingRepository(initial: Set<OnboardingMilestone> = emptySet()) :
     /** Every mark, in order, including repeats. */
     val marked = mutableListOf<OnboardingMilestone>()
 
+    /** When set, [mark] records the call but saves nothing and returns this failure. */
+    var markFailure: AppResult.Failure? = null
+
     override suspend fun mark(milestone: OnboardingMilestone): AppResult<Unit> {
         marked += milestone
+        markFailure?.let { return it }
         progress.update { it.copy(reached = it.reached + milestone) }
         return AppResult.Success(Unit)
     }

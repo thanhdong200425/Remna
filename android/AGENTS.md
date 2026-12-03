@@ -24,10 +24,11 @@ Spotless/ktlint, JUnit 4 + Turbine.
   `MutableStateFlow`, serving reads from it and refreshing from the network on demand. Screens must
   tolerate an empty first frame.
 - **DataStore holds the in-flight analysis flow, the selected Android calendar id, the Anki
-  preferences (deck, switch value, note type id), a device id, the encrypted auth session, and the
-  onboarding progress.** The refresh token is encrypted with an Android Keystore key before it is
-  written; the access token stays in memory. The onboarding progress is saved once per install, and
-  sign out does not reset it. Sign out keeps the Anki preferences too. This replaces
+  preferences (deck, switch value, note type id), a device id, the encrypted auth session, the
+  onboarding progress, the typed "Other" answer of the acquisition question (until it is sent), and
+  the flag that the In-App Review was requested.** The refresh token is encrypted with an Android
+  Keystore key before it is written; the access token stays in memory. The onboarding progress is
+  saved once per install, and sign out does not reset it. The review flag is also kept. Sign out keeps the Anki preferences too. This replaces
   `expo/src/lib/flow-storage.ts` (`localStorage` over SQLite).
 - **Errors are values.** Repositories return `AppResult<T>` and never throw across a layer boundary.
   Map HTTP failures to `DomainError` **once**, in the network layer.
@@ -37,8 +38,9 @@ Spotless/ktlint, JUnit 4 + Turbine.
 ## Scope
 
 In: Calendar, Vocabulary, Place, Contact, Task, Reminder and Note flows on Android, authentication UX
-(email, email code, Google), and onboarding (the intro before Sign in, a sample demo, the share
-guide, the Home checklist).
+(email, email code, Google), and onboarding (the intro before Sign in, the acquisition question, a
+sample demo, the share guide, the Home checklist). The Google Play In-App Review is in scope since
+2026-12-03.
 Firebase Analytics is in scope since 2026-10-31. See `docs/firebase-analytics.md` for the approved
 tracking plan, build configuration and DebugView setup.
 Firebase Crashlytics is in scope since 2026-11-17. See `docs/firebase-crashlytics.md` for what is
@@ -52,6 +54,7 @@ one is missing. Brand and app names are `translatable="false"`. Compose UI tests
 locale in `setRemnaContent`, so their English text assertions pass on any device.
 
 The app needs a session. A signed-out user sees Sign in and nothing else, except on a new install:
-there the three intro pages show first, one time. Every product API call sends the access token
-(`BearerInterceptor` and `TokenAuthenticator` in `core/data/network`). Do not add the token to a
-call by hand.
+there the three intro pages, then the question "Where did you hear about Remnas?", then a sample
+demo (an example result, no AI call) show first, one time. Every product API call sends the access
+token (`BearerInterceptor` and `TokenAuthenticator` in `core/data/network`). Do not add the token to
+a call by hand.

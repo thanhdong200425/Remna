@@ -251,10 +251,10 @@ private fun PageDots(count: Int, current: Int) {
 
 /**
  * The lime button of the intro. `RemnaButton` has no lime variant: its Harbor Blue fill is hard to
- * see on cobalt, and this is the only screen with a cobalt background and a button.
+ * see on cobalt. The acquisition question (vc11) uses it too, because it has the same cobalt look.
  */
 @Composable
-private fun IntroButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun IntroButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     Box(
@@ -278,7 +278,7 @@ private fun IntroButton(label: String, onClick: () -> Unit, modifier: Modifier =
     }
 }
 
-private val IntroTitleStyle = TextStyle(
+internal val IntroTitleStyle = TextStyle(
     fontFamily = FontFamily.Default,
     fontWeight = FontWeight.ExtraBold,
     fontSize = 29.sp,
@@ -287,7 +287,7 @@ private val IntroTitleStyle = TextStyle(
 )
 
 // The text colour on cobalt in the approved drawing: white with a little of the cobalt in it.
-private val IntroBodyColor = Color(0xFFDCE2FF)
+internal val IntroBodyColor = Color(0xFFDCE2FF)
 
 private const val PRESSED_ALPHA = 0.85f
 

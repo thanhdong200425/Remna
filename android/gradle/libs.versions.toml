@@ -68,6 +68,11 @@ browser = "1.10.0"
 # AppCompatActivity are used: AppCompat applies the app locale on Android 12 and older only for an
 # AppCompatActivity. 1.7.1 is mostly Java, so the Kotlin 2.2 compiler reads it.
 appcompat = "1.7.1"
+# Play In-App Review, for the rating popup after the first saved item. Not from Monee's catalogue -
+# approved on 2026-12-03 with the vc11 plan. 2.0.2 is the newest version. It is built with an older
+# Kotlin, so this Kotlin 2.2 compiler reads it.
+# Only core/data/review/PlayInAppReview.kt imports it.
+playReview = "2.0.2"
 
 junit = "4.13.2"
 junitVersion = "1.3.0"
@@ -129,6 +134,7 @@ googleid = { group = "com.google.android.libraries.identity.googleid", name = "g
 billing-ktx = { group = "com.android.billingclient", name = "billing-ktx", version.ref = "billing" }
 androidx-browser = { group = "androidx.browser", name = "browser", version.ref = "browser" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
+play-review-ktx = { group = "com.google.android.play", name = "review-ktx", version.ref = "playReview" }
 
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }

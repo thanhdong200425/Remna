@@ -460,4 +460,14 @@
     <string name="scan_limit_body_switch_unknown">Bản nháp của bạn không thay đổi.</string>
     <string name="scan_limit_see_pro">Xem Remnas Pro</string>
     <string name="scan_limit_not_now">Để sau</string>
+
+    <!-- "Bạn biết Remnas từ đâu?" (vc11, 2026-12-03). Tên thương hiệu không dịch. -->
+    <string name="acquisition_title">Bạn biết Remnas từ đâu?</string>
+    <string name="acquisition_body">Một lần chạm giúp tụi mình tìm thêm người giống bạn.</string>
+    <string name="acquisition_google">Tìm trên Google</string>
+    <string name="acquisition_ai_chat">AI chat (ChatGPT, Gemini…)</string>
+    <string name="acquisition_friend">Bạn bè</string>
+    <string name="acquisition_other">Khác</string>
+    <string name="acquisition_other_hint">Ở đâu? (không bắt buộc)</string>
+    <string name="acquisition_continue">Tiếp tục</string>
 </resources>

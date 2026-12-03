@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** What a signed-out user sees: the intro, then the sample demo, then Sign in. */
+/** What a signed-out user sees: the intro, the acquisition question, the sample demo, then Sign in. */
 class SignedOutStepTest {
 
     @Test
@@ -15,10 +15,25 @@ class SignedOutStepTest {
     }
 
     @Test
-    fun `the demo follows the intro`() {
+    fun `the acquisition question follows the intro`() {
         val seen = OnboardingProgress(setOf(OnboardingMilestone.IntroSeen))
 
-        assertEquals(SignedOutStep.Demo, signedOutStep(seen, hasSharedScreenshot = false))
+        assertEquals(SignedOutStep.Acquisition, signedOutStep(seen, hasSharedScreenshot = false))
+    }
+
+    @Test
+    fun `the demo follows the acquisition question`() {
+        val asked = OnboardingProgress(setOf(OnboardingMilestone.IntroSeen, OnboardingMilestone.AcquisitionAsked))
+
+        assertEquals(SignedOutStep.Demo, signedOutStep(asked, hasSharedScreenshot = false))
+    }
+
+    /** A phone that finished the demo before vc11 has no AcquisitionAsked. It must not see the question. */
+    @Test
+    fun `a user who finished the demo before vc11 never sees the question`() {
+        val before = OnboardingProgress(setOf(OnboardingMilestone.IntroSeen, OnboardingMilestone.SamplePickerDone))
+
+        assertEquals(SignedOutStep.SignIn, signedOutStep(before, hasSharedScreenshot = false))
     }
 
     @Test
@@ -31,7 +46,9 @@ class SignedOutStepTest {
     /** Seeing the result does not end the demo. Only Try it with your screenshot or Skip does. */
     @Test
     fun `the demo stays after its result shows`() {
-        val tried = OnboardingProgress(setOf(OnboardingMilestone.IntroSeen, OnboardingMilestone.SampleTried))
+        val tried = OnboardingProgress(
+            setOf(OnboardingMilestone.IntroSeen, OnboardingMilestone.AcquisitionAsked, OnboardingMilestone.SampleTried),
+        )
 
         assertEquals(SignedOutStep.Demo, signedOutStep(tried, hasSharedScreenshot = false))
     }

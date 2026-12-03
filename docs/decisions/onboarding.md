@@ -34,6 +34,31 @@ The user chose the onboarding step by step, from options and from a drawing. Own
   - the 3-step Home checklist.
   - The build started from a cherry-pick of that commit.
 
+## 2026-12-03 update (vc11): acquisition question and In-App Review
+
+The user chose these:
+
+- Place: after the intro, before the sample demo. New flow: Intro, then the question, then the demo, then Sign in.
+- Shape: one answer or Skip.
+- Answers: Play Store, TikTok, YouTube, Instagram, Product Hunt, Hacker News, Google search, AI chat, A friend, Other.
+- "Other": an optional text field. The text goes to the backend through `POST /feedback` after sign-in (category Other, prefix `[acquisition] `).
+- Look: like the intro (cobalt screen, white text, pill chips, Skip at the top right).
+- In-App Review: ask Google for the rating popup after the first own saved item, once per device.
+- New dependency `com.google.android.play:review-ktx:2.0.2`: approved on 2026-12-03.
+
+My choices (the user can change them):
+
+- The answers are shuffled each time. "Other" is always last. Why: a fixed order favors the first answers.
+- A start from the Share Sheet does not see the question. Why: that user goes straight to Sign in.
+- A phone that finished the demo before vc11 does not see it. Why: that is an existing user.
+- No user property. The answer is only an event parameter.
+- The event parameter is `channel`, not `source`. Why: GA4 already has a built-in `source` dimension.
+- The typed "Other" text never goes to Analytics. It stays on the device until it is sent.
+- Review: the flag is set only when the request succeeds. Sign out does not reset it. A user who saved items before vc11 is asked on the next save.
+- Google decides if the popup shows. The app cannot know. Debug builds and apps not installed from Play show no popup.
+
+Details: `android/PLAN.md` ("Acquisition question and In-App Review") and `android/docs/firebase-analytics.md`.
+
 ## Not decided
 
 - A paywall step (monthly subscription, no price at that time).

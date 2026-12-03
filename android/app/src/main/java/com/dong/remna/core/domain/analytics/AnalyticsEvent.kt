@@ -3,6 +3,7 @@ package com.dong.remna.core.domain.analytics
 import com.dong.remna.core.common.DomainError
 import com.dong.remna.core.domain.analysis.AnalysisKind
 import com.dong.remna.core.domain.billing.PlanId
+import com.dong.remna.core.domain.onboarding.AcquisitionChannel
 import com.dong.remna.core.domain.onboarding.OnboardingMilestone
 import java.util.Locale
 
@@ -55,9 +56,17 @@ class AnalyticsEvent private constructor(val name: String, val parameters: Map<S
                     OnboardingMilestone.SharedFromAnotherApp -> "shared_from_another_app"
                     OnboardingMilestone.SavedOwnItem -> "saved_own_item"
                     OnboardingMilestone.ChecklistHidden -> "checklist_hidden"
+                    OnboardingMilestone.AcquisitionAsked -> "acquisition_asked"
                 },
             ),
         )
+
+        /** The answer to "Where did you hear about Remnas?". Null means Skip. Never the typed text. */
+        fun acquisitionAnswer(channel: AcquisitionChannel?) =
+            AnalyticsEvent("acquisition_answer", mapOf("channel" to (channel?.value ?: "skipped")))
+
+        /** The app asked Google Play for the review sheet. Play decides if the sheet really shows. */
+        fun inAppReviewRequested() = AnalyticsEvent("in_app_review_requested", emptyMap())
         fun planSelected(plan: PlanId) = AnalyticsEvent("pro_plan_selected", mapOf("plan" to planValue(plan)))
         fun purchase(stage: PurchaseStage, plan: PlanId) =
             AnalyticsEvent("pro_purchase_${stage.value}", mapOf("plan" to planValue(plan)))

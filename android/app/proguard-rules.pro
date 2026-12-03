@@ -11,3 +11,8 @@
 
 # Crashlytics: keep the names of exception classes, so a report shows which exception happened.
 -keep public class * extends java.lang.Exception
+
+# Play In-App Review (vc11, 2026-12-03): review-ktx refers to this Play services annotation, which
+# the app does not ship. It is an annotation only, so R8 can ignore it. Without this rule the release
+# build fails with "Missing class".
+-dontwarn com.google.android.gms.common.annotation.NoNullnessRewrite

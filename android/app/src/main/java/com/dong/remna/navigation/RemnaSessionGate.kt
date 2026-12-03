@@ -35,6 +35,8 @@ import com.dong.remna.core.domain.analytics.AnalyticsScreen
 import com.dong.remna.core.domain.onboarding.OnboardingMilestone
 import com.dong.remna.core.domain.onboarding.OnboardingProgress
 import com.dong.remna.feature.onboarding.ui.OnboardingViewModel
+import com.dong.remna.feature.onboarding.ui.acquisition.AcquisitionScreen
+import com.dong.remna.feature.onboarding.ui.acquisition.PendingAcquisitionNoteViewModel
 import com.dong.remna.feature.onboarding.ui.demo.SampleDemoRoute
 import com.dong.remna.feature.onboarding.ui.intro.IntroScreen
 
@@ -44,8 +46,9 @@ import com.dong.remna.feature.onboarding.ui.intro.IntroScreen
  * Every product route needs an access token, so a signed-out user sees the Sign in screen and
  * nothing else. Home opens when a session exists.
  *
- * A new install shows the three intro pages before Sign in (onboarding, 2026-10-11), then a sample
- * demo (2026-11-25). Both show once per install. They are skipped in two cases:
+ * A new install shows the three intro pages before Sign in (onboarding, 2026-10-11), then the
+ * question "Where did you hear about Remnas?" (vc11, 2026-12-03), then a sample demo (2026-11-25).
+ * Each shows once per install. They are skipped in two cases:
  *
  * - The app was opened from the Share Sheet. That user already found the main way into Remnas.
  * - A session existed on this phone before. Sign out must not show the intro or the demo again.
@@ -84,6 +87,7 @@ fun RemnaSessionGate(
             val step = signedOutStep(progress, hasSharedScreenshot = sharedScreenshot != null)
             when (step) {
                 SignedOutStep.Intro -> TrackScreen(AnalyticsScreen.Intro)
+                SignedOutStep.Acquisition -> TrackScreen(AnalyticsScreen.Acquisition)
                 SignedOutStep.Demo -> TrackScreen(AnalyticsScreen.SampleDemo)
                 SignedOutStep.SignIn, null -> Unit
             }
@@ -94,7 +98,12 @@ fun RemnaSessionGate(
         },
         signedIn = {
             val onboardingViewModel: OnboardingViewModel = hiltViewModel()
-            LaunchedEffect(Unit) { onboardingViewModel.mark(OnboardingMilestone.IntroSeen) }
+            val pendingNoteViewModel: PendingAcquisitionNoteViewModel = hiltViewModel()
+            LaunchedEffect(Unit) {
+                onboardingViewModel.mark(OnboardingMilestone.IntroSeen)
+                // The "Other" text waits for a session: POST /feedback needs one.
+                pendingNoteViewModel.send()
+            }
             RemnaNavDisplay(
                 sharedScreenshot = sharedScreenshot,
                 onSharedScreenshotHandled = onSharedScreenshotHandled,
@@ -106,10 +115,10 @@ fun RemnaSessionGate(
 }
 
 /** The screens a signed-out user goes through on a new install, in order. */
-internal enum class SignedOutStep { Intro, Demo, SignIn }
+internal enum class SignedOutStep { Intro, Acquisition, Demo, SignIn }
 
 /**
- * What a signed-out user sees: the intro, then the sample demo, then Sign in (2026-11-25).
+ * What a signed-out user sees: the intro, the acquisition question, the sample demo, then Sign in.
  *
  * @param step null while the onboarding progress is not read yet. Nothing is drawn then, so
  *   Sign in does not show for a moment before the intro.
@@ -119,6 +128,7 @@ internal fun SignedOutContent(step: SignedOutStep?, onIntroDone: () -> Unit) {
     when (step) {
         null -> Unit
         SignedOutStep.Intro -> IntroScreen(onDone = onIntroDone, modifier = Modifier.fillMaxSize())
+        SignedOutStep.Acquisition -> AcquisitionScreen(modifier = Modifier.fillMaxSize())
         SignedOutStep.Demo -> SampleDemoRoute(modifier = Modifier.fillMaxSize())
         SignedOutStep.SignIn -> AuthNavDisplay(modifier = Modifier.fillMaxSize())
     }
@@ -132,11 +142,14 @@ internal fun SignedOutContent(step: SignedOutStep?, onIntroDone: () -> Unit) {
  * - The demo shows until [OnboardingMilestone.SamplePickerDone] is set. Leaving the demo sets it.
  *   A phone that saw the sample picker after a sign-in before this change has it too, so a user
  *   who signs out never sees the demo.
+ * - The acquisition question shows only before the demo is done. A phone that finished the demo
+ *   before vc11 never sees it, so the answers come from new installs only.
  */
 internal fun signedOutStep(progress: OnboardingProgress?, hasSharedScreenshot: Boolean): SignedOutStep? = when {
     hasSharedScreenshot -> SignedOutStep.SignIn
     progress == null -> null
     !progress.introSeen -> SignedOutStep.Intro
+    !progress.samplePickerDone && !progress.acquisitionAsked -> SignedOutStep.Acquisition
     !progress.samplePickerDone -> SignedOutStep.Demo
     else -> SignedOutStep.SignIn
 }
