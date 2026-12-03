@@ -42,6 +42,12 @@ enum class OnboardingMilestone {
 
     /** The user hid the checklist on Home. */
     ChecklistHidden,
+
+    /**
+     * The "Where did you hear about Remnas?" question after the intro was answered or skipped
+     * (vc11, 2026-12-03). It shows one time, on a new install only.
+     */
+    AcquisitionAsked,
 }
 
 /** The three rows of the Home checklist, in the order they show. */
@@ -59,6 +65,8 @@ data class OnboardingProgress(val reached: Set<OnboardingMilestone> = emptySet()
     val introSeen: Boolean get() = has(OnboardingMilestone.IntroSeen)
 
     val samplePickerDone: Boolean get() = has(OnboardingMilestone.SamplePickerDone)
+
+    val acquisitionAsked: Boolean get() = has(OnboardingMilestone.AcquisitionAsked)
 
     val doneSteps: Set<ChecklistStep> get() = ChecklistStep.entries.filterTo(mutableSetOf()) { has(it.milestone) }
 

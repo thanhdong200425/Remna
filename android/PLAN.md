@@ -449,7 +449,9 @@ value before Sign in (`marketing/3-week-test-plan.md`, 2026-11-24).
 | What marks the checklist row? | The example result marks `SampleTried`. Skip does not | The user saw a full sample |
 | Back on the result | Goes to the two samples | |
 
-- `signedOutStep()` in `RemnaSessionGate.kt` picks the step: Intro → Demo → SignIn.
+- `signedOutStep()` in `RemnaSessionGate.kt` picks the step: Intro → Demo → SignIn. Since vc11
+  (2026-12-03) it is Intro → Acquisition → Demo → SignIn: see "Acquisition question and In-App
+  Review" below.
 - A start from the Share Sheet goes straight to Sign in.
 - After Sign in, the sample picker of the first run does not show: `SamplePickerDone` is set.
   The Home checklist still opens the real-AI sample flow below.
@@ -531,6 +533,47 @@ Known limits:
   event.
 - Onboarding has no paywall step. The paywall opens only from the Profile tab and from the limit
   sheet: see "Remnas Pro". A sample costs no scan.
+
+### Acquisition question and In-App Review (2026-12-03, vc11)
+
+A new install now answers one question before the demo. The app also asks Google for a rating
+popup once. The choices are in `docs/decisions/onboarding.md` (2026-12-03).
+
+Acquisition question:
+
+- Screen: `feature/onboarding/ui/acquisition/AcquisitionScreen.kt` and `AcquisitionViewModel.kt`.
+  Text: "Where did you hear about Remnas?".
+- `SignedOutStep` is `{ Intro, Acquisition, Demo, SignIn }`. The order is Intro → Acquisition →
+  Demo → Sign in.
+- It shows once per install. `OnboardingMilestone.AcquisitionAsked` is set (DataStore key
+  `onboarding_acquisition_asked`).
+- It does not show to a start from the Share Sheet (that user goes to Sign in).
+- It does not show to a phone that finished the demo before vc11 (`SamplePickerDone` is set).
+- Look: like the intro (cobalt, white text, pill chips, Skip at the top right).
+- The user picks one answer, or Skip. The answers are shuffled each time. "Other" is always last:
+  Play Store, TikTok, YouTube, Instagram, Product Hunt, Hacker News, Google search, AI chat,
+  A friend, Other.
+- "Other" opens an optional text field (max 200 characters) and a Continue button.
+- The typed text stays on the device (`AcquisitionNoteDataStore`, key `acquisition_other_note` in
+  `remna_preferences`).
+- After sign-in, `SendPendingAcquisitionNote` (`core/domain/onboarding/Acquisition.kt`) sends it
+  once with `POST /feedback`, category Other, prefix `[acquisition] `.
+  - `PendingAcquisitionNoteViewModel` calls it in the signed-in branch of the session gate.
+  - A failed send keeps the text for the next start.
+- Analytics gets only the channel (see `docs/firebase-analytics.md`). It never gets the typed text.
+
+In-App Review:
+
+- Code: `core/domain/review/InAppReview.kt`, `core/data/review/PlayInAppReview.kt`,
+  `core/datastore/ReviewPromptDataStore.kt`, `feature/review/ReviewPromptViewModel.kt`.
+- After the first own saved item (not a sample), 1.5 s after the save, the app asks Google for the
+  rating popup.
+- It runs once per install (key `in_app_review_requested`). The app sets the flag only when the
+  request succeeds. Sign out does not reset it.
+- A user who saved items before vc11 is asked on the next save.
+- Google decides if the popup shows, and the app cannot know. A debug build, or an app not
+  installed from Play, shows no popup.
+- New dependency: `com.google.android.play:review-ktx:2.0.2`, approved 2026-12-03.
 
 ## Home
 

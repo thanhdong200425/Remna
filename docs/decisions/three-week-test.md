@@ -61,6 +61,16 @@
   - With fewer channels, 40 users is not realistic. The 2026-11-27 funnel read gives about 4 to 7 users at the current rate.
 - Todoist (2026-11-28): R2 is now "Review PR privacy + xem Crashlytics". R4 and the weekly check use the 20-user target. R3 (outreach) and the R2 contact-list leaf must be deleted by hand.
 
+## 2026-12-03 update (vc11 ships in the middle of the test)
+
+- vc11 adds the acquisition question ("Where did you hear about Remnas?") and the Google Play In-App Review. The icon stays the same (the user chose this on 2026-12-03).
+- Target upload: 05/12 to 06/12, before Show HN on 09/12.
+- vc11 changes the app during the test. So the numbers before and after it are not the same app.
+- On 2026-12-15, split the numbers before and after the vc11 live date.
+- Watch the rate from `intro_seen` to `sample_tried` before and after vc11. The new step may lower it.
+- The new `acquisition_answer` event (param `channel`) shows where new users come from. GA4 needs the custom dimension `channel`: see `android/docs/firebase-analytics.md`.
+- See `onboarding.md` (2026-12-03 update).
+
 ## Notes
 
 - Why: the user wants a clear stop/go answer, not more open-ended work.

@@ -69,6 +69,7 @@ constructor(
                 OnboardingMilestone.SharedFromAnotherApp -> "onboarding_shared_from_another_app"
                 OnboardingMilestone.SavedOwnItem -> "onboarding_saved_own_item"
                 OnboardingMilestone.ChecklistHidden -> "onboarding_checklist_hidden"
+                OnboardingMilestone.AcquisitionAsked -> "onboarding_acquisition_asked"
             },
         )
     }

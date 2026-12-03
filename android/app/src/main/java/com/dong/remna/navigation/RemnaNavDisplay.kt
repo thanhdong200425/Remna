@@ -75,6 +75,7 @@ import com.dong.remna.feature.profile.ui.navigation.Feedback
 import com.dong.remna.feature.profile.ui.navigation.Profile
 import com.dong.remna.feature.profile.ui.navigation.UserSettings
 import com.dong.remna.feature.profile.ui.navigation.profileEntries
+import com.dong.remna.feature.review.ReviewPromptViewModel
 import com.dong.remna.feature.subscription.ui.ScanLimitCause
 import com.dong.remna.feature.subscription.ui.ScanLimitSheet
 import com.dong.remna.feature.subscription.ui.navigation.Paywall
@@ -171,6 +172,8 @@ private fun RemnaNavHost(
     val chooseScreenshot = rememberScreenshotPicker(onPicked = intakeViewModel::onScreenshotChosen)
     val maintenanceViewModel: FlowMaintenanceViewModel = hiltViewModel()
     val noticeViewModel: AuthNoticeViewModel = hiltViewModel()
+    // Scoped to the Activity like the intake: the request keeps running after the save screen closes.
+    val reviewPromptViewModel: ReviewPromptViewModel = hiltViewModel()
     val notice by noticeViewModel.notice.collectAsStateWithLifecycle()
     val toasts = rememberRemnaToastState()
 
@@ -333,6 +336,7 @@ private fun RemnaNavHost(
                 draftEntries(
                     onSaved = { itemId, calendarTitle ->
                         onboardingViewModel.mark(OnboardingMilestone.SavedOwnItem)
+                        reviewPromptViewModel.onOwnItemSaved()
                         // The saved event's own screen, as Expo opens. The toast still shows over
                         // it: this host is above NavDisplay, not inside any one screen.
                         backStack.openOnHome(CalendarItemDetail(itemId))
@@ -355,6 +359,7 @@ private fun RemnaNavHost(
                     // No toast, as in Expo: the item's own screen opening is the confirmation.
                     onItemSaved = { kind, itemId ->
                         onboardingViewModel.mark(OnboardingMilestone.SavedOwnItem)
+                        reviewPromptViewModel.onOwnItemSaved()
                         backStack.openOnHome(savedItemDestination(kind, itemId))
                     },
                     // Every step of a switch replaces the screen showing. The old draft is not

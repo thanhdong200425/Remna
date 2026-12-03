@@ -487,6 +487,7 @@ dependencies {
     implementation(libs.androidx.browser)
     // Per-app language. Only AppCompatDelegate and AppCompatActivity are used.
     implementation(libs.androidx.appcompat)
+    implementation(libs.play.review.ktx)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

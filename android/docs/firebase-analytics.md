@@ -82,7 +82,9 @@ on for real devices; no user-facing collection toggle is exposed by this impleme
 | `analysis_completed` | Initial analyze and local flow persistence succeed | `kind`: calendar/vocabulary/place/contact/task/reminder/note; `outcome`: draft/existing_item |
 | `analysis_failed` | Initial analyze fails, including nothing found or scan limit | `error_code`: allowlisted API code, offline/unreachable/screenshot_copy_failed/api_error/unknown |
 | `item_saved` | Finalize succeeds and the local flow is cleared (including resumed calendar finalization) | `kind` |
-| `onboarding_milestone` | A milestone is persisted for the first time on this installation | `milestone`: intro_seen/sample_picker_done/sample_tried/share_guide_seen/shared_from_another_app/saved_own_item/checklist_hidden |
+| `onboarding_milestone` | A milestone is persisted for the first time on this installation | `milestone`: intro_seen/sample_picker_done/sample_tried/share_guide_seen/shared_from_another_app/saved_own_item/checklist_hidden/acquisition_asked |
+| `acquisition_answer` | User picks an answer on the acquisition question, or taps Skip (since vc11, 2026-12-03) | `channel`: play_store/tiktok/youtube/instagram/product_hunt/hacker_news/google/ai_chat/friend/other/skipped |
+| `in_app_review_requested` | The request for the Google Play rating popup succeeded (since vc11, 2026-12-03) | none |
 | `pro_plan_selected` | User changes the selected plan | `plan`: monthly/yearly |
 | `pro_purchase_started` | A purchase attempt is accepted | `plan` |
 | `pro_purchase_completed` | Billing succeeds after backend verification | `plan` |
@@ -112,6 +114,19 @@ Analytics is best effort: no durable outbox or exactly-once delivery is promised
 A purchase that completes later outside an active buy attempt has no custom completed event here.
 Firebase can independently collect its standard lifecycle and in-app purchase events.
 
+### Acquisition question and In-App Review (vc11, 2026-12-03)
+
+- New screen name `acquisition` (`AnalyticsScreen.Acquisition`). The question shows once per install,
+  between the intro and the sample demo.
+- `acquisition_answer` has one parameter, `channel`. The value `skipped` means the user tapped Skip.
+- The milestone `acquisition_asked` is logged once, when the question is done (`onboarding_milestone`).
+- The typed text of "Other" never goes to Analytics. The app stores it on the device and sends it
+  once after sign-in with `POST /feedback` (prefix `[acquisition] `).
+- `in_app_review_requested` means only that the request to Google succeeded. Google decides if the
+  popup shows, and the app cannot know. So this event is not a count of ratings.
+- The parameter is `channel`, not `source`, because GA4 already has a built-in `source` dimension.
+- The app sets no user property for the answer. The answer is only an event parameter.
+
 ## Data boundaries and extending tracking
 
 `AnalyticsTracker` is a domain interface; only its data implementation imports Firebase. Inject it
@@ -136,6 +151,12 @@ remains enabled in release.
 For aggregated reporting of custom parameters, configure the desired event-scoped custom dimensions
 in your linked GA4 property (for example source, kind, outcome, error_code, milestone, plan, is_pro).
 To split reports by language, also add `app_language` as a user-scoped custom dimension.
+Since vc11, the property also has the event-scoped custom dimension `channel`. It was created on
+2026-12-03 in GA4 → Admin → Custom definitions:
+
+- Dimension name: `Channel`. Scope: Event. Event parameter: `channel`.
+- Data shows in reports after about 24 hours, and only for events sent after the dimension exists.
+
 No retention, audience, advertising integration, or console configuration is changed by this code.
 
 References: [Android setup](https://firebase.google.com/docs/android/setup),

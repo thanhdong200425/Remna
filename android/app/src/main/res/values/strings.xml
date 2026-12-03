@@ -620,4 +620,20 @@
     <string name="scan_limit_body_switch_unknown">Your draft did not change.</string>
     <string name="scan_limit_see_pro">See Remnas Pro</string>
     <string name="scan_limit_not_now">Not now</string>
+
+    <!-- "Where did you hear about Remnas?" after the intro, before the demo (vc11, 2026-12-03). -->
+    <string name="acquisition_title">Where did you hear about Remnas?</string>
+    <string name="acquisition_body">One tap helps us find more people like you.</string>
+    <string name="acquisition_play_store" translatable="false">Play Store</string>
+    <string name="acquisition_tiktok" translatable="false">TikTok</string>
+    <string name="acquisition_youtube" translatable="false">YouTube</string>
+    <string name="acquisition_instagram" translatable="false">Instagram</string>
+    <string name="acquisition_product_hunt" translatable="false">Product Hunt</string>
+    <string name="acquisition_hacker_news" translatable="false">Hacker News</string>
+    <string name="acquisition_google">Google search</string>
+    <string name="acquisition_ai_chat">AI chat (ChatGPT, Gemini…)</string>
+    <string name="acquisition_friend">A friend</string>
+    <string name="acquisition_other">Other</string>
+    <string name="acquisition_other_hint">Where? (optional)</string>
+    <string name="acquisition_continue">Continue</string>
 </resources>
