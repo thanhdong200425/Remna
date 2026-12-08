@@ -290,6 +290,8 @@ Số liệu đọc trong GA4, chỉ tính user có `first_open` từ ngày bản
 | Ngày đọc | Khoảng | User mới (GA4) | % `saved_own_item` | Trial / Pro | Cài từ UTM |
 | --- | --- | --- | --- | --- | --- |
 | 30/11 | 25/11 → 30/11 | 8 | 12.5% (1/8) | 0 | 0 |
+| 08/12 | 01/12 → 07/12 | 4 (thật: 2) | 0% (0/2 thật) | 0 | 0 |
+| 08/12 | 25/11 → 07/12 (cộng dồn) | 12 (thật: 7) | 0% (0/7 thật). Số thô: 1/12 | 0 | 0 |
 
 Ghi chú 30/11:
 
@@ -301,11 +303,37 @@ Ghi chú 30/11:
 - Số user rất nhỏ. 8 user có thể gồm cả máy owner tự test (4 user direct). Chưa kiểm tra, chưa loại.
 - Play Console: title mới "Remnas: Screenshot to Calendar" đã hiện. Play Console có dữ liệu đến 29/11.
 
-## Kết quả (điền ngày 15/12)
+Ghi chú 08/12 (đọc bằng Chrome trên máy Mac này, tài khoản `thanhdong200425`):
 
-- Ngày bản mới lên Play:
-- Số user mới thật:
-- Activation (saved_own_item):
-- Trial / mua Pro:
-- Kênh mang nhiều user nhất:
-- Quyết định:
+- User mới: GA4 `first_open` = 4 user ở tuần 2, 12 user cộng dồn từ 25/11.
+- Loại 5 user không phải user thật (tách bằng Device model và Country):
+  - 4 máy OnePlus 8 (`IN2025`), Country `(not set)`, chỉ có `session_start` và `screen_view`, mỗi tuần 2 máy. Có thể là máy test tự động của Google (pre-launch report) sau lần upload vc10 và vc11.
+  - 1 user ở VN. Có thể là máy owner tự test.
+- User thật (7): GB, ID, IN, LK, US (tuần 1), DE, PT (tuần 2).
+  - Cả 7 user đều có `app_remove`.
+  - 4 user có `sign_up`. 1 user (GB) có `analysis_completed`. Không user nào lưu item.
+- Activation: `saved_own_item` = 1 user cộng dồn, nhưng user đó ở VN (máy owner). User thật: 0/7.
+  - Sửa ghi chú 30/11: con số 1/8 của tuần 1 là máy owner, không phải user thật.
+- Funnel tuần 2: `intro_seen` 2, `sample_picker_done` 3, `sample_tried` 2, `acquisition_asked` 2, `login` 1.
+  - Tuần 1 là 7 → 4 (`intro_seen` → `sample_tried`), tuần 2 là 2 → 2. Quá ít user để so trước và sau vc11.
+- vc11 lên production ngày 03/12 (100%).
+  - `acquisition_answer` = 2 user (DE, PT), cả 2 chọn `channel=play_store`.
+- Trial / Pro:
+  - GA4 không có `pro_purchase_completed`.
+  - Tuần 2 có `pro_plan_selected`, `pro_purchase_started`, `pro_purchase_cancelled` trên SM-A556E (Samsung A55 của owner). Đây là owner test.
+  - Play Console → Order management: đơn Remnas mới nhất vẫn là 30/10 (đơn test).
+- UTM: GA4 không có first user source nào từ `producthunt` hay `hn`. Nguồn cộng dồn: 7 `(direct) / (none)`, 5 `google-play / organic`.
+  - Product Hunt (03/12) mang về 0 user truy được.
+- GA4 insight: traffic từ India tuần này về 0 (tuần trước có 79 event).
+- Play Console (28 ngày đến 06/12): 12.8K device impressions, 16 device acquisitions, 3 device first opens, 7 monthly active devices.
+- Chưa xem: lượt vào store listing theo nguồn (để biết Product Hunt có mang người tới trang Play mà không cài hay không).
+- Kết luận tạm: cả 3 tiêu chí đều chưa đạt. Show HN (09/12) là kênh lớn cuối cùng trước 15/12.
+
+## Kết quả (điền sớm ngày 08/12, test kết thúc sớm)
+
+- Ngày bản mới lên Play: vc10 ngày 25/11, vc11 ngày 03/12.
+- Số user mới thật: khoảng 7 (25/11 → 07/12). Cả 7 đã gỡ app.
+- Activation (saved_own_item): 0/7 user thật.
+- Trial / mua Pro: 0.
+- Kênh mang nhiều user nhất: Play Store (`google-play / organic` và direct). Product Hunt: 0. Show HN: không làm.
+- Quyết định (08/12): dừng hẳn Remnas. Bỏ Show HN. Dồn thời gian cho Lexio và tìm idea kiếm tiền mới. Chi tiết: `docs/decisions/three-week-test.md` (mục 2026-12-08).
