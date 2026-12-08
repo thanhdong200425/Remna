@@ -71,9 +71,40 @@
 - The new `acquisition_answer` event (param `channel`) shows where new users come from. GA4 needs the custom dimension `channel`: see `android/docs/firebase-analytics.md`.
 - See `onboarding.md` (2026-12-03 update).
 
+## 2026-12-08 result (test ended early, Remnas stopped)
+
+- Numbers read on 2026-12-08 in GA4 and Play Console (25/11 to 07/12). Details: the "Số tuần" table in `marketing/3-week-test-plan.md`.
+  - 12 `first_open` in GA4. 5 are not real users: 4 OnePlus 8 (`IN2025`) with no country and no onboarding (probably Google's pre-launch test devices), and 1 user in VN (probably the owner's test device).
+  - About 7 real users (GB, ID, IN, LK, US, DE, PT). All 7 uninstalled the app.
+  - Real `saved_own_item`: 0 of 7. The only `saved_own_item` came from the VN test device.
+  - Trial or Pro: 0. The newest Remnas order in Play Console is from 30/10 (a test order).
+  - Product Hunt (03/12): 0 users from `utm_source=producthunt`.
+  - vc11 went live on 03/12. 2 `acquisition_answer` events, both `channel=play_store`.
+- All 3 kill criteria fail (at least 20 real users, at least 20% `saved_own_item`, at least 1 trial or Pro).
+- The user's decisions on 2026-12-08:
+  - Drop Show HN (09/12). Why: even with Show HN, the criteria are very unlikely to pass.
+  - End the test now, 7 days before 15/12.
+  - Stop Remnas for good. Not chosen: keep it as an AI Engineer portfolio project, or run a new test (for example fix activation first).
+  - Put the time into Lexio and a new idea that can earn money.
+- Todoist: R7 (Show HN), R8b (day-14 title check) and the weekly "Xem số tuần" task are deleted. R4 (decision day) stays for the user to tick.
+- Todoist (later on 2026-12-08): the task "Shorts quảng bá Remnas" is deleted too.
+- What "stopped" means (the user chose this on 2026-12-08):
+  - No more Remnas work: no features, no videos, no marketing.
+  - The app stays published on Google Play. `remnas_pro` stays on sale.
+  - `remnas-api` keeps running, and user data stays on the server.
+  - The landing page `remnas.app` (with /privacy and /terms) stays as it is.
+  - Nothing is cancelled: no AI key, Cloudflare, Firebase, Google Cloud or ElevenLabs change.
+  - This holds until the end of December 2026. The user decides the next step then (for example unpublish, turn off `remnas-api`, delete user data).
+- Shared with Lexio, so never remove these with Remnas:
+  - The EC2 server: `lexio-api` runs next to `remnas-api` (`nestjs-backend/docs/staging-runbook.md`, Caddyfile import of `/etc/caddy/lexio*.caddy`).
+  - The domain `remnas.app` and its Cloudflare zone: Lexio's API, privacy, terms and delete-account pages are on `lexio-api.remnas.app`.
+- Still true while the app is live:
+  - Privacy promises stay: in-app account deletion, and email deletion requests to `contact@remnas.app` within 30 days.
+  - Each scan still costs a little AI money (about $0.001 with Claude Haiku).
+
 ## Notes
 
 - Why: the user wants a clear stop/go answer, not more open-ended work.
-- Do not suggest new features or new video work before 2026-12-15.
-- On or after 2026-12-15, ask for the numbers and apply the criteria.
+- Since 2026-12-08, Remnas is stopped. Do not suggest new Remnas features, videos or marketing.
+- Lesson for the next idea: Remnas built the app, backend and billing first and looked for users later. For a new idea, answer "who is the user" and "who pays, how much" first, and test demand cheaply before writing app code.
 - Related: `analytics-findings.md`, `onboarding.md`.
